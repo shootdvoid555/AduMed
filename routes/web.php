@@ -1,16 +1,14 @@
 <?php
 
+use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
+use App\Http\Controllers\StudentAuth\StudentAuthenticatedSessionController;
 use App\Http\Controllers\ProfileController;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
         'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
     ]);
 });
 
@@ -25,6 +23,27 @@ Route::middleware('auth')->group(function () {
     Route::get('/odontogram-test', function () {
         return Inertia::render('OdontogramTest');
     })->name('odontogram.test');
+});
+
+Route::prefix('student')->group(function () {
+    Route::get('/login', [StudentAuthenticatedSessionController::class, 'create'])
+        ->name('student.login');
+
+    Route::middleware('guest:student')->group(function () {
+        Route::post('/login', [StudentAuthenticatedSessionController::class, 'store'])
+            ->name('student.login.store');
+    });
+
+    Route::middleware('auth:student')->group(function () {
+        Route::get('/appointments', [StudentAppointmentController::class, 'index'])
+            ->name('student.appointments.index');
+        Route::post('/appointments', [StudentAppointmentController::class, 'store'])
+            ->name('student.appointments.store');
+        Route::patch('/appointments/{studentAppointment}/cancel', [StudentAppointmentController::class, 'cancel'])
+            ->name('student.appointments.cancel');
+        Route::post('/logout', [StudentAuthenticatedSessionController::class, 'destroy'])
+            ->name('student.logout');
+    });
 });
 
 require __DIR__.'/auth.php';

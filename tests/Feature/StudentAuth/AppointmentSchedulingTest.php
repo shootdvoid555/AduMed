@@ -1,0 +1,268 @@
+<?php
+
+use App\Models\Student;
+use App\Models\StudentAppointment;
+use Carbon\Carbon;
+use Inertia\Testing\AssertableInertia as Assert;
+use Illuminate\Support\Facades\Hash;
+
+test('authenticated student can view scheduling page with appointments', function () {
+    $student = Student::query()->create([
+        'student_number' => '2026-2101',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $otherStudent = Student::query()->create([
+        'student_number' => '2026-2999',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    StudentAppointment::query()->create([
+        'student_id' => $student->id,
+        'full_name' => 'Sample Student',
+        'id_number' => '2026-2101',
+        'scheduled_at' => Carbon::now()->addDays(3),
+        'reason' => 'Tooth pain check',
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'pending',
+    ]);
+
+    StudentAppointment::query()->create([
+        'student_id' => $otherStudent->id,
+        'full_name' => 'Other Student',
+        'id_number' => '2026-2999',
+        'scheduled_at' => Carbon::now()->addDays(4),
+        'reason' => 'Should not be visible',
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'SV Clinic',
+        'status' => 'pending',
+    ]);
+
+    $response = $this->actingAs($student, 'student')->get('/student/appointments');
+
+    $response->assertOk();
+    $response->assertInertia(fn (Assert $page) => $page
+        ->component('StudentAppointments/SchedulingScaffold')
+        ->has('appointments', 1)
+        ->where('appointments.0.reason', 'Tooth pain check'));
+});
+
+test('authenticated student can schedule an appointment', function () {
+    $student = Student::query()->create([
+        'student_number' => '2026-2102',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+
+    $response = $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Sample Student Two',
+        'id_number' => '2026-2102',
+        'scheduled_at' => $scheduledAt,
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'Routine cleaning',
+    ]);
+
+    $response->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->assertDatabaseHas('student_appointments', [
+        'student_id' => $student->id,
+        'full_name' => 'Sample Student Two',
+        'id_number' => '2026-2102',
+        'reason' => 'Routine cleaning',
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'pending',
+    ]);
+});
+
+test('student cannot book an already reserved time slot', function () {
+    $firstStudent = Student::query()->create([
+        'student_number' => '2026-2106',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $secondStudent = Student::query()->create([
+        'student_number' => '2026-2107',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+
+    $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
+        'full_name' => 'Reserved Student',
+        'id_number' => '2026-2106',
+        'scheduled_at' => $scheduledAt,
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'Original booking',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($secondStudent, 'student')->post('/student/appointments', [
+        'full_name' => 'Blocked Student',
+        'id_number' => '2026-2107',
+        'scheduled_at' => $scheduledAt,
+        'appointment_type' => 'General',
+        'clinic_branch' => 'SV Clinic',
+        'reason' => 'Conflicting booking',
+    ])->assertInvalid(['scheduled_at']);
+
+    $this->assertDatabaseCount('student_appointments', 1);
+});
+
+test('student can only book cleaning once per semester', function () {
+    $student = Student::query()->create([
+        'student_number' => '2026-2108',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Cleaning Student',
+        'id_number' => '2026-2108',
+        'scheduled_at' => $scheduledAt,
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'First cleaning',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Cleaning Student',
+        'id_number' => '2026-2108',
+        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'Second cleaning in same semester',
+    ])->assertInvalid(['appointment_type']);
+});
+
+test('student can rebook cleaning in same semester after cancelling previous appointment', function () {
+    $student = Student::query()->create([
+        'student_number' => '2026-2110',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $firstResponse = $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Rebook Student',
+        'id_number' => '2026-2110',
+        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'Initial booking',
+    ]);
+
+    $firstResponse->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $firstAppointment = StudentAppointment::query()
+        ->where('student_id', $student->id)
+        ->where('appointment_type', 'Cleaning')
+        ->firstOrFail();
+
+    $this->actingAs($student, 'student')
+        ->patch(route('student.appointments.cancel', $firstAppointment))
+        ->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Rebook Student',
+        'id_number' => '2026-2110',
+        'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'Rebook after cancel',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+});
+
+test('student can only book pasta once per semester', function () {
+    $student = Student::query()->create([
+        'student_number' => '2026-2109',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Pasta Student',
+        'id_number' => '2026-2109',
+        'scheduled_at' => $scheduledAt,
+        'appointment_type' => 'Pasta',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'First pasta appointment',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Pasta Student',
+        'id_number' => '2026-2109',
+        'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Pasta',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'Second pasta in same semester',
+    ])->assertInvalid(['appointment_type']);
+});
+
+test('guest cannot schedule an appointment', function () {
+    $this->post('/student/appointments', [
+        'full_name' => 'Guest Student',
+        'id_number' => 'GUEST-0001',
+        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'General',
+        'clinic_branch' => 'SV Clinic',
+        'reason' => 'Test',
+    ])->assertRedirect('/student/login');
+});
+
+test('student can cancel own pending appointment by deleting it', function () {
+    $student = Student::query()->create([
+        'student_number' => '2026-2103',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $appointment = StudentAppointment::query()->create([
+        'student_id' => $student->id,
+        'full_name' => 'Student Three',
+        'id_number' => '2026-2103',
+        'scheduled_at' => Carbon::now()->addDays(4),
+        'reason' => 'Bracket concern',
+        'appointment_type' => 'Pasta',
+        'clinic_branch' => 'CS Clinic',
+        'status' => 'pending',
+    ]);
+
+    $response = $this->actingAs($student, 'student')
+        ->patch(route('student.appointments.cancel', $appointment));
+
+    $response->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->assertDatabaseMissing('student_appointments', [
+        'id' => $appointment->id,
+    ]);
+});
+
+test('student cannot cancel another students appointment', function () {
+    $student = Student::query()->create([
+        'student_number' => '2026-2104',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $otherStudent = Student::query()->create([
+        'student_number' => '2026-2105',
+        'password' => Hash::make('student-password'),
+    ]);
+
+    $appointment = StudentAppointment::query()->create([
+        'student_id' => $otherStudent->id,
+        'full_name' => 'Other Student',
+        'id_number' => '2026-2105',
+        'scheduled_at' => Carbon::now()->addDays(5),
+        'reason' => 'Other student record',
+        'appointment_type' => 'General',
+        'clinic_branch' => 'SV Clinic',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($student, 'student')
+        ->patch(route('student.appointments.cancel', $appointment))
+        ->assertForbidden();
+});

@@ -35,6 +35,19 @@ const submit = () => {
             {{ status }}
         </div>
 
+        <div class="mb-6 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+            <p class="font-medium">Are you a student?</p>
+            <p class="mt-1 text-sky-800">
+                Use the student portal to book and manage appointments.
+            </p>
+            <a
+                :href="route('student.login')"
+                class="mt-3 inline-flex rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2"
+            >
+                Go to student login
+            </a>
+        </div>
+
         <form @submit.prevent="submit">
             <div>
                 <InputLabel for="email" value="Email" />

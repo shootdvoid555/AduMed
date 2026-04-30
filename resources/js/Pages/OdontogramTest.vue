@@ -100,6 +100,8 @@ const categoryClassMap: Record<ToothCategory, string> = {
     Pasta: 'border-sky-200 bg-sky-50 text-sky-800',
 };
 
+const isCleaningMode = computed(() => selectedCategory.value === 'Cleaning');
+
 const categoryCounts = computed(() => {
     const counts = Object.fromEntries(categories.map((category) => [category, 0])) as Record<ToothCategory, number>;
 
@@ -177,7 +179,15 @@ function categoryClass(category: ToothCategory): string {
     return categoryClassMap[category];
 }
 
+function toothClass(): string {
+    return isCleaningMode.value ? 'fill-emerald-100 stroke-emerald-600' : 'fill-gray-50 stroke-gray-400';
+}
+
 function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): string {
+    if (isCleaningMode.value) {
+        return 'fill-emerald-200 stroke-emerald-700';
+    }
+
     const value = odontogram.value[toothNumber][surface];
 
     if (value === null) {
@@ -293,7 +303,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                     >
                                         <path
                                             d="M35 6 C22 6 14 16 14 28 C14 40 19 49 22 58 C24 66 25 82 30 89 C32 91 38 91 40 89 C45 82 46 66 48 58 C51 49 56 40 56 28 C56 16 48 6 35 6 Z"
-                                            class="fill-gray-50 stroke-gray-400"
+                                            :class="toothClass()"
                                         />
                                     </svg>
                                     <svg
@@ -340,7 +350,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                     >
                                         <path
                                             d="M35 6 C22 6 14 16 14 28 C14 40 19 49 22 58 C24 66 25 82 30 89 C32 91 38 91 40 89 C45 82 46 66 48 58 C51 49 56 40 56 28 C56 16 48 6 35 6 Z"
-                                            class="fill-gray-50 stroke-gray-400"
+                                            :class="toothClass()"
                                         />
                                     </svg>
                                     <svg

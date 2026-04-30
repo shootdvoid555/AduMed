@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Http\Requests\StudentAuth;
+
+use App\Models\StudentAppointment;
+use Carbon\Carbon;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class StoreStudentAppointmentRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'full_name' => ['required', 'string', 'max:255'],
+            'id_number' => ['required', 'string', 'max:100'],
+            'scheduled_at' => ['required', 'date', 'after:now', Rule::unique('student_appointments', 'scheduled_at')],
+            'appointment_type' => ['required', 'string', 'in:Cleaning,Pasta,General'],
+            'clinic_branch' => ['required', 'string', 'in:ST Clinic,SV Clinic,CS Clinic'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    /**
+     * Add semester-specific validation after the standard rules pass.
+     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if (! $this->isSemesterLimitedAppointment()) {
+                return;
+            }
+
+            $semesterKey = $this->semesterKey();
+
+            if ($semesterKey === null) {
+                return;
+            }
+
+            /** @var \App\Models\Student|null $student */
+            $student = $this->user('student');
+
+            if ($student === null) {
+                return;
+            }
+
+            $alreadyBooked = StudentAppointment::query()
+                ->where('student_id', $student->id)
+                ->where('appointment_type', $this->input('appointment_type'))
+                ->where('type_semester', $semesterKey)
+                ->where('status', '!=', 'cancelled')
+                ->exists();
+
+            if ($alreadyBooked) {
+                $validator->errors()->add(
+                    'appointment_type',
+                    sprintf('You can only book one %s appointment per semester.', $this->input('appointment_type')),
+                );
+            }
+        });
+    }
+
+    /**
+     * Get the validation messages for the request.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'scheduled_at.unique' => 'This time slot is already booked.',
+        ];
+    }
+
+    /**
+     * Determine the semester key for the appointment being booked.
+     */
+    public function semesterKey(): ?string
+    {
+        if (! $this->isSemesterLimitedAppointment()) {
+            return null;
+        }
+
+        try {
+            $scheduledAt = Carbon::parse($this->input('scheduled_at'));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $semester = $scheduledAt->month <= 6 ? 'S1' : 'S2';
+
+        return sprintf('%s-%s', $scheduledAt->year, $semester);
+    }
+
+    /**
+     * Determine whether the current appointment type is semester-limited.
+     */
+    public function isSemesterLimitedAppointment(): bool
+    {
+        return in_array($this->input('appointment_type'), ['Cleaning', 'Pasta'], true);
+    }
+}

@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers\StudentAppointments;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StudentAuth\StoreStudentAppointmentRequest;
+use App\Models\Student;
+use App\Models\StudentAppointment;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class StudentAppointmentController extends Controller
+{
+    /**
+     * Display the appointment scheduling page for authenticated students.
+     */
+    public function index(Request $request): Response
+    {
+        /** @var Student $student */
+        $student = $request->user('student');
+
+        $appointments = $student->appointments()
+            ->orderBy('scheduled_at')
+            ->get()
+            ->map(fn (StudentAppointment $appointment): array => [
+                'id' => $appointment->id,
+                'full_name' => $appointment->full_name,
+                'id_number' => $appointment->id_number,
+                'scheduled_at' => $appointment->scheduled_at->format('Y-m-d H:i:s'),
+                'reason' => $appointment->reason,
+                'appointment_type' => $appointment->appointment_type,
+                'clinic_branch' => $appointment->clinic_branch,
+                'status' => $appointment->status,
+            ])
+            ->values();
+
+        // Get all booked times across all students (globally booked slots)
+        $allBookedTimes = StudentAppointment::where('status', '!=', 'cancelled')
+            ->pluck('scheduled_at')
+            ->map(fn ($dateTime): string => $dateTime->format('Y-m-d H:i:s'))
+            ->values();
+
+        return Inertia::render('StudentAppointments/SchedulingScaffold', [
+            'studentName' => $student->name,
+            'studentNumber' => $student->student_number,
+            'appointments' => $appointments,
+            'allBookedTimes' => $allBookedTimes,
+            'status' => session('status'),
+        ]);
+    }
+
+    /**
+     * Store a newly created student appointment.
+     */
+    public function store(StoreStudentAppointmentRequest $request): RedirectResponse
+    {
+        /** @var Student $student */
+        $student = $request->user('student');
+
+        $validated = $request->validated();
+
+        $student->appointments()->create([
+            'full_name' => $validated['full_name'],
+            'id_number' => $validated['id_number'],
+            'scheduled_at' => $validated['scheduled_at'],
+            'reason' => $validated['reason'] ?? null,
+            'appointment_type' => $validated['appointment_type'],
+            'clinic_branch' => $validated['clinic_branch'],
+            'type_semester' => $request->semesterKey(),
+            'status' => 'pending',
+        ]);
+
+        return redirect()
+            ->route('student.appointments.index')
+            ->with('status', 'Appointment scheduled successfully.');
+    }
+
+    /**
+     * Cancel an existing student appointment.
+     */
+    public function cancel(Request $request, StudentAppointment $studentAppointment): RedirectResponse
+    {
+        /** @var Student $student */
+        $student = $request->user('student');
+
+        abort_unless($studentAppointment->student_id === $student->id, 403);
+
+        $studentAppointment->delete();
+
+        return redirect()
+            ->route('student.appointments.index')
+            ->with('status', 'Appointment cancelled.');
+    }
+}
