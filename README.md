@@ -7,6 +7,7 @@ A Laravel-based clinic appointment management system built with modern web techn
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Configuration](#configuration)
+- [Collaboration Notes](#collaboration-notes)
 - [Database Setup](#database-setup)
 - [Development](#development)
 - [Testing](#testing)
@@ -137,6 +138,30 @@ APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
 APP_FAKER_LOCALE=en_US
 ```
+
+## Collaboration Notes
+
+If you are sharing this project with another developer, decide whether you want to share the live backend services or keep them separate.
+
+### Shared Supabase Project
+
+Use the same Supabase project if you want both collaborators to see the same data and schema. In that setup:
+
+- Invite your collaborator to the same Supabase project, or share the same `DATABASE_URL` privately.
+- Keep the database connection string consistent across both `.env` files.
+- Treat the Supabase project as the single source of truth for data.
+
+### Shared AI Provider
+
+If both collaborators use the same OpenRouter API key, they will share the same AI quota, usage, and billing.
+
+- Share the same `OPENROUTER_API_KEY` only if you want one common AI account for the project.
+- If you want separate usage and billing, each collaborator should use their own OpenRouter account and API key.
+- Keep `AI_PROVIDER` and `AI_MODEL` aligned if you want identical AI behavior between environments.
+
+### Security Reminder
+
+Do not commit `.env` or share credentials in public channels. The file contains database and AI secrets that should stay private.
 
 ## Database Setup
 
