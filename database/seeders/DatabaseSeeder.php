@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Database\Seeders\StudentSeeder;
+use Database\Seeders\ClinicStaffSeeder;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -24,5 +25,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call(StudentSeeder::class);
+        $this->call(ClinicStaffSeeder::class);
     }
 }
