@@ -3,6 +3,7 @@
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
 use App\Http\Controllers\StudentAuth\StudentAuthenticatedSessionController;
 use App\Http\Controllers\ClinicStaffDashboardController;
+use App\Http\Controllers\DashboardInsightController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -24,6 +25,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/odontogram-test', function () {
         return Inertia::render('OdontogramTest');
     })->name('odontogram.test');
+    Route::post('/api/dashboard/insights', [DashboardInsightController::class, 'generate'])
+        ->name('dashboard.insights');
 });
 
 Route::prefix('student')->group(function () {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { Head } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 type MetricSummary = {
     todayAppointments: number;
@@ -103,6 +103,46 @@ const metricsConfig = [
         icon: '📊',
     },
 ];
+
+// AI Insights state
+const insightsLoading = ref(false);
+const insightsError = ref<string | null>(null);
+const insights = ref<{
+    keyTrends: string[];
+    risks: string[];
+    recommendations: string[];
+} | null>(null);
+
+const generateInsights = async () => {
+    insightsLoading.value = true;
+    insightsError.value = null;
+
+    try {
+        const response = await fetch(route('dashboard.insights'), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+            },
+            body: JSON.stringify({
+                summary: props.summary,
+                charts: props.charts,
+            }),
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        insights.value = data;
+    } catch (err) {
+        insightsError.value = err instanceof Error ? err.message : 'Failed to generate insights';
+        console.error('Insights error:', err);
+    } finally {
+        insightsLoading.value = false;
+    }
+};
 </script>
 
 <template>
@@ -254,6 +294,62 @@ const metricsConfig = [
                         </li>
                     </ul>
                 </article>
+            </section>
+
+            <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-900">AI Insights</h2>
+                        <p class="mt-1 text-xs text-slate-500">Powered by AI analysis of your dashboard data</p>
+                    </div>
+                    <button
+                        @click="generateInsights"
+                        :disabled="insightsLoading"
+                        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                        {{ insightsLoading ? 'Analyzing...' : 'Generate Insights' }}
+                    </button>
+                </div>
+
+                <div v-if="insightsError" class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    {{ insightsError }}
+                </div>
+
+                <div v-else-if="insights" class="mt-4 space-y-4">
+                    <div v-if="insights.keyTrends.length > 0">
+                        <h3 class="text-sm font-semibold text-slate-900">📈 Key Trends</h3>
+                        <ul class="mt-2 space-y-1">
+                            <li v-for="(trend, idx) in insights.keyTrends" :key="idx" class="flex gap-2 text-sm text-slate-700">
+                                <span class="text-indigo-600">•</span>
+                                <span>{{ trend }}</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div v-if="insights.risks.length > 0">
+                        <h3 class="text-sm font-semibold text-slate-900">⚠️ Risks</h3>
+                        <ul class="mt-2 space-y-1">
+                            <li v-for="(risk, idx) in insights.risks" :key="idx" class="flex gap-2 text-sm text-slate-700">
+                                <span class="text-amber-600">•</span>
+                                <span>{{ risk }}</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div v-if="insights.recommendations.length > 0">
+                        <h3 class="text-sm font-semibold text-slate-900">✅ Recommendations</h3>
+                        <ul class="mt-2 space-y-1">
+                            <li v-for="(rec, idx) in insights.recommendations" :key="idx" class="flex gap-2 text-sm text-slate-700">
+                                <span class="text-emerald-600">•</span>
+                                <span>{{ rec }}</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div v-else class="mt-4 rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+                    Click "Generate Insights" to analyze your dashboard data with AI
+                </div>
             </section>
         </div>
     </ClinicPortalLayout>
