@@ -23,6 +23,24 @@ Route::get('/clinic-master-schedule', ClinicStaffClinicMasterScheduleController:
     ->middleware(['auth'])
     ->name('clinic.master.schedule');
 
+// Clinic staff API for schedule management
+Route::middleware('auth')->group(function () {
+    Route::patch('/clinic/appointments/{studentAppointment}/approve', [\App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController::class, 'approve'])
+        ->name('clinic.appointments.approve');
+
+    Route::patch('/clinic/appointments/{studentAppointment}/reject', [\App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController::class, 'reject'])
+        ->name('clinic.appointments.reject');
+
+    Route::get('/clinic/availabilities', [\App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController::class, 'indexAvailabilities'])
+        ->name('clinic.availabilities.index');
+
+    Route::post('/clinic/availabilities', [\App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController::class, 'storeAvailability'])
+        ->name('clinic.availabilities.store');
+
+    Route::delete('/clinic/availabilities/{clinicAvailability}', [\App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController::class, 'destroyAvailability'])
+        ->name('clinic.availabilities.destroy');
+});
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
