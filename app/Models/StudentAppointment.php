@@ -25,6 +25,7 @@ class StudentAppointment extends Model
         'clinic_branch',
         'type_semester',
         'status',
+        'rejection_note',
     ];
 
     /**
