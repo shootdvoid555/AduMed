@@ -3,6 +3,7 @@
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
 use App\Http\Controllers\StudentAuth\StudentAuthenticatedSessionController;
 use App\Http\Controllers\ClinicStaffDashboardController;
+use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\DashboardInsightController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,10 @@ Route::get('/', function () {
 Route::get('/dashboard', ClinicStaffDashboardController::class)
     ->middleware(['auth'])
     ->name('dashboard');
+
+Route::get('/clinic-master-schedule', ClinicStaffClinicMasterScheduleController::class)
+    ->middleware(['auth'])
+    ->name('clinic.master.schedule');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
