@@ -35,6 +35,11 @@ const props = defineProps<{
 
 const navigationItems = computed(() => [
     {
+        label: 'Overview',
+        href: route('dashboard'),
+        active: route().current('dashboard'),
+    },
+    {
         label: 'Clinic Master Schedule',
         href: route('clinic.master.schedule'),
         active: route().current('clinic.master.schedule'),

@@ -65,6 +65,11 @@ const navigationItems = computed(() => [
         href: route('dashboard'),
         active: route().current('dashboard'),
     },
+    {
+        label: 'Clinic Master Schedule',
+        href: route('clinic.master.schedule'),
+        active: route().current('clinic.master.schedule'),
+    },
 ]);
 
 const currentWindow = computed(() => {

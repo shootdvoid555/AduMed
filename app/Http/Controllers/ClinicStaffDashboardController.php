@@ -31,7 +31,7 @@ class ClinicStaffDashboardController extends Controller
             ->count();
 
         $activeStaffCount = ClinicStaff::query()
-            ->where('is_active', true)
+            ->whereRaw('is_active IS TRUE')
             ->count();
 
         $upcomingWeekAppointments = (clone $appointmentScope)

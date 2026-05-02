@@ -74,7 +74,7 @@ class ClinicStaffClinicMasterScheduleController extends Controller
                 ->count(),
             'rejectedRequests' => $rejectedRequests->count(),
             'activeStaff' => ClinicStaff::query()
-                ->where('is_active', true)
+                ->whereRaw('is_active IS TRUE')
                 ->count(),
         ];
 
