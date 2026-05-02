@@ -20,6 +20,9 @@ class Student extends Authenticatable
         'name',
         'student_number',
         'password',
+        'college',
+        'department',
+        'population_size',
     ];
 
     /**
@@ -50,5 +53,13 @@ class Student extends Authenticatable
     public function appointments(): HasMany
     {
         return $this->hasMany(StudentAppointment::class);
+    }
+
+    /**
+     * Get the medical information for the student.
+     */
+    public function medicalInfo(): HasMany
+    {
+        return $this->hasMany(PatientMedicalInfo::class);
     }
 }

@@ -4,10 +4,14 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 type MetricSummary = {
-    todayAppointments: number;
-    pendingAppointments: number;
+    totalCases7d: number;
+    activeOutbreaks: number;
+    highestRiskArea: {
+        college: string;
+        department: string;
+        attack_rate: number;
+    } | null;
     activeStaffCount: number;
-    upcomingWeekAppointments: number;
 };
 
 type ChartDatum = {
@@ -15,24 +19,35 @@ type ChartDatum = {
     total: number;
 };
 
-type AppointmentItem = {
+type AttackRate = {
+    college: string;
+    department: string;
+    new_cases: number;
+    population_at_risk: number;
+    attack_rate: number;
+    is_outbreak: boolean;
+};
+
+type MedicalCase = {
     id: number;
-    full_name: string | null;
-    id_number: string | null;
-    scheduled_at: string | null;
-    appointment_type: string | null;
-    clinic_branch: string | null;
-    status: string;
+    student_name: string;
+    student_number: string;
+    medical_condition: string | null;
+    severity_level: string;
+    college: string | null;
+    department: string | null;
+    onset_date: string | null;
 };
 
 const props = defineProps<{
     summary: MetricSummary;
     charts: {
         dailyTrend: ChartDatum[];
-        appointmentsByBranch: ChartDatum[];
-        appointmentsByType: ChartDatum[];
+        conditionsByType: ChartDatum[];
+        severityDistribution: ChartDatum[];
+        attackRates: AttackRate[];
     };
-    nextAppointments: AppointmentItem[];
+    recentCases: MedicalCase[];
     currentStaff: {
         name: string | null;
         position: string | null;
@@ -87,46 +102,46 @@ const totalCasesInTrend = computed(() =>
 const outbreakCards = computed(() => [
     {
         label: 'Total Cases (7 Days)',
-        value: props.summary.todayAppointments,
-        note: `${totalCasesInTrend.value} records in the current trend window`,
+        value: props.summary.totalCases7d,
+        note: `${totalCasesInTrend.value} cases in current trend window`,
         accent: 'from-blue-600 to-blue-500',
         glyph: '∿',
     },
     {
-        label: 'Active Clusters',
-        value: props.summary.pendingAppointments,
-        note: `${props.charts.appointmentsByBranch[0]?.label || 'No cluster data'} leading the window`,
+        label: 'Active Outbreaks',
+        value: props.summary.activeOutbreaks,
+        note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college + ' ' + props.summary.highestRiskArea.department : 'No active outbreaks'} leading`,
         accent: 'from-red-600 to-red-500',
         glyph: '⚠',
     },
     {
-        label: 'High-Risk Micro-Envs',
-        value: props.summary.activeStaffCount,
-        note: `${props.charts.appointmentsByType[0]?.label || 'No type data'} is highest in the dataset`,
+        label: 'Attack Rate Alert',
+        value: props.summary.highestRiskArea ? Math.round(props.summary.highestRiskArea.attack_rate * 100) / 100 : 0,
+        note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college : 'No data'} highest risk area`,
         accent: 'from-violet-600 to-violet-500',
         glyph: '↗',
     },
     {
-        label: 'Cleared Cases',
-        value: props.summary.upcomingWeekAppointments,
-        note: `${props.nextAppointments.length} upcoming records queued`,
+        label: 'Active Staff',
+        value: props.summary.activeStaffCount,
+        note: 'Medical response team on duty',
         accent: 'from-teal-600 to-teal-500',
-        glyph: '✓',
+        glyph: '👥',
     },
 ]);
 
 const outbreakLegends = computed(() => {
     const palette = ['bg-red-500', 'bg-amber-500', 'bg-violet-500', 'bg-sky-500', 'bg-emerald-500'];
 
-    return props.charts.appointmentsByType.slice(0, 3).map((item, index) => ({
+    return props.charts.conditionsByType.slice(0, 3).map((item, index) => ({
         label: item.label,
         color: palette[index % palette.length],
     }));
 });
 
 const clusterNodes = computed<ClusterNode[]>(() => {
-    const centerLabel = props.charts.appointmentsByBranch[0]?.label || props.currentStaff.position || 'Current cluster';
-    const centerMeta = `${props.summary.pendingAppointments} active cases`;
+    const centerLabel = props.charts.attackRates[0]?.college + ' ' + props.charts.attackRates[0]?.department || props.currentStaff.position || 'Current cluster';
+    const centerMeta = `${props.summary.totalCases7d} active cases`;
 
     const nodeTemplates = [
         {
@@ -164,17 +179,17 @@ const clusterNodes = computed<ClusterNode[]>(() => {
     ];
 
     const relatedNodes = [
-        ...(props.nextAppointments.slice(0, 2).map((appointment) => ({
-            label: appointment.full_name || appointment.id_number || 'Unnamed record',
-            meta: appointment.appointment_type || appointment.clinic_branch || 'Unassigned',
+        ...(props.recentCases.slice(0, 2).map((case_) => ({
+            label: case_.student_name || case_.student_number || 'Unknown',
+            meta: case_.medical_condition || case_.severity_level || 'Unspecified',
         }))),
-        ...(props.charts.appointmentsByBranch.slice(1, 2).map((branch) => ({
-            label: branch.label,
-            meta: `${branch.total} cases`,
+        ...(props.charts.attackRates.slice(1, 2).map((rate) => ({
+            label: `${rate.college} ${rate.department}`,
+            meta: `${rate.attack_rate}% attack rate`,
         }))),
-        ...(props.charts.appointmentsByType.slice(0, 1).map((type) => ({
-            label: type.label,
-            meta: `${type.total} cases`,
+        ...(props.charts.severityDistribution.slice(0, 1).map((severity) => ({
+            label: severity.label,
+            meta: `${severity.total} cases`,
         }))),
     ].slice(0, 3);
 
@@ -208,7 +223,7 @@ const highestDaily = computed(() => {
 });
 
 const highestBranch = computed(() => {
-    const values = props.charts.appointmentsByBranch.map((item) => item.total);
+    const values = props.charts.attackRates.map((item) => item.new_cases);
     return Math.max(...values, 1);
 });
 
@@ -261,7 +276,7 @@ const formatDateTime = (value: string | null) => {
                     <div class="flex flex-wrap items-end justify-end gap-3">
                         <div class="rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 shadow-sm">
                             <span class="mr-1 align-middle text-sm">⚠</span>
-                            {{ props.summary.pendingAppointments }} active outbreaks
+                            {{ props.summary.activeOutbreaks }} active outbreaks
                         </div>
                         <div class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
                             {{ currentStaff.position || 'Surveillance Team' }}
@@ -347,23 +362,23 @@ const formatDateTime = (value: string | null) => {
                         </div>
 
                         <ul class="mt-6 space-y-4">
-                            <li v-if="charts.appointmentsByBranch.length === 0" class="text-sm text-slate-500">
-                                No recent branch data.
+                            <li v-if="charts.attackRates.length === 0" class="text-sm text-slate-500">
+                                No recent attack rate data.
                             </li>
 
-                            <li v-for="branch in charts.appointmentsByBranch" :key="branch.label" class="space-y-2">
+                            <li v-for="branch in charts.attackRates" :key="`${branch.college}-${branch.department}`" class="space-y-2">
                                 <div class="flex items-center justify-between gap-3 text-sm">
                                     <span class="max-w-[10rem] text-right font-medium leading-tight text-slate-600">
-                                        {{ branch.label }}
+                                        {{ branch.college }} {{ branch.department }}
                                     </span>
                                     <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                                        {{ branch.total }}
+                                        {{ branch.new_cases }} cases
                                     </span>
                                 </div>
                                 <div class="h-3 rounded-full bg-slate-100">
                                     <div
                                         class="h-3 rounded-full bg-gradient-to-r from-blue-600 to-sky-400"
-                                        :style="{ width: `${Math.max((branch.total / highestBranch) * 100, 5)}%` }"
+                                        :style="{ width: `${Math.max((branch.new_cases / highestBranch) * 100, 5)}%` }"
                                     />
                                 </div>
                             </li>
@@ -418,35 +433,42 @@ const formatDateTime = (value: string | null) => {
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h2 class="text-base font-semibold text-slate-900">Surveillance Queue</h2>
-                                <p class="mt-1 text-xs text-slate-500">Upcoming appointments in the next 6 slots</p>
+                                <p class="mt-1 text-xs text-slate-500">Recent outbreak cases in the last 7 days</p>
                             </div>
                         </div>
 
                         <ul class="mt-6 space-y-3">
-                            <li v-if="nextAppointments.length === 0" class="text-sm text-slate-500">
-                                No upcoming appointments.
+                            <li v-if="recentCases.length === 0" class="text-sm text-slate-500">
+                                No recent outbreak cases.
                             </li>
 
                             <li
-                                v-for="appointment in nextAppointments"
-                                :key="appointment.id"
+                                v-for="medicalCase in recentCases"
+                                :key="medicalCase.id"
                                 class="rounded-2xl border border-slate-200 px-4 py-3 shadow-sm"
                             >
                                 <div class="flex items-center justify-between gap-3">
                                     <div>
                                         <p class="text-sm font-semibold text-slate-800">
-                                            {{ appointment.full_name || 'Unnamed Student' }}
+                                            {{ medicalCase.student_name || 'Unknown Student' }}
                                         </p>
                                         <p class="text-xs text-slate-500">
-                                            {{ appointment.id_number || 'No ID' }} · {{ appointment.appointment_type || 'General' }}
+                                            {{ medicalCase.student_number || 'No ID' }} · {{ medicalCase.medical_condition || 'Unknown Condition' }}
                                         </p>
                                     </div>
-                                    <span class="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">
-                                        {{ appointment.status }}
+                                    <span
+                                        class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                        :class="{
+                                            'bg-red-50 text-red-700': medicalCase.severity_level === 'severe',
+                                            'bg-orange-50 text-orange-700': medicalCase.severity_level === 'moderate',
+                                            'bg-yellow-50 text-yellow-700': medicalCase.severity_level === 'mild',
+                                        }"
+                                    >
+                                        {{ medicalCase.severity_level }}
                                     </span>
                                 </div>
                                 <p class="mt-2 text-xs text-slate-600">
-                                    {{ formatDateTime(appointment.scheduled_at) }} · {{ appointment.clinic_branch || 'Unassigned' }}
+                                    {{ formatDateTime(medicalCase.onset_date) }} · {{ medicalCase.college || 'Unknown' }}/{{ medicalCase.department || 'Unknown' }}
                                 </p>
                             </li>
                         </ul>
