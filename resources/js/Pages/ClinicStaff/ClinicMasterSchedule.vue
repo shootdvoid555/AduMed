@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
-import IconPlaceholder from '@/Components/IconPlaceholder.vue';
+import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
+import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
+import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
+import WeeklyCalendarGrid from '@/Components/WeeklyCalendarGrid.vue';
+import ToastContainer from '@/Components/ToastContainer.vue';
 import { Head } from '@inertiajs/vue3';
-import { computed, ref, onMounted } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useForm } from '@inertiajs/vue3';
+import { useClinicApi } from '@/composables/useClinicApi';
 
 type ScheduleSummary = {
     pendingRequests: number;
@@ -34,6 +39,71 @@ const props = defineProps<{
     };
 }>();
 
+/** Live copy of Inertia props — updated via snapshot API (poll + after approve/reject). */
+const summaryLive = ref<ScheduleSummary>({ ...props.summary });
+const pendingRequestsLive = ref<RequestItem[]>([...props.pendingRequests]);
+const rejectedRequestsLive = ref<RequestItem[]>([...props.rejectedRequests]);
+const lastSnapshotLabel = ref<string>('');
+
+watch(
+    () => props.summary,
+    (s) => {
+        summaryLive.value = { ...s };
+    },
+    { deep: true }
+);
+watch(
+    () => props.pendingRequests,
+    (p) => {
+        pendingRequestsLive.value = [...p];
+    },
+    { deep: true }
+);
+watch(
+    () => props.rejectedRequests,
+    (r) => {
+        rejectedRequestsLive.value = [...r];
+    },
+    { deep: true }
+);
+
+const SCHEDULE_SNAPSHOT_POLL_MS = 5000;
+
+async function refreshScheduleSnapshot() {
+    try {
+        const res = await fetch(route('clinic.schedule.snapshot'), {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+            summary: ScheduleSummary;
+            pendingRequests: RequestItem[];
+            rejectedRequests: RequestItem[];
+        };
+        summaryLive.value = data.summary;
+        pendingRequestsLive.value = data.pendingRequests;
+        rejectedRequestsLive.value = data.rejectedRequests;
+        lastSnapshotLabel.value = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch {
+        /* keep last good data */
+    }
+}
+
+let schedulePollTimer: ReturnType<typeof setInterval> | null = null;
+let scheduleFocusDebounce: ReturnType<typeof setTimeout> | null = null;
+
+function onScheduleVisibilityChange() {
+    if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
+}
+
+function onScheduleWindowFocus() {
+    if (scheduleFocusDebounce) clearTimeout(scheduleFocusDebounce);
+    scheduleFocusDebounce = setTimeout(() => {
+        if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
+    }, 300);
+}
+
 const navigationItems = computed(() => [
     {
         label: 'Overview',
@@ -47,156 +117,80 @@ const navigationItems = computed(() => [
     },
 ]);
 
-const metricsConfig = [
-    {
-        key: 'pendingRequests',
-        label: 'Pending Requests',
-        subtitle: 'Online queue',
-        icon: '⏳',
-        bgClass: 'bg-amber-600',
-    },
-    {
-        key: 'upcomingAppointments',
-        label: 'Upcoming Appointments',
-        subtitle: 'Soon',
-        icon: '📅',
-        bgClass: 'bg-sky-600',
-    },
-    {
-        key: 'rejectedRequests',
-        label: 'Rejected Requests',
-        subtitle: 'Staff remarks',
-        icon: '🚫',
-        bgClass: 'bg-rose-600',
-    },
-    {
-        key: 'activeStaff',
-        label: 'Active Staff',
-        subtitle: 'On duty',
-        icon: '👥',
-        bgClass: 'bg-emerald-600',
-    },
-];
+// Composable for API calls
+const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, saveManageSelections } = useClinicApi();
 
-const formatDateTime = (value: string | null) => {
-    if (!value) {
-        return 'TBA';
-    }
-
-    const date = new Date(value);
-    return date.toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-};
-
-const requestStatusClasses = (status: string) => {
-    if (status === 'rejected') {
-        return 'bg-rose-100 text-rose-700';
-    }
-    if (status === 'pending') {
-        return 'bg-amber-100 text-amber-700';
-    }
-
-    return 'bg-slate-100 text-slate-700';
-};
-
-const remarkForm = useForm({ remark: '' });
-const activeRejecting = ref<number | null>(null);
+// Toast ref
+const toastContainer = ref<InstanceType<typeof ToastContainer>>();
 
 // Calendar state for master schedule availability
 const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-const calendarDays = computed(() => {
-    const startOfMonth = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
-    const startOffset = startOfMonth.getDay();
-    const gridStart = new Date(startOfMonth);
-    gridStart.setDate(startOfMonth.getDate() - startOffset);
 
-    return Array.from({ length: 42 }, (_, index) => {
-        const date = new Date(gridStart);
-        date.setDate(gridStart.getDate() + index);
-        return date;
-    });
-});
-
-type SlotInfo = { open: boolean; booked: number };
-type Availability = { is_open: boolean; id?: number; reason?: string; slots?: Record<string, SlotInfo> };
-const availabilities = ref<Record<string, Availability>>({});
-
-const loadAvailabilities = async (start?: string, end?: string) => {
-    const params: Record<string, string> = {};
-    if (start) params.start = start;
-    if (end) params.end = end;
-
-    try {
-        const res = await fetch(route('clinic.availabilities.index', params));
-        const json = await res.json();
-            const map: Record<string, Availability> = {};
-            json.forEach((a: any) => {
-                map[a.date] = { is_open: !!a.is_open, id: a.id, reason: a.reason, slots: a.slots };
-            });
-        availabilities.value = map;
-    } catch (e) {
-        // ignore load error for now
-    }
+const toYmd = (d: Date) => {
+    const year = d.getFullYear();
+    const month = `${d.getMonth() + 1}`.padStart(2, '0');
+    const day = `${d.getDate()}`.padStart(2, '0');
+    return `${year}-${month}-${day}`;
 };
 
 onMounted(() => {
-    // preload availabilities for current month range
-    const start = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
-    const end = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + 1, 0);
-    loadAvailabilities(start.toISOString(), end.toISOString());
+    // Always reset week start on mount (Inertia can keep component state between navigations).
+    currentWeekStart.value = getBusinessWeekStart(new Date());
+
+    // Single availability request covering both the visible work week and the current calendar month.
+    const startWeek = new Date(currentWeekStart.value);
+    const endWeek = new Date(startWeek);
+    endWeek.setDate(startWeek.getDate() + 4);
+    const startMonth = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
+    const endMonth = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + 1, 0);
+    const startLoad = startWeek < startMonth ? startWeek : startMonth;
+    const endLoad = endWeek > endMonth ? endWeek : endMonth;
+
+    void loadAvailabilities(toYmd(startLoad), toYmd(endLoad)).then((ok) => {
+        if (!ok) toastContainer.value?.error('Could not load clinic availability.');
+    });
+
+    void refreshScheduleSnapshot();
+    schedulePollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
+    }, SCHEDULE_SNAPSHOT_POLL_MS);
+    document.addEventListener('visibilitychange', onScheduleVisibilityChange);
+    window.addEventListener('focus', onScheduleWindowFocus);
 });
 
-const monthLabel = computed(() => {
-    return currentMonth.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+onUnmounted(() => {
+    if (schedulePollTimer !== null) clearInterval(schedulePollTimer);
+    document.removeEventListener('visibilitychange', onScheduleVisibilityChange);
+    window.removeEventListener('focus', onScheduleWindowFocus);
+    if (scheduleFocusDebounce) clearTimeout(scheduleFocusDebounce);
 });
-
-const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
-
-const toggleAvailability = async (date: Date) => {
-    const dateKey = date.toISOString().slice(0, 10);
-    const existing = availabilities.value[dateKey];
-    const payload = { date: dateKey, is_open: existing ? !existing.is_open : false, reason: existing?.reason ?? null, slots: existing && existing.slots ? Object.keys(existing.slots) : [] };
-
-    try {
-        const res = await fetch(route('clinic.availabilities.store'), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken(),
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify(payload),
-        });
-
-        if (!res.ok) {
-            return;
-        }
-
-        const start = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
-        const end = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + 1, 0);
-        await loadAvailabilities(start.toISOString(), end.toISOString());
-    } catch (error) {
-        // Keep UI responsive even if API fails.
-    }
-};
 
 // Week navigation and manage mode
-const currentWeekStart = ref<Date>(getMonday(new Date()));
+const currentWeekStart = ref<Date>(getBusinessWeekStart(new Date()));
 const manageMode = ref(false);
 const selectedSlots = ref<Record<string, Record<string, boolean>>>({});
+const isSaving = ref(false);
 
-function getMonday(d: Date) {
+function getBusinessWeekStart(d: Date) {
     const date = new Date(d);
-    const day = date.getDay();
-    const diff = (day === 0 ? -6 : 1) - day; // shift so Monday is start
+    date.setHours(0, 0, 0, 0);
+
+    // If today is Sat/Sun, show the upcoming Mon–Fri workweek.
+    const day = date.getDay(); // 0=Sun, 6=Sat
+    if (day === 0) {
+        // Sunday -> next Monday
+        date.setDate(date.getDate() + 1);
+        return date;
+    }
+    if (day === 6) {
+        // Saturday -> next Monday
+        date.setDate(date.getDate() + 2);
+        return date;
+    }
+
+    // Otherwise show current week's Monday (Mon–Fri)
+    const diff = 1 - day; // shift so Monday is start
     date.setDate(date.getDate() + diff);
-    date.setHours(0,0,0,0);
     return date;
 }
 
@@ -210,36 +204,44 @@ const weekDays = computed(() => {
 });
 
 const changeWeek = (delta: number) => {
-    currentWeekStart.value = new Date(currentWeekStart.value.getFullYear(), currentWeekStart.value.getMonth(), currentWeekStart.value.getDate() + delta * 7);
-    // load availabilities for the week range
-    const start = new Date(currentWeekStart.value.getFullYear(), currentWeekStart.value.getMonth(), currentWeekStart.value.getDate());
+    if (delta === 0) {
+        currentWeekStart.value = getBusinessWeekStart(new Date());
+    } else {
+        currentWeekStart.value = new Date(
+            currentWeekStart.value.getFullYear(),
+            currentWeekStart.value.getMonth(),
+            currentWeekStart.value.getDate() + delta * 7
+        );
+    }
+    // load availabilities for the week range (use local YYYY-MM-DD to avoid UTC date shifting)
+    const start = new Date(currentWeekStart.value);
     const end = new Date(start);
     end.setDate(start.getDate() + 4);
-    loadAvailabilities(start.toISOString(), end.toISOString());
+    void loadAvailabilities(toYmd(start), toYmd(end)).then((ok) => {
+        if (!ok) toastContainer.value?.error('Could not refresh availability for this week.');
+    });
 };
 
 // Modal state for viewing/editing slots on a day
-const modalOpen = ref(false);
-const modalDate = ref<string | null>(null);
-const modalSlots = ref<Record<string, boolean>>({});
-const slotKeys = ['09:00', '11:00', '13:00', '15:00'];
+const remarkForm = useForm({ remark: '' });
+const activeRejecting = ref<number | null>(null);
 
-const openDayModal = (date: Date) => {
-    const dow = date.getDay();
-    if (dow === 0 || dow === 6) return;
-
-    modalDate.value = date.toISOString().slice(0, 10);
-    const avail = availabilities.value[modalDate.value];
-    const map: Record<string, boolean> = {};
-    slotKeys.forEach((k) => {
-        map[k] = !!(avail && avail.slots && avail.slots[k] && avail.slots[k].open);
-    });
-    modalSlots.value = map;
-    modalOpen.value = true;
+const handleOpenReject = (id: number) => {
+    activeRejecting.value = id;
+    remarkForm.remark = '';
 };
 
-// Toggle single slot (immediate) or select in manage mode
-const toggleSlot = async (dateKey: string, time: string) => {
+const handleSubmitRejection = async () => {
+    if (!activeRejecting.value) return;
+
+    const success = await rejectAppointment(activeRejecting.value, remarkForm.remark);
+    if (success) {
+        activeRejecting.value = null;
+        await refreshScheduleSnapshot();
+    }
+};
+
+const handleToggleSlot = async (dateKey: string, time: string) => {
     // if manage mode -> toggle selection
     if (manageMode.value) {
         selectedSlots.value[dateKey] = selectedSlots.value[dateKey] || {};
@@ -248,148 +250,49 @@ const toggleSlot = async (dateKey: string, time: string) => {
     }
 
     // not manage mode -> immediate toggle
-    const avail = availabilities.value[dateKey];
-    const currentOpen = !!(avail && avail.slots && avail.slots[time] && avail.slots[time].open);
-    const booked = avail?.slots?.[time]?.booked ?? 0;
-
-    if (currentOpen && booked > 0) {
-        const ok = window.confirm(`This slot has ${booked} booking(s). Close it and notify patient(s)?`);
-        if (!ok) return;
-        // write reason to indicate notification intent
-    }
-
-    // build new slots array for the date after toggle
-    const newSlots: string[] = [];
-    const existingSlots = avail?.slots ? Object.keys(avail.slots).filter((k) => avail.slots![k].open) : [];
-    // if toggling on, add; if toggling off, remove
-    if (!currentOpen) {
-        newSlots.push(...existingSlots, time);
-    } else {
-        newSlots.push(...existingSlots.filter((s) => s !== time));
-    }
-
-    await saveAvailabilityForDate(dateKey, newSlots, booked > 0 ? 'Closed by staff (notify)' : '');
+    await updateSlotAvailability(dateKey, time, currentWeekStart.value, ['09:00', '11:00', '13:00', '15:00']);
 };
 
-const saveAvailabilityForDate = async (dateKey: string, slots: string[], reason: string|null = null) => {
+const handleChangeWeek = (delta: number) => {
+    changeWeek(delta);
+};
+
+const handleSaveManageSelections = async () => {
+    if (Object.keys(selectedSlots.value).length === 0) {
+        toastContainer.value?.warning('No changes to save. Please select or deselect slots.');
+        return;
+    }
+
+    isSaving.value = true;
     try {
-        const payload = { date: dateKey, is_open: slots.length > 0, slots, reason };
-        const res = await fetch(route('clinic.availabilities.store'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-            credentials: 'same-origin',
-            body: JSON.stringify(payload),
-        });
-        if (!res.ok) return;
-        const json = await res.json();
-        // reload week availabilities
+        await saveManageSelections(selectedSlots.value);
+        selectedSlots.value = {};
+        manageMode.value = false;
+
+        toastContainer.value?.success('Availability updated.');
+
         const start = new Date(currentWeekStart.value);
         const end = new Date(start);
         end.setDate(start.getDate() + 4);
-        await loadAvailabilities(start.toISOString(), end.toISOString());
-    } catch (e) {}
+        const refreshed = await loadAvailabilities(toYmd(start), toYmd(end));
+        if (!refreshed) {
+            toastContainer.value?.error('Saved, but the calendar could not refresh. Try changing week or reload the page.');
+        }
+    } catch (error) {
+        console.error('Error saving manage selections:', error);
+        toastContainer.value?.error('Could not save availability. Please try again.');
+    } finally {
+        isSaving.value = false;
+    }
 };
 
-// Save manage-mode selections: apply per-date
-const saveManageSelections = async () => {
-    const dates = Object.keys(selectedSlots.value);
-    for (const dateKey of dates) {
-        const dateMap = selectedSlots.value[dateKey] || {};
-        // build slots array: merge with existing opens but toggle those selected
-        const avail = availabilities.value[dateKey];
-        const existing = avail?.slots ? Object.keys(avail.slots).filter((k) => avail.slots![k].open) : [];
-        // compute target slots: for times where selected true -> set open; false -> set closed
-        const targetSet = new Set(existing);
-        for (const [time, val] of Object.entries(dateMap)) {
-            if (val) targetSet.add(time); else targetSet.delete(time);
-        }
-        await saveAvailabilityForDate(dateKey, Array.from(targetSet), null);
-    }
+const handleCancelManage = () => {
     selectedSlots.value = {};
     manageMode.value = false;
 };
 
-const toggleSelectAll = (checked: boolean) => {
-    slotKeys.forEach((k) => (modalSlots.value[k] = checked));
-};
-
-const saveModal = async () => {
-    if (!modalDate.value) return;
-    const selected = slotKeys.filter((k) => modalSlots.value[k]);
-    const payload = { date: modalDate.value, is_open: selected.length > 0, slots: selected, reason: '' };
-
-    try {
-        const res = await fetch(route('clinic.availabilities.store'), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken(),
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify(payload),
-        });
-        if (!res.ok) return;
-        const start = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
-        const end = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + 1, 0);
-        await loadAvailabilities(start.toISOString(), end.toISOString());
-        modalOpen.value = false;
-    } catch (e) {}
-};
-
-const approveRequest = async (id: number) => {
-    try {
-        const res = await fetch(route('clinic.appointments.approve', id), {
-            method: 'PATCH',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken(),
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({}),
-        });
-
-        if (!res.ok) {
-            return;
-        }
-        router.reload();
-    } catch (error) {
-        // no-op
-    }
-};
-
-const openReject = (id: number) => {
-    activeRejecting.value = id;
-    remarkForm.remark = '';
-};
-
-const submitRejection = async () => {
-    if (!activeRejecting.value) return;
-
-    try {
-        const res = await fetch(route('clinic.appointments.reject', activeRejecting.value), {
-            method: 'PATCH',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken(),
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({ remark: remarkForm.remark }),
-        });
-
-        if (!res.ok) {
-            return;
-        }
-
-        activeRejecting.value = null;
-        router.reload();
-    } catch (error) {
-        // no-op
-    }
+const handleToggleManageMode = () => {
+    manageMode.value = !manageMode.value;
 };
 </script>
 
@@ -407,215 +310,82 @@ const submitRejection = async () => {
         :profile-href="route('profile.edit')"
         access-label="Clinic Access"
     >
-        <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
+        <div class="min-w-0 flex-1 bg-slate-100 p-4 sm:p-6 lg:p-8">
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Clinic Master Schedule</p>
-                        <h1 class="mt-1 text-3xl font-semibold text-slate-900">Online Appointment Requests</h1>
+                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Adamson University Health Services</p>
+                        <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">Clinic Master Schedule</h1>
                     </div>
-                    <p class="rounded-full bg-sky-50 px-4 py-1 text-xs font-semibold text-sky-700">
-                        {{ currentStaff.position || 'Clinic Team' }}
-                    </p>
+                    <div class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-500">
+                        <div class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></div>
+                        Live - refreshes automatically
+                    </div>
                 </div>
 
-                <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <article
-                        v-for="metric in metricsConfig"
-                        :key="metric.key"
-                        :class="[
-                            metric.bgClass,
-                            'relative overflow-hidden rounded-3xl p-5 text-white shadow-lg',
-                        ]"
-                    >
-                        <div class="flex items-start justify-between gap-4">
-                            <div>
-                                <p class="text-xs font-semibold uppercase tracking-wide opacity-90">{{ metric.label }}</p>
-                                <p class="mt-3 text-4xl font-bold">{{ summary[metric.key as keyof typeof summary] }}</p>
-                                <p class="mt-2 text-sm opacity-80">{{ metric.subtitle }}</p>
-                            </div>
-                            <IconPlaceholder :icon="metric.icon" custom-class="bg-white text-slate-900" />
-                        </div>
-                    </article>
+                <div class="mt-6">
+                    <ScheduleMetrics :summary="summaryLive" />
                 </div>
             </section>
 
-            <div class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,0.85fr)]">
+            <div class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,0.65fr)]">
                 <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                     <div class="flex items-center justify-between">
                         <div>
-                            <h2 class="text-base font-semibold text-slate-900">Clinic Schedule Overview</h2>
-                            <p class="mt-1 text-sm text-slate-500">Upcoming appointments and request distribution</p>
+                            <h2 class="text-sm font-bold text-[#18181B]">Master Schedule - Weekly View</h2>
+                            <p class="mt-1 text-xs text-slate-400">AdU Clinic - ST Campus</p>
                         </div>
-                        <span class="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-500">
-                            Updated just now
+                        <span
+                            class="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-500"
+                            :title="'Requests list refreshes every few seconds while this page is open.'"
+                        >
+                            {{ lastSnapshotLabel ? `Requests synced ${lastSnapshotLabel}` : 'Live updates…' }}
                         </span>
                     </div>
 
                     <div class="mt-6 space-y-4">
                         <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                             <p class="text-sm font-medium text-slate-700">Pending Requests</p>
-                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summary.pendingRequests }}</p>
+                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summaryLive.pendingRequests }}</p>
                         </div>
 
                         <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                             <p class="text-sm font-medium text-slate-700">Rejected Requests</p>
-                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summary.rejectedRequests }}</p>
+                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summaryLive.rejectedRequests }}</p>
                         </div>
 
                         <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                             <p class="text-sm font-medium text-slate-700">Upcoming Appointments</p>
-                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summary.upcomingAppointments }}</p>
+                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summaryLive.upcomingAppointments }}</p>
                         </div>
-                        
-                        <div class="mt-4">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <p class="text-sm font-medium text-slate-700">Master Schedule — Week view</p>
-                                    <p class="text-xs text-slate-500">Click a slot to open/close it. Hover opened slot to disable.</p>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50" @click="changeWeek(-1)">&lt;</button>
-                                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50" @click="currentWeekStart = getMonday(new Date())">This Week</button>
-                                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50" @click="changeWeek(1)">&gt;</button>
-                                    <button type="button" class="ml-3 rounded-md bg-sky-600 px-3 py-1.5 text-sm text-white" @click="manageMode = !manageMode">{{ manageMode ? 'Exit Manage' : 'Manage Availability' }}</button>
-                                </div>
-                            </div>
 
-                            <div class="mt-3 overflow-x-auto">
-                                <div class="inline-grid grid-cols-6 gap-2 min-w-[800px]">
-                                    <div class="col-span-1"></div>
-                                    <div v-for="day in weekDays" :key="day.toISOString()" class="text-center text-sm font-semibold text-slate-700">
-                                        <div class="text-xs text-slate-500">{{ day.toLocaleDateString('en-US', { weekday: 'short' }) }}</div>
-                                        <div class="text-sm font-semibold">{{ day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }}</div>
-                                    </div>
-
-                                    <template v-for="time in slotKeys" :key="time">
-                                        <div class="col-span-1 flex items-center justify-start pl-4 text-sm text-slate-600">{{ time === '13:00' ? '01:00 PM' : time === '15:00' ? '03:00 PM' : time === '09:00' ? '09:00 AM' : time }}</div>
-                                        <div v-for="day in weekDays" :key="day.toISOString() + time" class="col-span-1">
-                                            <div
-                                                :class="[
-                                                    'rounded-lg border-dashed border-2 p-3 min-h-[56px] flex items-center justify-center relative transition',
-                                                    (availabilities[day.toISOString().slice(0,10)]?.slots?.[time]?.open) ? (availabilities[day.toISOString().slice(0,10)]?.slots?.[time]?.booked ?? 0) > 0 ? 'bg-sky-600 text-white border-transparent' : 'bg-white text-slate-700 border-sky-200' : 'bg-white text-slate-400 border-slate-200'
-                                                ]"
-                                                @click="toggleSlot(day.toISOString().slice(0,10), time)"
-                                                @mouseover="$event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.add('shadow')"
-                                                @mouseleave="$event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.remove('shadow')"
-                                            >
-                                                <div class="pointer-events-none text-sm">
-                                                    <template v-if="availabilities[day.toISOString().slice(0,10)]?.slots?.[time]?.open">
-                                                        <div class="font-medium">Open</div>
-                                                        <div class="text-xs">{{ availabilities[day.toISOString().slice(0,10)]?.slots?.[time]?.booked ?? 0 }} booked</div>
-                                                    </template>
-                                                    <template v-else>
-                                                        <div class="text-slate-400">+ Open Slot</div>
-                                                    </template>
-                                                </div>
-
-                                                <!-- disable (x) when hovering and slot is open -->
-                                                <button v-if="availabilities[day.toISOString().slice(0,10)]?.slots?.[time]?.open" @click.stop="toggleSlot(day.toISOString().slice(0,10), time)" class="absolute -top-1 -right-1 rounded-full bg-white border p-0.5 text-xs hidden group-hover:block">
-                                                    ✕
-                                                </button>
-
-                                                <!-- manage selection overlay -->
-                                                <div v-if="manageMode && selectedSlots[day.toISOString().slice(0,10)] && selectedSlots[day.toISOString().slice(0,10)][time]" class="absolute inset-0 bg-sky-100/60 rounded-lg"></div>
-                                            </div>
-                                        </div>
-                                    </template>
-                                </div>
-
-                                <div class="mt-3 flex items-center gap-2">
-                                    <button v-if="manageMode" type="button" class="rounded-md bg-sky-600 px-3 py-1.5 text-sm text-white" @click="saveManageSelections">Save</button>
-                                    <button v-if="manageMode" type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm" @click="(selectedSlots = {}, manageMode = false)">Cancel</button>
-                                </div>
-                            </div>
-                        </div>
+                        <WeeklyCalendarGrid
+                            :week-days="weekDays"
+                            :availabilities="availabilities"
+                            :manage-mode="manageMode"
+                            :selected-slots="selectedSlots"
+                            :is-saving="isSaving"
+                            @toggle-slot="handleToggleSlot"
+                            @save-manage-selections="handleSaveManageSelections"
+                            @cancel-manage="handleCancelManage"
+                            @change-week="handleChangeWeek"
+                            @toggle-manage-mode="handleToggleManageMode"
+                        />
                     </div>
                 </section>
 
                 <aside class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <h2 class="text-base font-semibold text-slate-900">Pending Online Requests</h2>
-                            <p class="mt-1 text-sm text-slate-500">Requests waiting for staff review</p>
-                        </div>
-                        <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                            {{ pendingRequests.length }} waiting
-                        </span>
-                    </div>
-
-                    <div class="mt-5 space-y-4">
-                        <div v-if="pendingRequests.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                            There are no pending online requests at the moment.
-                        </div>
-
-                        <div
-                            v-for="request in pendingRequests"
-                            :key="request.id"
-                            class="rounded-3xl border border-slate-200 p-4 shadow-sm"
-                        >
-                            <div class="flex items-start justify-between gap-4">
-                                <div>
-                                    <p class="text-sm font-semibold text-slate-900">{{ request.full_name || 'Unnamed Patient' }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">{{ request.id_number || 'No ID provided' }}</p>
-                                </div>
-                                <span :class="['rounded-full px-2.5 py-1 text-xs font-semibold', requestStatusClasses(request.status)]">
-                                    {{ request.status.toUpperCase() }}
-                                </span>
-                            </div>
-                            <p class="mt-3 text-sm text-slate-700">{{ formatDateTime(request.scheduled_at) }} • {{ request.appointment_type || 'General' }}</p>
-                            <p class="mt-2 text-sm text-slate-500">{{ request.clinic_branch || 'Unassigned branch' }}</p>
-                            <div class="mt-4 flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    class="rounded-md border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
-                                    @click="approveRequest(request.id)"
-                                >
-                                    Approve
-                                </button>
-
-                                <button
-                                    type="button"
-                                    class="rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                                    @click="openReject(request.id)"
-                                >
-                                    Reject
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                        <h3 class="text-sm font-semibold text-slate-900">Rejected Requests</h3>
-                        <p class="mt-1 text-sm text-slate-500">These patients were notified with the staff remark.</p>
-
-                        <div class="mt-4 space-y-3">
-                            <div v-if="rejectedRequests.length === 0" class="text-sm text-slate-600">
-                                No rejected requests yet.
-                            </div>
-
-                            <div
-                                v-for="request in rejectedRequests"
-                                :key="request.id"
-                                class="rounded-2xl border border-rose-200 bg-white p-3"
-                            >
-                                <div class="flex items-center justify-between gap-3">
-                                    <div>
-                                        <p class="text-sm font-semibold text-slate-900">{{ request.full_name || 'Unnamed Patient' }}</p>
-                                        <p class="mt-1 text-xs text-slate-500">{{ formatDateTime(request.scheduled_at) }}</p>
-                                    </div>
-                                    <IconPlaceholder icon="🚫" custom-class="bg-rose-200 text-rose-700" />
-                                </div>
-                                <p class="mt-3 text-sm text-slate-700">{{ request.appointment_type || 'General appointment' }}</p>
-                                <p class="mt-3 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700">
-                                    {{ request.rejection_note || 'No remark provided.' }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+                    <PendingRequestsSidebar
+                        :pending-requests="pendingRequestsLive"
+                        @reject="handleOpenReject"
+                    />
+                    <RejectedRequestsList :rejected-requests="rejectedRequestsLive" />
                 </aside>
             </div>
         </div>
+
+        <ToastContainer ref="toastContainer" />
+
         <!-- Reject remark modal -->
         <div v-if="activeRejecting" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
             <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
@@ -629,37 +399,7 @@ const submitRejection = async () => {
 
                 <div class="mt-4 flex justify-end gap-2">
                     <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm" @click="activeRejecting = null">Cancel</button>
-                    <button type="button" class="rounded-md bg-rose-600 px-3 py-1.5 text-sm text-white" @click="submitRejection">Send Rejection</button>
-                </div>
-            </div>
-        </div>
-        <!-- Day slots modal -->
-        <div v-if="modalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-lg">
-                <h3 class="text-lg font-semibold text-slate-900">Slots for {{ modalDate }}</h3>
-                <p class="mt-1 text-sm text-slate-500">Select timeslots to open for booking. Booked slots are disabled.</p>
-
-                <div class="mt-4 space-y-3">
-                    <div class="flex items-center gap-3">
-                        <input id="selectAll" type="checkbox" @change="(e:any) => toggleSelectAll(e.target.checked)" class="h-4 w-4" />
-                        <label for="selectAll" class="text-sm text-slate-700">Select all</label>
-                    </div>
-
-                    <div v-for="time in slotKeys" :key="time" class="flex items-center justify-between gap-3 rounded-lg border p-3">
-                        <div class="flex items-center gap-3">
-                            <input type="checkbox" :id="`slot-${time}`" v-model="modalSlots[time]" :disabled="(availabilities[modalDate || '']?.slots?.[time]?.booked ?? 0) > 0" class="h-4 w-4" />
-                            <label :for="`slot-${time}`" class="text-sm text-slate-700">{{ time === '13:00' ? '01:00 PM' : time === '15:00' ? '03:00 PM' : time === '09:00' ? '09:00 AM' : time }}</label>
-                        </div>
-                        <div class="text-sm text-slate-500">
-                            <span v-if="availabilities[modalDate || '']?.slots?.[time]">Booked: {{ availabilities[modalDate || '']?.slots?.[time]?.booked }}</span>
-                            <span v-else>Closed</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm" @click="modalOpen = false">Cancel</button>
-                    <button type="button" class="rounded-md bg-blue-700 px-3 py-1.5 text-sm text-white" @click="saveModal">Save</button>
+                    <button type="button" class="rounded-md bg-rose-600 px-3 py-1.5 text-sm text-white" @click="handleSubmitRejection">Send Rejection</button>
                 </div>
             </div>
         </div>

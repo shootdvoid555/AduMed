@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { useClinicApi } from '@/composables/useClinicApi';
 
 type Appointment = {
     id: number;
@@ -31,6 +32,11 @@ const navigationItems = computed(() => [
         href: route('student.appointments.index'),
         active: route().current('student.appointments.index'),
     },
+    {
+        label: 'Appointment History',
+        href: route('student.appointments.history'),
+        active: route().current('student.appointments.history'),
+    },
 ]);
 
 const appointmentTypes = ['Cleaning', 'Pasta', 'General'] as const;
@@ -52,6 +58,40 @@ const form = useForm({
     reason: '',
 });
 
+// --- Availability API (Closed-by-Default): clinic.availabilities.index only ---
+const { availabilities, loadAvailabilities } = useClinicApi();
+/** True only after a successful index response for the visible calendar range */
+const availabilitiesReady = ref(false);
+const availabilityLoadPending = ref(true);
+const availabilityLoadError = ref<string | null>(null);
+
+const dateKeyFromDate = (date: Date) => formatDateInput(date);
+
+/** Slot bookable only when API marks the day open and that slot open (see ClinicMasterScheduleApiController index). */
+const isTimeOpenFromApi = (dateKey: string, slot: string) => {
+    const day = availabilities.value[dateKey];
+    if (!day) return false;
+    return Boolean(day.is_open && day.slots?.[slot]?.open);
+};
+
+const isDayOpenFromApi = (date: Date) => {
+    const dateKey = dateKeyFromDate(date);
+    return timeSlots.some((slot) => isTimeOpenFromApi(dateKey, slot));
+};
+
+const isDaySelectable = (date: Date) => {
+    if (availabilityLoadPending.value || !availabilitiesReady.value) return false;
+    if (!isCurrentMonth(date)) return false;
+    return isDayOpenFromApi(date);
+};
+
+const isTimeSelectable = (slot: string) => {
+    if (!selectedDate.value) return false;
+    if (availabilityLoadPending.value || !availabilitiesReady.value) return false;
+    if (!isTimeOpenFromApi(selectedDate.value, slot)) return false;
+    return !isTimeBooked(slot);
+};
+
 const monthLabel = computed(() => {
     return currentMonth.value.toLocaleDateString('en-US', {
         month: 'long',
@@ -71,6 +111,81 @@ const calendarDays = computed(() => {
         date.setDate(gridStart.getDate() + index);
         return date;
     });
+});
+
+/** Poll interval while this page is open — picks up staff opening slots without a manual refresh. */
+const AVAILABILITY_POLL_MS = 15_000;
+
+function reconcileSelectionAfterAvailabilityChange() {
+    if (selectedDate.value && !isDayOpenFromApi(new Date(selectedDate.value + 'T00:00:00'))) {
+        selectedDate.value = '';
+        selectedTime.value = timeSlots[0];
+    } else if (selectedDate.value && !isTimeOpenFromApi(selectedDate.value, selectedTime.value)) {
+        const firstOpen = timeSlots.find((s) => isTimeOpenFromApi(selectedDate.value, s));
+        selectedTime.value = (firstOpen ?? timeSlots[0]) as (typeof timeSlots)[number];
+    }
+}
+
+async function refreshAvailability(showFullSpinner: boolean) {
+    const days = calendarDays.value;
+    if (!days.length) return;
+
+    const startKey = formatDateInput(days[0]);
+    const endKey = formatDateInput(days[days.length - 1]);
+
+    if (showFullSpinner) {
+        availabilityLoadPending.value = true;
+        availabilitiesReady.value = false;
+        availabilityLoadError.value = null;
+    }
+
+    const ok = await loadAvailabilities(startKey, endKey);
+
+    if (showFullSpinner) {
+        availabilitiesReady.value = ok;
+        availabilityLoadPending.value = false;
+        if (!ok) {
+            availabilityLoadError.value = 'Could not load clinic hours. Dates stay unavailable until this succeeds.';
+        }
+    }
+
+    if (ok) {
+        availabilityLoadError.value = null;
+        reconcileSelectionAfterAvailabilityChange();
+    }
+}
+
+watch(currentMonth, () => void refreshAvailability(true), { immediate: true });
+
+let availabilityPollTimer: ReturnType<typeof setInterval> | null = null;
+let availabilityFocusDebounce: ReturnType<typeof setTimeout> | null = null;
+
+function onAvailabilityVisibilityChange() {
+    if (document.visibilityState !== 'visible') return;
+    void refreshAvailability(false);
+}
+
+function onAvailabilityWindowFocus() {
+    if (availabilityFocusDebounce) clearTimeout(availabilityFocusDebounce);
+    availabilityFocusDebounce = setTimeout(() => {
+        if (document.visibilityState === 'visible') void refreshAvailability(false);
+    }, 400);
+}
+
+onMounted(() => {
+    availabilityPollTimer = setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        void refreshAvailability(false);
+    }, AVAILABILITY_POLL_MS);
+    document.addEventListener('visibilitychange', onAvailabilityVisibilityChange);
+    window.addEventListener('focus', onAvailabilityWindowFocus);
+});
+
+onUnmounted(() => {
+    if (availabilityPollTimer !== null) clearInterval(availabilityPollTimer);
+    document.removeEventListener('visibilitychange', onAvailabilityVisibilityChange);
+    window.removeEventListener('focus', onAvailabilityWindowFocus);
+    if (availabilityFocusDebounce) clearTimeout(availabilityFocusDebounce);
 });
 
 const canSubmit = computed(() => {
@@ -96,6 +211,7 @@ const dayBookingState = (date: Date): 'open' | 'partial' | 'full' => {
     const dateKey = formatDateInput(date);
     const count = bookedCountByDate.value.get(dateKey) ?? 0;
 
+    // based on already booked times; availability open gating is handled separately by isDaySelectable/isTimeSelectable
     if (count >= timeSlots.length) return 'full';
     if (count > 0) return 'partial';
     return 'open';
@@ -106,7 +222,7 @@ const isPartiallyBookedDay = (date: Date): boolean => dayBookingState(date) === 
 
 const bookedTimesOnSelectedDate = computed(() => {
     if (!selectedDate.value) return new Set<string>();
-    
+
     const times = new Set<string>();
     props.allBookedTimes.forEach((dateTime: string) => {
         const date = parseAppointmentDate(dateTime);
@@ -187,7 +303,13 @@ const isSelectedDate = (date: Date) => {
 };
 
 const selectDate = (date: Date) => {
+    if (!isDaySelectable(date)) return;
+
     selectedDate.value = formatDateInput(date);
+
+    // pick first available/open slot for the selected date
+    const firstOpen = timeSlots.find((s) => isTimeOpenFromApi(selectedDate.value, s));
+    selectedTime.value = (firstOpen ?? timeSlots[0]) as (typeof timeSlots)[number];
 };
 
 const changeMonth = (delta: number) => {
@@ -196,6 +318,7 @@ const changeMonth = (delta: number) => {
 
 const submit = () => {
     form.post(route('student.appointments.store'), {
+        preserveScroll: true,
         onSuccess: () => {
             form.reset('scheduled_at', 'reason');
             selectedDate.value = '';
@@ -211,7 +334,6 @@ const cancelAppointment = (appointmentId: number) => {
         },
     });
 };
-
 </script>
 
 <template>
@@ -230,243 +352,278 @@ const cancelAppointment = (appointmentId: number) => {
         <main class="min-w-0 flex-1">
             <header class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
                 <div class="flex items-center justify-between gap-4">
-                    <p class="text-sm text-slate-500">Patient Portal <span class="mx-2">&gt;</span> <span class="font-semibold text-slate-700">Book Appointment</span></p>
+                    <p class="text-sm text-slate-500">
+                        Patient Portal <span class="mx-2">></span> <span class="font-semibold text-slate-700">Book Appointment</span>
+                    </p>
                     <div class="text-sm text-slate-600">Student {{ studentNumber }}</div>
                 </div>
                 <p class="mt-2 text-lg font-semibold text-slate-800">Hello, {{ studentName || 'Student' }}.</p>
             </header>
 
             <div class="p-4 sm:p-6 lg:p-8">
-                    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-base font-semibold text-slate-900">My Appointments</h3>
-                            <span class="text-xs uppercase tracking-wide text-slate-500">Recent</span>
-                        </div>
-
-                        <div v-if="upcomingAppointments.length === 0" class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500">
-                            No scheduled appointments yet.
-                        </div>
-
-                        <ul v-else class="mt-4 space-y-3">
-                            <li
-                                v-for="appointment in upcomingAppointments"
-                                :key="appointment.id"
-                                class="rounded-lg border border-slate-200 px-4 py-3"
-                            >
-                                <div class="flex flex-wrap items-start justify-between gap-3">
-                                    <div>
-                                        <p class="text-sm font-semibold text-slate-800">{{ formatLongDate(appointment.scheduled_at) }} at {{ formatTime(appointment.scheduled_at) }}</p>
-                                        <p class="text-xs text-slate-600">{{ appointment.appointment_type || 'General' }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
-                                        <p v-if="appointment.full_name" class="text-xs text-slate-500">{{ appointment.full_name }} ({{ appointment.id_number || studentNumber }})</p>
-                                    </div>
-
-                                    <div class="flex items-center gap-2">
-                                        <span
-                                            class="rounded-full px-2 py-1 text-xs font-semibold"
-                                            :class="appointment.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'"
-                                        >
-                                            {{ appointment.status }}
-                                        </span>
-
-                                        <button
-                                            v-if="appointment.status === 'pending'"
-                                            type="button"
-                                            class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                            @click="cancelAppointment(appointment.id)"
-                                        >
-                                            Cancel
-                                        </button>
-                                    </div>
-                                </div>
-                            </li>
-                        </ul>
-                    </section>
-
-                    <div
-                        v-if="status"
-                        class="mt-5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
-                    >
-                        {{ status }}
+                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-semibold text-slate-900">My Appointments</h3>
+                        <span class="text-xs uppercase tracking-wide text-slate-500">Recent</span>
                     </div>
 
-                    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                        <h2 class="text-base font-semibold text-slate-900">Personal Information</h2>
+                    <div v-if="upcomingAppointments.length === 0" class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500">
+                        No scheduled appointments yet.
+                    </div>
 
-                        <div class="mt-3 grid gap-4 md:grid-cols-2">
-                            <div>
-                                <InputLabel for="full_name" value="Full Name (Surname, First Name, M.I.)" />
-                                <TextInput
-                                    id="full_name"
-                                    type="text"
-                                    class="mt-1 block w-full"
-                                    v-model="form.full_name"
-                                    required
-                                />
-                                <InputError class="mt-2" :message="form.errors.full_name" />
-                            </div>
+                    <ul v-else class="mt-4 space-y-3">
+                        <li
+                            v-for="appointment in upcomingAppointments"
+                            :key="appointment.id"
+                            class="rounded-lg border border-slate-200 px-4 py-3"
+                        >
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-800">
+                                        {{ formatLongDate(appointment.scheduled_at) }} at {{ formatTime(appointment.scheduled_at) }}
+                                    </p>
+                                    <p class="text-xs text-slate-600">{{ appointment.appointment_type || 'General' }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
+                                    <p v-if="appointment.full_name" class="text-xs text-slate-500">{{ appointment.full_name }} ({{ appointment.id_number || studentNumber }})</p>
+                                </div>
 
-                            <div>
-                                <InputLabel for="id_number" value="ID Number" />
-                                <TextInput
-                                    id="id_number"
-                                    type="text"
-                                    class="mt-1 block w-full"
-                                    v-model="form.id_number"
-                                    required
-                                />
-                                <InputError class="mt-2" :message="form.errors.id_number" />
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="rounded-full px-2 py-1 text-xs font-semibold"
+                                        :class="appointment.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ appointment.status }}
+                                    </span>
+
+                                    <button
+                                        v-if="appointment.status === 'pending'"
+                                        type="button"
+                                        class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                        @click="cancelAppointment(appointment.id)"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
                             </div>
+                        </li>
+                    </ul>
+                </section>
+
+                <div
+                    v-if="status"
+                    class="mt-5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
+                >
+                    {{ status }}
+                </div>
+
+                <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                    <h2 class="text-base font-semibold text-slate-900">Personal Information</h2>
+
+                    <div class="mt-3 grid gap-4 md:grid-cols-2">
+                        <div>
+                            <InputLabel for="full_name" value="Full Name (Surname, First Name, M.I.)" />
+                            <TextInput
+                                id="full_name"
+                                type="text"
+                                class="mt-1 block w-full"
+                                v-model="form.full_name"
+                                required
+                            />
+                            <InputError class="mt-2" :message="form.errors.full_name" />
                         </div>
 
-                        <div class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-                            <div>
-                                <div class="mb-2 flex items-center justify-between">
-                                    <button
-                                        type="button"
-                                        class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
-                                        @click="changeMonth(-1)"
-                                    >
-                                        &lt;
-                                    </button>
-                                    <p class="text-sm font-semibold text-slate-700">{{ monthLabel }}</p>
-                                    <button
-                                        type="button"
-                                        class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
-                                        @click="changeMonth(1)"
-                                    >
-                                        &gt;
-                                    </button>
-                                </div>
+                        <div>
+                            <InputLabel for="id_number" value="ID Number" />
+                            <TextInput
+                                id="id_number"
+                                type="text"
+                                class="mt-1 block w-full"
+                                v-model="form.id_number"
+                                required
+                            />
+                            <InputError class="mt-2" :message="form.errors.id_number" />
+                        </div>
+                    </div>
 
-                                <div class="grid grid-cols-7 text-center text-sm font-semibold text-slate-500">
-                                    <span>Su</span>
-                                    <span>Mo</span>
-                                    <span>Tu</span>
-                                    <span>We</span>
-                                    <span>Th</span>
-                                    <span>Fr</span>
-                                    <span>Sa</span>
-                                </div>
-
-                                <div class="mt-2 grid grid-cols-7 overflow-hidden rounded-xl border border-slate-300">
-                                    <button
-                                        v-for="day in calendarDays"
-                                        :key="day.toISOString()"
-                                        type="button"
-                                        class="aspect-[1/0.86] border-b border-r border-slate-300 p-2 text-sm transition relative"
-                                        :class="[
-                                            isSelectedDate(day)
-                                                ? 'bg-blue-700 text-white hover:bg-blue-700'
-                                                : isCurrentMonth(day)
-                                                ? 'bg-white text-slate-700 hover:bg-slate-50'
-                                                : 'bg-slate-100 text-slate-400',
-                                            isToday(day) && !isSelectedDate(day) ? 'font-semibold text-red-500' : '',
-                                        ]"
-                                        @click="selectDate(day)"
-                                    >
-                                        <span
-                                            class="inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold"
-                                            :class="[
-                                                isSelectedDate(day)
-                                                    ? 'bg-white/20 text-white ring-2 ring-white/40'
-                                                    : isFullDayBooked(day)
-                                                    ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
-                                                    : isPartiallyBookedDay(day)
-                                                    ? 'bg-amber-200 text-amber-800 ring-1 ring-amber-300'
-                                                    : 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
-                                                !isCurrentMonth(day) && !isSelectedDate(day) ? 'opacity-60' : '',
-                                            ]"
-                                        >
-                                            {{ day.getDate() }}
-                                        </span>
-                                    </button>
-                                </div>
-
-                                <p class="mt-2 text-xs text-slate-500">Blue: available day. Yellow: partially booked day. Red: fully booked day.</p>
-                            </div>
-
-                            <aside class="space-y-4">
-                                <div>
-                                    <p class="mb-2 text-sm font-semibold text-slate-700">Type of Appointment</p>
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <button
-                                            v-for="type in appointmentTypes"
-                                            :key="type"
-                                            type="button"
-                                            class="rounded-lg border px-3 py-2 text-sm font-semibold transition"
-                                            :class="selectedType === type ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
-                                            @click="selectedType = type"
-                                        >
-                                            {{ type }}
-                                        </button>
-                                    </div>
-                                    <InputError class="mt-2" :message="form.errors.appointment_type" />
-                                </div>
-
-                                <div>
-                                    <p class="mb-2 text-sm font-semibold text-slate-700">Select Time</p>
-                                    <div class="space-y-2">
-                                        <button
-                                            v-for="slot in timeSlots"
-                                            :key="slot"
-                                            type="button"
-                                            :disabled="isTimeBooked(slot)"
-                                            class="w-full rounded-md border px-3 py-2 text-sm font-semibold transition"
-                                            :class="[
-                                                isTimeBooked(slot)
-                                                    ? 'border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed'
-                                                    : selectedTime === slot
-                                                    ? 'border-blue-700 bg-blue-700 text-white'
-                                                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
-                                            ]"
-                                            @click="selectedTime = slot"
-                                        >
-                                            <div class="flex items-center justify-between">
-                                                <span>{{ slot === '13:00' ? '01:00 PM' : slot === '15:00' ? '03:00 PM' : `${slot} ${slot === '09:00' ? 'AM' : 'AM'}` }}</span>
-                                                <span v-if="isTimeBooked(slot)" class="text-xs">Booked</span>
-                                            </div>
-                                        </button>
-                                    </div>
-                                    <p class="mt-2 text-xs text-slate-500">Grayed out times are booked by other students.</p>
-                                    <InputError class="mt-2" :message="form.errors.scheduled_at" />
-                                </div>
-
-                                <div>
-                                    <p class="mb-2 text-sm font-semibold text-slate-700">Clinic Branch</p>
-                                    <div class="grid grid-cols-3 gap-2">
-                                        <button
-                                            v-for="branch in clinicBranches"
-                                            :key="branch"
-                                            type="button"
-                                            class="rounded-lg border px-2 py-2 text-sm font-semibold transition"
-                                            :class="selectedBranch === branch ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
-                                            @click="selectedBranch = branch"
-                                        >
-                                            {{ branch }}
-                                        </button>
-                                    </div>
-                                    <InputError class="mt-2" :message="form.errors.clinic_branch" />
-                                </div>
-
-                                <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-                                    <p class="font-semibold text-slate-700">Appointed Schedule</p>
-                                    <p class="mt-1 text-slate-600">Date: {{ selectedDate || 'Not selected' }}</p>
-                                    <p class="text-slate-600">Time: {{ selectedTime }}</p>
-                                    <p class="text-slate-600">Type: {{ selectedType }}</p>
-                                    <p class="text-slate-600">Branch: {{ selectedBranch }}</p>
-                                </div>
-
+                    <div class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+                        <div>
+                            <div class="mb-2 flex items-center justify-between">
                                 <button
                                     type="button"
-                                    class="w-full rounded-lg bg-blue-700 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:opacity-40"
-                                    :disabled="form.processing || !canSubmit"
-                                    @click="submit"
+                                    class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                                    @click="changeMonth(-1)"
                                 >
-                                    Submit
+                                    <
                                 </button>
-                            </aside>
+                                <p class="text-sm font-semibold text-slate-700">{{ monthLabel }}</p>
+                                <button
+                                    type="button"
+                                    class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                                    @click="changeMonth(1)"
+                                >
+                                    >
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-7 text-center text-sm font-semibold text-slate-500">
+                                <span>Su</span>
+                                <span>Mo</span>
+                                <span>Tu</span>
+                                <span>We</span>
+                                <span>Th</span>
+                                <span>Fr</span>
+                                <span>Sa</span>
+                            </div>
+
+                            <div
+                                class="relative mt-2 grid grid-cols-7 overflow-hidden rounded-xl border border-slate-300"
+                                :class="availabilityLoadPending ? 'pointer-events-none opacity-60' : ''"
+                            >
+                                <div
+                                    v-if="availabilityLoadPending"
+                                    class="absolute inset-0 z-10 flex items-center justify-center bg-white/50 text-xs font-medium text-slate-600"
+                                >
+                                    Loading clinic availability…
+                                </div>
+                                <button
+                                    v-for="day in calendarDays"
+                                    :key="day.toISOString()"
+                                    type="button"
+                                    class="aspect-[1/0.86] border-b border-r border-slate-300 p-2 text-sm transition relative"
+                                    :class="[
+                                        isSelectedDate(day)
+                                            ? 'bg-blue-700 text-white hover:bg-blue-700'
+                                            : isToday(day) && !isSelectedDate(day)
+                                            ? 'font-semibold text-red-500'
+                                            : 'bg-white text-slate-700',
+                                        !isDaySelectable(day)
+                                            ? 'bg-slate-100 text-slate-400 opacity-60 cursor-not-allowed'
+                                            : isDaySelectable(day)
+                                            ? 'hover:bg-slate-50'
+                                            : '',
+                                    ]"
+                                    :disabled="!isDaySelectable(day)"
+                                    @click="selectDate(day)"
+                                >
+                                    <span
+                                        class="inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold"
+                                        :class="[
+                                            isSelectedDate(day)
+                                                ? 'bg-white/20 text-white ring-2 ring-white/40'
+                                                : !isDaySelectable(day)
+                                                ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'
+                                                : isFullDayBooked(day)
+                                                ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
+                                                : isPartiallyBookedDay(day)
+                                                ? 'bg-amber-200 text-amber-800 ring-1 ring-amber-300'
+                                                : 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
+                                        ]"
+                                    >
+                                        {{ day.getDate() }}
+                                    </span>
+                                </button>
+                            </div>
+
+                            <p v-if="availabilityLoadError" class="mt-2 text-xs font-medium text-amber-800">
+                                {{ availabilityLoadError }}
+                            </p>
+                            <p class="mt-2 text-xs text-slate-500">
+                                Only dates and times the clinic marks open in the master schedule are selectable (closed by default). Openings refresh automatically about every 15 seconds while this page stays open.
+                            </p>
                         </div>
-                    </section>
+
+                        <aside class="space-y-4">
+                            <div>
+                                <p class="mb-2 text-sm font-semibold text-slate-700">Type of Appointment</p>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button
+                                        v-for="type in appointmentTypes"
+                                        :key="type"
+                                        type="button"
+                                        class="rounded-lg border px-3 py-2 text-sm font-semibold transition"
+                                        :class="selectedType === type ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                                        @click="selectedType = type"
+                                    >
+                                        {{ type }}
+                                    </button>
+                                </div>
+                                <InputError class="mt-2" :message="form.errors.appointment_type" />
+                            </div>
+
+                            <div :class="availabilityLoadPending || !availabilitiesReady ? 'pointer-events-none opacity-60' : ''">
+                                <p class="mb-2 text-sm font-semibold text-slate-700">Select Time</p>
+                                <div class="space-y-2">
+                                    <button
+                                        v-for="slot in timeSlots"
+                                        :key="slot"
+                                        type="button"
+                                        :disabled="!isTimeSelectable(slot)"
+                                        class="w-full rounded-md border px-3 py-2 text-sm font-semibold transition"
+                                        :class="[
+                                            !isTimeSelectable(slot)
+                                                ? 'border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                                : selectedTime === slot
+                                                ? 'border-blue-700 bg-blue-700 text-white'
+                                                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+                                        ]"
+                                        @click="selectedTime = slot"
+                                    >
+                                        <div class="flex items-center justify-between">
+                                            <span>
+                                                {{
+                                                    slot === '13:00'
+                                                        ? '01:00 PM'
+                                                        : slot === '15:00'
+                                                        ? '03:00 PM'
+                                                        : `${slot} ${slot === '09:00' ? 'AM' : 'AM'}`
+                                                }}
+                                            </span>
+                                            <span v-if="isTimeBooked(slot)" class="text-xs">Booked</span>
+                                        </div>
+                                    </button>
+                                </div>
+
+                                <p class="mt-2 text-xs text-slate-500">
+                                    Timeslots are enabled only when the clinic marks them open.
+                                </p>
+                                <InputError class="mt-2" :message="form.errors.scheduled_at" />
+                            </div>
+
+                            <div>
+                                <p class="mb-2 text-sm font-semibold text-slate-700">Clinic Branch</p>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button
+                                        v-for="branch in clinicBranches"
+                                        :key="branch"
+                                        type="button"
+                                        class="rounded-lg border px-2 py-2 text-sm font-semibold transition"
+                                        :class="selectedBranch === branch ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                                        @click="selectedBranch = branch"
+                                    >
+                                        {{ branch }}
+                                    </button>
+                                </div>
+                                <InputError class="mt-2" :message="form.errors.clinic_branch" />
+                            </div>
+
+                            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+                                <p class="font-semibold text-slate-700">Appointed Schedule</p>
+                                <p class="mt-1 text-slate-600">Date: {{ selectedDate || 'Not selected' }}</p>
+                                <p class="text-slate-600">Time: {{ selectedTime }}</p>
+                                <p class="text-slate-600">Type: {{ selectedType }}</p>
+                                <p class="text-slate-600">Branch: {{ selectedBranch }}</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="w-full rounded-lg bg-blue-700 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:opacity-40"
+                                :disabled="form.processing || !canSubmit"
+                                @click="submit"
+                            >
+                                Submit
+                            </button>
+                        </aside>
+                    </div>
+                </section>
             </div>
         </main>
     </ClinicPortalLayout>

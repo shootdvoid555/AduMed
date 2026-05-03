@@ -97,8 +97,10 @@ return [
             'prefix_indexes' => true,
             'search_path' => env('DB_SCHEMA', 'public'),
             'sslmode' => env('DB_SSLMODE', 'require'),
+            // Native prepares are required for correct boolean/json binding on PostgreSQL.
+            // Emulated prepares send 0/1 for booleans and trigger SQLSTATE[42804] on strict boolean columns.
             'options' => extension_loaded('pdo_pgsql') ? array_filter([
-                PDO::ATTR_EMULATE_PREPARES => env('DB_EMULATE_PREPARES', true),
+                PDO::ATTR_EMULATE_PREPARES => env('DB_EMULATE_PREPARES', false),
             ]) : [],
         ],
 

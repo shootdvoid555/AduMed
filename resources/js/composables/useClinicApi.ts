@@ -1,0 +1,238 @@
+import { ref } from 'vue';
+
+type Availability = { is_open: boolean; id?: number; reason?: string; slots?: Record<string, { open: boolean; booked: number }> };
+
+export function useClinicApi() {
+    const availabilities = ref<Record<string, Availability>>({});
+
+    const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
+    const jsonHeaders = (): Record<string, string> => ({
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken(),
+        'X-Requested-With': 'XMLHttpRequest',
+    });
+
+    const loadAvailabilities = async (start?: string, end?: string): Promise<boolean> => {
+        const params: Record<string, string> = {};
+        if (start) params.start = start;
+        if (end) params.end = end;
+
+        try {
+            const res = await fetch(route('clinic.availabilities.index', params), {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+
+            if (!res.ok) {
+                console.error('Failed to load availabilities:', res.status);
+                return false;
+            }
+
+            const json = (await res.json()) as Array<{
+                date: string;
+                is_open: boolean;
+                id?: number;
+                reason?: string;
+                slots: Record<string, { open: boolean; booked: number }>;
+            }>;
+
+            const next = { ...availabilities.value };
+            json.forEach((a) => {
+                next[a.date] = { is_open: !!a.is_open, id: a.id, reason: a.reason, slots: a.slots };
+            });
+            availabilities.value = next;
+            return true;
+        } catch (e) {
+            console.error('Failed to load availabilities:', e);
+            return false;
+        }
+    };
+
+    const saveAvailabilityForDate = async (dateKey: string, slots: string[], reason: string | null = null) => {
+        try {
+            const payload = { date: dateKey, is_open: slots.length > 0, slots, reason };
+            const res = await fetch(route('clinic.availabilities.store'), {
+                method: 'POST',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+                body: JSON.stringify(payload),
+            });
+
+            if (!res.ok) {
+                console.error('Failed to save availability for date:', dateKey);
+                return null;
+            }
+
+            return await res.json();
+        } catch (e) {
+            console.error('Error saving availability:', e);
+            return null;
+        }
+    };
+
+    const updateSlotAvailability = async (dateKey: string, time: string, currentWeekStart: Date, slotKeys: string[]) => {
+        const avail = availabilities.value[dateKey];
+        const currentOpen = !!(avail && avail.slots && avail.slots[time] && avail.slots[time].open);
+        const booked = avail?.slots?.[time]?.booked ?? 0;
+
+        if (currentOpen && booked > 0) {
+            const ok = window.confirm(`This slot has ${booked} booking(s). Close it and notify patient(s)?`);
+            if (!ok) return;
+        }
+
+        const newSlots: string[] = [];
+        const existingSlots = avail?.slots ? Object.keys(avail.slots).filter((k) => avail.slots![k].open) : [];
+
+        if (!currentOpen) {
+            newSlots.push(...existingSlots, time);
+        } else {
+            newSlots.push(...existingSlots.filter((s) => s !== time));
+        }
+
+        const saved = await saveAvailabilityForDate(dateKey, newSlots, booked > 0 ? 'Closed by staff (notify)' : '');
+        if (!saved) return;
+
+        const start = new Date(currentWeekStart);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 4);
+        const toYmd = (d: Date) => {
+            const year = d.getFullYear();
+            const month = `${d.getMonth() + 1}`.padStart(2, '0');
+            const day = `${d.getDate()}`.padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
+
+        await loadAvailabilities(toYmd(start), toYmd(end));
+    };
+
+    const toggleAvailability = async (date: Date, currentMonth: Date) => {
+        const dateKey = date.toISOString().slice(0, 10);
+        const existing = availabilities.value[dateKey];
+        const payload = {
+            date: dateKey,
+            is_open: existing ? !existing.is_open : false,
+            reason: existing?.reason ?? null,
+            slots: existing && existing.slots ? Object.keys(existing.slots) : [],
+        };
+
+        try {
+            const res = await fetch(route('clinic.availabilities.store'), {
+                method: 'POST',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+                body: JSON.stringify(payload),
+            });
+
+            if (!res.ok) {
+                return;
+            }
+
+            const start = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+            const end = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
+            const toYmd = (d: Date) => {
+                const y = d.getFullYear();
+                const m = `${d.getMonth() + 1}`.padStart(2, '0');
+                const day = `${d.getDate()}`.padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            };
+            await loadAvailabilities(toYmd(start), toYmd(end));
+        } catch (error) {
+            console.error('Error toggling availability:', error);
+        }
+    };
+
+    const rejectAppointment = async (id: number, remark: string) => {
+        try {
+            const res = await fetch(route('clinic.appointments.reject', id), {
+                method: 'PATCH',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+                body: JSON.stringify({ remark }),
+            });
+
+            if (!res.ok) {
+                console.error('Failed to reject appointment:', id);
+                return false;
+            }
+
+            return true;
+        } catch (error) {
+            console.error('Error rejecting appointment:', error);
+            return false;
+        }
+    };
+
+    const saveSlots = async (dateKey: string, selected: string[]) => {
+        const payload = { date: dateKey, is_open: selected.length > 0, slots: selected, reason: '' };
+
+        try {
+            const res = await fetch(route('clinic.availabilities.store'), {
+                method: 'POST',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+                body: JSON.stringify(payload),
+            });
+
+            if (!res.ok) {
+                console.error('Failed to save slots for date:', dateKey);
+                return false;
+            }
+
+            return true;
+        } catch (e) {
+            console.error('Error saving slots:', e);
+            return false;
+        }
+    };
+
+    const saveManageSelections = async (selectedSlots: Record<string, Record<string, boolean>>) => {
+        const dates = Object.keys(selectedSlots);
+        if (dates.length === 0) {
+            return;
+        }
+
+        const updates = dates.map((date) => {
+            const dateMap = selectedSlots[date] || {};
+            const avail = availabilities.value[date];
+            const existing = avail?.slots ? Object.keys(avail.slots).filter((k) => avail.slots![k].open) : [];
+            const targetSet = new Set(existing);
+
+            for (const [time, val] of Object.entries(dateMap)) {
+                if (val) targetSet.add(time);
+                else targetSet.delete(time);
+            }
+
+            const slots = Array.from(targetSet);
+            return { date, is_open: slots.length > 0, slots, reason: null as string | null };
+        });
+
+        const res = await fetch(route('clinic.availabilities.bulk'), {
+            method: 'POST',
+            headers: jsonHeaders(),
+            credentials: 'same-origin',
+            body: JSON.stringify({ updates }),
+        });
+
+        if (!res.ok) {
+            throw new Error('Bulk save failed');
+        }
+
+        const body = await res.json();
+        if (body && typeof body === 'object' && 'ok' in body && body.ok !== true) {
+            throw new Error('Bulk save failed');
+        }
+    };
+
+    return {
+        availabilities,
+        loadAvailabilities,
+        saveAvailabilityForDate,
+        updateSlotAvailability,
+        toggleAvailability,
+        rejectAppointment,
+        saveSlots,
+        saveManageSelections,
+    };
+}

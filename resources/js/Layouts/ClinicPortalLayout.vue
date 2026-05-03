@@ -172,68 +172,6 @@ const showingNavigationDropdown = ref(false);
                     </div>
                 </nav>
 
-                <nav class="hidden border-b border-gray-100 bg-white lg:block">
-                    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                        <div class="flex h-16 justify-between">
-                            <div class="flex items-center">
-                                <p class="text-sm font-semibold text-gray-700">{{ brandTitle }}</p>
-                                <div class="ms-10 flex space-x-8">
-                                    <Link
-                                        v-for="item in navigationItems"
-                                        :key="item.href"
-                                        :href="item.href"
-                                        class="inline-flex items-center border-b-2 px-1 pt-1 text-sm font-medium transition"
-                                        :class="item.active
-                                            ? 'border-slate-900 text-slate-900'
-                                            : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'"
-                                    >
-                                        {{ item.label }}
-                                    </Link>
-                                </div>
-                            </div>
-
-                            <div class="hidden sm:ms-6 sm:flex sm:items-center">
-                                <div class="relative ms-3">
-                                    <Dropdown align="right" width="48">
-                                        <template #trigger>
-                                            <span class="inline-flex rounded-md">
-                                                <button
-                                                    type="button"
-                                                    class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none"
-                                                >
-                                                    {{ userName }}
-
-                                                    <svg
-                                                        class="-me-0.5 ms-2 h-4 w-4"
-                                                        xmlns="http://www.w3.org/2000/svg"
-                                                        viewBox="0 0 20 20"
-                                                        fill="currentColor"
-                                                    >
-                                                        <path
-                                                            fill-rule="evenodd"
-                                                            d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                            clip-rule="evenodd"
-                                                        />
-                                                    </svg>
-                                                </button>
-                                            </span>
-                                        </template>
-
-                                        <template #content>
-                                            <DropdownLink v-if="profileHref" :href="profileHref">
-                                                Profile
-                                            </DropdownLink>
-                                            <DropdownLink :href="logoutHref" method="post" as="button">
-                                                Log Out
-                                            </DropdownLink>
-                                        </template>
-                                    </Dropdown>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </nav>
-
                 <header
                     class="bg-white shadow"
                     v-if="$slots.header"

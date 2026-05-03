@@ -1,0 +1,93 @@
+<script setup lang="ts">
+type RequestItem = {
+    id: number;
+    full_name: string | null;
+    id_number: string | null;
+    scheduled_at: string | null;
+    appointment_type: string | null;
+    clinic_branch: string | null;
+    status: string;
+    rejection_note: string | null;
+};
+
+defineProps<{
+    pendingRequests: RequestItem[];
+}>();
+
+const emit = defineEmits<{
+    reject: [id: number];
+}>();
+
+const formatDateTime = (value: string | null) => {
+    if (!value) {
+        return 'TBA';
+    }
+
+    const date = new Date(value);
+    return date.toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+};
+
+const requestStatusClasses = (status: string) => {
+    if (status === 'rejected') {
+        return 'bg-rose-100 text-rose-700';
+    }
+    if (status === 'pending') {
+        return 'bg-amber-100 text-amber-700';
+    }
+
+    return 'bg-slate-100 text-slate-700';
+};
+</script>
+
+<template>
+    <div class="mt-5 flex flex-col xl:col-span-0">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="text-[13px] font-bold text-[#18181B]">Pending Online Requests</h2>
+                <p class="mt-0.5 text-[11px] text-slate-400">From patient portal (live data)</p>
+            </div>
+            <span class="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-700">
+                {{ pendingRequests.length }} waiting
+            </span>
+        </div>
+
+        <div class="mt-5 space-y-4">
+            <div v-if="pendingRequests.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                There are no pending online requests at the moment.
+            </div>
+
+            <div
+                v-for="request in pendingRequests"
+                :key="request.id"
+                class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+            >
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <p class="text-sm font-bold text-slate-900">{{ request.full_name || 'Unnamed Patient' }}</p>
+                        <p class="mt-1 text-[11px] text-slate-500">{{ request.id_number || 'No ID provided' }}</p>
+                    </div>
+                    <span :class="['rounded-full px-2.5 py-1 text-[10px] font-bold', requestStatusClasses(request.status)]">
+                        {{ request.status.toUpperCase() }}
+                    </span>
+                </div>
+                <p class="mt-3 text-sm text-slate-700">{{ formatDateTime(request.scheduled_at) }}</p>
+                <p class="mt-1 text-[11px] font-bold uppercase tracking-widest text-[#2463EB]">Web Portal Request</p>
+                <p class="mt-2 text-sm text-slate-500">{{ request.clinic_branch || 'Unassigned branch' }}</p>
+                <div class="mt-4 flex items-center gap-2">
+                    <button
+                        type="button"
+                        class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
+                        @click="emit('reject', request.id)"
+                    >
+                        Reject
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

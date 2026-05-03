@@ -12,6 +12,7 @@ class ClinicAvailability extends Model
     protected $fillable = [
         'date',
         'is_open',
+        'slots',
         'staff_id',
         'reason',
     ];
