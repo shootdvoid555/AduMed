@@ -143,6 +143,26 @@ export function useClinicApi() {
         }
     };
 
+    const approveAppointment = async (id: number) => {
+        try {
+            const res = await fetch(route('clinic.appointments.approve', id), {
+                method: 'PATCH',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+            });
+
+            if (!res.ok) {
+                console.error('Failed to approve appointment:', id);
+                return false;
+            }
+
+            return true;
+        } catch (error) {
+            console.error('Error approving appointment:', error);
+            return false;
+        }
+    };
+
     const rejectAppointment = async (id: number, remark: string) => {
         try {
             const res = await fetch(route('clinic.appointments.reject', id), {
@@ -231,6 +251,7 @@ export function useClinicApi() {
         saveAvailabilityForDate,
         updateSlotAvailability,
         toggleAvailability,
+        approveAppointment,
         rejectAppointment,
         saveSlots,
         saveManageSelections,

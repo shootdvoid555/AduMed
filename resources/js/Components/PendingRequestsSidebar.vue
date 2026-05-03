@@ -15,6 +15,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
+    approve: [id: number];
     reject: [id: number];
 }>();
 
@@ -79,6 +80,13 @@ const requestStatusClasses = (status: string) => {
                 <p class="mt-1 text-[11px] font-bold uppercase tracking-widest text-[#2463EB]">Web Portal Request</p>
                 <p class="mt-2 text-sm text-slate-500">{{ request.clinic_branch || 'Unassigned branch' }}</p>
                 <div class="mt-4 flex items-center gap-2">
+                    <button
+                        type="button"
+                        class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+                        @click="emit('approve', request.id)"
+                    >
+                        Approve
+                    </button>
                     <button
                         type="button"
                         class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100"

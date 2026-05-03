@@ -118,7 +118,7 @@ const navigationItems = computed(() => [
 ]);
 
 // Composable for API calls
-const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, saveManageSelections } = useClinicApi();
+const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, approveAppointment, saveManageSelections } = useClinicApi();
 
 // Toast ref
 const toastContainer = ref<InstanceType<typeof ToastContainer>>();
@@ -229,6 +229,17 @@ const activeRejecting = ref<number | null>(null);
 const handleOpenReject = (id: number) => {
     activeRejecting.value = id;
     remarkForm.remark = '';
+};
+
+const handleApprove = async (id: number) => {
+    // We already added approveAppointment to useClinicApi
+    const success = await approveAppointment(id);
+    if (success) {
+        toastContainer.value?.success('Appointment approved successfully.');
+        await refreshScheduleSnapshot();
+    } else {
+        toastContainer.value?.error('Failed to approve appointment.');
+    }
 };
 
 const handleSubmitRejection = async () => {
@@ -377,6 +388,7 @@ const handleToggleManageMode = () => {
                 <aside class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                     <PendingRequestsSidebar
                         :pending-requests="pendingRequestsLive"
+                        @approve="handleApprove"
                         @reject="handleOpenReject"
                     />
                     <RejectedRequestsList :rejected-requests="rejectedRequestsLive" />
