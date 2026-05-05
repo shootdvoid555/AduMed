@@ -1,0 +1,77 @@
+/**
+ * Clinical Triage Domain Types & Interfaces
+ */
+
+export interface User {
+    id: number;
+    name: string;
+    email: string;
+    avatar_url?: string;
+    student_id?: string | number;
+}
+
+export interface PatientSearchResult {
+    id: number | string;
+    user: User;
+    basic_info?: BasicInfo;
+    program?: string;
+    role?: string;
+    year_level?: string;
+    college?: string;
+    total_visits?: number;
+    active_cases?: number;
+}
+
+export interface BasicInfo {
+    date_of_birth?: string;
+    blood_type?: string;
+    emergency_contact?: string;
+}
+
+export interface MedicalHistoryRecord {
+    id: number | string;
+    condition_name: string;
+    status: 'active' | 'resolved' | 'pending';
+    date: string;
+    doctor_name: string;
+    notes?: string;
+}
+
+export interface SymptomAssessment {
+    body_region: string;
+    symptoms: string[];
+}
+
+export interface VitalSigns {
+    blood_pressure?: string; // e.g., "120/80"
+    temperature?: number; // in Celsius
+}
+
+export interface FollowUpPlan {
+    requires_follow_up: boolean;
+    preferred_date?: string;
+    preferred_time?: string;
+    reason?: string;
+}
+
+export interface ConsultationRecord {
+    patient_id: number | string;
+    vitals: VitalSigns;
+    symptom_assessments: SymptomAssessment[];
+    nurse_remarks: string;
+    follow_up_plan: FollowUpPlan;
+    created_at?: string;
+}
+
+export interface ConsultationFormData {
+    vitals: VitalSigns;
+    symptom_assessments: SymptomAssessment[];
+    nurse_remarks: string;
+    follow_up_plan: FollowUpPlan;
+}
+
+export interface DynamicSymptomInput {
+    body_region: string;
+    current_symptom_input: string;
+    symptoms_list: string[];
+}

@@ -20,12 +20,18 @@ class StudentAppointment extends Model
         'full_name',
         'id_number',
         'scheduled_at',
+        'appointment_date',
         'reason',
+        'chief_complaint',
+        'additional_notes',
         'appointment_type',
         'clinic_branch',
         'type_semester',
         'status',
         'rejection_note',
+        'consultation_vitals',
+        'consultation_symptoms',
+        'follow_up_plan',
     ];
 
     /**
@@ -37,6 +43,10 @@ class StudentAppointment extends Model
     {
         return [
             'scheduled_at' => 'datetime',
+            'appointment_date' => 'datetime',
+            'consultation_vitals' => 'array',
+            'consultation_symptoms' => 'array',
+            'follow_up_plan' => 'array',
         ];
     }
 

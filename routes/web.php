@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
+use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
 use App\Http\Controllers\DashboardInsightController;
@@ -23,6 +24,21 @@ Route::get('/dashboard', ClinicStaffDashboardController::class)
 Route::get('/clinic-master-schedule', ClinicStaffClinicMasterScheduleController::class)
     ->middleware(['auth'])
     ->name('clinic.master.schedule');
+
+// Clinical Triage Routes
+Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function () {
+    Route::get('/triage', [ClinicalTriageController::class, 'index'])
+        ->name('triage.index');
+    
+    Route::get('/patient/search', [ClinicalTriageController::class, 'searchPatient'])
+        ->name('patient.search');
+    
+    Route::get('/patient/{patientId}/history', [ClinicalTriageController::class, 'getMedicalHistory'])
+        ->name('patient.history');
+    
+    Route::post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
+        ->name('consultation.store');
+});
 
 Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::class, 'scheduleSnapshot'])
     ->middleware(['auth'])

@@ -13,6 +13,11 @@ const navigationItems = computed(() => [
         active: route().current('dashboard'),
     },
     {
+        label: 'Clinical Triage',
+        href: route('clinical.triage.index'),
+        active: route().current('clinical.triage.index'),
+    },
+    {
         label: 'Odontogram Test',
         href: route('odontogram.test'),
         active: route().current('odontogram.test'),
