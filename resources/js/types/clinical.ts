@@ -55,7 +55,7 @@ export interface FollowUpPlan {
 }
 
 export interface ConsultationRecord {
-    patient_id: number | string;
+    student_id: number | string;
     vitals: VitalSigns;
     symptom_assessments: SymptomAssessment[];
     nurse_remarks: string;

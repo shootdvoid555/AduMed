@@ -34,53 +34,40 @@ class ClinicalTriageController extends Controller
         try {
             $query = $request->input('id');
 
-            // First try to find by student_id, then by user ID
-            $user = User::query()
-                ->where('id', $query)
-                ->orWhere('email', $query)
+            // Search for student by student_number or ID
+            $student = Student::query()
+                ->where('student_number', $query)
+                ->orWhere('id', $query)
                 ->first();
 
-            if (!$user) {
-                $student = Student::query()
-                    ->where('student_id', $query)
-                    ->orWhere('id', $query)
-                    ->first();
-
-                if (!$student) {
-                    return response()->json(['message' => 'Patient not found.'], 404);
-                }
-
-                $user = $student->user;
-                if (!$user) {
-                    return response()->json(['message' => 'User not found for this student.'], 404);
-                }
+            if (!$student) {
+                return response()->json(['message' => 'Patient not found.'], 404);
             }
 
             // Get related data
-            $student = $user->student;
-            $totalVisits = StudentAppointment::where('student_id', $student?->id)->count();
+            $totalVisits = StudentAppointment::where('student_id', $student->id)->count();
 
             // Get basic info if available
-            $medicalInfo = $student ? PatientMedicalInfo::where('student_id', $student->id)->first() : null;
+            $medicalInfo = PatientMedicalInfo::where('student_id', $student->id)->first();
 
             $patientData = [
-                'id' => $user->id,
+                'id' => $student->id,
                 'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'avatar_url' => $user->avatar_url ?? null,
-                    'student_id' => $student?->student_id ?? $user->id,
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'email' => null,
+                    'avatar_url' => null,
+                    'student_id' => $student->student_number,
                 ],
                 'basic_info' => $medicalInfo ? [
                     'date_of_birth' => $medicalInfo->date_of_birth,
                     'blood_type' => $medicalInfo->blood_type,
                     'emergency_contact' => $medicalInfo->emergency_contact,
                 ] : null,
-                'program' => $student?->program ?? 'General',
-                'role' => $user->roles->first()?->name ?? 'Student',
-                'year_level' => $student?->year_level ?? null,
-                'college' => $student?->college ?? null,
+                'program' => $student->program ?? $student->department ?? 'General',
+                'role' => 'Student',
+                'year_level' => null,
+                'college' => $student->college ?? null,
                 'total_visits' => $totalVisits,
                 'active_cases' => 0, // Can be calculated based on appointments/triage records
             ];
@@ -97,14 +84,9 @@ class ClinicalTriageController extends Controller
     public function getMedicalHistory(int $patientId): JsonResponse
     {
         try {
-            $user = User::find($patientId);
-            if (!$user) {
-                return response()->json(['message' => 'User not found.'], 404);
-            }
-
-            $student = $user->student;
+            $student = Student::find($patientId);
             if (!$student) {
-                return response()->json([]);
+                return response()->json(['message' => 'Student not found.'], 404);
             }
 
             // Get past appointments with triage info
@@ -137,7 +119,7 @@ class ClinicalTriageController extends Controller
     public function storeConsultation(Request $request): JsonResponse
     {
         $request->validate([
-            'patient_id' => 'required|exists:users,id',
+            'student_id' => 'required|exists:students,id',
             'vitals.blood_pressure' => 'nullable|string',
             'vitals.temperature' => 'nullable|numeric',
             'symptom_assessments' => 'required|array|min:1',
@@ -151,12 +133,7 @@ class ClinicalTriageController extends Controller
         ]);
 
         try {
-            $user = User::find($request->input('patient_id'));
-            if (!$user) {
-                return response()->json(['message' => 'User not found.'], 404);
-            }
-
-            $student = $user->student;
+            $student = Student::find($request->input('student_id'));
             if (!$student) {
                 return response()->json(['message' => 'Student record not found.'], 404);
             }

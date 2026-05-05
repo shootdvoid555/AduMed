@@ -82,7 +82,7 @@ export function useClinicalTriage() {
             currentPatient.value = data;
 
             // Load medical history
-            await fetchMedicalHistory(data.id);
+            await fetchMedicalHistory(typeof data.id === 'string' ? parseInt(data.id, 10) : data.id);
 
             isLoadingSearch.value = false;
             return true;
@@ -100,7 +100,7 @@ export function useClinicalTriage() {
         isLoadingHistory.value = true;
 
         try {
-            const response = await fetch(route('clinical.patient.history', { id: patientId }), {
+            const response = await fetch(route('clinical.patient.history', { patientId }), {
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
@@ -161,7 +161,7 @@ export function useClinicalTriage() {
 
         try {
             const payload: ConsultationRecord = {
-                patient_id: currentPatient.value!.id,
+                student_id: currentPatient.value!.id,
                 vitals: formData.vitals,
                 symptom_assessments: formData.symptom_assessments.filter((a) => a.body_region && a.symptoms.length > 0),
                 nurse_remarks: formData.nurse_remarks,
