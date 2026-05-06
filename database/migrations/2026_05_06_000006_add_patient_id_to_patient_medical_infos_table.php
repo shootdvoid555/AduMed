@@ -19,12 +19,9 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // This migration is idempotent: if patient_id already exists on Supabase,
-        // it will simply complete without error.
-        // Only ensure the column is NOT NULL if it exists.
-        if (Schema::hasColumn('patient_medical_infos', 'patient_id')) {
-            DB::statement('ALTER TABLE patient_medical_infos ALTER COLUMN patient_id SET NOT NULL');
-        }
+        // patient_id has been replaced with student_number as the FK in create_patient_medical_infos_table
+        // This migration is a no-op.
+        return;
     }
 
     /**
@@ -32,8 +29,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('patient_medical_infos', function (Blueprint $table) {
-            $table->dropColumn('patient_id');
-        });
+        // No-op migration; nothing to reverse.
+        return;
     }
 };

@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('student_appointments', function (Blueprint $table) {
             $table->string('type_semester', 16)->nullable()->after('appointment_type');
-            $table->unique(['student_id', 'appointment_type', 'type_semester']);
+            $table->unique(['student_number', 'appointment_type', 'type_semester']);
         });
     }
 
@@ -23,7 +23,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('student_appointments', function (Blueprint $table) {
-            $table->dropUnique(['student_id', 'appointment_type', 'type_semester']);
+            $table->dropUnique(['student_number', 'appointment_type', 'type_semester']);
             $table->dropColumn('type_semester');
         });
     }

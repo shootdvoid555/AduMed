@@ -59,7 +59,7 @@ class StoreStudentAppointmentRequest extends FormRequest
             }
 
             $alreadyBooked = StudentAppointment::query()
-                ->where('student_id', $student->id)
+                ->where('student_number', $student->student_number)
                 ->where('appointment_type', $this->input('appointment_type'))
                 ->where('type_semester', $semesterKey)
                 ->where('status', '!=', 'cancelled')

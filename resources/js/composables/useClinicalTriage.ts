@@ -66,10 +66,15 @@ export function useClinicalTriage() {
         searchError.value = '';
 
         try {
-            const response = await fetch(route('clinical.patient.search', { id: patientId }), {
-                credentials: 'same-origin',
-                headers: jsonHeaders(),
-            });
+            const normalizedPatientId = normalizePatientIdentifier(patientId);
+
+            const response = await fetch(
+                route('clinical.patient.search', { patient_id: normalizedPatientId }),
+                {
+                    credentials: 'same-origin',
+                    headers: jsonHeaders(),
+                },
+            );
 
             if (!response.ok) {
                 searchError.value = 'Patient not found or error fetching record.';
@@ -81,8 +86,8 @@ export function useClinicalTriage() {
             const data: PatientSearchResult = await response.json();
             currentPatient.value = data;
 
-            // Load medical history
-            await fetchMedicalHistory(typeof data.id === 'string' ? parseInt(data.id, 10) : data.id);
+            // Load medical history (data.id is now student_number, a string)
+            await fetchMedicalHistory(data.id);
 
             isLoadingSearch.value = false;
             return true;
@@ -96,7 +101,7 @@ export function useClinicalTriage() {
     };
 
     // Fetch medical history for current patient
-    const fetchMedicalHistory = async (patientId: number): Promise<void> => {
+    const fetchMedicalHistory = async (patientId: string): Promise<void> => {
         isLoadingHistory.value = true;
 
         try {
@@ -215,6 +220,12 @@ export function useClinicalTriage() {
         medicalHistory.value = [];
         searchError.value = '';
         resetForm();
+    };
+
+    // Helper: Normalize patient identifier
+    const normalizePatientIdentifier = (value: string | number): string => {
+        const raw = String(value).trim();
+        return /^\d{8}$/.test(raw) ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
     };
 
     return {

@@ -16,8 +16,7 @@ class PatientMedicalInfo extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'student_id',
-        'patient_id',
+        'student_number',
         'medical_condition',
         'symptoms',
         'onset_date',
@@ -45,6 +44,6 @@ class PatientMedicalInfo extends Model
      */
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class, 'student_number', 'student_number');
     }
 }

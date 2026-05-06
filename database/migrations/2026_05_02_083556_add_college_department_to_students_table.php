@@ -11,11 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('students', function (Blueprint $table) {
-            $table->string('college')->nullable()->after('student_number');
-            $table->string('department')->nullable()->after('college');
-            $table->integer('population_size')->default(0)->after('department'); // Population size for attack rate calculation
-        });
+        // college and department are now created directly in create_students_table
+        // population_size has been removed entirely
+        // This migration is a no-op.
+        return;
     }
 
     /**
@@ -23,8 +22,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('students', function (Blueprint $table) {
-            $table->dropColumn(['college', 'department', 'population_size']);
-        });
+        // No-op migration; nothing to reverse.
+        return;
     }
 };

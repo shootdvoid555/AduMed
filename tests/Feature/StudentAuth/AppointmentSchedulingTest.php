@@ -9,16 +9,20 @@ use Illuminate\Support\Facades\Hash;
 test('authenticated student can view scheduling page with appointments', function () {
     $student = Student::query()->create([
         'student_number' => '2026-2101',
+        'first_name' => 'Test',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
     $otherStudent = Student::query()->create([
         'student_number' => '2026-2999',
+        'first_name' => 'Other',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
     StudentAppointment::query()->create([
-        'student_id' => $student->id,
+        'student_number' => $student->student_number,
         'full_name' => 'Sample Student',
         'id_number' => '2026-2101',
         'scheduled_at' => Carbon::now()->addDays(3),
@@ -29,7 +33,7 @@ test('authenticated student can view scheduling page with appointments', functio
     ]);
 
     StudentAppointment::query()->create([
-        'student_id' => $otherStudent->id,
+        'student_number' => $otherStudent->student_number,
         'full_name' => 'Other Student',
         'id_number' => '2026-2999',
         'scheduled_at' => Carbon::now()->addDays(4),
@@ -51,6 +55,8 @@ test('authenticated student can view scheduling page with appointments', functio
 test('authenticated student can schedule an appointment', function () {
     $student = Student::query()->create([
         'student_number' => '2026-2102',
+        'first_name' => 'Sample',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
@@ -68,7 +74,7 @@ test('authenticated student can schedule an appointment', function () {
     $response->assertRedirect(route('student.appointments.index', absolute: false));
 
     $this->assertDatabaseHas('student_appointments', [
-        'student_id' => $student->id,
+        'student_number' => $student->student_number,
         'full_name' => 'Sample Student Two',
         'id_number' => '2026-2102',
         'reason' => 'Routine cleaning',
@@ -81,11 +87,15 @@ test('authenticated student can schedule an appointment', function () {
 test('student cannot book an already reserved time slot', function () {
     $firstStudent = Student::query()->create([
         'student_number' => '2026-2106',
+        'first_name' => 'First',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
     $secondStudent = Student::query()->create([
         'student_number' => '2026-2107',
+        'first_name' => 'Second',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
@@ -115,6 +125,8 @@ test('student cannot book an already reserved time slot', function () {
 test('student can only book cleaning once per semester', function () {
     $student = Student::query()->create([
         'student_number' => '2026-2108',
+        'first_name' => 'Cleaning',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
@@ -142,6 +154,8 @@ test('student can only book cleaning once per semester', function () {
 test('student can rebook cleaning in same semester after cancelling previous appointment', function () {
     $student = Student::query()->create([
         'student_number' => '2026-2110',
+        'first_name' => 'Rebook',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
@@ -157,7 +171,7 @@ test('student can rebook cleaning in same semester after cancelling previous app
     $firstResponse->assertRedirect(route('student.appointments.index', absolute: false));
 
     $firstAppointment = StudentAppointment::query()
-        ->where('student_id', $student->id)
+        ->where('student_number', $student->student_number)
         ->where('appointment_type', 'Cleaning')
         ->firstOrFail();
 
@@ -178,6 +192,8 @@ test('student can rebook cleaning in same semester after cancelling previous app
 test('student can only book pasta once per semester', function () {
     $student = Student::query()->create([
         'student_number' => '2026-2109',
+        'first_name' => 'Pasta',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
@@ -216,11 +232,13 @@ test('guest cannot schedule an appointment', function () {
 test('student can cancel own pending appointment by deleting it', function () {
     $student = Student::query()->create([
         'student_number' => '2026-2103',
+        'first_name' => 'Student',
+        'last_name' => 'Three',
         'password' => Hash::make('student-password'),
     ]);
 
     $appointment = StudentAppointment::query()->create([
-        'student_id' => $student->id,
+        'student_number' => $student->student_number,
         'full_name' => 'Student Three',
         'id_number' => '2026-2103',
         'scheduled_at' => Carbon::now()->addDays(4),
@@ -243,16 +261,20 @@ test('student can cancel own pending appointment by deleting it', function () {
 test('student cannot cancel another students appointment', function () {
     $student = Student::query()->create([
         'student_number' => '2026-2104',
+        'first_name' => 'My',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
     $otherStudent = Student::query()->create([
         'student_number' => '2026-2105',
+        'first_name' => 'Other',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
     $appointment = StudentAppointment::query()->create([
-        'student_id' => $otherStudent->id,
+        'student_number' => $otherStudent->student_number,
         'full_name' => 'Other Student',
         'id_number' => '2026-2105',
         'scheduled_at' => Carbon::now()->addDays(5),

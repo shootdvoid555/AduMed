@@ -3,15 +3,15 @@
  */
 
 export interface User {
-    id: number;
+    id: string;  // Now student_number (string)
     name: string;
     email: string;
     avatar_url?: string;
-    student_id?: string | number;
+    student_id?: string;  // Alias for student_number
 }
 
 export interface PatientSearchResult {
-    id: number | string;
+    id: string;  // student_number
     user: User;
     basic_info?: BasicInfo;
     program?: string;
@@ -29,7 +29,7 @@ export interface BasicInfo {
 }
 
 export interface MedicalHistoryRecord {
-    id: number | string;
+    id: number;  // appointment id
     condition_name: string;
     status: 'active' | 'resolved' | 'pending';
     date: string;
@@ -55,7 +55,7 @@ export interface FollowUpPlan {
 }
 
 export interface ConsultationRecord {
-    student_id: number | string;
+    student_id: string;  // student_number
     vitals: VitalSigns;
     symptom_assessments: SymptomAssessment[];
     nurse_remarks: string;

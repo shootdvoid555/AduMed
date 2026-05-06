@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call(StudentSeeder::class);
+        $this->call(PatientMedicalInfoSeeder::class);
         $this->call(ClinicStaffSeeder::class);
     }
 }

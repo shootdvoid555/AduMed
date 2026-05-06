@@ -121,7 +121,7 @@ class StudentAppointmentController extends Controller
         /** @var Student $student */
         $student = $request->user('student');
 
-        abort_unless($studentAppointment->student_id === $student->id, 403);
+        abort_unless($studentAppointment->student_number === $student->student_number, 403);
 
         $studentAppointment->delete();
 

@@ -71,10 +71,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     Route::get('/odontogram-test', function () {
         return Inertia::render('OdontogramTest');
-    })->name('odontogram.test');
-    Route::post('/api/dashboard/insights', [DashboardInsightController::class, 'generate'])
-        ->name('dashboard.insights');
-});
+    })->name('odontogram.test');                
+    });
 
 Route::prefix('student')->group(function () {
     Route::get('/login', [StudentAuthenticatedSessionController::class, 'create'])

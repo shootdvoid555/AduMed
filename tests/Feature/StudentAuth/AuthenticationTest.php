@@ -12,6 +12,8 @@ test('student login screen can be rendered', function () {
 test('student can authenticate using valid credentials', function () {
     $student = Student::query()->create([
         'student_number' => '2026-1001',
+        'first_name' => 'Test',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
@@ -27,6 +29,8 @@ test('student can authenticate using valid credentials', function () {
 test('student cannot authenticate with invalid credentials', function () {
     Student::query()->create([
         'student_number' => '2026-1002',
+        'first_name' => 'Test',
+        'last_name' => 'Student',
         'password' => Hash::make('student-password'),
     ]);
 
@@ -42,8 +46,8 @@ test('student cannot authenticate with invalid credentials', function () {
 
 test('student can log out', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-1003',
-        'password' => Hash::make('student-password'),
+        'student_number' => '2026-1003',        'first_name' => 'Test',
+        'last_name' => 'Student',        'password' => Hash::make('student-password'),
     ]);
 
     $response = $this->actingAs($student, 'student')->post('/student/logout');

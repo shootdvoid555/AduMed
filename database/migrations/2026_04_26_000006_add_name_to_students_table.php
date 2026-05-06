@@ -11,9 +11,9 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('students', function (Blueprint $table) {
-            $table->string('name')->nullable()->after('id');
-        });
+        // Name has been moved to individual fields (first_name, last_name, middle_initial) in create_students_table
+        // This migration is a no-op.
+        return;
     }
 
     /**
@@ -21,8 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('students', function (Blueprint $table) {
-            $table->dropColumn('name');
-        });
+        // No-op migration; nothing to reverse.
+        return;
     }
 };

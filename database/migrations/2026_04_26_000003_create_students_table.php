@@ -12,10 +12,19 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('students', function (Blueprint $table) {
-            $table->id();
-            $table->string('student_number')->unique();
+            $table->string('student_number', 32)->primary();
+            $table->string('last_name');
+            $table->string('first_name');
+            $table->string('middle_initial', 1)->nullable();
             $table->string('password');
             $table->rememberToken();
+            $table->string('college')->nullable();
+            $table->string('department')->nullable();
+            $table->boolean('is_enrolled')->default(true);
+            $table->boolean('is_scholar')->default(false);
+            $table->string('scholar_type')->nullable();
+            $table->boolean('is_student_assistant')->default(false);
+            $table->string('student_assistant_department')->nullable();
             $table->timestamps();
         });
     }

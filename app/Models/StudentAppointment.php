@@ -16,7 +16,7 @@ class StudentAppointment extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'student_id',
+        'student_number',
         'full_name',
         'id_number',
         'scheduled_at',
@@ -55,6 +55,6 @@ class StudentAppointment extends Model
      */
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class, 'student_number', 'student_number');
     }
 }

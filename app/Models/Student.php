@@ -12,17 +12,44 @@ class Student extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
+     * The primary key for the model.
+     *
+     * @var string
+     */
+    protected $primaryKey = 'student_number';
+
+    /**
+     * Indicates if the model's ID is incrementing.
+     *
+     * @var bool
+     */
+    public $incrementing = false;
+
+    /**
+     * The "type" of the primary key ID.
+     *
+     * @var string
+     */
+    protected $keyType = 'string';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
      */
     protected $fillable = [
-        'name',
         'student_number',
+        'first_name',
+        'last_name',
+        'middle_initial',
         'password',
         'college',
         'department',
-        'population_size',
+        'is_enrolled',
+        'is_scholar',
+        'scholar_type',
+        'is_student_assistant',
+        'student_assistant_department',
     ];
 
     /**
@@ -44,7 +71,24 @@ class Student extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'is_enrolled' => 'boolean',
+            'is_scholar' => 'boolean',
+            'is_student_assistant' => 'boolean',
         ];
+    }
+
+    /**
+     * Computed accessor for full name (first_name middle_initial last_name).
+     * Allows existing code using $student->name to continue working.
+     */
+    public function getNameAttribute(): string
+    {
+        $parts = [$this->first_name];
+        if ($this->middle_initial) {
+            $parts[] = $this->middle_initial . '.';
+        }
+        $parts[] = $this->last_name;
+        return implode(' ', $parts);
     }
 
     /**
@@ -52,7 +96,7 @@ class Student extends Authenticatable
      */
     public function appointments(): HasMany
     {
-        return $this->hasMany(StudentAppointment::class);
+        return $this->hasMany(StudentAppointment::class, 'student_number', 'student_number');
     }
 
     /**
@@ -60,6 +104,6 @@ class Student extends Authenticatable
      */
     public function medicalInfo(): HasMany
     {
-        return $this->hasMany(PatientMedicalInfo::class);
+        return $this->hasMany(PatientMedicalInfo::class, 'student_number', 'student_number');
     }
 }

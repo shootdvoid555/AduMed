@@ -15,8 +15,9 @@ class OutbreakAnalyticsService
      */
     public function calculateAttackRates(): Collection
     {
-        // Get all colleges/departments with their population sizes
-        $colleges = Student::select('college', 'department', DB::raw('SUM(population_size) as total_population'))
+        // Get all colleges/departments with their population (count of enrolled students)
+        $colleges = Student::select('college', 'department', DB::raw('COUNT(*) as total_population'))
+            ->where('is_enrolled', true)
             ->whereNotNull('college')
             ->groupBy('college', 'department')
             ->get();

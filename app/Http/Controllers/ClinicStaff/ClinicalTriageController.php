@@ -23,19 +23,35 @@ class ClinicalTriageController extends Controller
     }
 
     /**
-     * Search for a patient by patient ID
+     * Search for a patient by student number
      */
     public function searchPatient(Request $request): JsonResponse
     {
+        // Accept either `patient_id` (preferred) or `id` (legacy param)
         $request->validate([
-            'id' => 'required|integer',
+            'id' => 'nullable',
+            'patient_id' => 'nullable',
         ]);
 
         try {
-            $query = $request->input('id');
+            $query = $request->input('patient_id') ?? $request->input('id');
 
-            // Search for patient by patient_id
-            $medicalInfo = PatientMedicalInfo::where('patient_id', $query)->first();
+            if (!$query) {
+                return response()->json(['message' => 'No patient identifier provided.'], 422);
+            }
+
+            // Normalize search query to support both formats:
+            // - 8-digit format: 20260001 -> 2026-0001
+            // - Standard format: 2026-0001 (as-is)
+            $normalizedStudentNumber = null;
+            if (preg_match('/^\d{8}$/', $query)) {
+                $normalizedStudentNumber = substr($query, 0, 4) . '-' . substr($query, 4);
+            }
+
+            // Search for patient by student_number in PatientMedicalInfo
+            $medicalInfo = PatientMedicalInfo::where('student_number', $query)
+                ->orWhere('student_number', $normalizedStudentNumber)
+                ->first();
 
             if (!$medicalInfo) {
                 return response()->json(['message' => 'Patient not found.'], 404);
@@ -47,28 +63,23 @@ class ClinicalTriageController extends Controller
             }
 
             // Get related data
-            $totalVisits = StudentAppointment::where('student_id', $student->id)->count();
+            $totalVisits = StudentAppointment::where('student_number', $student->student_number)->count();
 
             $patientData = [
-                'id' => $student->id,
+                'id' => $student->student_number,
                 'user' => [
-                    'id' => $student->id,
+                    'id' => $student->student_number,
                     'name' => $student->name,
                     'email' => null,
                     'avatar_url' => null,
                     'student_id' => $student->student_number,
                 ],
-                'basic_info' => $medicalInfo ? [
-                    'date_of_birth' => $medicalInfo->date_of_birth,
-                    'blood_type' => $medicalInfo->blood_type,
-                    'emergency_contact' => $medicalInfo->emergency_contact,
-                ] : null,
-                'program' => $student->program ?? $student->department ?? 'General',
+                'program' => $student->department ?? 'General',
                 'role' => 'Student',
                 'year_level' => null,
                 'college' => $student->college ?? null,
                 'total_visits' => $totalVisits,
-                'active_cases' => 0, // Can be calculated based on appointments/triage records
+                'active_cases' => 0,
             ];
 
             return response()->json($patientData);
@@ -80,17 +91,17 @@ class ClinicalTriageController extends Controller
     /**
      * Get medical history for a patient
      */
-    public function getMedicalHistory(int $patientId): JsonResponse
+    public function getMedicalHistory(string $patientId): JsonResponse
     {
         try {
-            $student = Student::find($patientId);
+            $student = Student::where('student_number', $patientId)->first();
             if (!$student) {
                 return response()->json(['message' => 'Student not found.'], 404);
             }
 
             // Get past appointments with triage info
             $history = StudentAppointment::query()
-                ->where('student_id', $student->id)
+                ->where('student_number', $student->student_number)
                 ->orderBy('appointment_date', 'desc')
                 ->limit(10)
                 ->get()
@@ -118,7 +129,7 @@ class ClinicalTriageController extends Controller
     public function storeConsultation(Request $request): JsonResponse
     {
         $request->validate([
-            'student_id' => 'required|exists:students,id',
+            'student_id' => 'required|exists:students,student_number',
             'vitals.blood_pressure' => 'nullable|string',
             'vitals.temperature' => 'nullable|numeric',
             'symptom_assessments' => 'required|array|min:1',
@@ -132,14 +143,14 @@ class ClinicalTriageController extends Controller
         ]);
 
         try {
-            $student = Student::find($request->input('student_id'));
+            $student = Student::where('student_number', $request->input('student_id'))->first();
             if (!$student) {
                 return response()->json(['message' => 'Student record not found.'], 404);
             }
 
             // Create or update appointment with consultation data
             $appointment = StudentAppointment::create([
-                'student_id' => $student->id,
+                'student_number' => $student->student_number,
                 'appointment_date' => now(),
                 'chief_complaint' => collect($request->input('symptom_assessments'))
                     ->pluck('body_region')

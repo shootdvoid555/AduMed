@@ -17,7 +17,8 @@ return new class extends Migration
 
         Schema::create('student_appointments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
+            $table->string('student_number', 32);
+            $table->foreign('student_number')->references('student_number')->on('students')->cascadeOnDelete();
             $table->dateTime('scheduled_at');
             $table->string('reason', 500)->nullable();
             $table->string('status', 32)->default('pending');
