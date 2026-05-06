@@ -135,7 +135,7 @@ class ClinicalTriageController extends Controller
             'symptom_assessments' => 'required|array|min:1',
             'symptom_assessments.*.body_region' => 'required|string',
             'symptom_assessments.*.symptoms' => 'required|array|min:1',
-            'nurse_remarks' => 'required|string',
+            'nurse_remarks' => 'nullable|string',
             'follow_up_plan.requires_follow_up' => 'required|boolean',
             'follow_up_plan.preferred_date' => 'nullable|date_format:Y-m-d',
             'follow_up_plan.preferred_time' => 'nullable|string',

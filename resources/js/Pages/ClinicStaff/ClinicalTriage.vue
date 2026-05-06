@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
-import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
 import PastRecordCard from '@/Components/Clinical/PastRecordCard.vue';
 import ConsultationForm from '@/Components/Clinical/ConsultationForm.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
-import { usePage } from '@inertiajs/vue3';
-import type { PageProps } from '@/types';
 
-const page = usePage<PageProps>();
+defineOptions({ layout: ClinicStaffLayout });
 const {
     searchQuery,
     isLoadingSearch,
@@ -32,27 +30,6 @@ const {
 } = useClinicalTriage();
 
 const activeTab = ref<'consultation' | 'dispense'>('consultation');
-
-const navigationItems = computed(() => [
-    {
-        label: 'Overview',
-        href: route('dashboard'),
-        active: route().current('dashboard'),
-    },
-    {
-        label: 'Clinical Triage',
-        href: route('clinical.triage.index'),
-        active: route().current('clinical.triage.index'),
-    },
-    {
-        label: 'Clinic Master Schedule',
-        href: route('clinic.master.schedule'),
-        active: route().current('clinic.master.schedule'),
-    },
-]);
-
-const userName = computed(() => page.props.auth.user.name);
-const userMeta = computed(() => page.props.auth.user.email);
 
 const handleDispenseMedicineOnly = (): void => {
     // Phase 2 stub
@@ -87,18 +64,7 @@ const handleSubmitConsultation = async (): Promise<void> => {
 <template>
     <Head title="Clinical Triage" />
 
-    <ClinicPortalLayout
-        brand-title="ADU Dental Clinic"
-        brand-tagline="Clinic Staff"
-        :home-href="route('dashboard')"
-        :navigation-items="navigationItems"
-        :user-name="userName"
-        :user-meta="userMeta"
-        :profile-href="route('profile.edit')"
-        :logout-href="route('logout')"
-        access-label="Staff Access"
-    >
-        <div class="bg-white">
+    <div class="bg-white">
             <div class="px-4 py-6 sm:px-6 lg:px-8">
                 <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">Clinical Triage</h1>
             </div>
@@ -247,5 +213,4 @@ const handleSubmitConsultation = async (): Promise<void> => {
                 </div>
             </div>
         </div>
-    </ClinicPortalLayout>
 </template>

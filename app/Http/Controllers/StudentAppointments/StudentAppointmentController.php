@@ -22,13 +22,13 @@ class StudentAppointmentController extends Controller
         /** @var Student $student */
         $student = $request->user('student');
         $appointments = $student->appointments()
-            ->orderByDesc('scheduled_at')
+            ->orderByRaw('COALESCE(scheduled_at, appointment_date) DESC')
             ->get()
             ->map(fn (StudentAppointment $appointment): array => [
                 'id' => $appointment->id,
                 'full_name' => $appointment->full_name,
                 'id_number' => $appointment->id_number,
-                'scheduled_at' => $appointment->scheduled_at->format('Y-m-d H:i:s'),
+                'scheduled_at' => ($appointment->scheduled_at ?? $appointment->appointment_date)?->format('Y-m-d H:i:s'),
                 'reason' => $appointment->reason,
                 'appointment_type' => $appointment->appointment_type,
                 'clinic_branch' => $appointment->clinic_branch,
@@ -52,6 +52,7 @@ class StudentAppointmentController extends Controller
         $student = $request->user('student');
 
         $appointments = $student->appointments()
+            ->whereNotNull('scheduled_at')
             ->orderBy('scheduled_at')
             ->get()
             ->map(fn (StudentAppointment $appointment): array => [
@@ -98,8 +99,8 @@ class StudentAppointmentController extends Controller
         $validated = $request->validated();
 
         $student->appointments()->create([
-            'full_name' => $validated['full_name'],
-            'id_number' => $validated['id_number'],
+            'full_name' => $student->name,
+            'id_number' => $student->student_number,
             'scheduled_at' => $validated['scheduled_at'],
             'reason' => $validated['reason'] ?? null,
             'appointment_type' => $validated['appointment_type'],

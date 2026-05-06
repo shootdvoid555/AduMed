@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
+
+defineOptions({ layout: ClinicStaffLayout });
 
 type MetricSummary = {
     totalCases7d: number;
@@ -73,24 +75,6 @@ const formatShortDate = (value: Date) =>
         month: 'short',
         day: 'numeric',
     }).format(value);
-
-const navigationItems = computed(() => [
-    {
-        label: 'Overview',
-        href: route('dashboard'),
-        active: route().current('dashboard'),
-    },
-    {
-        label: 'Clinical Triage',
-        href: route('clinical.triage.index'),
-        active: route().current('clinical.triage.index'),
-    },
-    {
-        label: 'Clinic Master Schedule',
-        href: route('clinic.master.schedule'),
-        active: route().current('clinic.master.schedule'),
-    },
-]);
 
 const currentWindow = computed(() => {
     const end = new Date();
@@ -251,18 +235,7 @@ const formatDateTime = (value: string | null) => {
 <template>
     <Head title="Outbreak Analytics" />
 
-    <ClinicPortalLayout
-        brand-title="Outbreak Analytics"
-        brand-tagline="Campus Health Surveillance"
-        :home-href="route('dashboard')"
-        :navigation-items="navigationItems"
-        :user-name="currentStaff.name || 'Clinic Staff'"
-        :user-meta="currentStaff.employee_id ? `ID ${currentStaff.employee_id}` : null"
-        :logout-href="route('logout')"
-        :profile-href="route('profile.edit')"
-        access-label="Surveillance Access"
-    >
-        <div class="min-w-0 flex-1 bg-slate-50/80 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.10),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(220,38,38,0.10),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef2ff_100%)] p-4 sm:p-6 lg:p-8">
+    <div class="min-w-0 flex-1 bg-slate-50/80 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.10),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(220,38,38,0.10),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef2ff_100%)] p-4 sm:p-6 lg:p-8">
             <div class="mx-auto flex max-w-7xl flex-col gap-5">
                 <section class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div>
@@ -481,5 +454,4 @@ const formatDateTime = (value: string | null) => {
                 </section>
             </div>
         </div>
-    </ClinicPortalLayout>
 </template>

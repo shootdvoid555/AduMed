@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
 import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
@@ -9,6 +9,8 @@ import { Head } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
+
+defineOptions({ layout: ClinicStaffLayout });
 
 type ScheduleSummary = {
     pendingRequests: number;
@@ -103,24 +105,6 @@ function onScheduleWindowFocus() {
         if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
     }, 300);
 }
-
-const navigationItems = computed(() => [
-    {
-        label: 'Overview',
-        href: route('dashboard'),
-        active: route().current('dashboard'),
-    },
-    {
-        label: 'Clinical Triage',
-        href: route('clinical.triage.index'),
-        active: route().current('clinical.triage.index'),
-    },
-    {
-        label: 'Clinic Master Schedule',
-        href: route('clinic.master.schedule'),
-        active: route().current('clinic.master.schedule'),
-    },
-]);
 
 // Composable for API calls
 const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, approveAppointment, saveManageSelections } = useClinicApi();
@@ -315,18 +299,7 @@ const handleToggleManageMode = () => {
 <template>
     <Head title="Clinic Master Schedule" />
 
-    <ClinicPortalLayout
-        brand-title="ADU Dental Clinic"
-        brand-tagline="Staff Portal"
-        :home-href="route('dashboard')"
-        :navigation-items="navigationItems"
-        :user-name="currentStaff.name || 'Clinic Staff'"
-        :user-meta="currentStaff.employee_id ? `ID ${currentStaff.employee_id}` : null"
-        :logout-href="route('logout')"
-        :profile-href="route('profile.edit')"
-        access-label="Clinic Access"
-    >
-        <div class="min-w-0 flex-1 bg-slate-100 p-4 sm:p-6 lg:p-8">
+    <div class="min-w-0 flex-1 bg-slate-100 p-4 sm:p-6 lg:p-8">
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -420,5 +393,4 @@ const handleToggleManageMode = () => {
                 </div>
             </div>
         </div>
-    </ClinicPortalLayout>
 </template>

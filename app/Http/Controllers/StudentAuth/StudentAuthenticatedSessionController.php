@@ -31,7 +31,7 @@ class StudentAuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('student.appointments.index', absolute: false));
+        return redirect()->route('student.appointments.index');
     }
 
     /**

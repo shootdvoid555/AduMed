@@ -224,7 +224,7 @@ const emit = defineEmits<Emits>();
         <!-- Nurse Remarks -->
         <div>
             <label for="nurse-remarks" class="block text-sm font-medium text-gray-700">
-                Nurse Remarks
+                Nurse Remarks <span class="text-gray-500">(Optional)</span>
             </label>
             <textarea
                 id="nurse-remarks"
@@ -285,7 +285,7 @@ const emit = defineEmits<Emits>();
                     <!-- Preferred Time -->
                     <div>
                         <label for="preferred-time" class="block text-sm font-medium text-gray-700">
-                            Preferred Time <span class="text-red-500">*</span>
+                            Preferred Time <span class="text-gray-500">(Optional)</span>
                         </label>
                         <select
                             id="preferred-time"

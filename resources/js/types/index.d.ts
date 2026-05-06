@@ -5,10 +5,17 @@ export interface User {
     email_verified_at?: string;
 }
 
+export interface ClinicStaffSummary {
+    name: string | null;
+    position: string | null;
+    employee_id: string | null;
+}
+
 export type PageProps<
     T extends Record<string, unknown> = Record<string, unknown>,
 > = T & {
     auth: {
         user: User;
+        staff?: ClinicStaffSummary | null;
     };
 };

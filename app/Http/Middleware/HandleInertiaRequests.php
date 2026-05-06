@@ -29,10 +29,20 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $staff = $user?->relationLoaded('clinicStaff')
+            ? $user->clinicStaff
+            : $user?->load('clinicStaff')->clinicStaff;
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
+                'staff' => $staff ? [
+                    'name' => $user?->name,
+                    'position' => $staff->position,
+                    'employee_id' => $staff->employee_id,
+                ] : null,
             ],
         ];
     }

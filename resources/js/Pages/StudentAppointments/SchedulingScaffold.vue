@@ -255,22 +255,22 @@ watch([selectedDate, selectedTime], () => {
     form.scheduled_at = `${selectedDate.value} ${selectedTime.value}:00`;
 });
 
-const formatDateInput = (date: Date) => {
+function formatDateInput(date: Date) {
     const year = date.getFullYear();
     const month = `${date.getMonth() + 1}`.padStart(2, '0');
     const day = `${date.getDate()}`.padStart(2, '0');
 
     return `${year}-${month}-${day}`;
-};
+}
 
-const parseAppointmentDate = (dateTime: string): Date => {
+function parseAppointmentDate(dateTime: string): Date {
     const normalized = dateTime.includes('T') ? dateTime.replace('T', ' ').slice(0, 19) : dateTime.slice(0, 19);
     const [datePart, timePart] = normalized.split(' ');
     const [year, month, day] = datePart.split('-').map(Number);
     const [hour, minute, second] = (timePart ?? '00:00:00').split(':').map(Number);
 
     return new Date(year, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
-};
+}
 
 const formatLongDate = (dateTime: string) => {
     return parseAppointmentDate(dateTime).toLocaleDateString('en-US', {
@@ -418,15 +418,21 @@ const cancelAppointment = (appointmentId: number) => {
                 <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                     <h2 class="text-base font-semibold text-slate-900">Personal Information</h2>
 
+                    <p class="mt-1 text-xs text-slate-500">
+                        These details are tied to your account and cannot be edited here.
+                    </p>
+
                     <div class="mt-3 grid gap-4 md:grid-cols-2">
                         <div>
                             <InputLabel for="full_name" value="Full Name (Surname, First Name, M.I.)" />
                             <TextInput
                                 id="full_name"
                                 type="text"
-                                class="mt-1 block w-full"
+                                class="mt-1 block w-full cursor-not-allowed bg-slate-100 text-slate-600"
                                 v-model="form.full_name"
-                                required
+                                readonly
+                                tabindex="-1"
+                                aria-readonly="true"
                             />
                             <InputError class="mt-2" :message="form.errors.full_name" />
                         </div>
@@ -436,9 +442,11 @@ const cancelAppointment = (appointmentId: number) => {
                             <TextInput
                                 id="id_number"
                                 type="text"
-                                class="mt-1 block w-full"
+                                class="mt-1 block w-full cursor-not-allowed bg-slate-100 text-slate-600"
                                 v-model="form.id_number"
-                                required
+                                readonly
+                                tabindex="-1"
+                                aria-readonly="true"
                             />
                             <InputError class="mt-2" :message="form.errors.id_number" />
                         </div>
