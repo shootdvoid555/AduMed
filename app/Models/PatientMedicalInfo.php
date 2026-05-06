@@ -17,6 +17,7 @@ class PatientMedicalInfo extends Model
      */
     protected $fillable = [
         'student_id',
+        'patient_id',
         'medical_condition',
         'symptoms',
         'onset_date',

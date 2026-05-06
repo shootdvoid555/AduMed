@@ -23,32 +23,31 @@ class ClinicalTriageController extends Controller
     }
 
     /**
-     * Search for a patient by ID / Adamson ID
+     * Search for a patient by patient ID
      */
     public function searchPatient(Request $request): JsonResponse
     {
         $request->validate([
-            'id' => 'required|string',
+            'id' => 'required|integer',
         ]);
 
         try {
             $query = $request->input('id');
 
-            // Search for student by student_number or ID
-            $student = Student::query()
-                ->where('student_number', $query)
-                ->orWhere('id', $query)
-                ->first();
+            // Search for patient by patient_id
+            $medicalInfo = PatientMedicalInfo::where('patient_id', $query)->first();
 
-            if (!$student) {
+            if (!$medicalInfo) {
                 return response()->json(['message' => 'Patient not found.'], 404);
+            }
+
+            $student = $medicalInfo->student;
+            if (!$student) {
+                return response()->json(['message' => 'Patient record not found.'], 404);
             }
 
             // Get related data
             $totalVisits = StudentAppointment::where('student_id', $student->id)->count();
-
-            // Get basic info if available
-            $medicalInfo = PatientMedicalInfo::where('student_id', $student->id)->first();
 
             $patientData = [
                 'id' => $student->id,

@@ -61,7 +61,7 @@ const handleDispenseMedicineOnly = (): void => {
 
 const handleFetchRecord = async (): Promise<void> => {
     if (!searchQuery.value.trim()) {
-        searchError.value = 'Please enter a student/employee ID.';
+        searchError.value = 'Please enter a patient ID.';
         return;
     }
     await fetchPatientRecord(searchQuery.value);
@@ -115,7 +115,7 @@ const handleSubmitConsultation = async (): Promise<void> => {
                 <!-- 01 PATIENT SEARCH -->
                 <div class="rounded-lg bg-white p-6 shadow-sm">
                     <h3 class="mb-6 text-sm font-bold uppercase tracking-wide text-gray-900">
-                        <span class="text-blue-600">01</span> Enter Adamson ID
+                        <span class="text-blue-600">01</span> Enter Patient ID
                     </h3>
 
                     <!-- Search Bar -->
@@ -124,7 +124,7 @@ const handleSubmitConsultation = async (): Promise<void> => {
                             <input
                                 v-model="searchQuery"
                                 type="text"
-                                placeholder="Search student/employee ID..."
+                                placeholder="Search patient ID..."
                                 @keyup="handleSearch"
                                 class="w-full rounded-md border border-gray-300 px-4 py-2 pl-10 shadow-sm placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                             />
@@ -242,7 +242,7 @@ const handleSubmitConsultation = async (): Promise<void> => {
                         No patient selected
                     </p>
                     <p class="text-sm text-gray-500">
-                        Enter a student/employee ID and click "Fetch Record" to begin clinical triage.
+                        Enter a patient ID and click "Fetch Record" to begin clinical triage.
                     </p>
                 </div>
             </div>
