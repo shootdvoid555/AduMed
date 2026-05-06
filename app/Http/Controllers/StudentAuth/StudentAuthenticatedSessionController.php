@@ -27,11 +27,15 @@ class StudentAuthenticatedSessionController extends Controller
      */
     public function store(StudentLoginRequest $request): RedirectResponse
     {
-        $request->authenticate();
+        // Log out web guard and invalidate session before authenticating as student
+        \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
+        $request->authenticate();
         $request->session()->regenerate();
 
-        return redirect()->route('student.appointments.index');
+        return Inertia::location(url('/student/appointments'));
     }
 
     /**

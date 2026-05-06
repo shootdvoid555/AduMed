@@ -29,8 +29,12 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $request->authenticate();
+        // Log out student guard and invalidate session before authenticating as employee
+        \Illuminate\Support\Facades\Auth::guard('student')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
+        $request->authenticate();
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard', absolute: false));
