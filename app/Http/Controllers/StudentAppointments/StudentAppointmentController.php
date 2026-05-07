@@ -124,10 +124,10 @@ class StudentAppointmentController extends Controller
 
         abort_unless($studentAppointment->student_number === $student->student_number, 403);
 
-        $studentAppointment->delete();
+        $studentAppointment->update(['status' => 'cancelled']);
 
         return redirect()
-            ->route('student.appointments.index')
+            ->route('student.appointments.history')
             ->with('status', 'Appointment cancelled.');
     }
 }

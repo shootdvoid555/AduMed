@@ -24,7 +24,12 @@ const formatDateTime = (value: string | null) => {
         return 'TBA';
     }
 
-    const date = new Date(value);
+    const normalized = value.includes('T') ? value.replace('T', ' ').slice(0, 19) : value.slice(0, 19);
+    const [datePart, timePart] = normalized.split(' ');
+    const [year, month, day] = datePart.split('-').map(Number);
+    const [hour, minute] = (timePart ?? '00:00').split(':').map(Number);
+    const date = new Date(year, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0);
+
     return date.toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',

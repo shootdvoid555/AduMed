@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 
 type Appointment = {
@@ -76,15 +77,21 @@ const formatTime = (dateTime: string) => {
 };
 
 const cancelForm = useForm({});
+const confirmingCancelId = ref<number | null>(null);
 
-const cancelAppointment = (appointmentId: number) => {
-    if (confirm('Are you sure you want to cancel this appointment?')) {
-        cancelForm.patch(route('student.appointments.cancel', appointmentId), {
-            onSuccess: () => {
-                router.reload();
-            },
-        });
-    }
+const requestCancelAppointment = (appointmentId: number) => {
+    confirmingCancelId.value = appointmentId;
+};
+
+const confirmCancelAppointment = () => {
+    if (!confirmingCancelId.value) return;
+    const id = confirmingCancelId.value;
+    confirmingCancelId.value = null;
+    cancelForm.patch(route('student.appointments.cancel', id), {
+        onSuccess: () => {
+            router.reload();
+        },
+    });
 };
 </script>
 
@@ -169,7 +176,7 @@ const cancelAppointment = (appointmentId: number) => {
                                         v-if="appointment.status === 'pending'"
                                         type="button"
                                         class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                        @click.prevent="cancelAppointment(appointment.id)"
+                                        @click.prevent="requestCancelAppointment(appointment.id)"
                                         :disabled="cancelForm.processing"
                                     >
                                         Cancel
@@ -181,5 +188,16 @@ const cancelAppointment = (appointmentId: number) => {
                 </section>
             </div>
         </main>
+
+        <ConfirmDialog
+            :show="confirmingCancelId !== null"
+            title="Cancel Appointment"
+            message="Are you sure you want to cancel this appointment?"
+            confirm-label="Yes, cancel it"
+            cancel-label="Keep it"
+            :danger="true"
+            @confirm="confirmCancelAppointment"
+            @cancel="confirmingCancelId = null"
+        />
     </ClinicPortalLayout>
 </template>
