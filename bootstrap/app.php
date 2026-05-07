@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectUsersTo(function (Request $request): string {
             if (Auth::guard('student')->check()) {
-                return route('student.appointments');
+                return route('student.appointments.index');
             }
 
             return route('dashboard');
