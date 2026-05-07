@@ -25,6 +25,7 @@ const props = defineProps<{
     appointments: Appointment[];
     allBookedTimes: string[];
     status?: string;
+    notificationCount: number;
 }>();
 
 const navigationItems = computed(() => [
@@ -37,6 +38,12 @@ const navigationItems = computed(() => [
         label: 'Appointment History',
         href: route('student.appointments.history'),
         active: route().current('student.appointments.history'),
+    },
+    {
+        label: 'Notifications',
+        href: route('student.appointments.notifications'),
+        active: route().current('student.appointments.notifications'),
+        count: props.notificationCount,
     },
 ]);
 
@@ -80,10 +87,23 @@ const isDayOpenFromApi = (date: Date) => {
     return timeSlots.some((slot) => isTimeOpenFromApi(dateKey, slot));
 };
 
+const bookedTimesForDate = (dateKey: string): Set<string> => {
+    const times = new Set<string>();
+    props.allBookedTimes.forEach((dateTime: string) => {
+        const d = parseAppointmentDate(dateTime);
+        if (formatDateInput(d) === dateKey) {
+            times.add(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+        }
+    });
+    return times;
+};
+
 const isDaySelectable = (date: Date) => {
     if (availabilityLoadPending.value || !availabilitiesReady.value) return false;
     if (!isCurrentMonth(date)) return false;
-    return isDayOpenFromApi(date);
+    const dateKey = formatDateInput(date);
+    const booked = bookedTimesForDate(dateKey);
+    return timeSlots.some((slot) => isTimeOpenFromApi(dateKey, slot) && !booked.has(slot));
 };
 
 const isTimeSelectable = (slot: string) => {
@@ -194,7 +214,7 @@ const canSubmit = computed(() => {
 });
 
 const upcomingAppointments = computed(() => {
-    return props.appointments.filter((appointment) => appointment.status !== 'cancelled').slice(0, 4);
+    return props.appointments.filter((appointment) => appointment.status !== 'cancelled').slice(0, 3);
 });
 
 const bookedCountByDate = computed(() => {
@@ -223,19 +243,7 @@ const isPartiallyBookedDay = (date: Date): boolean => dayBookingState(date) === 
 
 const bookedTimesOnSelectedDate = computed(() => {
     if (!selectedDate.value) return new Set<string>();
-
-    const times = new Set<string>();
-    props.allBookedTimes.forEach((dateTime: string) => {
-        const date = parseAppointmentDate(dateTime);
-        const formatted = formatDateInput(date);
-        if (formatted === selectedDate.value) {
-            const hours = String(date.getHours()).padStart(2, '0');
-            const minutes = String(date.getMinutes()).padStart(2, '0');
-            const time = `${hours}:${minutes}`;
-            times.add(time);
-        }
-    });
-    return times;
+    return bookedTimesForDate(selectedDate.value);
 });
 
 const isTimeBooked = (slot: string): boolean => {

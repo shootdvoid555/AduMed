@@ -12,11 +12,13 @@ type RequestItem = {
 
 defineProps<{
     pendingRequests: RequestItem[];
+    approvingId?: number | null;
 }>();
 
 const emit = defineEmits<{
     approve: [id: number];
     reject: [id: number];
+    reschedule: [id: number];
 }>();
 
 const formatDateTime = (value: string | null) => {
@@ -84,17 +86,28 @@ const requestStatusClasses = (status: string) => {
                 <p class="mt-3 text-sm text-slate-700">{{ formatDateTime(request.scheduled_at) }}</p>
                 <p class="mt-1 text-[11px] font-bold uppercase tracking-widest text-[#2463EB]">Web Portal Request</p>
                 <p class="mt-2 text-sm text-slate-500">{{ request.clinic_branch || 'Unassigned branch' }}</p>
-                <div class="mt-4 flex items-center gap-2">
+                <div class="mt-4 flex flex-wrap items-center gap-2">
                     <button
                         type="button"
-                        class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="approvingId === request.id"
                         @click="emit('approve', request.id)"
                     >
-                        Approve
+                        <span v-if="approvingId === request.id" class="h-3 w-3 animate-spin rounded-full border-2 border-white/70 border-t-transparent"></span>
+                        {{ approvingId === request.id ? 'Approving…' : 'Approve' }}
                     </button>
                     <button
                         type="button"
-                        class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
+                        class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="approvingId === request.id"
+                        @click="emit('reschedule', request.id)"
+                    >
+                        Reschedule
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="approvingId === request.id"
                         @click="emit('reject', request.id)"
                     >
                         Reject

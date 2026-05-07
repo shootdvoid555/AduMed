@@ -26,7 +26,7 @@ class ClinicMasterScheduleApiController extends Controller
         }
 
         $studentAppointment->status = 'approved';
-        $studentAppointment->rejection_note = null;
+        $studentAppointment->rejection_note = 'Your appointment has been approved by clinic staff.';
         $studentAppointment->save();
 
         return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
@@ -52,6 +52,32 @@ class ClinicMasterScheduleApiController extends Controller
         }
 
         $studentAppointment->status = 'rejected';
+        $studentAppointment->rejection_note = $data['remark'] ?? null;
+        $studentAppointment->save();
+
+        return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
+    }
+
+    public function reschedule(Request $request, StudentAppointment $studentAppointment)
+    {
+        $data = $request->validate([
+            'remark' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        // Idempotent: if already rescheduled, update the note and return success.
+        if ($studentAppointment->status === 'rescheduled') {
+            $studentAppointment->rejection_note = $data['remark'] ?? $studentAppointment->rejection_note;
+            $studentAppointment->save();
+
+            return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
+        }
+
+        // Only pending appointments may be rescheduled.
+        if ($studentAppointment->status !== 'pending') {
+            abort(409, 'Appointment is not in a pending state.');
+        }
+
+        $studentAppointment->status = 'rescheduled';
         $studentAppointment->rejection_note = $data['remark'] ?? null;
         $studentAppointment->save();
 
@@ -217,19 +243,46 @@ class ClinicMasterScheduleApiController extends Controller
             'updates.*.reason' => ['nullable', 'string', 'max:255'],
             'updates.*.slots' => ['nullable', 'array'],
             'updates.*.slots.*' => ['string', 'max:5'],
+            'remark' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        DB::transaction(function () use ($request, $data) {
+        $remark = $data['remark'] ?? null;
+
+        DB::transaction(function () use ($request, $data, $remark) {
             foreach ($data['updates'] as $row) {
                 $date = Carbon::parse($row['date'])->toDateString();
                 $isOpen = (bool) $row['is_open'];
-                $slotsPayload = $row['slots'] ?? [];
-                $slotsMap = null;
-                if (is_array($slotsPayload)) {
-                    $slotsMap = array_fill_keys($slotsPayload, true);
-                }
+                $newSlots = $row['slots'] ?? [];
+                $slotsMap = is_array($newSlots) ? array_fill_keys($newSlots, true) : null;
 
                 $availability = ClinicAvailability::firstOrNew(['date' => $date]);
+
+                // Determine which slots are being closed (were open, now absent).
+                $previousSlots = is_array($availability->slots) ? array_keys($availability->slots) : [];
+                $closedSlots = array_diff($previousSlots, $newSlots);
+
+                // Reject any pending appointments that fall in the closed slots.
+                if (! empty($closedSlots) && $remark !== null) {
+                    foreach ($closedSlots as $slotTime) {
+                        [$hour, $minute] = explode(':', $slotTime);
+                        StudentAppointment::query()
+                            ->where('status', 'pending')
+                            ->whereDate('scheduled_at', $date)
+                            ->whereTime('scheduled_at', Carbon::createFromTime((int) $hour, (int) $minute)->toTimeString())
+                            ->update(['status' => 'rejected', 'rejection_note' => $remark]);
+                    }
+                } elseif (! empty($closedSlots)) {
+                    // Close without remark — still reject pending appointments with a generic note.
+                    foreach ($closedSlots as $slotTime) {
+                        [$hour, $minute] = explode(':', $slotTime);
+                        StudentAppointment::query()
+                            ->where('status', 'pending')
+                            ->whereDate('scheduled_at', $date)
+                            ->whereTime('scheduled_at', Carbon::createFromTime((int) $hour, (int) $minute)->toTimeString())
+                            ->update(['status' => 'rejected', 'rejection_note' => 'Appointment slot was closed by clinic staff.']);
+                    }
+                }
+
                 $availability->is_open = $isOpen;
                 $availability->slots = $slotsMap;
                 $availability->reason = $row['reason'] ?? null;
@@ -249,54 +302,38 @@ class ClinicMasterScheduleApiController extends Controller
         $today = Carbon::today();
         $weekEnd = (clone $today)->addDays(7)->endOfDay();
 
+        $appointmentFields = ['id', 'full_name', 'id_number', 'scheduled_at', 'appointment_type', 'clinic_branch', 'status', 'rejection_note'];
+
+        $mapAppointment = fn (StudentAppointment $appointment): array => [
+            'id' => $appointment->id,
+            'full_name' => $appointment->full_name,
+            'id_number' => $appointment->id_number,
+            'scheduled_at' => optional($appointment->scheduled_at)?->toIso8601String(),
+            'appointment_type' => $appointment->appointment_type,
+            'clinic_branch' => $appointment->clinic_branch,
+            'status' => $appointment->status,
+            'rejection_note' => $appointment->rejection_note,
+        ];
+
         $pendingRequests = StudentAppointment::query()
             ->where('status', 'pending')
             ->orderBy('scheduled_at')
-            ->get([
-                'id',
-                'full_name',
-                'id_number',
-                'scheduled_at',
-                'appointment_type',
-                'clinic_branch',
-                'status',
-                'rejection_note',
-            ])
-            ->map(fn (StudentAppointment $appointment): array => [
-                'id' => $appointment->id,
-                'full_name' => $appointment->full_name,
-                'id_number' => $appointment->id_number,
-                'scheduled_at' => optional($appointment->scheduled_at)?->toIso8601String(),
-                'appointment_type' => $appointment->appointment_type,
-                'clinic_branch' => $appointment->clinic_branch,
-                'status' => $appointment->status,
-                'rejection_note' => $appointment->rejection_note,
-            ])
+            ->get($appointmentFields)
+            ->map($mapAppointment)
             ->values();
 
         $rejectedRequests = StudentAppointment::query()
             ->where('status', 'rejected')
             ->orderByDesc('updated_at')
-            ->get([
-                'id',
-                'full_name',
-                'id_number',
-                'scheduled_at',
-                'appointment_type',
-                'clinic_branch',
-                'status',
-                'rejection_note',
-            ])
-            ->map(fn (StudentAppointment $appointment): array => [
-                'id' => $appointment->id,
-                'full_name' => $appointment->full_name,
-                'id_number' => $appointment->id_number,
-                'scheduled_at' => optional($appointment->scheduled_at)?->toIso8601String(),
-                'appointment_type' => $appointment->appointment_type,
-                'clinic_branch' => $appointment->clinic_branch,
-                'status' => $appointment->status,
-                'rejection_note' => $appointment->rejection_note,
-            ])
+            ->get($appointmentFields)
+            ->map($mapAppointment)
+            ->values();
+
+        $rescheduledRequests = StudentAppointment::query()
+            ->where('status', 'rescheduled')
+            ->orderByDesc('updated_at')
+            ->get($appointmentFields)
+            ->map($mapAppointment)
             ->values();
 
         $summary = [
@@ -315,6 +352,7 @@ class ClinicMasterScheduleApiController extends Controller
             'summary' => $summary,
             'pendingRequests' => $pendingRequests,
             'rejectedRequests' => $rejectedRequests,
+            'rescheduledRequests' => $rescheduledRequests,
         ]);
     }
 

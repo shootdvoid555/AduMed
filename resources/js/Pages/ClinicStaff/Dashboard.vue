@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EpidemicCurveChart from '@/Components/EpidemicCurveChart.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -45,7 +46,6 @@ const props = defineProps<{
     summary: MetricSummary;
     charts: {
         dailyTrend: ChartDatum[];
-        conditionsByType: ChartDatum[];
         severityDistribution: ChartDatum[];
         attackRates: AttackRate[];
     };
@@ -70,11 +70,6 @@ const formatLongDate = (value: Date) =>
         year: 'numeric',
     }).format(value);
 
-const formatShortDate = (value: Date) =>
-    new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-    }).format(value);
 
 const currentWindow = computed(() => {
     const end = new Date();
@@ -119,14 +114,6 @@ const outbreakCards = computed(() => [
     },
 ]);
 
-const outbreakLegends = computed(() => {
-    const palette = ['bg-red-500', 'bg-amber-500', 'bg-violet-500', 'bg-sky-500', 'bg-emerald-500'];
-
-    return props.charts.conditionsByType.slice(0, 3).map((item, index) => ({
-        label: item.label,
-        color: palette[index % palette.length],
-    }));
-});
 
 const clusterNodes = computed<ClusterNode[]>(() => {
     const centerLabel = props.charts.attackRates[0]?.college + ' ' + props.charts.attackRates[0]?.department || props.currentStaff.position || 'Current cluster';
@@ -206,10 +193,6 @@ const clusterNodePositions = [
     { left: '72%', top: '38%' },
 ];
 
-const highestDaily = computed(() => {
-    const values = props.charts.dailyTrend.map((item) => item.total);
-    return Math.max(...values, 1);
-});
 
 const highestBranch = computed(() => {
     const values = props.charts.attackRates.map((item) => item.new_cases);
@@ -284,52 +267,7 @@ const formatDateTime = (value: string | null) => {
                 </section>
 
                 <section class="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                    <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <h2 class="text-base font-semibold text-slate-900">Epidemic Curve</h2>
-                                <p class="mt-1 text-xs text-slate-500">
-                                    14-day case trend by disease — Mar 25 – Apr 7, 2026
-                                </p>
-                            </div>
-
-                            <div class="flex flex-wrap justify-end gap-2">
-                                <span
-                                    v-for="legend in outbreakLegends"
-                                    :key="legend.label"
-                                    class="inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
-                                    :class="legend.color"
-                                >
-                                    <span class="h-2 w-2 rounded-full bg-white/90" />
-                                    {{ legend.label }}
-                                </span>
-                                <span v-if="outbreakLegends.length === 0" class="text-xs text-slate-400">
-                                    No type data available.
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="mt-6 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                            <div class="grid h-64 grid-cols-7 items-end gap-3">
-                                <div
-                                    v-for="day in charts.dailyTrend"
-                                    :key="day.label"
-                                    class="flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
-                                >
-                                    <div class="flex w-full items-end justify-center">
-                                        <div
-                                            class="w-full max-w-14 rounded-t-full bg-gradient-to-t from-red-400 to-red-200 shadow-[0_0_0_1px_rgba(239,68,68,0.12)]"
-                                            :style="{ height: `${Math.max((day.total / highestDaily) * 190, 8)}px` }"
-                                        />
-                                    </div>
-                                    <div class="text-center">
-                                        <p class="text-[11px] font-semibold text-slate-500">{{ day.label }}</p>
-                                        <p class="text-[11px] text-slate-400">{{ day.total }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
+                    <EpidemicCurveChart />
 
                     <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                         <div class="flex items-start justify-between gap-3">

@@ -10,6 +10,7 @@ type NavigationItem = {
     label: string;
     href: string;
     active: boolean;
+    count?: number;
 };
 
 withDefaults(
@@ -61,7 +62,8 @@ const showingNavigationDropdown = ref(false);
                                 : 'border border-transparent bg-white/0 text-slate-200 ring-transparent hover:bg-white/5 hover:text-white hover:ring-white/10'"
                         >
                             <span>{{ item.label }}</span>
-                            <span v-if="item.active" class="text-xs uppercase tracking-[0.16em] text-sky-300">Active</span>
+                            <span v-if="item.count && item.count > 0" class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{{ item.count }}</span>
+                            <span v-else-if="item.active" class="text-xs uppercase tracking-[0.16em] text-sky-300">Active</span>
                         </Link>
                     </div>
                 </div>
@@ -146,7 +148,10 @@ const showingNavigationDropdown = ref(false);
                                 :href="item.href"
                                 :active="item.active"
                             >
-                                {{ item.label }}
+                                <span class="flex items-center justify-between">
+                                    <span>{{ item.label }}</span>
+                                    <span v-if="item.count && item.count > 0" class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{{ item.count }}</span>
+                                </span>
                             </ResponsiveNavLink>
                         </div>
 

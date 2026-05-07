@@ -63,11 +63,34 @@ export interface ConsultationRecord {
     created_at?: string;
 }
 
+export interface InventoryItem {
+    id: number;
+    name: string;
+    category: string;
+    unit: string;
+    quantity: number;
+}
+
+export interface DispensedItem {
+    id: number;
+    name: string;
+    unit: string;
+    quantity: number;
+    stock: number; // available stock at time of selection
+}
+
+export interface DispenseFormData {
+    enabled: boolean;
+    dispensed_items: DispensedItem[];
+    notes: string;
+}
+
 export interface ConsultationFormData {
     vitals: VitalSigns;
     symptom_assessments: SymptomAssessment[];
     nurse_remarks: string;
     follow_up_plan: FollowUpPlan;
+    dispense: DispenseFormData;
 }
 
 export interface DynamicSymptomInput {

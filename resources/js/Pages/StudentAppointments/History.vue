@@ -13,12 +13,14 @@ type Appointment = {
     appointment_type: string | null;
     clinic_branch: string | null;
     status: string;
+    rejection_note: string | null;
 };
 
 const props = defineProps<{
     studentName: string | null;
     studentNumber: string;
     appointments: Appointment[];
+    notificationCount: number;
 }>();
 
 const navigationItems = computed(() => [
@@ -32,14 +34,21 @@ const navigationItems = computed(() => [
         href: route('student.appointments.history'),
         active: route().current('student.appointments.history'),
     },
+    {
+        label: 'Notifications',
+        href: route('student.appointments.notifications'),
+        active: route().current('student.appointments.notifications'),
+        count: props.notificationCount,
+    },
 ]);
 
-const statuses = ['all', 'pending', 'approved', 'rejected', 'cancelled', 'completed'] as const;
+const statuses = ['all', 'pending', 'approved', 'rejected', 'rescheduled', 'cancelled', 'completed'] as const;
 const statusLabels: Record<string, string> = {
     all: 'All',
     pending: 'Pending',
     approved: 'Approved',
     rejected: 'Rejected',
+    rescheduled: 'Rescheduled',
     cancelled: 'Cancelled',
     completed: 'Completed',
 };
@@ -174,7 +183,7 @@ const confirmCancelAppointment = async () => {
                                         class="rounded-full px-2 py-1 text-xs font-semibold"
                                         :class="{
                                             'bg-red-100 text-red-700': appointment.status === 'cancelled' || appointment.status === 'rejected',
-                                            'bg-amber-100 text-amber-700': appointment.status === 'pending',
+                                            'bg-amber-100 text-amber-700': appointment.status === 'pending' || appointment.status === 'rescheduled',
                                             'bg-green-100 text-green-700': appointment.status === 'approved' || appointment.status === 'completed',
                                         }"
                                     >
@@ -191,6 +200,14 @@ const confirmCancelAppointment = async () => {
                                         Cancel
                                     </button>
                                 </div>
+                            </div>
+
+                            <div
+                                v-if="appointment.rejection_note && (appointment.status === 'rejected' || appointment.status === 'rescheduled')"
+                                class="mt-2 rounded-md px-3 py-2 text-xs ring-1"
+                                :class="appointment.status === 'rejected' ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-amber-50 text-amber-700 ring-amber-200'"
+                            >
+                                <span class="font-semibold">Clinic remark:</span> {{ appointment.rejection_note }}
                             </div>
                         </li>
                     </ul>

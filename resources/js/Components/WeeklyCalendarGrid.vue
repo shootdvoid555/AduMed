@@ -8,7 +8,7 @@ const props = defineProps<{
     weekDays: Date[];
     availabilities: Record<string, Availability>;
     manageMode: boolean;
-    selectedSlots: Record<string, Record<string, boolean>>;
+    selectedSlots: Record<string, Record<string, 'open' | 'close'>>;
     isSaving?: boolean;
 }>();
 
@@ -58,7 +58,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
     const status = getSlotStatus(dateKey, time);
 
     if (status === 'booked') return 'border-transparent bg-[#2463EB] text-white shadow-sm';
-    if (status === 'open') return 'border-slate-300 bg-white text-slate-700';
+    if (status === 'open') return 'border-[#2463EB] bg-[#2463EB]/30 text-[#2463EB]';
     return 'border-slate-300 bg-white text-slate-400';
 };
 </script>
@@ -112,7 +112,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                     <span class="text-[11px] font-medium text-slate-600">Open Slot (Closed)</span>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <div class="h-3.5 w-3.5 rounded-sm border-2 border-dashed border-slate-400 bg-white"></div>
+                    <div class="h-3.5 w-3.5 rounded-sm border-2 border-dashed border-[#2463EB] bg-[#2463EB]/30"></div>
                     <span class="text-[11px] font-medium text-slate-600">Opened (Pending Booking)</span>
                 </div>
                 <div class="flex items-center gap-1.5">
@@ -183,17 +183,16 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                                 </div>
 
                                 <div
-                                    v-if="
-                                        !isPastDate(day) &&
-                                        manageMode &&
-                                        selectedSlots[dateKeyFromDate(day)] &&
-                                        selectedSlots[dateKeyFromDate(day)][time]
-                                    "
+                                    v-if="!isPastDate(day) && manageMode && selectedSlots[dateKeyFromDate(day)]?.[time] === 'open'"
                                     class="absolute inset-0 rounded-md bg-sky-100/60"
+                                ></div>
+                                <div
+                                    v-if="!isPastDate(day) && manageMode && selectedSlots[dateKeyFromDate(day)]?.[time] === 'close'"
+                                    class="absolute inset-0 rounded-md bg-rose-500/30 ring-2 ring-inset ring-rose-500"
                                 ></div>
 
                                 <button
-                                    v-if="!isPastDate(day) && availabilities[dateKeyFromDate(day)]?.slots?.[time]?.open"
+                                    v-if="!isPastDate(day) && !manageMode && availabilities[dateKeyFromDate(day)]?.slots?.[time]?.open"
                                     @click.stop="emit('toggle-slot', dateKeyFromDate(day), time)"
                                     class="absolute -right-1 -top-1 hidden rounded-full border bg-white p-0.5 text-xs group-hover:block"
                                     type="button"

@@ -3,31 +3,26 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Models\DispensingRecord;
+use App\Models\InventoryItem;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Models\PatientMedicalInfo;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ClinicalTriageController extends Controller
 {
-    /**
-     * Show the Clinical Triage page
-     */
     public function index(): Response
     {
         return Inertia::render('ClinicStaff/ClinicalTriage');
     }
 
-    /**
-     * Search for a patient by student number
-     */
     public function searchPatient(Request $request): JsonResponse
     {
-        // Accept either `patient_id` (preferred) or `id` (legacy param)
         $request->validate([
             'id' => 'nullable',
             'patient_id' => 'nullable',
@@ -40,15 +35,11 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'No patient identifier provided.'], 422);
             }
 
-            // Normalize search query to support both formats:
-            // - 8-digit format: 20260001 -> 2026-0001
-            // - Standard format: 2026-0001 (as-is)
             $normalizedStudentNumber = null;
             if (preg_match('/^\d{8}$/', $query)) {
                 $normalizedStudentNumber = substr($query, 0, 4) . '-' . substr($query, 4);
             }
 
-            // Search for patient by student_number in PatientMedicalInfo
             $medicalInfo = PatientMedicalInfo::where('student_number', $query)
                 ->orWhere('student_number', $normalizedStudentNumber)
                 ->first();
@@ -62,7 +53,6 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'Patient record not found.'], 404);
             }
 
-            // Get related data
             $totalVisits = StudentAppointment::where('student_number', $student->student_number)->count();
 
             $patientData = [
@@ -88,9 +78,6 @@ class ClinicalTriageController extends Controller
         }
     }
 
-    /**
-     * Get medical history for a patient
-     */
     public function getMedicalHistory(string $patientId): JsonResponse
     {
         try {
@@ -99,7 +86,6 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'Student not found.'], 404);
             }
 
-            // Get past appointments with triage info
             $history = StudentAppointment::query()
                 ->where('student_number', $student->student_number)
                 ->orderBy('appointment_date', 'desc')
@@ -123,9 +109,72 @@ class ClinicalTriageController extends Controller
         }
     }
 
-    /**
-     * Submit a new consultation record
-     */
+    public function searchInventory(Request $request): JsonResponse
+    {
+        $request->validate(['q' => 'nullable|string|max:100']);
+
+        $q = $request->input('q', '');
+
+        $items = InventoryItem::query()
+            ->when($q, fn($query) => $query->where('name', 'like', "%{$q}%"))
+            ->orderBy('name')
+            ->limit(10)
+            ->get(['id', 'name', 'category', 'unit', 'quantity']);
+
+        return response()->json($items);
+    }
+
+    public function dispense(Request $request): JsonResponse
+    {
+        $request->validate([
+            'student_number' => 'required|exists:students,student_number',
+            'items' => 'required|array|min:1',
+            'items.*.id' => 'required|integer|exists:inventory_items,id',
+            'items.*.quantity' => 'required|integer|min:1',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            DB::transaction(function () use ($request) {
+                $dispensedItems = [];
+
+                foreach ($request->input('items') as $item) {
+                    $inventoryItem = InventoryItem::lockForUpdate()->find($item['id']);
+
+                    if (!$inventoryItem || $inventoryItem->quantity < $item['quantity']) {
+                        $itemLabel = $inventoryItem ? $inventoryItem->name : 'item #' . $item['id'];
+                        abort(422, "Insufficient stock for {$itemLabel}.");
+                    }
+
+                    $inventoryItem->decrement('quantity', $item['quantity']);
+
+                    $dispensedItems[] = [
+                        'id' => $inventoryItem->id,
+                        'name' => $inventoryItem->name,
+                        'quantity' => $item['quantity'],
+                        'unit' => $inventoryItem->unit,
+                    ];
+                }
+
+                $staffName = auth()->user() ? auth()->user()->name : 'Staff';
+
+                DispensingRecord::create([
+                    'student_number' => $request->input('student_number'),
+                    'appointment_id' => null,
+                    'dispensed_by' => $staffName,
+                    'dispensed_items' => $dispensedItems,
+                    'notes' => $request->input('notes'),
+                ]);
+            });
+
+            return response()->json(['message' => 'Items dispensed successfully.'], 201);
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error dispensing items: ' . $e->getMessage()], 500);
+        }
+    }
+
     public function storeConsultation(Request $request): JsonResponse
     {
         $request->validate([
@@ -140,6 +189,9 @@ class ClinicalTriageController extends Controller
             'follow_up_plan.preferred_date' => 'nullable|date_format:Y-m-d',
             'follow_up_plan.preferred_time' => 'nullable|string',
             'follow_up_plan.reason' => 'nullable|string',
+            'dispensed_items' => 'nullable|array',
+            'dispensed_items.*.id' => 'required_with:dispensed_items|integer|exists:inventory_items,id',
+            'dispensed_items.*.quantity' => 'required_with:dispensed_items|integer|min:1',
         ]);
 
         try {
@@ -148,35 +200,70 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'Student record not found.'], 404);
             }
 
-            // Create or update appointment with consultation data
-            $appointment = StudentAppointment::create([
-                'student_number' => $student->student_number,
-                'appointment_date' => now(),
-                'chief_complaint' => collect($request->input('symptom_assessments'))
-                    ->pluck('body_region')
-                    ->join(', '),
-                'additional_notes' => $request->input('nurse_remarks'),
-                'consultation_vitals' => json_encode([
-                    'blood_pressure' => $request->input('vitals.blood_pressure'),
-                    'temperature' => $request->input('vitals.temperature'),
-                ]),
-                'consultation_symptoms' => json_encode($request->input('symptom_assessments')),
-                'follow_up_plan' => json_encode($request->input('follow_up_plan')),
-                'status' => 'completed',
-            ]);
+            $appointment = DB::transaction(function () use ($request, $student) {
+                $appointment = StudentAppointment::create([
+                    'student_number' => $student->student_number,
+                    'appointment_date' => now(),
+                    'chief_complaint' => collect($request->input('symptom_assessments'))
+                        ->pluck('body_region')
+                        ->join(', '),
+                    'additional_notes' => $request->input('nurse_remarks'),
+                    'consultation_vitals' => json_encode([
+                        'blood_pressure' => $request->input('vitals.blood_pressure'),
+                        'temperature' => $request->input('vitals.temperature'),
+                    ]),
+                    'consultation_symptoms' => json_encode($request->input('symptom_assessments')),
+                    'follow_up_plan' => json_encode($request->input('follow_up_plan')),
+                    'status' => 'completed',
+                ]);
+
+                $dispensedItemsInput = $request->input('dispensed_items', []);
+                if (!empty($dispensedItemsInput)) {
+                    $dispensedItems = [];
+
+                    foreach ($dispensedItemsInput as $item) {
+                        $inventoryItem = InventoryItem::lockForUpdate()->find($item['id']);
+
+                        if (!$inventoryItem || $inventoryItem->quantity < $item['quantity']) {
+                            $itemLabel = $inventoryItem ? $inventoryItem->name : 'item #' . $item['id'];
+                            abort(422, "Insufficient stock for {$itemLabel}.");
+                        }
+
+                        $inventoryItem->decrement('quantity', $item['quantity']);
+
+                        $dispensedItems[] = [
+                            'id' => $inventoryItem->id,
+                            'name' => $inventoryItem->name,
+                            'quantity' => $item['quantity'],
+                            'unit' => $inventoryItem->unit,
+                        ];
+                    }
+
+                    $staffName = auth()->user() ? auth()->user()->name : 'Staff';
+
+                    DispensingRecord::create([
+                        'student_number' => $student->student_number,
+                        'appointment_id' => $appointment->id,
+                        'dispensed_by' => $staffName,
+                        'dispensed_items' => $dispensedItems,
+                        'notes' => null,
+                    ]);
+                }
+
+                return $appointment;
+            });
 
             return response()->json([
                 'message' => 'Consultation record submitted successfully.',
                 'data' => $appointment,
             ], 201);
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return response()->json(['message' => 'Error submitting consultation: ' . $e->getMessage()], 500);
         }
     }
 
-    /**
-     * Helper method to determine appointment status
-     */
     private function getAppointmentStatus($appointment): string
     {
         if ($appointment->status === 'completed') {

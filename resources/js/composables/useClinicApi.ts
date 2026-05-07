@@ -184,6 +184,27 @@ export function useClinicApi() {
         }
     };
 
+    const rescheduleAppointment = async (id: number, remark: string): Promise<boolean> => {
+        try {
+            const res = await fetch(route('clinic.appointments.reschedule', id), {
+                method: 'PATCH',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+                body: JSON.stringify({ remark }),
+            });
+
+            if (!res.ok) {
+                console.error('Failed to reschedule appointment:', id);
+                return false;
+            }
+
+            return true;
+        } catch (error) {
+            console.error('Error rescheduling appointment:', error);
+            return false;
+        }
+    };
+
     const saveSlots = async (dateKey: string, selected: string[]) => {
         const payload = { date: dateKey, is_open: selected.length > 0, slots: selected, reason: '' };
 
@@ -207,7 +228,7 @@ export function useClinicApi() {
         }
     };
 
-    const saveManageSelections = async (selectedSlots: Record<string, Record<string, boolean>>) => {
+    const saveManageSelections = async (selectedSlots: Record<string, Record<string, 'open' | 'close'>>, remark?: string) => {
         const dates = Object.keys(selectedSlots);
         if (dates.length === 0) {
             return;
@@ -220,7 +241,7 @@ export function useClinicApi() {
             const targetSet = new Set(existing);
 
             for (const [time, val] of Object.entries(dateMap)) {
-                if (val) targetSet.add(time);
+                if (val === 'open') targetSet.add(time);
                 else targetSet.delete(time);
             }
 
@@ -232,7 +253,7 @@ export function useClinicApi() {
             method: 'POST',
             headers: jsonHeaders(),
             credentials: 'same-origin',
-            body: JSON.stringify({ updates }),
+            body: JSON.stringify({ updates, remark: remark ?? null }),
         });
 
         if (!res.ok) {
@@ -253,6 +274,7 @@ export function useClinicApi() {
         toggleAvailability,
         approveAppointment,
         rejectAppointment,
+        rescheduleAppointment,
         saveSlots,
         saveManageSelections,
     };

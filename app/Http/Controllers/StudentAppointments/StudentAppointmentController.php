@@ -14,6 +14,14 @@ use Inertia\Response;
 
 class StudentAppointmentController extends Controller
 {
+    private function notificationCount(Student $student): int
+    {
+        return $student->appointments()
+            ->whereIn('status', ['rejected', 'rescheduled'])
+            ->whereNotNull('rejection_note')
+            ->count();
+    }
+
     /**
      * Display the appointment history page for authenticated students.
      */
@@ -33,6 +41,7 @@ class StudentAppointmentController extends Controller
                 'appointment_type' => $appointment->appointment_type,
                 'clinic_branch' => $appointment->clinic_branch,
                 'status' => $appointment->status,
+                'rejection_note' => $appointment->rejection_note,
             ])
             ->values();
 
@@ -40,6 +49,7 @@ class StudentAppointmentController extends Controller
             'studentName' => $student->name,
             'studentNumber' => $student->student_number,
             'appointments' => $appointments,
+            'notificationCount' => $this->notificationCount($student),
         ]);
     }
 
@@ -64,6 +74,7 @@ class StudentAppointmentController extends Controller
                 'appointment_type' => $appointment->appointment_type,
                 'clinic_branch' => $appointment->clinic_branch,
                 'status' => $appointment->status,
+                'rejection_note' => $appointment->rejection_note,
             ])
             ->values();
 
@@ -85,6 +96,39 @@ class StudentAppointmentController extends Controller
             'appointments' => $appointments,
             'allBookedTimes' => $allBookedTimes,
             'status' => session('status'),
+            'notificationCount' => $this->notificationCount($student),
+        ]);
+    }
+
+    /**
+     * Display the notifications page for authenticated students.
+     */
+    public function notifications(Request $request): Response
+    {
+        /** @var Student $student */
+        $student = $request->user('student');
+
+        $notifications = $student->appointments()
+            ->whereIn('status', ['rejected', 'rescheduled', 'approved'])
+            ->whereNotNull('rejection_note')
+            ->orderByDesc('updated_at')
+            ->get()
+            ->map(fn (StudentAppointment $appointment): array => [
+                'id' => $appointment->id,
+                'scheduled_at' => ($appointment->scheduled_at ?? $appointment->appointment_date)?->format('Y-m-d H:i:s'),
+                'appointment_type' => $appointment->appointment_type,
+                'clinic_branch' => $appointment->clinic_branch,
+                'status' => $appointment->status,
+                'rejection_note' => $appointment->rejection_note,
+                'updated_at' => $appointment->updated_at?->toIso8601String(),
+            ])
+            ->values();
+
+        return Inertia::render('StudentAppointments/Notifications', [
+            'studentName' => $student->name,
+            'studentNumber' => $student->student_number,
+            'notifications' => $notifications,
+            'notificationCount' => $notifications->count(),
         ]);
     }
 
@@ -112,6 +156,23 @@ class StudentAppointmentController extends Controller
         return redirect()
             ->route('student.appointments.index')
             ->with('status', 'Appointment scheduled successfully.');
+    }
+
+    /**
+     * Dismiss a notification by clearing the rejection_note on the appointment.
+     */
+    public function dismissNotification(Request $request, StudentAppointment $studentAppointment): RedirectResponse
+    {
+        /** @var Student $student */
+        $student = $request->user('student');
+
+        abort_unless($studentAppointment->student_number === $student->student_number, 403);
+
+        $studentAppointment->update(['rejection_note' => null]);
+
+        return redirect()
+            ->route('student.appointments.notifications')
+            ->with('status', 'Notification dismissed.');
     }
 
     /**

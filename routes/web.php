@@ -58,6 +58,9 @@ Route::middleware('auth:web,student')->group(function () {
     Route::patch('/clinic/appointments/{studentAppointment}/reject', [ClinicMasterScheduleApiController::class, 'reject'])
         ->name('clinic.appointments.reject');
 
+    Route::patch('/clinic/appointments/{studentAppointment}/reschedule', [ClinicMasterScheduleApiController::class, 'reschedule'])
+        ->name('clinic.appointments.reschedule');
+
     Route::get('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 'indexAvailabilities'])
         ->name('clinic.availabilities.index');
 
@@ -99,6 +102,10 @@ Route::prefix('student')->group(function () {
             ->name('student.appointments.store');
         Route::patch('/appointments/{studentAppointment}/cancel', [StudentAppointmentController::class, 'cancel'])
             ->name('student.appointments.cancel');
+        Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
+            ->name('student.appointments.notifications');
+        Route::delete('/appointments/{studentAppointment}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
+            ->name('student.appointments.dismiss-notification');
         Route::post('/logout', [StudentAuthenticatedSessionController::class, 'destroy'])
             ->name('student.logout');
     });

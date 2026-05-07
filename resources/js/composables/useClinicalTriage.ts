@@ -1,5 +1,11 @@
 import { ref, computed, reactive } from 'vue';
-import type { PatientSearchResult, ConsultationRecord, ConsultationFormData, FollowUpPlan } from '@/types/clinical';
+import type {
+    PatientSearchResult,
+    ConsultationRecord,
+    ConsultationFormData,
+    InventoryItem,
+    DispensedItem,
+} from '@/types/clinical';
 
 export function useClinicalTriage() {
     // Search & Patient State
@@ -12,7 +18,7 @@ export function useClinicalTriage() {
     const medicalHistory = ref<any[]>([]);
     const isLoadingHistory = ref<boolean>(false);
 
-    // Form State
+    // Consultation Form State
     const formData = reactive<ConsultationFormData>({
         vitals: {
             blood_pressure: '',
@@ -31,11 +37,27 @@ export function useClinicalTriage() {
             preferred_time: undefined,
             reason: undefined,
         },
+        dispense: {
+            enabled: false,
+            dispensed_items: [],
+            notes: '',
+        },
     });
 
     const isSubmitting = ref<boolean>(false);
     const submitError = ref<string>('');
     const submitSuccess = ref<boolean>(false);
+
+    // Inventory / Dispense State
+    const inventorySearchQuery = ref<string>('');
+    const inventoryResults = ref<InventoryItem[]>([]);
+    const isSearchingInventory = ref<boolean>(false);
+
+    const dispenseItems = ref<DispensedItem[]>([]);
+    const dispenseNotes = ref<string>('');
+    const isDispensing = ref<boolean>(false);
+    const dispenseError = ref<string>('');
+    const dispenseSuccess = ref<boolean>(false);
 
     // Computed Properties
     const hasValidPatient = computed(() => currentPatient.value !== null);
@@ -86,7 +108,6 @@ export function useClinicalTriage() {
             const data: PatientSearchResult = await response.json();
             currentPatient.value = data;
 
-            // Load medical history (data.id is now student_number, a string)
             await fetchMedicalHistory(data.id);
 
             isLoadingSearch.value = false;
@@ -165,13 +186,22 @@ export function useClinicalTriage() {
         submitSuccess.value = false;
 
         try {
-            const payload: ConsultationRecord = {
+            const payload: ConsultationRecord & { dispensed_items?: { id: number; quantity: number }[] } = {
                 student_id: currentPatient.value!.id,
                 vitals: formData.vitals,
-                symptom_assessments: formData.symptom_assessments.filter((a) => a.body_region && a.symptoms.length > 0),
+                symptom_assessments: formData.symptom_assessments.filter(
+                    (a) => a.body_region && a.symptoms.length > 0,
+                ),
                 nurse_remarks: formData.nurse_remarks,
                 follow_up_plan: formData.follow_up_plan,
             };
+
+            if (formData.dispense.enabled && formData.dispense.dispensed_items.length > 0) {
+                payload.dispensed_items = formData.dispense.dispensed_items.map((item) => ({
+                    id: item.id,
+                    quantity: item.quantity,
+                }));
+            }
 
             const response = await fetch(route('clinical.consultation.store'), {
                 method: 'POST',
@@ -199,7 +229,146 @@ export function useClinicalTriage() {
         }
     };
 
-    // Reset form to initial state
+    // Search inventory items
+    let inventorySearchTimer: ReturnType<typeof setTimeout> | null = null;
+    const searchInventory = async (q: string): Promise<void> => {
+        inventorySearchQuery.value = q;
+
+        if (inventorySearchTimer) {
+            clearTimeout(inventorySearchTimer);
+        }
+
+        if (!q.trim()) {
+            inventoryResults.value = [];
+            return;
+        }
+
+        inventorySearchTimer = setTimeout(async () => {
+            isSearchingInventory.value = true;
+            try {
+                const response = await fetch(route('clinical.inventory.search', { q }), {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                });
+
+                if (response.ok) {
+                    inventoryResults.value = await response.json();
+                }
+            } catch (error) {
+                console.error('Error searching inventory:', error);
+                inventoryResults.value = [];
+            } finally {
+                isSearchingInventory.value = false;
+            }
+        }, 300);
+    };
+
+    // Add inventory item to the active dispense list (shared between standalone and consultation)
+    const addInventoryItem = (item: InventoryItem, target: 'standalone' | 'consultation' = 'standalone'): void => {
+        const list = target === 'consultation' ? formData.dispense.dispensed_items : dispenseItems.value;
+        const existing = list.find((d) => d.id === item.id);
+        if (!existing) {
+            list.push({
+                id: item.id,
+                name: item.name,
+                unit: item.unit,
+                quantity: 1,
+                stock: item.quantity,
+            });
+        }
+        inventoryResults.value = [];
+        inventorySearchQuery.value = '';
+    };
+
+    // Remove item from standalone dispense list
+    const removeDispensedItem = (id: number): void => {
+        const idx = dispenseItems.value.findIndex((d) => d.id === id);
+        if (idx !== -1) dispenseItems.value.splice(idx, 1);
+    };
+
+    // Update quantity in standalone dispense list
+    const updateDispensedQuantity = (id: number, qty: number): void => {
+        const item = dispenseItems.value.find((d) => d.id === id);
+        if (item) {
+            item.quantity = Math.max(1, Math.min(qty, item.stock));
+        }
+    };
+
+    // Remove item from consultation dispense list
+    const removeConsultationDispensedItem = (id: number): void => {
+        const idx = formData.dispense.dispensed_items.findIndex((d) => d.id === id);
+        if (idx !== -1) formData.dispense.dispensed_items.splice(idx, 1);
+    };
+
+    // Update quantity in consultation dispense list
+    const updateConsultationDispensedQuantity = (id: number, qty: number): void => {
+        const item = formData.dispense.dispensed_items.find((d) => d.id === id);
+        if (item) {
+            item.quantity = Math.max(1, Math.min(qty, item.stock));
+        }
+    };
+
+    // Submit standalone dispense
+    const submitDispenseOnly = async (): Promise<boolean> => {
+        if (!hasValidPatient.value) {
+            dispenseError.value = 'No patient selected.';
+            return false;
+        }
+
+        if (dispenseItems.value.length === 0) {
+            dispenseError.value = 'Please add at least one item to dispense.';
+            return false;
+        }
+
+        isDispensing.value = true;
+        dispenseError.value = '';
+        dispenseSuccess.value = false;
+
+        try {
+            const response = await fetch(route('clinical.dispense'), {
+                method: 'POST',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    student_number: currentPatient.value!.id,
+                    items: dispenseItems.value.map((item) => ({
+                        id: item.id,
+                        quantity: item.quantity,
+                    })),
+                    notes: dispenseNotes.value || null,
+                }),
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                dispenseError.value = errorData.message || 'Failed to dispense items.';
+                isDispensing.value = false;
+                return false;
+            }
+
+            dispenseSuccess.value = true;
+            resetDispenseForm();
+            isDispensing.value = false;
+            return true;
+        } catch (error) {
+            console.error('Error dispensing items:', error);
+            dispenseError.value = 'An error occurred while dispensing.';
+            isDispensing.value = false;
+            return false;
+        }
+    };
+
+    // Reset standalone dispense form
+    const resetDispenseForm = (): void => {
+        dispenseItems.value = [];
+        dispenseNotes.value = '';
+        dispenseSuccess.value = false;
+        dispenseError.value = '';
+        inventoryResults.value = [];
+        inventorySearchQuery.value = '';
+    };
+
+    // Reset full consultation form
     const resetForm = (): void => {
         formData.vitals = { blood_pressure: '', temperature: undefined };
         formData.symptom_assessments = [{ body_region: '', symptoms: [] }];
@@ -210,7 +379,9 @@ export function useClinicalTriage() {
             preferred_time: undefined,
             reason: undefined,
         };
+        formData.dispense = { enabled: false, dispensed_items: [], notes: '' };
         submitSuccess.value = false;
+        resetDispenseForm();
     };
 
     // Clear search
@@ -220,6 +391,7 @@ export function useClinicalTriage() {
         medicalHistory.value = [];
         searchError.value = '';
         resetForm();
+        resetDispenseForm();
     };
 
     // Helper: Normalize patient identifier
@@ -239,17 +411,27 @@ export function useClinicalTriage() {
         medicalHistory,
         isLoadingHistory,
 
-        // Form State
+        // Consultation Form State
         formData,
         isSubmitting,
         submitError,
         submitSuccess,
 
+        // Inventory / Dispense State
+        inventorySearchQuery,
+        inventoryResults,
+        isSearchingInventory,
+        dispenseItems,
+        dispenseNotes,
+        isDispensing,
+        dispenseError,
+        dispenseSuccess,
+
         // Computed
         hasValidPatient,
         canSubmitForm,
 
-        // Methods
+        // Consultation Methods
         fetchPatientRecord,
         fetchMedicalHistory,
         addSymptomToRegion,
@@ -259,5 +441,15 @@ export function useClinicalTriage() {
         submitConsultation,
         resetForm,
         clearSearch,
+
+        // Inventory / Dispense Methods
+        searchInventory,
+        addInventoryItem,
+        removeDispensedItem,
+        updateDispensedQuantity,
+        removeConsultationDispensedItem,
+        updateConsultationDispensedQuantity,
+        submitDispenseOnly,
+        resetDispenseForm,
     };
 }

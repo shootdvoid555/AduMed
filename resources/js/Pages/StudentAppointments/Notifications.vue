@@ -1,0 +1,190 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+
+type NotificationItem = {
+    id: number;
+    scheduled_at: string | null;
+    appointment_type: string | null;
+    clinic_branch: string | null;
+    status: string;
+    rejection_note: string;
+    updated_at: string | null;
+};
+
+const props = defineProps<{
+    studentName: string | null;
+    studentNumber: string;
+    notifications: NotificationItem[];
+    notificationCount: number;
+}>();
+
+const navigationItems = computed(() => [
+    {
+        label: 'Book Appointment',
+        href: route('student.appointments.index'),
+        active: route().current('student.appointments.index'),
+    },
+    {
+        label: 'Appointment History',
+        href: route('student.appointments.history'),
+        active: route().current('student.appointments.history'),
+    },
+    {
+        label: 'Notifications',
+        href: route('student.appointments.notifications'),
+        active: route().current('student.appointments.notifications'),
+        count: props.notificationCount,
+    },
+]);
+
+const parseDate = (value: string | null): Date | null => {
+    if (!value) return null;
+    const normalized = value.includes('T') ? value.replace('T', ' ').slice(0, 19) : value.slice(0, 19);
+    const [datePart, timePart] = normalized.split(' ');
+    const [year, month, day] = datePart.split('-').map(Number);
+    const [hour, minute] = (timePart ?? '00:00').split(':').map(Number);
+    return new Date(year, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0);
+};
+
+const formatAppointmentDate = (value: string | null) => {
+    const d = parseDate(value);
+    if (!d) return 'Unknown date';
+    return (
+        d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) +
+        ' at ' +
+        d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+    );
+};
+
+const formatSentTime = (value: string | null) => {
+    if (!value) return '';
+    const d = new Date(value);
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return 'just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+const dismissForm = useForm({});
+const confirmingDismissId = ref<number | null>(null);
+
+const requestDismiss = (id: number) => {
+    confirmingDismissId.value = id;
+};
+
+const confirmDismiss = () => {
+    if (!confirmingDismissId.value) return;
+    const id = confirmingDismissId.value;
+    confirmingDismissId.value = null;
+    dismissForm.delete(route('student.appointments.dismiss-notification', id));
+};
+</script>
+
+<template>
+    <Head title="Notifications" />
+
+    <ClinicPortalLayout
+        brand-title="ADU Dental Clinic"
+        brand-tagline="Student Portal"
+        :home-href="route('student.appointments.index')"
+        :navigation-items="navigationItems"
+        :user-name="studentName || 'Student'"
+        :user-meta="`ID ${studentNumber}`"
+        :logout-href="route('student.logout')"
+        access-label="Student Access"
+    >
+        <main class="min-w-0 flex-1">
+            <header class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between gap-4">
+                    <p class="text-sm text-slate-500">
+                        Patient Portal <span class="mx-2">></span>
+                        <span class="font-semibold text-slate-700">Notifications</span>
+                    </p>
+                    <div class="text-sm text-slate-600">Student {{ studentNumber }}</div>
+                </div>
+                <p class="mt-2 text-lg font-semibold text-slate-800">Clinic Notifications</p>
+            </header>
+
+            <div class="p-4 sm:p-6 lg:p-8">
+                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                    <div class="mb-4 flex items-center justify-between">
+                        <h3 class="text-base font-semibold text-slate-900">Messages from the Clinic</h3>
+                        <span class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-600">
+                            {{ notificationCount }} notification{{ notificationCount !== 1 ? 's' : '' }}
+                        </span>
+                    </div>
+
+                    <div
+                        v-if="notifications.length === 0"
+                        class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center"
+                    >
+                        <p class="text-sm font-medium text-slate-500">No notifications yet.</p>
+                        <p class="mt-1 text-xs text-slate-400">You'll see messages here when the clinic updates your appointment status.</p>
+                    </div>
+
+                    <ul v-else class="space-y-4">
+                        <li
+                            v-for="notif in notifications"
+                            :key="notif.id"
+                            class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Appointed Schedule</p>
+                                    <p class="text-sm font-bold text-slate-900">{{ formatAppointmentDate(notif.scheduled_at) }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">
+                                        {{ notif.appointment_type || 'General' }} &middot; {{ notif.clinic_branch || 'Clinic' }}
+                                    </p>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-2">
+                                    <span
+                                        class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase"
+                                        :class="notif.status === 'rejected' ? 'bg-red-100 text-red-700' : notif.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ notif.status }}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
+                                        :disabled="dismissForm.processing"
+                                        @click="requestDismiss(notif.id)"
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 rounded-md border border-slate-100 bg-slate-50 p-3 text-sm text-slate-700">
+                                {{ notif.rejection_note }}
+                            </div>
+
+                            <p class="mt-2 text-[11px] text-slate-400">
+                                Sent {{ formatSentTime(notif.updated_at) }}
+                            </p>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </main>
+
+        <ConfirmDialog
+            :show="confirmingDismissId !== null"
+            title="Dismiss Notification"
+            message="Are you sure you want to dismiss this notification? The clinic's remark will be removed and it won't appear here again."
+            confirm-label="Yes, dismiss it"
+            cancel-label="Keep it"
+            :danger="false"
+            @confirm="confirmDismiss"
+            @cancel="confirmingDismissId = null"
+        />
+    </ClinicPortalLayout>
+</template>
