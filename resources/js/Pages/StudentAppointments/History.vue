@@ -83,15 +83,24 @@ const requestCancelAppointment = (appointmentId: number) => {
     confirmingCancelId.value = appointmentId;
 };
 
-const confirmCancelAppointment = () => {
+const confirmCancelAppointment = async () => {
     if (!confirmingCancelId.value) return;
     const id = confirmingCancelId.value;
     confirmingCancelId.value = null;
-    cancelForm.patch(route('student.appointments.cancel', id), {
-        onSuccess: () => {
-            router.reload();
-        },
-    });
+
+    try {
+        await cancelForm.patch(route('student.appointments.cancel', id), {
+            onSuccess: () => {
+                router.reload();
+            },
+            onError: () => {
+                confirmingCancelId.value = id;
+            },
+        });
+    } catch (error) {
+        console.error('Cancel failed:', error);
+        confirmingCancelId.value = id;
+    }
 };
 </script>
 
