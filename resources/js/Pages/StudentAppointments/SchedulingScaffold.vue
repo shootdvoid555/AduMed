@@ -4,6 +4,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
 
@@ -316,6 +317,8 @@ const changeMonth = (delta: number) => {
     currentMonth.value = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + delta, 1);
 };
 
+const confirmingCancelId = ref<number | null>(null);
+
 const submit = () => {
     form.post(route('student.appointments.store'), {
         preserveScroll: true,
@@ -326,14 +329,21 @@ const submit = () => {
     });
 };
 
-const cancelAppointment = (appointmentId: number) => {
-    form.patch(route('student.appointments.cancel', appointmentId), {
+const requestCancelAppointment = (appointmentId: number) => {
+    confirmingCancelId.value = appointmentId;
+};
+
+const confirmCancelAppointment = () => {
+    if (!confirmingCancelId.value) return;
+    const id = confirmingCancelId.value;
+    confirmingCancelId.value = null;
+    form.patch(route('student.appointments.cancel', id), {
         onSuccess: () => {
-            // Refresh Inertia props so cancelled appointments are removed
             router.reload();
         },
     });
 };
+
 </script>
 
 <template>
@@ -398,7 +408,7 @@ const cancelAppointment = (appointmentId: number) => {
                                         v-if="appointment.status === 'pending'"
                                         type="button"
                                         class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                        @click="cancelAppointment(appointment.id)"
+                                        @click="requestCancelAppointment(appointment.id)"
                                     >
                                         Cancel
                                     </button>
@@ -488,8 +498,12 @@ const cancelAppointment = (appointmentId: number) => {
                             >
                                 <div
                                     v-if="availabilityLoadPending"
-                                    class="absolute inset-0 z-10 flex items-center justify-center bg-white/50 text-xs font-medium text-slate-600"
+                                    class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/60 text-sm font-medium text-slate-700"
                                 >
+                                    <svg class="mb-2 h-6 w-6 animate-spin text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
                                     Loading clinic availability…
                                 </div>
                                 <button
@@ -544,11 +558,14 @@ const cancelAppointment = (appointmentId: number) => {
                                 <p class="mb-2 text-sm font-semibold text-slate-700">Type of Appointment</p>
                                 <div class="grid grid-cols-2 gap-2">
                                     <button
-                                        v-for="type in appointmentTypes"
+                                        v-for="(type, index) in appointmentTypes"
                                         :key="type"
                                         type="button"
                                         class="rounded-lg border px-3 py-2 text-sm font-semibold transition"
-                                        :class="selectedType === type ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                                        :class="[
+                                            selectedType === type ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+                                            index === appointmentTypes.length - 1 && appointmentTypes.length % 2 !== 0 ? 'col-span-2' : '',
+                                        ]"
                                         @click="selectedType = type"
                                     >
                                         {{ type }}
@@ -634,5 +651,16 @@ const cancelAppointment = (appointmentId: number) => {
                 </section>
             </div>
         </main>
+
+        <ConfirmDialog
+            :show="confirmingCancelId !== null"
+            title="Cancel Appointment"
+            message="Are you sure you want to cancel this appointment?"
+            confirm-label="Yes, cancel it"
+            cancel-label="Keep it"
+            :danger="true"
+            @confirm="confirmCancelAppointment"
+            @cancel="confirmingCancelId = null"
+        />
     </ClinicPortalLayout>
 </template>
