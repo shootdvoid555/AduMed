@@ -38,6 +38,12 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
     
     Route::post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
         ->name('consultation.store');
+
+    Route::get('/inventory/search', [ClinicalTriageController::class, 'searchInventory'])
+        ->name('inventory.search');
+
+    Route::post('/dispense', [ClinicalTriageController::class, 'dispense'])
+        ->name('dispense');
 });
 
 Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::class, 'scheduleSnapshot'])
@@ -76,6 +82,7 @@ Route::middleware('auth')->group(function () {
 
 Route::prefix('student')->group(function () {
     Route::get('/login', [StudentAuthenticatedSessionController::class, 'create'])
+        ->middleware('guest:student')
         ->name('student.login');
 
     Route::middleware('guest:student')->group(function () {

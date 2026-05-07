@@ -25,7 +25,7 @@ class StudentAuthenticatedSessionController extends Controller
     /**
      * Handle an incoming student authentication request.
      */
-    public function store(StudentLoginRequest $request): RedirectResponse
+    public function store(StudentLoginRequest $request): RedirectResponse|\Illuminate\Http\Response
     {
         // Log out web guard and invalidate session before authenticating as student
         \Illuminate\Support\Facades\Auth::guard('web')->logout();
