@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
-import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import { Link } from '@inertiajs/vue3';
@@ -134,13 +133,7 @@ const showingNavigationDropdown = ref(false);
                         </div>
                     </div>
 
-                    <div
-                        :class="{
-                            block: showingNavigationDropdown,
-                            hidden: !showingNavigationDropdown,
-                        }"
-                        class="sm:hidden"
-                    >
+                    <div v-show="showingNavigationDropdown">
                         <div class="space-y-1 pb-3 pt-2">
                             <ResponsiveNavLink
                                 v-for="item in navigationItems"

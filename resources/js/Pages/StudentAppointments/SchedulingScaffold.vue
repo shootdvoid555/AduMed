@@ -5,6 +5,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import ToastContainer from '@/Components/ToastContainer.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
 
@@ -326,6 +327,7 @@ const changeMonth = (delta: number) => {
 };
 
 const confirmingCancelId = ref<number | null>(null);
+const toastContainer = ref<InstanceType<typeof ToastContainer> | null>(null);
 
 const submit = () => {
     form.post(route('student.appointments.store'), {
@@ -333,6 +335,11 @@ const submit = () => {
         onSuccess: () => {
             form.reset('scheduled_at', 'reason');
             selectedDate.value = '';
+            toastContainer.value?.success('Appointment booked successfully!');
+        },
+        onError: (errors) => {
+            const first = Object.values(errors)[0];
+            toastContainer.value?.error(first ?? 'Failed to book appointment. Please try again.');
         },
     });
 };
@@ -347,7 +354,11 @@ const confirmCancelAppointment = () => {
     confirmingCancelId.value = null;
     form.patch(route('student.appointments.cancel', id), {
         onSuccess: () => {
+            toastContainer.value?.success('Appointment cancelled.');
             router.reload();
+        },
+        onError: () => {
+            toastContainer.value?.error('Failed to cancel appointment.');
         },
     });
 };
@@ -539,10 +550,10 @@ const confirmCancelAppointment = () => {
                                         :class="[
                                             isSelectedDate(day)
                                                 ? 'bg-white/20 text-white ring-2 ring-white/40'
-                                                : !isDaySelectable(day)
-                                                ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'
                                                 : isFullDayBooked(day)
                                                 ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
+                                                : !isDaySelectable(day)
+                                                ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'
                                                 : isPartiallyBookedDay(day)
                                                 ? 'bg-amber-200 text-amber-800 ring-1 ring-amber-300'
                                                 : 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
@@ -670,5 +681,6 @@ const confirmCancelAppointment = () => {
             @confirm="confirmCancelAppointment"
             @cancel="confirmingCancelId = null"
         />
+        <ToastContainer ref="toastContainer" />
     </ClinicPortalLayout>
 </template>
