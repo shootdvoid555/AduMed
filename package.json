@@ -31,7 +31,7 @@
         "vue-tsc": "^2.0.24"
     },
     "dependencies": {
-        "apexcharts": "^5.10.6",
+        "apexcharts": "^5.11.0",
         "vue3-apexcharts": "^1.11.1"
     }
 }
