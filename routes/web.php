@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
+use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
 use App\Http\Controllers\DashboardInsightController;
@@ -44,6 +45,9 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
     Route::post('/dispense', [ClinicalTriageController::class, 'dispense'])
         ->name('dispense');
+
+    Route::patch('/appointment/{id}/resolve', [ClinicalTriageController::class, 'resolveFollowUp'])
+        ->name('appointment.resolve');
 });
 
 Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::class, 'scheduleSnapshot'])
@@ -72,6 +76,27 @@ Route::middleware('auth:web,student')->group(function () {
 
     Route::delete('/clinic/availabilities/{clinicAvailability}', [ClinicMasterScheduleApiController::class, 'destroyAvailability'])
         ->name('clinic.availabilities.destroy');
+});
+
+// Physician & Dentist schedule views
+Route::middleware('auth')->group(function () {
+    Route::prefix('physician')->name('physician.')->group(function () {
+        Route::get('/schedule', [ProviderScheduleController::class, 'index'])
+            ->defaults('specialty', 'physician')
+            ->name('schedule');
+        Route::get('/schedule/appointments', [ProviderScheduleController::class, 'appointments'])
+            ->defaults('specialty', 'physician')
+            ->name('schedule.appointments');
+    });
+
+    Route::prefix('dentist')->name('dentist.')->group(function () {
+        Route::get('/schedule', [ProviderScheduleController::class, 'index'])
+            ->defaults('specialty', 'dentist')
+            ->name('schedule');
+        Route::get('/schedule/appointments', [ProviderScheduleController::class, 'appointments'])
+            ->defaults('specialty', 'dentist')
+            ->name('schedule.appointments');
+    });
 });
 
 Route::middleware('auth')->group(function () {

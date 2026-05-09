@@ -46,19 +46,20 @@ class ClinicStaffDashboardController extends Controller
         // Get severity levels distribution
         $severityDistribution = $outbreakService->getSeverityDistribution();
 
-        // Get daily case trend for the last 7 days
+        // Get daily case trend for the last 7 days — single GROUP BY query instead of 7 separate counts
+        $weekStart = now()->subDays(6)->startOfDay();
+        $countsByDate = PatientMedicalInfo::whereRaw('is_outbreak_case = true')
+            ->whereBetween('onset_date', [$weekStart, now()->endOfDay()])
+            ->selectRaw('DATE(onset_date) as day, COUNT(*) as total')
+            ->groupByRaw('DATE(onset_date)')
+            ->pluck('total', 'day');
+
         $dailyTrend = collect(range(6, 0))
-            ->map(function (int $offset): array {
-                $dayStart = now()->subDays($offset)->startOfDay();
-                $dayEnd = now()->subDays($offset)->endOfDay();
-
-                $count = PatientMedicalInfo::whereRaw('is_outbreak_case = true')
-                    ->whereBetween('onset_date', [$dayStart, $dayEnd])
-                    ->count();
-
+            ->map(function (int $offset) use ($countsByDate): array {
+                $day = now()->subDays($offset)->startOfDay();
                 return [
-                    'label' => $dayStart->format('D'),
-                    'total' => $count,
+                    'label' => $day->format('D'),
+                    'total' => (int) ($countsByDate[$day->toDateString()] ?? 0),
                 ];
             })
             ->values();

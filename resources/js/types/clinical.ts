@@ -29,12 +29,19 @@ export interface BasicInfo {
 }
 
 export interface MedicalHistoryRecord {
-    id: number;  // appointment id
+    id: number;
+    parent_id?: number;
     condition_name: string;
-    status: 'active' | 'resolved' | 'pending';
+    status: 'active' | 'resolved' | 'pending' | 'follow-up' | 'no-show';
     date: string;
     doctor_name: string;
     notes?: string;
+    additional_notes?: string;
+    vitals?: { blood_pressure?: string; temperature?: number };
+    symptoms?: Array<{ body_region: string; symptoms: string[] }>;
+    follow_up?: { requires_follow_up: boolean; preferred_date?: string; preferred_time?: string; reason?: string };
+    dispensed_medicines?: Array<{ name: string; quantity: number; unit: string }>;
+    children?: MedicalHistoryRecord[];
 }
 
 export interface SymptomAssessment {

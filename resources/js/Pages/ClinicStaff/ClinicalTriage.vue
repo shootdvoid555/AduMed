@@ -3,9 +3,10 @@ import { Head } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
-import PastRecordCard from '@/Components/Clinical/PastRecordCard.vue';
 import ConsultationForm from '@/Components/Clinical/ConsultationForm.vue';
 import DispenseMedicineForm from '@/Components/Clinical/DispenseMedicineForm.vue';
+import HistoryDetailPanel from '@/Components/Clinical/HistoryDetailPanel.vue';
+import HistoryGroupCard from '@/Components/Clinical/HistoryGroupCard.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -29,6 +30,7 @@ const {
     dispenseError,
     dispenseSuccess,
     fetchPatientRecord,
+    fetchMedicalHistory,
     addSymptomToRegion,
     removeSymptomFromRegion,
     addSymptomRegion,
@@ -42,10 +44,59 @@ const {
     removeConsultationDispensedItem,
     updateConsultationDispensedQuantity,
     submitDispenseOnly,
+    followUpDispenseItems,
+    isSubmittingFollowUp,
+    followUpError,
+    followUpSuccess,
+    addFollowUpItem,
+    removeFollowUpItem,
+    updateFollowUpQuantity,
+    resetFollowUpForm,
 } = useClinicalTriage();
 
 import { ref } from 'vue';
-const activeTab = ref<'consultation' | 'dispense'>('consultation');
+import type { MedicalHistoryRecord } from '@/types/clinical';
+
+const activeTab = ref<'consultation' | 'dispense' | 'history'>('consultation');
+const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
+const isResolvingFollowUp = ref(false);
+
+const handleHistoryCardClick = (record: MedicalHistoryRecord): void => {
+    selectedHistoryRecord.value = record;
+    resetFollowUpForm();
+    activeTab.value = 'history';
+};
+
+const getCsrfToken = (): string =>
+    document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
+const handleResolveFollowUp = async (appointmentId: number): Promise<void> => {
+    isResolvingFollowUp.value = true;
+    try {
+        await fetch(route('clinical.appointment.resolve', { id: appointmentId }), {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: { 'X-CSRF-TOKEN': getCsrfToken(), Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (currentPatient.value) await fetchMedicalHistory(currentPatient.value.id);
+        activeTab.value = 'consultation';
+    } finally {
+        isResolvingFollowUp.value = false;
+    }
+};
+
+const handleSubmitFollowUp = async (data: { symptoms: any[]; nurseRemarks: string; followUpPlan: any }): Promise<void> => {
+    if (!selectedHistoryRecord.value) return;
+    // Temporarily place form data so submitConsultation can use it
+    formData.symptom_assessments = data.symptoms.length > 0 ? data.symptoms : [{ body_region: '', symptoms: [] }];
+    formData.nurse_remarks = data.nurseRemarks;
+    formData.follow_up_plan = data.followUpPlan;
+
+    const success = await submitConsultation(selectedHistoryRecord.value.id);
+    if (success && currentPatient.value) {
+        await fetchMedicalHistory(currentPatient.value.id);
+    }
+};
 
 const handleFetchRecord = async (): Promise<void> => {
     if (!searchQuery.value.trim()) {
@@ -195,10 +246,11 @@ const handleUpdateDispenseNotes = (val: string): void => {
                         </div>
 
                         <div v-else class="max-h-96 space-y-3 overflow-y-auto">
-                            <PastRecordCard
+                            <HistoryGroupCard
                                 v-for="record in medicalHistory"
                                 :key="record.id"
                                 :record="record"
+                                @click="handleHistoryCardClick"
                             />
                         </div>
                     </div>
@@ -225,6 +277,26 @@ const handleUpdateDispenseNotes = (val: string): void => {
                             @add-dispense-item="(item) => addInventoryItem(item, 'consultation')"
                             @remove-dispense-item="removeConsultationDispensedItem"
                             @update-dispense-qty="updateConsultationDispensedQuantity"
+                        />
+
+                        <!-- History Detail Tab -->
+                        <HistoryDetailPanel
+                            v-else-if="activeTab === 'history' && selectedHistoryRecord"
+                            :record="selectedHistoryRecord"
+                            :is-resolving-follow-up="isResolvingFollowUp"
+                            :inventory-results="inventoryResults"
+                            :is-searching-inventory="isSearchingInventory"
+                            :follow-up-dispense-items="followUpDispenseItems"
+                            :is-submitting-follow-up="isSubmittingFollowUp"
+                            :follow-up-error="followUpError"
+                            :follow-up-success="followUpSuccess"
+                            @close="activeTab = 'consultation'"
+                            @resolve="handleResolveFollowUp"
+                            @search-inventory="searchInventory"
+                            @add-follow-up-item="addFollowUpItem"
+                            @remove-follow-up-item="removeFollowUpItem"
+                            @update-follow-up-qty="updateFollowUpQuantity"
+                            @submit-follow-up="handleSubmitFollowUp"
                         />
 
                         <!-- Dispense Only Tab -->

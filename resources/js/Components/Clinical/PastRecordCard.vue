@@ -5,21 +5,23 @@ defineProps<{
     record: MedicalHistoryRecord;
 }>();
 
+defineEmits<{ (e: 'click', record: MedicalHistoryRecord): void }>();
+
 const getStatusBadgeClass = (status: string): string => {
     switch (status) {
-        case 'active':
-            return 'bg-red-100 text-red-800';
-        case 'resolved':
-            return 'bg-green-100 text-green-800';
-        case 'pending':
-            return 'bg-yellow-100 text-yellow-800';
-        default:
-            return 'bg-gray-100 text-gray-800';
+        case 'active':    return 'bg-red-100 text-red-800';
+        case 'resolved':  return 'bg-green-100 text-green-800';
+        case 'pending':   return 'bg-yellow-100 text-yellow-800';
+        case 'follow-up': return 'bg-blue-100 text-blue-800';
+        case 'no-show':   return 'bg-orange-100 text-orange-800';
+        default:          return 'bg-gray-100 text-gray-800';
     }
 };
 
-const formatDate = (dateString: string): string => {
+const formatDate = (dateString: string | null | undefined): string => {
+    if (!dateString) return 'N/A';
     const date = new Date(dateString);
+    if (isNaN(date.getTime())) return 'N/A';
     return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
@@ -29,7 +31,10 @@ const formatDate = (dateString: string): string => {
 </script>
 
 <template>
-    <div class="flex items-between gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <div
+        class="flex items-between gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition"
+        @click="$emit('click', record)"
+    >
         <!-- Condition & Status -->
         <div class="flex-1">
             <div class="flex items-center gap-2">

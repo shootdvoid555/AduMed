@@ -102,6 +102,7 @@ const bookedTimesForDate = (dateKey: string): Set<string> => {
 const isDaySelectable = (date: Date) => {
     if (availabilityLoadPending.value || !availabilitiesReady.value) return false;
     if (!isCurrentMonth(date)) return false;
+    if (isPastDay(date)) return false;
     const dateKey = formatDateInput(date);
     const booked = bookedTimesForDate(dateKey);
     return timeSlots.some((slot) => isTimeOpenFromApi(dateKey, slot) && !booked.has(slot));
@@ -232,9 +233,12 @@ const bookedCountByDate = computed(() => {
 const dayBookingState = (date: Date): 'open' | 'partial' | 'full' => {
     const dateKey = formatDateInput(date);
     const count = bookedCountByDate.value.get(dateKey) ?? 0;
+    const dayAvail = availabilities.value[dateKey];
+    const openSlotCount = dayAvail?.is_open
+        ? timeSlots.filter((slot) => dayAvail.slots?.[slot]?.open).length
+        : 0;
 
-    // based on already booked times; availability open gating is handled separately by isDaySelectable/isTimeSelectable
-    if (count >= timeSlots.length) return 'full';
+    if (openSlotCount > 0 && count >= openSlotCount) return 'full';
     if (count > 0) return 'partial';
     return 'open';
 };
@@ -300,6 +304,21 @@ const formatTime = (dateTime: string) => {
 
 const isCurrentMonth = (date: Date) => {
     return date.getMonth() === currentMonth.value.getMonth() && date.getFullYear() === currentMonth.value.getFullYear();
+};
+
+const isPastDay = (date: Date): boolean => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return date < today;
+};
+
+const dayLabel = (date: Date): { main: string; sub: string; cls: string } | null => {
+    if (!isCurrentMonth(date)) return null;
+    if (!availabilitiesReady.value) return null;
+    if (isPastDay(date)) return { main: 'Past', sub: 'Unavailable', cls: 'text-slate-400' };
+    if (isDaySelectable(date)) return { main: 'Open', sub: 'Available', cls: 'text-blue-500' };
+    if (isFullDayBooked(date)) return { main: 'Fully Booked', sub: 'Full', cls: 'text-red-400' };
+    return { main: 'Not Open', sub: 'Unavailable', cls: 'text-slate-400' };
 };
 
 const isToday = (date: Date) => {
@@ -529,7 +548,7 @@ const confirmCancelAppointment = () => {
                                     v-for="day in calendarDays"
                                     :key="day.toISOString()"
                                     type="button"
-                                    class="aspect-[1/0.86] border-b border-r border-slate-300 p-2 text-sm transition relative"
+                                    class="flex min-h-[5rem] flex-col items-center justify-center border-b border-r border-slate-300 p-1.5 text-sm transition relative"
                                     :class="[
                                         isSelectedDate(day)
                                             ? 'bg-blue-700 text-white hover:bg-blue-700'
@@ -560,6 +579,14 @@ const confirmCancelAppointment = () => {
                                         ]"
                                     >
                                         {{ day.getDate() }}
+                                    </span>
+                                    <span
+                                        v-if="dayLabel(day)"
+                                        class="mt-1 block text-center leading-none"
+                                        :class="dayLabel(day)!.cls"
+                                    >
+                                        <span class="block text-[9px] font-semibold">{{ dayLabel(day)!.main }}</span>
+                                        <span class="block text-[8px] font-normal opacity-80">({{ dayLabel(day)!.sub }})</span>
                                     </span>
                                 </button>
                             </div>

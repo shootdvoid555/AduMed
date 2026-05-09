@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class StudentAppointment extends Model
 {
@@ -17,6 +19,7 @@ class StudentAppointment extends Model
      */
     protected $fillable = [
         'student_number',
+        'parent_appointment_id',
         'full_name',
         'id_number',
         'scheduled_at',
@@ -56,5 +59,20 @@ class StudentAppointment extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_number', 'student_number');
+    }
+
+    public function dispensingRecord(): HasOne
+    {
+        return $this->hasOne(DispensingRecord::class, 'appointment_id');
+    }
+
+    public function followUpVisits(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_appointment_id');
+    }
+
+    public function parentAppointment(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_appointment_id');
     }
 }

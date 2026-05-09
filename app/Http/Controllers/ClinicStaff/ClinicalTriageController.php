@@ -86,20 +86,23 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'Student not found.'], 404);
             }
 
+            $staffName = auth()->user()?->name ?? 'Staff';
+
             $history = StudentAppointment::query()
                 ->where('student_number', $student->student_number)
-                ->orderBy('appointment_date', 'desc')
+                ->whereNull('parent_appointment_id')
+                ->with(['dispensingRecord', 'followUpVisits.dispensingRecord'])
+                ->orderByRaw('COALESCE(appointment_date, scheduled_at, created_at) DESC')
                 ->limit(10)
                 ->get()
-                ->map(function ($appointment) {
-                    return [
-                        'id' => $appointment->id,
-                        'condition_name' => $appointment->chief_complaint ?? 'General Consultation',
-                        'status' => $this->getAppointmentStatus($appointment),
-                        'date' => $appointment->appointment_date,
-                        'doctor_name' => 'Staff',
-                        'notes' => $appointment->additional_notes ?? null,
-                    ];
+                ->map(function ($appointment) use ($staffName) {
+                    $mapped = $this->mapAppointment($appointment, $staffName);
+                    $mapped['children'] = $appointment->followUpVisits
+                        ->sortBy(fn($a) => $a->appointment_date ?? $a->created_at)
+                        ->map(fn($child) => $this->mapAppointment($child, $staffName))
+                        ->values()
+                        ->toArray();
+                    return $mapped;
                 })
                 ->toArray();
 
@@ -109,6 +112,42 @@ class ClinicalTriageController extends Controller
         }
     }
 
+    public function resolveFollowUp(int $id): JsonResponse
+    {
+        try {
+            $appointment = StudentAppointment::findOrFail($id);
+            $followUp = $this->decodeJsonField($appointment->follow_up_plan) ?? [];
+            $appointment->follow_up_plan = array_merge($followUp, ['requires_follow_up' => false]);
+            $appointment->save();
+            return response()->json(['status' => 'resolved']);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error resolving follow-up: ' . $e->getMessage()], 500);
+        }
+    }
+
+    private function mapAppointment($appointment, string $staffName): array
+    {
+        $dispensedItems = $appointment->dispensingRecord?->dispensed_items ?? [];
+        return [
+            'id' => $appointment->id,
+            'parent_id' => $appointment->parent_appointment_id,
+            'condition_name' => $appointment->chief_complaint ?? 'General Consultation',
+            'status' => $this->getAppointmentStatus($appointment),
+            'date' => ($appointment->appointment_date ?? $appointment->scheduled_at ?? $appointment->created_at)?->toIso8601String(),
+            'doctor_name' => $staffName,
+            'notes' => $appointment->additional_notes ?? null,
+            'additional_notes' => $appointment->additional_notes ?? null,
+            'vitals' => $this->decodeJsonField($appointment->consultation_vitals),
+            'symptoms' => $this->decodeJsonField($appointment->consultation_symptoms),
+            'follow_up' => $this->decodeJsonField($appointment->follow_up_plan),
+            'dispensed_medicines' => array_map(fn($item) => [
+                'name' => $item['name'] ?? '',
+                'quantity' => $item['quantity'] ?? 0,
+                'unit' => $item['unit'] ?? '',
+            ], is_array($dispensedItems) ? $dispensedItems : []),
+        ];
+    }
+
     public function searchInventory(Request $request): JsonResponse
     {
         $request->validate(['q' => 'nullable|string|max:100']);
@@ -116,7 +155,7 @@ class ClinicalTriageController extends Controller
         $q = $request->input('q', '');
 
         $items = InventoryItem::query()
-            ->when($q, fn($query) => $query->where('name', 'like', "%{$q}%"))
+            ->when($q, fn($query) => $query->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($q) . '%']))
             ->orderBy('name')
             ->limit(10)
             ->get(['id', 'name', 'category', 'unit', 'quantity']);
@@ -179,11 +218,12 @@ class ClinicalTriageController extends Controller
     {
         $request->validate([
             'student_id' => 'required|exists:students,student_number',
+            'parent_appointment_id' => 'nullable|integer|exists:student_appointments,id',
             'vitals.blood_pressure' => 'nullable|string',
             'vitals.temperature' => 'nullable|numeric',
-            'symptom_assessments' => 'required|array|min:1',
-            'symptom_assessments.*.body_region' => 'required|string',
-            'symptom_assessments.*.symptoms' => 'required|array|min:1',
+            'symptom_assessments' => 'nullable|array',
+            'symptom_assessments.*.body_region' => 'required_with:symptom_assessments|string',
+            'symptom_assessments.*.symptoms' => 'required_with:symptom_assessments|array|min:1',
             'nurse_remarks' => 'nullable|string',
             'follow_up_plan.requires_follow_up' => 'required|boolean',
             'follow_up_plan.preferred_date' => 'nullable|date_format:Y-m-d',
@@ -201,19 +241,19 @@ class ClinicalTriageController extends Controller
             }
 
             $appointment = DB::transaction(function () use ($request, $student) {
+                $symptoms = $request->input('symptom_assessments', []);
                 $appointment = StudentAppointment::create([
                     'student_number' => $student->student_number,
+                    'parent_appointment_id' => $request->input('parent_appointment_id'),
                     'appointment_date' => now(),
-                    'chief_complaint' => collect($request->input('symptom_assessments'))
-                        ->pluck('body_region')
-                        ->join(', '),
+                    'chief_complaint' => collect($symptoms)->pluck('body_region')->filter()->join(', ') ?: 'Follow-up Visit',
                     'additional_notes' => $request->input('nurse_remarks'),
-                    'consultation_vitals' => json_encode([
+                    'consultation_vitals' => [
                         'blood_pressure' => $request->input('vitals.blood_pressure'),
                         'temperature' => $request->input('vitals.temperature'),
-                    ]),
-                    'consultation_symptoms' => json_encode($request->input('symptom_assessments')),
-                    'follow_up_plan' => json_encode($request->input('follow_up_plan')),
+                    ],
+                    'consultation_symptoms' => $symptoms ?: null,
+                    'follow_up_plan' => $request->input('follow_up_plan'),
                     'status' => 'completed',
                 ]);
 
@@ -266,11 +306,24 @@ class ClinicalTriageController extends Controller
 
     private function getAppointmentStatus($appointment): string
     {
-        if ($appointment->status === 'completed') {
-            return 'resolved';
-        } elseif ($appointment->status === 'pending' || $appointment->status === 'approved') {
-            return 'active';
+        $followUp = $this->decodeJsonField($appointment->follow_up_plan);
+
+        if (!empty($followUp['requires_follow_up'])) {
+            $preferredDate = $followUp['preferred_date'] ?? null;
+            if ($preferredDate && \Carbon\Carbon::parse($preferredDate)->startOfDay()->isPast()) {
+                return 'no-show';
+            }
+            return 'follow-up';
         }
-        return 'pending';
+
+        return 'resolved';
+    }
+
+    private function decodeJsonField(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return json_decode($value, true);
+        }
+        return $value;
     }
 }

@@ -1,7 +1,6 @@
 import { ref, computed, reactive } from 'vue';
 import type {
     PatientSearchResult,
-    ConsultationRecord,
     ConsultationFormData,
     InventoryItem,
     DispensedItem,
@@ -174,33 +173,78 @@ export function useClinicalTriage() {
         }
     };
 
-    // Submit consultation record
-    const submitConsultation = async (): Promise<boolean> => {
+    // Follow-up visit dispense state (separate from main consultation/standalone lists)
+    const followUpDispenseItems = ref<DispensedItem[]>([]);
+    const isSubmittingFollowUp = ref<boolean>(false);
+    const followUpError = ref<string>('');
+    const followUpSuccess = ref<boolean>(false);
+
+    const addFollowUpItem = (item: InventoryItem): void => {
+        const existing = followUpDispenseItems.value.find((d) => d.id === item.id);
+        if (!existing) {
+            followUpDispenseItems.value.push({ id: item.id, name: item.name, unit: item.unit, quantity: 1, stock: item.quantity });
+        }
+        inventoryResults.value = [];
+        inventorySearchQuery.value = '';
+    };
+
+    const removeFollowUpItem = (id: number): void => {
+        const idx = followUpDispenseItems.value.findIndex((d) => d.id === id);
+        if (idx !== -1) followUpDispenseItems.value.splice(idx, 1);
+    };
+
+    const updateFollowUpQuantity = (id: number, qty: number): void => {
+        const item = followUpDispenseItems.value.find((d) => d.id === id);
+        if (item) item.quantity = Math.max(1, Math.min(qty, item.stock));
+    };
+
+    const resetFollowUpForm = (): void => {
+        followUpDispenseItems.value = [];
+        followUpError.value = '';
+        followUpSuccess.value = false;
+        inventoryResults.value = [];
+        inventorySearchQuery.value = '';
+    };
+
+    // Submit consultation record (also handles follow-up visits when parentAppointmentId is provided)
+    const submitConsultation = async (parentAppointmentId?: number): Promise<boolean> => {
         if (!hasValidPatient.value) {
             submitError.value = 'No patient selected.';
             return false;
         }
 
-        isSubmitting.value = true;
-        submitError.value = '';
-        submitSuccess.value = false;
+        const isFollowUp = parentAppointmentId !== undefined;
+        if (isFollowUp) {
+            isSubmittingFollowUp.value = true;
+            followUpError.value = '';
+            followUpSuccess.value = false;
+        } else {
+            isSubmitting.value = true;
+            submitError.value = '';
+            submitSuccess.value = false;
+        }
 
         try {
-            const payload: ConsultationRecord & { dispensed_items?: { id: number; quantity: number }[] } = {
+            const filteredSymptoms = formData.symptom_assessments.filter(
+                (a) => a.body_region && a.symptoms.length > 0,
+            );
+
+            const payload: Record<string, unknown> = {
                 student_id: currentPatient.value!.id,
                 vitals: formData.vitals,
-                symptom_assessments: formData.symptom_assessments.filter(
-                    (a) => a.body_region && a.symptoms.length > 0,
-                ),
+                symptom_assessments: filteredSymptoms.length > 0 ? filteredSymptoms : undefined,
                 nurse_remarks: formData.nurse_remarks,
                 follow_up_plan: formData.follow_up_plan,
             };
 
-            if (formData.dispense.enabled && formData.dispense.dispensed_items.length > 0) {
-                payload.dispensed_items = formData.dispense.dispensed_items.map((item) => ({
-                    id: item.id,
-                    quantity: item.quantity,
-                }));
+            if (parentAppointmentId !== undefined) {
+                payload.parent_appointment_id = parentAppointmentId;
+            }
+
+            const dispenseList = isFollowUp ? followUpDispenseItems.value : formData.dispense.dispensed_items;
+            const dispenseEnabled = isFollowUp ? dispenseList.length > 0 : formData.dispense.enabled && dispenseList.length > 0;
+            if (dispenseEnabled) {
+                payload.dispensed_items = dispenseList.map((item) => ({ id: item.id, quantity: item.quantity }));
             }
 
             const response = await fetch(route('clinical.consultation.store'), {
@@ -212,25 +256,34 @@ export function useClinicalTriage() {
 
             if (!response.ok) {
                 const errorData = await response.json();
-                submitError.value = errorData.message || 'Failed to submit consultation.';
-                isSubmitting.value = false;
+                const msg = errorData.message || 'Failed to submit consultation.';
+                if (isFollowUp) { followUpError.value = msg; isSubmittingFollowUp.value = false; }
+                else { submitError.value = msg; isSubmitting.value = false; }
                 return false;
             }
 
-            submitSuccess.value = true;
-            resetForm();
-            isSubmitting.value = false;
+            if (isFollowUp) {
+                followUpSuccess.value = true;
+                resetFollowUpForm();
+                isSubmittingFollowUp.value = false;
+            } else {
+                submitSuccess.value = true;
+                resetForm();
+                isSubmitting.value = false;
+            }
             return true;
         } catch (error) {
             console.error('Error submitting consultation:', error);
-            submitError.value = 'An error occurred while submitting the consultation.';
-            isSubmitting.value = false;
+            const msg = 'An error occurred while submitting the consultation.';
+            if (isFollowUp) { followUpError.value = msg; isSubmittingFollowUp.value = false; }
+            else { submitError.value = msg; isSubmitting.value = false; }
             return false;
         }
     };
 
     // Search inventory items
     let inventorySearchTimer: ReturnType<typeof setTimeout> | null = null;
+    let inventorySearchAbort: AbortController | null = null;
     const searchInventory = async (q: string): Promise<void> => {
         inventorySearchQuery.value = q;
 
@@ -244,9 +297,12 @@ export function useClinicalTriage() {
         }
 
         inventorySearchTimer = setTimeout(async () => {
+            if (inventorySearchAbort) inventorySearchAbort.abort();
+            inventorySearchAbort = new AbortController();
             isSearchingInventory.value = true;
             try {
                 const response = await fetch(route('clinical.inventory.search', { q }), {
+                    signal: inventorySearchAbort.signal,
                     credentials: 'same-origin',
                     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 });
@@ -254,9 +310,11 @@ export function useClinicalTriage() {
                 if (response.ok) {
                     inventoryResults.value = await response.json();
                 }
-            } catch (error) {
-                console.error('Error searching inventory:', error);
-                inventoryResults.value = [];
+            } catch (error: any) {
+                if (error?.name !== 'AbortError') {
+                    console.error('Error searching inventory:', error);
+                    inventoryResults.value = [];
+                }
             } finally {
                 isSearchingInventory.value = false;
             }
@@ -451,5 +509,15 @@ export function useClinicalTriage() {
         updateConsultationDispensedQuantity,
         submitDispenseOnly,
         resetDispenseForm,
+
+        // Follow-up visit state & methods
+        followUpDispenseItems,
+        isSubmittingFollowUp,
+        followUpError,
+        followUpSuccess,
+        addFollowUpItem,
+        removeFollowUpItem,
+        updateFollowUpQuantity,
+        resetFollowUpForm,
     };
 }

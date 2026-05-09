@@ -28,7 +28,7 @@ class StoreStudentAppointmentRequest extends FormRequest
         return [
             'full_name' => ['required', 'string', 'max:255'],
             'id_number' => ['required', 'string', 'max:100'],
-            'scheduled_at' => ['required', 'date', 'after:now', Rule::unique('student_appointments', 'scheduled_at')],
+            'scheduled_at' => ['required', 'date', 'after:now', Rule::unique('student_appointments', 'scheduled_at')->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'rejected', 'rescheduled']))],
             'appointment_type' => ['required', 'string', 'in:Cleaning,Pasta,General'],
             'clinic_branch' => ['required', 'string', 'in:ST Clinic,SV Clinic,CS Clinic'],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -62,7 +62,7 @@ class StoreStudentAppointmentRequest extends FormRequest
                 ->where('student_number', $student->student_number)
                 ->where('appointment_type', $this->input('appointment_type'))
                 ->where('type_semester', $semesterKey)
-                ->where('status', '!=', 'cancelled')
+                ->whereNotIn('status', ['cancelled', 'rejected', 'rescheduled'])
                 ->exists();
 
             if ($alreadyBooked) {

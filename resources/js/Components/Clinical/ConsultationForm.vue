@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { ConsultationFormData, InventoryItem } from '@/types/clinical';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
 
 interface Props {
     formData: ConsultationFormData;
@@ -24,7 +23,7 @@ interface Emits {
     (e: 'update-dispense-qty', id: number, qty: number): void;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
     isSubmitting: false,
     error: '',
     success: false,
@@ -34,6 +33,17 @@ withDefaults(defineProps<Props>(), {
 
 // Local state for symptom input fields
 const symptomInputs = ref<Record<number, string>>({});
+
+// Blood pressure split inputs — combined into "systolic/diastolic" string on the formData
+const bpSystolic = ref<number | undefined>(undefined);
+const bpDiastolic = ref<number | undefined>(undefined);
+watch([bpSystolic, bpDiastolic], ([sys, dia]) => {
+    if (sys !== undefined && dia !== undefined && sys !== null && dia !== null) {
+        props.formData.vitals.blood_pressure = `${sys}/${dia}`;
+    } else {
+        props.formData.vitals.blood_pressure = '';
+    }
+});
 
 const bodyRegionOptions = [
     'Head',
@@ -119,20 +129,30 @@ const handleDispenseBlur = () => {
             <div class="grid grid-cols-2 gap-4">
                 <!-- Blood Pressure -->
                 <div>
-                    <label for="blood-pressure" class="block text-sm font-medium text-gray-700">
+                    <label class="block text-sm font-medium text-gray-700">
                         Blood Pressure <span class="text-gray-500">(Optional)</span>
                     </label>
-                    <div class="relative mt-1">
+                    <div class="relative mt-1 flex items-center gap-1">
                         <input
-                            id="blood-pressure"
-                            v-model="formData.vitals.blood_pressure"
-                            type="text"
-                            placeholder="e.g., 120/80"
+                            id="bp-systolic"
+                            v-model.number="bpSystolic"
+                            type="number"
+                            min="0"
+                            max="300"
+                            placeholder="120"
                             class="w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                         />
-                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
-                            mmHg
-                        </span>
+                        <span class="shrink-0 text-gray-500">/</span>
+                        <input
+                            id="bp-diastolic"
+                            v-model.number="bpDiastolic"
+                            type="number"
+                            min="0"
+                            max="200"
+                            placeholder="80"
+                            class="w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        />
+                        <span class="shrink-0 text-xs text-gray-500">mmHg</span>
                     </div>
                 </div>
 
@@ -499,13 +519,13 @@ const handleDispenseBlur = () => {
 
         <!-- Submit Button -->
         <div class="flex gap-4">
-            <PrimaryButton
+            <button
                 type="submit"
                 :disabled="isSubmitting"
-                class="w-full"
+                class="flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-6 py-3.5 font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
                 {{ isSubmitting ? 'Submitting...' : 'Submit Patient Record' }}
-            </PrimaryButton>
+            </button>
         </div>
     </form>
 </template>

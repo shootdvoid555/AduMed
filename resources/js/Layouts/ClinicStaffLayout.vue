@@ -17,23 +17,37 @@ const userMeta = computed(() => {
     return page.props.auth.user?.email ?? null;
 });
 
-const navigationItems = computed(() => [
-    {
-        label: 'Overview',
-        href: route('dashboard'),
-        active: route().current('dashboard'),
-    },
-    {
-        label: 'Clinical Triage',
-        href: route('clinical.triage.index'),
-        active: route().current('clinical.triage.index'),
-    },
-    {
-        label: 'Clinic Master Schedule',
-        href: route('clinic.master.schedule'),
-        active: route().current('clinic.master.schedule'),
-    },
-]);
+const navigationItems = computed(() => {
+    const currentRoute = page.url;
+    return [
+        {
+            label: 'Overview',
+            href: route('dashboard'),
+            active: route().current('dashboard'),
+        },
+        {
+            label: 'Clinical Triage',
+            href: route('clinical.triage.index'),
+            active: route().current('clinical.triage.index'),
+        },
+        {
+            label: 'Clinic Master Schedule',
+            href: route('clinic.master.schedule'),
+            active: route().current('clinic.master.schedule'),
+        },
+        {
+            label: 'Physician Schedule',
+            href: route('physician.schedule'),
+            active: route().current('physician.schedule'),
+        },
+        {
+            label: 'Dentist Schedule',
+            href: route('dentist.schedule'),
+            active: route().current('dentist.schedule'),
+        },
+    ];
+    void currentRoute;
+});
 </script>
 
 <template>
