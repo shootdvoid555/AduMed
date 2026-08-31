@@ -46,7 +46,9 @@ const summaryLive = ref<ScheduleSummary>({ ...props.summary });
 const pendingRequestsLive = ref<RequestItem[]>([...props.pendingRequests]);
 const rejectedRequestsLive = ref<RequestItem[]>([...props.rejectedRequests]);
 const rescheduledRequestsLive = ref<RequestItem[]>([]);
-const lastSnapshotLabel = ref<string>('');
+const lastSnapshotLabel = ref<string>(
+    new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+);
 
 watch(
     () => props.summary,
@@ -70,7 +72,7 @@ watch(
     { deep: true }
 );
 
-const SCHEDULE_SNAPSHOT_POLL_MS = 5000;
+const SCHEDULE_SNAPSHOT_POLL_MS = 20000;
 
 async function refreshScheduleSnapshot() {
     try {
@@ -142,7 +144,6 @@ onMounted(() => {
         if (!ok) toastContainer.value?.error('Could not load clinic availability.');
     });
 
-    void refreshScheduleSnapshot();
     schedulePollTimer = setInterval(() => {
         if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
     }, SCHEDULE_SNAPSHOT_POLL_MS);
@@ -180,319 +181,270 @@ function getBusinessWeekStart(d: Date) {
         return date;
     }
 
-    // Otherwise show current week's Monday (Mon–Fri)
-    const diff = 1 - day; // shift so Monday is start
+    // Monday–Friday: return Monday of current week
+    const diff = (day === 0 ? -6 : 1) - day;
     date.setDate(date.getDate() + diff);
     return date;
 }
 
-const weekDays = computed(() => {
+const currentWeekDays = computed(() => {
     const start = new Date(currentWeekStart.value);
-    return Array.from({ length: 5 }, (_, i) => {
-        const dt = new Date(start);
-        dt.setDate(start.getDate() + i);
-        return dt;
-    });
+    const days: Date[] = [];
+    for (let i = 0; i < 5; i++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        days.push(d);
+    }
+    return days;
 });
 
 const changeWeek = (delta: number) => {
     if (delta === 0) {
         currentWeekStart.value = getBusinessWeekStart(new Date());
     } else {
-        currentWeekStart.value = new Date(
-            currentWeekStart.value.getFullYear(),
-            currentWeekStart.value.getMonth(),
-            currentWeekStart.value.getDate() + delta * 7
-        );
+        const current = new Date(currentWeekStart.value);
+        current.setDate(current.getDate() + delta * 7);
+        currentWeekStart.value = current;
     }
-    // load availabilities for the week range (use local YYYY-MM-DD to avoid UTC date shifting)
     const start = new Date(currentWeekStart.value);
     const end = new Date(start);
     end.setDate(start.getDate() + 4);
-    void loadAvailabilities(toYmd(start), toYmd(end)).then((ok) => {
-        if (!ok) toastContainer.value?.error('Could not refresh availability for this week.');
-    });
+    void loadAvailabilities(toYmd(start), toYmd(end));
 };
 
-// Approve loading state
-const approvingId = ref<number | null>(null);
-
-// Reject modal state
-const remarkForm = useForm({ remark: '' });
-const activeRejecting = ref<number | null>(null);
-const isRejecting = ref(false);
-
-const handleOpenReject = (id: number) => {
-    activeRejecting.value = id;
-    remarkForm.remark = '';
-};
-
-const handleApprove = async (id: number) => {
-    approvingId.value = id;
-    try {
-        const success = await approveAppointment(id);
-        if (success) {
-            toastContainer.value?.success('Appointment approved successfully.');
-            await refreshScheduleSnapshot();
-        } else {
-            toastContainer.value?.error('Failed to approve appointment.');
-        }
-    } finally {
-        approvingId.value = null;
-    }
-};
-
-const handleSubmitRejection = async () => {
-    if (!activeRejecting.value) return;
-    isRejecting.value = true;
-    try {
-        const success = await rejectAppointment(activeRejecting.value, remarkForm.remark);
-        if (success) {
-            activeRejecting.value = null;
-            toastContainer.value?.success('Appointment rejected.');
-            await refreshScheduleSnapshot();
-        } else {
-            toastContainer.value?.error('Failed to reject appointment.');
-        }
-    } finally {
-        isRejecting.value = false;
-    }
-};
-
-// Reschedule modal state
-const rescheduleForm = useForm({ remark: '' });
-const activeRescheduling = ref<number | null>(null);
-const isRescheduling = ref(false);
-
-const handleOpenReschedule = (id: number) => {
-    activeRescheduling.value = id;
-    rescheduleForm.remark = '';
-};
-
-const handleSubmitReschedule = async () => {
-    if (!activeRescheduling.value) return;
-    isRescheduling.value = true;
-    try {
-        const success = await rescheduleAppointment(activeRescheduling.value, rescheduleForm.remark);
-        if (success) {
-            activeRescheduling.value = null;
-            toastContainer.value?.success('Appointment rescheduled.');
-            await refreshScheduleSnapshot();
-        } else {
-            toastContainer.value?.error('Failed to reschedule appointment.');
-        }
-    } finally {
-        isRescheduling.value = false;
-    }
-};
-
-// Slot close-with-remark modal state (for Manage Availability)
-const activeCloseRemark = ref(false);
-const closeRemarkForm = useForm({ remark: '' });
-const isClosingSlots = ref(false);
-const pendingCloseAffectedCount = ref(0);
-
-const handleToggleSlot = async (dateKey: string, time: string) => {
+const toggleSlot = async (dateKey: string, time: string) => {
     if (manageMode.value) {
-        selectedSlots.value[dateKey] ??= {};
-        const current = selectedSlots.value[dateKey][time];
-        if (current !== undefined) {
-            // Second click: deselect
-            delete selectedSlots.value[dateKey][time];
-        } else {
-            // First click: direction based on current open state
-            const isOpen = availabilities.value[dateKey]?.slots?.[time]?.open;
+        const currentSelection = selectedSlots.value[dateKey]?.[time];
+        const isOpen = availabilities.value[dateKey]?.slots?.[time]?.open;
+        if (!selectedSlots.value[dateKey]) {
+            selectedSlots.value[dateKey] = {};
+        }
+
+        if (!currentSelection) {
             selectedSlots.value[dateKey][time] = isOpen ? 'close' : 'open';
+        } else {
+            delete selectedSlots.value[dateKey][time];
         }
         return;
     }
 
-    // not manage mode -> immediate toggle
     await updateSlotAvailability(dateKey, time, currentWeekStart.value, ['09:00', '11:00', '13:00', '15:00']);
+    await refreshScheduleSnapshot();
 };
 
-const handleChangeWeek = (delta: number) => {
-    changeWeek(delta);
+const toggleManageMode = () => {
+    manageMode.value = !manageMode.value;
+    selectedSlots.value = {};
 };
 
-const doSaveManageSelections = async (remark?: string) => {
+const cancelManage = () => {
+    manageMode.value = false;
+    selectedSlots.value = {};
+};
+
+const saveManageSelectionsHandler = async () => {
+    if (Object.keys(selectedSlots.value).length === 0) {
+        manageMode.value = false;
+        return;
+    }
+
+    const hasClosingSlots = Object.values(selectedSlots.value).some((day) =>
+        Object.values(day).some((val) => val === 'close')
+    );
+
+    if (hasClosingSlots) {
+        // Count affected pending appointments across the closed slots
+        const closingDateTimes = new Set<string>();
+        for (const [date, slots] of Object.entries(selectedSlots.value)) {
+            for (const [time, action] of Object.entries(slots)) {
+                if (action === 'close') {
+                    closingDateTimes.add(`${date} ${time}`);
+                }
+            }
+        }
+
+        const count = pendingRequestsLive.value.filter((req) => {
+            if (!req.scheduled_at) return false;
+            const normalized = req.scheduled_at.replace('T', ' ').slice(0, 16);
+            return Array.from(closingDateTimes).some((cdt) => normalized.startsWith(cdt.slice(0, 16)));
+        }).length;
+
+        pendingCloseAffectedCount.value = count;
+        activeCloseRemark.value = true;
+        return;
+    }
+
+    await executeBulkSave(null);
+};
+
+const executeBulkSave = async (remark: string | null) => {
     isSaving.value = true;
     try {
-        await saveManageSelections(selectedSlots.value, remark);
+        await saveManageSelections(selectedSlots.value, remark ?? undefined);
+        toastContainer.value?.success('Bulk availability updated successfully.');
         selectedSlots.value = {};
         manageMode.value = false;
         activeCloseRemark.value = false;
-
-        toastContainer.value?.success('Availability updated.');
+        closeRemarkForm.reset();
 
         const start = new Date(currentWeekStart.value);
         const end = new Date(start);
         end.setDate(start.getDate() + 4);
-        const refreshed = await loadAvailabilities(toYmd(start), toYmd(end));
-        if (!refreshed) {
-            toastContainer.value?.error('Saved, but the calendar could not refresh. Try changing week or reload the page.');
-        }
-    } catch (error) {
-        console.error('Error saving manage selections:', error);
-        toastContainer.value?.error('Could not save availability. Please try again.');
+        await loadAvailabilities(toYmd(start), toYmd(end));
+        await refreshScheduleSnapshot();
+    } catch (e: any) {
+        toastContainer.value?.error(e?.message || 'Failed to save bulk availability.');
     } finally {
         isSaving.value = false;
         isClosingSlots.value = false;
     }
 };
 
-const handleSaveManageSelections = async () => {
-    const hasChanges = Object.values(selectedSlots.value).some((dateMap) => Object.keys(dateMap).length > 0);
-    if (!hasChanges) {
-        toastContainer.value?.warning('No changes to save. Please select or deselect slots.');
-        return;
+const handleSingleApprove = async (id: number) => {
+    const ok = await approveAppointment(id);
+    if (ok) {
+        toastContainer.value?.success('Appointment approved successfully.');
+        await refreshScheduleSnapshot();
+    } else {
+        toastContainer.value?.error('Failed to approve appointment.');
     }
-
-    // Count affected booked appointments in slots being closed
-    let affectedCount = 0;
-    for (const [dateKey, dateMap] of Object.entries(selectedSlots.value)) {
-        for (const [time, dir] of Object.entries(dateMap)) {
-            if (dir === 'close') {
-                affectedCount += availabilities.value[dateKey]?.slots?.[time]?.booked ?? 0;
-            }
-        }
-    }
-
-    if (affectedCount > 0) {
-        pendingCloseAffectedCount.value = affectedCount;
-        closeRemarkForm.remark = '';
-        activeCloseRemark.value = true;
-        return;
-    }
-
-    await doSaveManageSelections();
 };
+
+const activeRejecting = ref<number | null>(null);
+const isRejecting = ref(false);
+const rejectForm = useForm({
+    remark: '',
+});
+
+const handleReject = (id: number) => {
+    activeRejecting.value = id;
+    rejectForm.reset();
+};
+
+const handleSubmitRejection = async () => {
+    if (!activeRejecting.value) return;
+    if (!rejectForm.remark.trim()) {
+        toastContainer.value?.error('Rejection reason is required.');
+        return;
+    }
+
+    isRejecting.value = true;
+    const ok = await rejectAppointment(activeRejecting.value, rejectForm.remark);
+    isRejecting.value = false;
+
+    if (ok) {
+        toastContainer.value?.success('Appointment rejected and student notified.');
+        activeRejecting.value = null;
+        rejectForm.reset();
+        await refreshScheduleSnapshot();
+    } else {
+        toastContainer.value?.error('Failed to reject appointment.');
+    }
+};
+
+const activeRescheduling = ref<number | null>(null);
+const isRescheduling = ref(false);
+const rescheduleForm = useForm({
+    remark: '',
+});
+
+const handleReschedule = (id: number) => {
+    activeRescheduling.value = id;
+    rescheduleForm.reset();
+};
+
+const handleSubmitReschedule = async () => {
+    if (!activeRescheduling.value) return;
+    if (!rescheduleForm.remark.trim()) {
+        toastContainer.value?.error('Reschedule reason is required.');
+        return;
+    }
+
+    isRescheduling.value = true;
+    const ok = await rescheduleAppointment(activeRescheduling.value, rescheduleForm.remark);
+    isRescheduling.value = false;
+
+    if (ok) {
+        toastContainer.value?.success('Appointment marked for rescheduling and student notified.');
+        activeRescheduling.value = null;
+        rescheduleForm.reset();
+        await refreshScheduleSnapshot();
+    } else {
+        toastContainer.value?.error('Failed to update appointment for rescheduling.');
+    }
+};
+
+// Bulk close modal state
+const activeCloseRemark = ref(false);
+const pendingCloseAffectedCount = ref(0);
+const isClosingSlots = ref(false);
+const closeRemarkForm = useForm({
+    remark: 'Selected slot was closed by clinic staff.',
+});
 
 const handleSubmitCloseRemark = async () => {
     isClosingSlots.value = true;
-    await doSaveManageSelections(closeRemarkForm.remark);
-};
-
-const handleCancelManage = () => {
-    selectedSlots.value = {};
-    manageMode.value = false;
-};
-
-const handleToggleManageMode = () => {
-    manageMode.value = !manageMode.value;
+    await executeBulkSave(closeRemarkForm.remark || null);
 };
 </script>
 
 <template>
     <Head title="Clinic Master Schedule" />
 
-    <div class="min-w-0 flex-1 bg-slate-100 p-4 sm:p-6 lg:p-8">
-            <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Adamson University Health Services</p>
-                        <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">Clinic Master Schedule</h1>
-                    </div>
-                    <div class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-500">
-                        <div class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></div>
-                        Live - refreshes automatically
-                    </div>
+    <div class="bg-white">
+        <div class="px-4 py-6 sm:px-6 lg:px-8">
+            <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">Clinic Master Schedule</h1>
+        </div>
+    </div>
+
+    <div class="py-6">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <ToastContainer ref="toastContainer" />
+
+            <!-- 01 SCHEDULE METRICS / OVERVIEW -->
+            <ScheduleMetrics :summary="summaryLive" />
+
+            <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
+                <!-- 02 MASTER SCHEDULE GRID -->
+                <div class="lg:col-span-2">
+                    <WeeklyCalendarGrid
+                        :week-days="currentWeekDays"
+                        :availabilities="availabilities"
+                        :manage-mode="manageMode"
+                        :selected-slots="selectedSlots"
+                        :is-saving="isSaving"
+                        @toggle-slot="toggleSlot"
+                        @save-manage-selections="saveManageSelectionsHandler"
+                        @cancel-manage="cancelManage"
+                        @change-week="changeWeek"
+                        @toggle-manage-mode="toggleManageMode"
+                    />
                 </div>
 
-                <div class="mt-6">
-                    <ScheduleMetrics :summary="summaryLive" />
-                </div>
-            </section>
-
-            <div class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,0.65fr)]">
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <h2 class="text-sm font-bold text-[#18181B]">Master Schedule - Weekly View</h2>
-                            <p class="mt-1 text-xs text-slate-400">AdU Clinic - ST Campus</p>
-                        </div>
-                        <span
-                            class="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-500"
-                            :title="'Requests list refreshes every few seconds while this page is open.'"
-                        >
-                            {{ lastSnapshotLabel ? `Requests synced ${lastSnapshotLabel}` : 'Live updates…' }}
-                        </span>
-                    </div>
-
-                    <div class="mt-6 space-y-4">
-                        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                            <p class="text-sm font-medium text-slate-700">Pending Requests</p>
-                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summaryLive.pendingRequests }}</p>
-                        </div>
-
-                        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                            <p class="text-sm font-medium text-slate-700">Rejected Requests</p>
-                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summaryLive.rejectedRequests }}</p>
-                        </div>
-
-                        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                            <p class="text-sm font-medium text-slate-700">Upcoming Appointments</p>
-                            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ summaryLive.upcomingAppointments }}</p>
-                        </div>
-
-                        <WeeklyCalendarGrid
-                            :week-days="weekDays"
-                            :availabilities="availabilities"
-                            :manage-mode="manageMode"
-                            :selected-slots="selectedSlots"
-                            :is-saving="isSaving"
-                            @toggle-slot="handleToggleSlot"
-                            @save-manage-selections="handleSaveManageSelections"
-                            @cancel-manage="handleCancelManage"
-                            @change-week="handleChangeWeek"
-                            @toggle-manage-mode="handleToggleManageMode"
-                        />
-                    </div>
-                </section>
-
-                <aside class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <!-- 03 PENDING APPOINTMENTS SIDEBAR -->
+                <div class="lg:col-span-1 space-y-6">
                     <PendingRequestsSidebar
                         :pending-requests="pendingRequestsLive"
-                        :approving-id="approvingId"
-                        @approve="handleApprove"
-                        @reject="handleOpenReject"
-                        @reschedule="handleOpenReschedule"
+                        @approve="handleSingleApprove"
+                        @reject="handleReject"
+                        @reschedule="handleReschedule"
                     />
-                    <RejectedRequestsList :rejected-requests="rejectedRequestsLive" />
 
-                    <!-- Rescheduled requests -->
-                    <div v-if="rescheduledRequestsLive.length > 0" class="mt-6">
-                        <h2 class="text-[13px] font-bold text-[#18181B]">Rescheduled</h2>
-                        <p class="mt-0.5 text-[11px] text-slate-400">Patients notified to re-book</p>
-                        <div class="mt-3 space-y-3">
-                            <div
-                                v-for="req in rescheduledRequestsLive"
-                                :key="req.id"
-                                class="rounded-xl border border-amber-200 bg-amber-50 p-3"
-                            >
-                                <p class="text-sm font-bold text-slate-900">{{ req.full_name || 'Unnamed Patient' }}</p>
-                                <p class="mt-0.5 text-[11px] text-slate-500">{{ req.id_number || 'No ID' }}</p>
-                                <div v-if="req.rejection_note" class="mt-2 rounded-md bg-white p-2 text-[11px] text-amber-700 ring-1 ring-amber-200">
-                                    {{ req.rejection_note }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </aside>
+                    <!-- Rejected requests overview -->
+                    <RejectedRequestsList :rejected-requests="rejectedRequestsLive" />
+                </div>
             </div>
         </div>
 
-        <ToastContainer ref="toastContainer" />
-
-        <!-- Reject remark modal -->
+        <!-- Rejection remark modal -->
         <div v-if="activeRejecting" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
             <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
                 <h3 class="text-lg font-semibold text-slate-900">Reject Appointment</h3>
-                <p class="mt-1 text-sm text-slate-500">Add a remark that will be sent to the patient portal.</p>
+                <p class="mt-1 text-sm text-slate-500">Provide a reason for rejecting this appointment request. The student will be notified.</p>
 
                 <div class="mt-4">
-                    <label class="block text-sm font-medium text-slate-700">Remark</label>
-                    <textarea v-model="remarkForm.remark" rows="4" class="mt-2 w-full rounded-md border border-slate-300 p-2" :disabled="isRejecting"></textarea>
+                    <label class="block text-sm font-medium text-slate-700">Reason</label>
+                    <textarea v-model="rejectForm.remark" rows="4" class="mt-2 w-full rounded-md border border-slate-300 p-2" :disabled="isRejecting"></textarea>
                 </div>
 
                 <div class="mt-4 flex justify-end gap-2">
@@ -549,4 +501,5 @@ const handleToggleManageMode = () => {
                 </div>
             </div>
         </div>
+    </div>
 </template>

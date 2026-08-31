@@ -31,6 +31,7 @@ class StudentAppointmentController extends Controller
         $student = $request->user('student');
         $appointments = $student->appointments()
             ->orderByRaw('COALESCE(scheduled_at, appointment_date) DESC')
+            ->limit(100)
             ->get()
             ->map(fn (StudentAppointment $appointment): array => [
                 'id' => $appointment->id,
@@ -78,9 +79,9 @@ class StudentAppointmentController extends Controller
             ])
             ->values();
 
-        // Booked slot times for calendar conflict checks — scoped window only (full-table pluck is very slow).
-        $bookedWindowStart = Carbon::now()->subMonths(3)->startOfMonth()->startOfDay();
-        $bookedWindowEnd = Carbon::now()->addMonths(12)->endOfMonth()->endOfDay();
+        // Booked slot times for calendar conflict checks — scoped to current and next 2 months for optimal page payload.
+        $bookedWindowStart = Carbon::now()->startOfMonth()->startOfDay();
+        $bookedWindowEnd = Carbon::now()->addMonths(2)->endOfMonth()->endOfDay();
 
         $allBookedTimes = StudentAppointment::query()
             ->where('status', '!=', 'cancelled')
@@ -112,6 +113,7 @@ class StudentAppointmentController extends Controller
             ->whereIn('status', ['rejected', 'rescheduled', 'approved'])
             ->whereNotNull('rejection_note')
             ->orderByDesc('updated_at')
+            ->limit(100)
             ->get()
             ->map(fn (StudentAppointment $appointment): array => [
                 'id' => $appointment->id,
@@ -143,8 +145,8 @@ class StudentAppointmentController extends Controller
         $validated = $request->validated();
 
         $student->appointments()->create([
-            'full_name' => $student->name,
-            'id_number' => $student->student_number,
+            'full_name' => $validated['full_name'] ?? $student->name,
+            'id_number' => $validated['id_number'] ?? $student->student_number,
             'scheduled_at' => $validated['scheduled_at'],
             'reason' => $validated['reason'] ?? null,
             'appointment_type' => $validated['appointment_type'],
@@ -185,10 +187,14 @@ class StudentAppointmentController extends Controller
 
         abort_unless($studentAppointment->student_number === $student->student_number, 403);
 
-        $studentAppointment->update(['status' => 'cancelled']);
+        if ($studentAppointment->status === 'pending') {
+            $studentAppointment->delete();
+        } else {
+            $studentAppointment->update(['status' => 'cancelled']);
+        }
 
         return redirect()
-            ->route('student.appointments.history')
+            ->route('student.appointments.index')
             ->with('status', 'Appointment cancelled.');
     }
 }

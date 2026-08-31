@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import VueApexCharts from 'vue3-apexcharts';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
+
+const VueApexCharts = defineAsyncComponent(() => import('vue3-apexcharts'));
 
 const SYMPTOM_COLORS = {
     fever: '#ee4444',
@@ -22,7 +23,7 @@ const periodOffset = ref(0);
 
 watch(activeRange, () => { periodOffset.value = 0; });
 
-// ─── Dummy data: 90 days anchored to today ────────────────────────────────────
+// ─── Dummy data: 90 days anchored to today ──────────────────────────────────
 const allData = (() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -64,7 +65,7 @@ const dataByDate = new Map(
     }),
 );
 
-// ─── Month-view dataset (30D mode) ────────────────────────────────────────────
+// ─── Month-view dataset (30D mode) ───────────────────────────────────────────
 type DayEntry = { date: number; fever: number | null; conjunctivitis: number | null; gastroenteritis: number | null };
 
 const monthData = computed<DayEntry[]>(() => {
@@ -93,7 +94,7 @@ const monthData = computed<DayEntry[]>(() => {
     });
 });
 
-// ─── Sliding-window dataset (3D / 7D / 14D) ──────────────────────────────────
+// ─── Sliding-window dataset (3D / 7D / 14D) ─────────────────────────────────
 const activeDays = computed(() => ranges.find((r) => r.label === activeRange.value)?.days ?? 14);
 
 const maxOffset = computed(() =>
@@ -109,14 +110,14 @@ const slicedData = computed<DayEntry[]>(() => {
     return allData.slice(start, end);
 });
 
-// ─── Chart series ─────────────────────────────────────────────────────────────
+// ─── Chart series ────────────────────────────────────────────────────────────
 const activeSeries = computed(() => [
     { name: 'Fever',           data: slicedData.value.map((d) => [d.date, d.fever]) },
     { name: 'Conjunctivitis',  data: slicedData.value.map((d) => [d.date, d.conjunctivitis]) },
     { name: 'Gastroenteritis', data: slicedData.value.map((d) => [d.date, d.gastroenteritis]) },
 ]);
 
-// ─── Subtitle ─────────────────────────────────────────────────────────────────
+// ─── Subtitle ────────────────────────────────────────────────────────────────
 const formatShort = (d: Date) =>
     new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(d);
 
@@ -136,7 +137,7 @@ const subtitle = computed(() => {
     return `${activeDays.value}-day case trend by disease — ${start} – ${end}`;
 });
 
-// ─── x-axis max ───────────────────────────────────────────────────────────────
+// ─── x-axis max ──────────────────────────────────────────────────────────────
 const xMax = computed(() => {
     const slice = slicedData.value;
     if (!slice.length) return undefined;
@@ -150,7 +151,7 @@ const xMax = computed(() => {
     return slice[slice.length - 1].date + 3_600_000;
 });
 
-// ─── Chart options ────────────────────────────────────────────────────────────
+// ─── Chart options ───────────────────────────────────────────────────────────
 const chartOptions = computed(() => ({
     chart: {
         type:        'area' as const,
@@ -211,7 +212,7 @@ const chartOptions = computed(() => ({
     markers: { size: 0 },
 }));
 
-// ─── Legend ───────────────────────────────────────────────────────────────────
+// ─── Legend ──────────────────────────────────────────────────────────────────
 const legendItems = [
     { label: 'Fever',           color: SYMPTOM_COLORS.fever },
     { label: 'Conjunctivitis',  color: SYMPTOM_COLORS.conjunctivitis },
