@@ -16,6 +16,12 @@ class ClinicStaffSeeder extends Seeder
     {
         $staffPositions = [
             [
+                'name' => 'System Administrator',
+                'email' => 'admin@clinic.com',
+                'position' => 'Administrator',
+                'employee_id' => 'ADM001',
+            ],
+            [
                 'name' => 'Sarah Johnson',
                 'email' => 'nurse@clinic.com',
                 'position' => 'Nurse',
@@ -52,19 +58,24 @@ class ClinicStaffSeeder extends Seeder
             $employeeId = $staff['employee_id'];
             unset($staff['position'], $staff['employee_id']);
 
-            // Create the user account
-            $user = User::create([
-                ...$staff,
-                'password' => Hash::make('password'),
-            ]);
+            // Create or update the user account
+            $user = User::updateOrCreate(
+                ['email' => $staff['email']],
+                [
+                    'name' => $staff['name'],
+                    'password' => Hash::make('password'),
+                ]
+            );
 
-            // Create the clinic staff record
-            ClinicStaff::create([
-                'user_id' => $user->id,
-                'employee_id' => $employeeId,
-                'position' => $position,
-                'is_active' => true,
-            ]);
+            // Create or update the clinic staff record
+            ClinicStaff::updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'employee_id' => $employeeId,
+                    'position' => $position,
+                    'is_active' => true,
+                ]
+            );
         }
     }
 }

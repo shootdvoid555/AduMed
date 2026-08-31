@@ -109,6 +109,12 @@ const handleDispenseSearch = (val: string) => {
     emit('search-inventory', val);
 };
 
+const handleDispenseBlur = () => {
+    setTimeout(() => {
+        showDispenseDropdown.value = false;
+    }, 150);
+};
+
 const handleSelectItem = (item: InventoryItem) => {
     emit('add-follow-up-item', item);
     dispenseSearch.value = '';
@@ -330,7 +336,7 @@ const submitVisit = () => {
                         <input :value="dispenseSearch" type="text" placeholder="Search medicine…"
                             class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none"
                             @input="handleDispenseSearch(($event.target as HTMLInputElement).value)"
-                            @blur="setTimeout(() => { showDispenseDropdown = false }, 150)" />
+                            @blur="handleDispenseBlur" />
                         <div v-if="showDispenseDropdown && inventoryResults.length > 0"
                             class="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
                             <div v-if="isSearchingInventory" class="px-3 py-2 text-sm text-gray-500">Searching…</div>

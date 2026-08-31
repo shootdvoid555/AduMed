@@ -1,4 +1,0 @@
-
-> build
-> vue-tsc && vite build
-

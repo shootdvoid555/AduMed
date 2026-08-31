@@ -4,8 +4,8 @@ namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClinicAvailability;
-use App\Models\ClinicStaff;
 use App\Models\StudentAppointment;
+use App\Support\ClinicScheduleSnapshot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -299,61 +299,7 @@ class ClinicMasterScheduleApiController extends Controller
      */
     public function scheduleSnapshot(Request $request)
     {
-        $today = Carbon::today();
-        $weekEnd = (clone $today)->addDays(7)->endOfDay();
-
-        $appointmentFields = ['id', 'full_name', 'id_number', 'scheduled_at', 'appointment_type', 'clinic_branch', 'status', 'rejection_note'];
-
-        $mapAppointment = fn (StudentAppointment $appointment): array => [
-            'id' => $appointment->id,
-            'full_name' => $appointment->full_name,
-            'id_number' => $appointment->id_number,
-            'scheduled_at' => optional($appointment->scheduled_at)?->toIso8601String(),
-            'appointment_type' => $appointment->appointment_type,
-            'clinic_branch' => $appointment->clinic_branch,
-            'status' => $appointment->status,
-            'rejection_note' => $appointment->rejection_note,
-        ];
-
-        $pendingRequests = StudentAppointment::query()
-            ->where('status', 'pending')
-            ->orderBy('scheduled_at')
-            ->get($appointmentFields)
-            ->map($mapAppointment)
-            ->values();
-
-        $rejectedRequests = StudentAppointment::query()
-            ->where('status', 'rejected')
-            ->orderByDesc('updated_at')
-            ->get($appointmentFields)
-            ->map($mapAppointment)
-            ->values();
-
-        $rescheduledRequests = StudentAppointment::query()
-            ->where('status', 'rescheduled')
-            ->orderByDesc('updated_at')
-            ->get($appointmentFields)
-            ->map($mapAppointment)
-            ->values();
-
-        $summary = [
-            'pendingRequests' => $pendingRequests->count(),
-            'upcomingAppointments' => StudentAppointment::query()
-                ->whereBetween('scheduled_at', [$today->copy()->startOfDay(), $weekEnd])
-                ->where('status', '!=', 'cancelled')
-                ->count(),
-            'rejectedRequests' => $rejectedRequests->count(),
-            'activeStaff' => ClinicStaff::query()
-                ->whereRaw('is_active IS TRUE')
-                ->count(),
-        ];
-
-        return response()->json([
-            'summary' => $summary,
-            'pendingRequests' => $pendingRequests,
-            'rejectedRequests' => $rejectedRequests,
-            'rescheduledRequests' => $rescheduledRequests,
-        ]);
+        return response()->json(ClinicScheduleSnapshot::build());
     }
 
     public function destroyAvailability(Request $request, ClinicAvailability $clinicAvailability)
