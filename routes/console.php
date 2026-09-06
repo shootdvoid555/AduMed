@@ -13,3 +13,10 @@ Schedule::command('outbreak:analyze')
     ->withoutOverlapping()
     ->onOneServer()
     ->runInBackground();
+
+// Placeholder time — change to whenever reminders should go out.
+Schedule::command('appointments:send-reminders')
+    ->dailyAt('09:00')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->runInBackground();

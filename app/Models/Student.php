@@ -42,6 +42,8 @@ class Student extends Authenticatable
         'first_name',
         'last_name',
         'middle_initial',
+        'email',
+        'phone',
         'password',
         'college',
         'department',
