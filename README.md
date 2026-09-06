@@ -1,4 +1,4 @@
-# Aduclinic - Clinic Appointment Management System
+# AduMed - Clinic Appointment Management System
 
 A Laravel-based clinic appointment management system built with modern web technologies including Vue 3, Inertia.js, Tailwind CSS, and PostgreSQL.
 
@@ -8,6 +8,7 @@ A Laravel-based clinic appointment management system built with modern web techn
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Collaboration Notes](#collaboration-notes)
+- [Notifications (Appointment Reminders)](#notifications-appointment-reminders)
 - [Database Setup](#database-setup)
 - [Development](#development)
 - [Testing](#testing)
@@ -38,7 +39,7 @@ composer --version     # Latest version
 
 ```bash
 git clone <repository-url>
-cd aduclinic
+cd AduMed
 ```
 
 ### 2. Install PHP Dependencies
@@ -163,6 +164,25 @@ If both collaborators use the same OpenRouter API key, they will share the same 
 
 Do not commit `.env` or share credentials in public channels. The file contains database and AI secrets that should stay private.
 
+## Notifications (Appointment Reminders)
+
+The app sends a day-before email + SMS reminder to students for approved appointments (see `app/Notifications/AppointmentReminderNotification.php`, scheduled daily in `routes/console.php`).
+
+**Current status: placeholders only** — nothing external is actually contacted yet:
+
+- `MAIL_MAILER=log` — emails are written to `storage/logs/laravel.log` instead of being sent. Set it to a real driver (`smtp`, `resend`, `ses`, `postmark` — see `config/mail.php`) with real credentials to send for real.
+- SMS uses a log-only stub (`App\Services\Sms\LogSmsProvider`) — messages are logged, not sent. To wire up a real provider, implement `App\Services\Sms\SmsProvider` and update the binding in `App\Providers\AppServiceProvider`.
+
+Relevant `.env` variables:
+
+```env
+SMS_PROVIDER=log
+SMS_API_KEY=
+SMS_SENDER_ID=
+```
+
+The daily reminder job requires the Laravel scheduler (`php artisan schedule:run`) to be running via cron/supervisor in production — this isn't set up yet.
+
 ## Database Setup
 
 ### 1. Run Migrations
@@ -256,7 +276,7 @@ Tests are written using **Pest** - see `tests/` directory for examples.
 ## Project Structure
 
 ```
-aduclinic/
+AduMed/
 ├── app/                          # Application code
 │   ├── Http/                     # Controllers, middleware, requests
 │   ├── Models/                   # Eloquent models
