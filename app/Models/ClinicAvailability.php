@@ -14,6 +14,7 @@ class ClinicAvailability extends Model
         'is_open',
         'slots',
         'staff_id',
+        'clinic_branch',
         'reason',
     ];
 
