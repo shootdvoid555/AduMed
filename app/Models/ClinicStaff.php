@@ -19,6 +19,7 @@ class ClinicStaff extends Model
         'user_id',
         'employee_id',
         'position',
+        'clinic_branch',
         'is_active',
     ];
 
