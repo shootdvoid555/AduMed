@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue';
 import type { MedicalHistoryRecord, InventoryItem, DispensedItem } from '@/types/clinical';
+import AppIcon from '@/Components/AppIcon.vue';
 
 interface Props {
     record: MedicalHistoryRecord;
@@ -155,8 +156,8 @@ const submitVisit = () => {
                 </p>
             </div>
             <button type="button" @click="$emit('close')"
-                class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
-                ← Back
+                class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
+                <AppIcon name="arrow-left" class="h-4 w-4" /> Back
             </button>
         </div>
 

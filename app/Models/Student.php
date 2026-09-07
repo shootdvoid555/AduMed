@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -107,5 +108,13 @@ class Student extends Authenticatable
     public function medicalInfo(): HasMany
     {
         return $this->hasMany(PatientMedicalInfo::class, 'student_number', 'student_number');
+    }
+
+    /**
+     * Get the dental record for the student.
+     */
+    public function dentalRecord(): HasOne
+    {
+        return $this->hasOne(DentalRecord::class, 'student_number', 'student_number');
     }
 }

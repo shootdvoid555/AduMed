@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import type { ConsultationFormData, InventoryItem } from '@/types/clinical';
+import AppIcon from '@/Components/AppIcon.vue';
 
 interface Props {
     formData: ConsultationFormData;
@@ -240,7 +241,7 @@ const handleDispenseBlur = () => {
                                 @click="$emit('remove-symptom', regionIndex, symptomIndex)"
                                 class="text-blue-600 hover:text-blue-900"
                             >
-                                ✕
+                                <AppIcon name="x-mark" class="h-3.5 w-3.5" />
                             </button>
                         </span>
                     </div>
