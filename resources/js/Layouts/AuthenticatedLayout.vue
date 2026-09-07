@@ -18,9 +18,9 @@ const navigationItems = computed(() => [
         active: route().current('clinical.triage.index'),
     },
     {
-        label: 'Odontogram Test',
-        href: route('odontogram.test'),
-        active: route().current('odontogram.test'),
+        label: 'Odontogram',
+        href: route('clinic-staff.odontogram'),
+        active: route().current('clinic-staff.odontogram'),
     },
 ]);
 

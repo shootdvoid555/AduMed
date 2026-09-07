@@ -45,6 +45,11 @@ const navigationItems = computed(() => {
             href: route('dentist.schedule'),
             active: route().current('dentist.schedule'),
         },
+        {
+            label: 'Odontogram',
+            href: route('clinic-staff.odontogram'),
+            active: route().current('clinic-staff.odontogram'),
+        },
     ];
     void currentRoute;
 });

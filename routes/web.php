@@ -5,7 +5,6 @@ use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
-use App\Http\Controllers\DashboardInsightController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
 use App\Http\Controllers\StudentAuth\StudentAuthenticatedSessionController;
@@ -103,10 +102,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-    Route::get('/odontogram-test', function () {
-        return Inertia::render('OdontogramTest');
-    })->name('odontogram.test');                
-    });
+});
+
+Route::get('/clinic-staff/odontogram', function () {
+    return Inertia::render('ClinicStaff/Odontogram');
+})->middleware(['auth'])->name('clinic-staff.odontogram');
 
 Route::prefix('student')->group(function () {
     Route::get('/login', [StudentAuthenticatedSessionController::class, 'create'])

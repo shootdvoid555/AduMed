@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+
+defineOptions({ layout: ClinicStaffLayout });
 
 type ToothCategory = 'Cleaning' | 'Pasta';
 type ToothSurface = 'top' | 'left' | 'right' | 'front' | 'back';
@@ -203,25 +205,24 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
 </script>
 
 <template>
-    <Head title="Odontogram Test" />
+    <Head title="Odontogram" />
 
-    <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-col gap-1">
-                <h2 class="text-xl font-semibold leading-tight text-gray-800">
-                    Interactive Odontogram Test
-                </h2>
-                <div class="inline-flex w-fit items-center rounded-md border border-indigo-300 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-800">
-                    Version: Surface Box UI v3
-                </div>
-                <p class="text-sm text-gray-500">
-                    Select a category, then use the odontogram box under each tooth.
-                </p>
-                <p class="text-xs text-amber-700">
-                    School clinic rule: only one tooth can be tagged as Pasta per semester.
-                </p>
+    <div class="bg-white">
+        <div class="flex flex-col gap-1 px-4 py-6 sm:px-6 lg:px-8">
+            <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">
+                Interactive Odontogram
+            </h1>
+            <div class="inline-flex w-fit items-center rounded-md border border-indigo-300 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-800">
+                Version: Surface Box UI v3
             </div>
-        </template>
+            <p class="text-sm text-gray-500">
+                Select a category, then use the odontogram box under each tooth.
+            </p>
+            <p class="text-xs text-amber-700">
+                School clinic rule: only one tooth can be tagged as Pasta per semester.
+            </p>
+        </div>
+    </div>
 
         <div class="py-8">
             <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
@@ -410,5 +411,4 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                 </section>
             </div>
         </div>
-    </AuthenticatedLayout>
 </template>
