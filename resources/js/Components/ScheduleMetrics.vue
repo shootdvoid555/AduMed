@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import IconPlaceholder from '@/Components/IconPlaceholder.vue';
+import type { IconName } from '@/Components/AppIcon.vue';
 
 type ScheduleSummary = {
     pendingRequests: number;
@@ -12,33 +13,33 @@ defineProps<{
     summary: ScheduleSummary;
 }>();
 
-const metricsConfig = [
+const metricsConfig: { key: string; label: string; subtitle: string; icon: IconName; bgClass: string }[] = [
     {
         key: 'pendingRequests',
         label: 'Pending Requests',
         subtitle: 'Online queue',
-        icon: '⏳',
+        icon: 'hourglass',
         bgClass: 'bg-amber-600',
     },
     {
         key: 'upcomingAppointments',
         label: 'Upcoming Appointments',
         subtitle: 'Soon',
-        icon: '📅',
+        icon: 'calendar',
         bgClass: 'bg-sky-600',
     },
     {
         key: 'rejectedRequests',
         label: 'Rejected Requests',
         subtitle: 'Staff remarks',
-        icon: '🚫',
+        icon: 'no-symbol',
         bgClass: 'bg-rose-600',
     },
     {
         key: 'activeStaff',
         label: 'Active Staff',
         subtitle: 'On duty',
-        icon: '👥',
+        icon: 'users',
         bgClass: 'bg-emerald-600',
     },
 ];

@@ -1,0 +1,77 @@
+<script setup lang="ts">
+export type IconName =
+    | 'sparkles'
+    | 'calendar'
+    | 'no-symbol'
+    | 'users'
+    | 'hourglass'
+    | 'x-mark'
+    | 'check-circle'
+    | 'x-circle'
+    | 'exclamation-triangle'
+    | 'chevron-left'
+    | 'chevron-right'
+    | 'corner-down-right'
+    | 'arrow-left'
+    | 'stethoscope'
+    | 'tooth'
+    | 'magnifying-glass'
+    | 'trending-up'
+    | 'information-circle'
+    | 'activity';
+
+defineProps<{
+    name: IconName;
+}>();
+</script>
+
+<template>
+    <svg
+        class="h-5 w-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path v-if="name === 'sparkles'" d="M9.5 3.5 11 8l4.5 1.5L11 11l-1.5 4.5L8 11l-4.5-1.5L8 8l1.5-4.5ZM18 14l.8 2.2L21 17l-2.2.8-.8 2.2-.8-2.2L15 17l2.2-.8.8-2.2Z" />
+        <template v-else-if="name === 'calendar'">
+            <rect x="3.5" y="5" width="17" height="16" rx="2" />
+            <path d="M3.5 9.5h17M8 3v3.5M16 3v3.5" />
+        </template>
+        <template v-else-if="name === 'no-symbol'">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="m6.2 6.2 11.6 11.6" />
+        </template>
+        <path v-else-if="name === 'users'" d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1.5a3.5 3.5 0 0 0-2.5-3.36M14.5 5.13a3 3 0 0 1 0 5.74" />
+        <path v-else-if="name === 'hourglass'" d="M6 3h12M6 21h12M7 3c0 4 4 6 5 8-1 2-5 4-5 8M17 3c0 4-4 6-5 8 1 2 5 4 5 8" />
+        <path v-else-if="name === 'x-mark'" d="M6 6l12 12M18 6 6 18" />
+        <template v-else-if="name === 'check-circle'">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="m8.5 12.3 2.3 2.3 4.7-5" />
+        </template>
+        <template v-else-if="name === 'x-circle'">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="m9 9 6 6M15 9l-6 6" />
+        </template>
+        <path v-else-if="name === 'exclamation-triangle'" d="M12 4 3 20h18L12 4ZM12 10.5v4M12 17h.01" />
+        <path v-else-if="name === 'chevron-left'" d="m14.5 5.5-7 6.5 7 6.5" />
+        <path v-else-if="name === 'chevron-right'" d="m9.5 5.5 7 6.5-7 6.5" />
+        <path v-else-if="name === 'corner-down-right'" d="M6 4v6a3 3 0 0 0 3 3h9M14 9.5l4 3.5-4 3.5" />
+        <path v-else-if="name === 'arrow-left'" d="M19 12H5M11 6l-6 6 6 6" />
+        <path v-else-if="name === 'stethoscope'" d="M6 4v6a4 4 0 0 0 8 0V4M6 4H4.5M14 4h1.5M8 14v1a5 5 0 0 0 10 0v-2M18 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
+        <path v-else-if="name === 'tooth'" d="M8 3c-2.5 0-4 2-4 4.5 0 3 1.3 4 1.7 8 .2 2 .7 4.5 2.3 4.5s1.7-3 2-5c.2-1.4.7-2 1-2s.8.6 1 2c.3 2 .4 5 2 5s2.1-2.5 2.3-4.5c.4-4 1.7-5 1.7-8C18 5 16.5 3 14 3c-1.4 0-2 .8-2 .8S11.4 3 10 3Z" />
+        <template v-else-if="name === 'magnifying-glass'">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m20 20-4.35-4.35" />
+        </template>
+        <path v-else-if="name === 'trending-up'" d="m4 16 5.5-5.5 4 4L20 7M20 7h-4.5M20 7v4.5" />
+        <template v-else-if="name === 'information-circle'">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 11v5.5M12 7.5h.01" />
+        </template>
+        <path v-else-if="name === 'activity'" d="M3 12h4l2.5-7 4 14 2.5-7H21" />
+    </svg>
+</template>

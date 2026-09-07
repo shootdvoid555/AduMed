@@ -3,6 +3,7 @@ import EpidemicCurveChart from '@/Components/EpidemicCurveChart.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -83,34 +84,34 @@ const totalCasesInTrend = computed(() =>
     props.charts.dailyTrend.reduce((sum, item) => sum + item.total, 0),
 );
 
-const outbreakCards = computed(() => [
+const outbreakCards = computed<{ label: string; value: number; note: string; accent: string; glyph: IconName }[]>(() => [
     {
         label: 'Total Cases (7 Days)',
         value: props.summary.totalCases7d,
         note: `${totalCasesInTrend.value} cases in current trend window`,
         accent: 'from-blue-600 to-blue-500',
-        glyph: '∿',
+        glyph: 'activity',
     },
     {
         label: 'Active Outbreaks',
         value: props.summary.activeOutbreaks,
         note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college + ' ' + props.summary.highestRiskArea.department : 'No active outbreaks'} leading`,
         accent: 'from-red-600 to-red-500',
-        glyph: '⚠',
+        glyph: 'exclamation-triangle',
     },
     {
         label: 'Attack Rate Alert',
         value: props.summary.highestRiskArea ? Math.round(props.summary.highestRiskArea.attack_rate * 100) / 100 : 0,
         note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college : 'No data'} highest risk area`,
         accent: 'from-violet-600 to-violet-500',
-        glyph: '↗',
+        glyph: 'trending-up',
     },
     {
         label: 'Active Staff',
         value: props.summary.activeStaffCount,
         note: 'Medical response team on duty',
         accent: 'from-teal-600 to-teal-500',
-        glyph: '👥',
+        glyph: 'users',
     },
 ]);
 
@@ -236,7 +237,7 @@ const formatDateTime = (value: string | null) => {
                     </div>
                     <div class="flex flex-wrap items-end justify-end gap-3">
                         <div class="rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 shadow-sm">
-                            <span class="mr-1 align-middle text-sm">⚠</span>
+                            <AppIcon name="exclamation-triangle" class="mr-1 inline-block h-3.5 w-3.5 align-middle" />
                             {{ props.summary.activeOutbreaks }} active outbreaks
                         </div>
                         <div class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
@@ -259,8 +260,8 @@ const formatDateTime = (value: string | null) => {
                                 <p class="mt-2 text-4xl font-semibold tracking-tight">{{ card.value }}</p>
                                 <p class="mt-3 text-xs text-white/75">{{ card.note }}</p>
                             </div>
-                            <div class="rounded-xl bg-white/15 px-3 py-2 text-2xl font-semibold text-white/90 backdrop-blur-sm">
-                                {{ card.glyph }}
+                            <div class="rounded-xl bg-white/15 p-3 text-white/90 backdrop-blur-sm">
+                                <AppIcon :name="card.glyph" class="h-6 w-6" />
                             </div>
                         </div>
                     </article>

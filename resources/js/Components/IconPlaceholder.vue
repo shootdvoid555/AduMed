@@ -5,13 +5,23 @@
       customClass,
     ]"
   >
-    <slot>{{ icon }}</slot>
+    <slot>
+      <AppIcon :name="icon" class="h-5 w-5" />
+    </slot>
   </span>
 </template>
 
 <script setup lang="ts">
-const props = defineProps({
-  icon: { type: String, default: '✨' },
-  customClass: { type: String, default: '' },
-});
+import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
+
+const props = withDefaults(
+  defineProps<{
+    icon?: IconName;
+    customClass?: string;
+  }>(),
+  {
+    icon: 'sparkles',
+    customClass: '',
+  },
+);
 </script>

@@ -51,7 +51,7 @@ const formatDateTime = (value: string | null) => {
                         <p class="text-sm font-semibold text-slate-900">{{ request.full_name || 'Unnamed Patient' }}</p>
                         <p class="mt-1 text-xs text-slate-500">{{ formatDateTime(request.scheduled_at) }}</p>
                     </div>
-                    <IconPlaceholder icon="🚫" custom-class="bg-rose-200 text-rose-700" />
+                    <IconPlaceholder icon="no-symbol" custom-class="bg-rose-200 text-rose-700" />
                 </div>
                 <p class="mt-3 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700">
                     {{ request.rejection_note || 'No remark provided.' }}

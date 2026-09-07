@@ -7,6 +7,7 @@ import ConsultationForm from '@/Components/Clinical/ConsultationForm.vue';
 import DispenseMedicineForm from '@/Components/Clinical/DispenseMedicineForm.vue';
 import HistoryDetailPanel from '@/Components/Clinical/HistoryDetailPanel.vue';
 import HistoryGroupCard from '@/Components/Clinical/HistoryGroupCard.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -167,7 +168,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                             @keyup="handleSearch"
                             class="w-full rounded-md border border-gray-300 px-4 py-2 pl-10 shadow-sm placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                         />
-                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+                        <AppIcon name="magnifying-glass" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     </div>
 
                     <button

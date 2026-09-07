@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import AppIcon from '@/Components/AppIcon.vue';
 
 type SlotInfo = { open: boolean; booked: number };
 type Availability = { is_open: boolean; id?: number; reason?: string; slots?: Record<string, SlotInfo> };
@@ -197,7 +198,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                                     class="absolute -right-1 -top-1 hidden rounded-full border bg-white p-0.5 text-xs group-hover:block"
                                     type="button"
                                 >
-                                    ✕
+                                    <AppIcon name="x-mark" class="h-3 w-3" />
                                 </button>
                             </div>
                         </td>

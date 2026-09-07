@@ -4,6 +4,7 @@ import { Head } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import MonthCalendar from '@/Components/MonthCalendar.vue';
 import AppointmentDetailModal from '@/Components/AppointmentDetailModal.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import { useProviderSchedule } from '@/composables/useProviderSchedule';
 import type { ProviderSummary, ScheduledAppointment, Specialty } from '@/types/schedule';
 
@@ -33,7 +34,7 @@ const specialtyLabel = computed(() =>
 );
 
 const specialtyIcon = computed(() =>
-    props.specialty === 'physician' ? '🩺' : '🦷',
+    props.specialty === 'physician' ? 'stethoscope' : 'tooth',
 );
 
 const selectedDayLabel = computed(() => {
@@ -71,8 +72,8 @@ function closeModal(): void {
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-4">
-                    <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl shadow">
-                        {{ specialtyIcon }}
+                    <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow">
+                        <AppIcon :name="specialtyIcon" class="h-7 w-7" />
                     </div>
                     <div>
                         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Adamson University Health Services</p>

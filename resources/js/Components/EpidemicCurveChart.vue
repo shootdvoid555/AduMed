@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import AppIcon from '@/Components/AppIcon.vue';
 
 const VueApexCharts = defineAsyncComponent(() => import('vue3-apexcharts'));
 
@@ -273,7 +274,7 @@ const navDisabled = 'border-slate-100 bg-white text-slate-300 cursor-not-allowed
                     :disabled="periodOffset >= maxOffset"
                     @click="periodOffset < maxOffset && periodOffset++"
                 >
-                    ← Prev
+                    <AppIcon name="chevron-left" class="h-3.5 w-3.5" /> Prev
                 </button>
                 <button
                     type="button"
@@ -289,7 +290,7 @@ const navDisabled = 'border-slate-100 bg-white text-slate-300 cursor-not-allowed
                     :disabled="periodOffset === 0"
                     @click="periodOffset > 0 && periodOffset--"
                 >
-                    Next →
+                    Next <AppIcon name="chevron-right" class="h-3.5 w-3.5" />
                 </button>
             </div>
 

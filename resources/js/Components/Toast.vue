@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import AppIcon from '@/Components/AppIcon.vue';
 
 const props = defineProps<{
     type: 'success' | 'error' | 'warning' | 'info';
@@ -27,16 +28,16 @@ const bgClass = computed(() => {
     }
 });
 
-const iconClass = computed(() => {
+const iconName = computed(() => {
     switch (props.type) {
         case 'success':
-            return '✓';
+            return 'check-circle';
         case 'error':
-            return '✕';
+            return 'x-circle';
         case 'warning':
-            return '⚠';
+            return 'exclamation-triangle';
         case 'info':
-            return 'ℹ';
+            return 'information-circle';
     }
 });
 
@@ -71,15 +72,15 @@ onUnmounted(() => {
     >
         <div v-if="isVisible" :class="['rounded-lg border px-4 py-3 flex items-start justify-between gap-3', bgClass]">
             <div class="flex items-start gap-3">
-                <span class="mt-0.5 text-lg font-bold">{{ iconClass }}</span>
+                <AppIcon :name="iconName" class="mt-0.5 h-5 w-5 flex-shrink-0" />
                 <p class="text-sm font-medium">{{ message }}</p>
             </div>
             <button
                 type="button"
-                class="flex-shrink-0 text-lg font-bold opacity-60 hover:opacity-100 transition"
+                class="flex-shrink-0 opacity-60 hover:opacity-100 transition"
                 @click="close"
             >
-                ✕
+                <AppIcon name="x-mark" class="h-4 w-4" />
             </button>
         </div>
     </Transition>
