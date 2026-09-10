@@ -2,6 +2,7 @@ services:
   - type: web
     name: adumed
     plan: free
+    region: singapore
     runtime: docker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /up
