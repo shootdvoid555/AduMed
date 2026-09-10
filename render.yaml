@@ -30,8 +30,10 @@ services:
         value: pgsql
       # This project's database lives on Supabase (see README.md), not Render.
       # Set this manually in the Render dashboard to your Supabase connection
-      # string from Project Settings > Database > Connection Pooling (port 6543):
-      # postgresql://postgres.[project]:[password]@aws-[region].pooler.supabase.com:6543/postgres?sslmode=require
+      # string. Use the Session pooler (port 5432), not the Transaction pooler
+      # (6543) — transaction-mode pooling doesn't reliably support the
+      # session-level/prepared-statement behavior Laravel relies on:
+      # postgresql://[db-user].[project]:[password]@aws-[region].pooler.supabase.com:5432/postgres
       - key: DATABASE_URL
         sync: false
       - key: SESSION_DRIVER
