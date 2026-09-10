@@ -15,8 +15,12 @@ services:
         value: false
       - key: LOG_CHANNEL
         value: stderr
+      # Render's generateValue produces a random string, not a valid Laravel
+      # cipher key (base64-encoded, 32 bytes for AES-256-CBC) — set this
+      # manually in the Render dashboard to the output of:
+      #   php artisan key:generate --show
       - key: APP_KEY
-        generateValue: true
+        sync: false
       # Render only assigns the *.onrender.com URL once the service is created.
       # Set this manually in the Render dashboard after first deploy (Settings > Environment),
       # e.g. https://adumed.onrender.com — then redeploy.
