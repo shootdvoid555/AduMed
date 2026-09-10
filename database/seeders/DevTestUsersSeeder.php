@@ -1,0 +1,59 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\ClinicStaff;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+class DevTestUsersSeeder extends Seeder
+{
+    /**
+     * Wipe all accounts and their dependent data, then create exactly one
+     * clinic-staff account and one student account for dev/test use.
+     */
+    public function run(): void
+    {
+        DB::statement('TRUNCATE TABLE
+            notifications,
+            dispensing_records,
+            student_appointments,
+            patient_medical_infos,
+            dental_records,
+            clinic_availabilities,
+            clinic_staff,
+            students,
+            users
+        RESTART IDENTITY CASCADE');
+
+        $staffUser = User::create([
+            'name' => 'Dev Admin',
+            'email' => 'admin@clinic.test',
+            'password' => Hash::make('password'),
+        ]);
+
+        ClinicStaff::create([
+            'user_id' => $staffUser->id,
+            'employee_id' => 'DEV001',
+            'position' => 'Administrator',
+            'is_active' => true,
+        ]);
+
+        Student::create([
+            'student_number' => '2026-0001',
+            'first_name' => 'Dev',
+            'last_name' => 'Student',
+            'password' => Hash::make('student-password'),
+            'college' => 'College of Medicine',
+            'department' => 'Internal Medicine',
+            'is_enrolled' => true,
+        ]);
+
+        $this->command?->info('Dev test users created:');
+        $this->command?->info('  Clinic staff: admin@clinic.test / password');
+        $this->command?->info('  Student:      2026-0001 / student-password');
+    }
+}
