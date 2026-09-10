@@ -37,6 +37,12 @@ return [
         'sender_id' => env('SMS_SENDER_ID'),
     ],
 
+    // Shared secret for the /internal/run-scheduled-tasks endpoint, used by an
+    // external cron pinger since the free Render plan has no Cron Job service.
+    'cron' => [
+        'token' => env('CRON_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

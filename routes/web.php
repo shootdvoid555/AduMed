@@ -9,6 +9,8 @@ use App\Http\Controllers\ClinicStaffDashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
 use App\Http\Controllers\StudentAuth\StudentAuthenticatedSessionController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -147,5 +149,19 @@ Route::prefix('student')->group(function () {
             ->name('student.logout');
     });
 });
+
+// Triggered by an external cron pinger (Render's free plan has no Cron Job
+// service). Runs the scheduler and drains any queued jobs it produces —
+// see docs/render-deploy notes / .env.example for CRON_SECRET setup.
+Route::get('/internal/run-scheduled-tasks', function (Request $request) {
+    $token = config('services.cron.token');
+
+    abort_if(blank($token) || ! hash_equals($token, (string) $request->header('X-Cron-Token')), 403);
+
+    Artisan::call('schedule:run');
+    Artisan::call('queue:work', ['--stop-when-empty' => true, '--tries' => 1]);
+
+    return response()->json(['ok' => true]);
+})->name('internal.run-scheduled-tasks');
 
 require __DIR__.'/auth.php';
