@@ -115,9 +115,11 @@ const outbreakCards = computed<{ label: string; value: number; note: string; acc
     },
 ]);
 
-
 const clusterNodes = computed<ClusterNode[]>(() => {
-    const centerLabel = props.charts.attackRates[0]?.college + ' ' + props.charts.attackRates[0]?.department || props.currentStaff.position || 'Current cluster';
+    const firstAttackRate = props.charts.attackRates[0];
+    const centerLabel = firstAttackRate
+        ? `${firstAttackRate.college} ${firstAttackRate.department}`
+        : props.currentStaff.position || 'Current cluster';
     const centerMeta = `${props.summary.totalCases7d} active cases`;
 
     const nodeTemplates = [
@@ -220,177 +222,177 @@ const formatDateTime = (value: string | null) => {
     <Head title="Outbreak Analytics" />
 
     <div class="min-w-0 flex-1 bg-slate-50/80 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.10),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(220,38,38,0.10),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef2ff_100%)] p-4 sm:p-6 lg:p-8">
-            <div class="mx-auto flex max-w-7xl flex-col gap-5">
-                <section class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                            <span>MedInfo</span>
-                            <span class="text-slate-300">›</span>
-                            <span class="text-slate-700">Outbreak Analytics</span>
-                        </div>
-                        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                            Outbreak Analytics
-                        </h1>
-                        <p class="mt-2 text-sm text-slate-500 sm:text-base">
-                            Campus Health Surveillance · Current window · {{ currentWindow }}
-                        </p>
+        <div class="mx-auto flex max-w-7xl flex-col gap-5">
+            <section class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                    <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                        <span>MedInfo</span>
+                        <span class="text-slate-300">›</span>
+                        <span class="text-slate-700">Outbreak Analytics</span>
                     </div>
-                    <div class="flex flex-wrap items-end justify-end gap-3">
-                        <div class="rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 shadow-sm">
-                            <AppIcon name="exclamation-triangle" class="mr-1 inline-block h-3.5 w-3.5 align-middle" />
-                            {{ props.summary.activeOutbreaks }} active outbreaks
+                    <h1 class="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                        Outbreak Analytics
+                    </h1>
+                    <p class="mt-2 text-sm text-slate-500 sm:text-base">
+                        Campus Health Surveillance · Current window · {{ currentWindow }}
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-end justify-end gap-3">
+                    <div class="rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 shadow-sm">
+                        <AppIcon name="exclamation-triangle" class="mr-1 inline-block h-3.5 w-3.5 align-middle" />
+                        {{ props.summary.activeOutbreaks }} active outbreaks
+                    </div>
+                    <div class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
+                        {{ currentStaff.position || 'Surveillance Team' }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <article
+                    v-for="card in outbreakCards"
+                    :key="card.label"
+                    :class="['overflow-hidden rounded-2xl text-white shadow-lg ring-1 ring-black/5', `bg-gradient-to-br ${card.accent}`]"
+                >
+                    <div class="flex items-start justify-between px-5 py-4">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-white/80">
+                                {{ card.label }}
+                            </p>
+                            <p class="mt-2 text-4xl font-semibold tracking-tight">{{ card.value }}</p>
+                            <p class="mt-3 text-xs text-white/75">{{ card.note }}</p>
                         </div>
-                        <div class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
-                            {{ currentStaff.position || 'Surveillance Team' }}
+                        <div class="rounded-xl bg-white/15 p-3 text-white/90 backdrop-blur-sm">
+                            <AppIcon :name="card.glyph" class="h-6 w-6" />
                         </div>
                     </div>
-                </section>
+                </article>
+            </section>
 
-                <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                    <article
-                        v-for="card in outbreakCards"
-                        :key="card.label"
-                        :class="['overflow-hidden rounded-2xl text-white shadow-lg ring-1 ring-black/5', `bg-gradient-to-br ${card.accent}`]"
-                    >
-                        <div class="flex items-start justify-between px-5 py-4">
-                            <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-white/80">
-                                    {{ card.label }}
-                                </p>
-                                <p class="mt-2 text-4xl font-semibold tracking-tight">{{ card.value }}</p>
-                                <p class="mt-3 text-xs text-white/75">{{ card.note }}</p>
-                            </div>
-                            <div class="rounded-xl bg-white/15 p-3 text-white/90 backdrop-blur-sm">
-                                <AppIcon :name="card.glyph" class="h-6 w-6" />
-                            </div>
+            <section class="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <EpidemicCurveChart />
+
+                <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Cases by Affiliation</h2>
+                            <p class="mt-1 text-xs text-slate-500">Top affected cohorts · current 14-day window</p>
                         </div>
-                    </article>
-                </section>
+                    </div>
 
-                <section class="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                    <EpidemicCurveChart />
+                    <ul class="mt-6 space-y-4">
+                        <li v-if="charts.attackRates.length === 0" class="text-sm text-slate-500">
+                            No recent attack rate data.
+                        </li>
 
-                    <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <h2 class="text-base font-semibold text-slate-900">Cases by Affiliation</h2>
-                                <p class="mt-1 text-xs text-slate-500">Top affected cohorts · current 14-day window</p>
+                        <li v-for="branch in charts.attackRates" :key="`${branch.college}-${branch.department}`" class="space-y-2">
+                            <div class="flex items-center justify-between gap-3 text-sm">
+                                <span class="max-w-[10rem] text-right font-medium leading-tight text-slate-600">
+                                    {{ branch.college }} {{ branch.department }}
+                                </span>
+                                <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                                    {{ branch.new_cases }} cases
+                                </span>
                             </div>
-                        </div>
-
-                        <ul class="mt-6 space-y-4">
-                            <li v-if="charts.attackRates.length === 0" class="text-sm text-slate-500">
-                                No recent attack rate data.
-                            </li>
-
-                            <li v-for="branch in charts.attackRates" :key="`${branch.college}-${branch.department}`" class="space-y-2">
-                                <div class="flex items-center justify-between gap-3 text-sm">
-                                    <span class="max-w-[10rem] text-right font-medium leading-tight text-slate-600">
-                                        {{ branch.college }} {{ branch.department }}
-                                    </span>
-                                    <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                                        {{ branch.new_cases }} cases
-                                    </span>
-                                </div>
-                                <div class="h-3 rounded-full bg-slate-100">
-                                    <div
-                                        class="h-3 rounded-full bg-gradient-to-r from-blue-600 to-sky-400"
-                                        :style="{ width: `${Math.max((branch.new_cases / highestBranch) * 100, 5)}%` }"
-                                    />
-                                </div>
-                            </li>
-                        </ul>
-                    </article>
-                </section>
-
-                <section class="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)]">
-                    <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <h2 class="text-base font-semibold text-slate-900">Cluster Origin Node Map</h2>
-                                <p class="mt-1 text-xs text-slate-500">
-                                    Showing ITC Office gastroenteritis cluster · 3 affected patients
-                                </p>
-                            </div>
-
-                            <span class="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-600">
-                                Gastroenteritis · Active
-                            </span>
-                        </div>
-
-                        <div class="relative mt-6 overflow-hidden rounded-2xl bg-slate-50 p-6 shadow-inner">
-                            <div class="absolute left-[42%] top-[31%] h-px w-[24%] -rotate-[14deg] border-t border-dashed border-slate-300" />
-                            <div class="absolute left-[40%] top-[50%] h-px w-[18%] rotate-2 border-t border-dashed border-slate-300" />
-                            <div class="absolute left-[44%] top-[52%] h-px w-[24%] -rotate-[18deg] border-t border-dashed border-slate-300" />
-
-                            <div class="relative h-[22rem]">
+                            <div class="h-3 rounded-full bg-slate-100">
                                 <div
-                                    v-for="node in clusterNodes"
-                                    :key="node.label"
-                                    class="absolute flex items-center justify-center rounded-full text-center text-[10px] font-semibold leading-tight shadow-lg"
-                                    :class="node.className"
-                                >
-                                    <span class="px-2 leading-tight">
-                                        {{ node.label }}
-                                        <span class="mt-0.5 block text-[9px] font-medium opacity-80">{{ node.meta }}</span>
-                                    </span>
-                                </div>
-
-                                <div
-                                    v-for="position in clusterNodePositions"
-                                    :key="`${position.left}-${position.top}`"
-                                    class="absolute h-px border-t border-dashed border-slate-300"
-                                    :style="{ left: position.left, top: position.top, width: '20%' }"
+                                    class="h-3 rounded-full bg-gradient-to-r from-blue-600 to-sky-400"
+                                    :style="{ width: `${Math.max((branch.new_cases / highestBranch) * 100, 5)}%` }"
                                 />
                             </div>
+                        </li>
+                    </ul>
+                </article>
+            </section>
+
+            <section class="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)]">
+                <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Cluster Origin Node Map</h2>
+                            <p class="mt-1 text-xs text-slate-500">
+                                Showing ITC Office gastroenteritis cluster · 3 affected patients
+                            </p>
                         </div>
-                    </article>
 
-                    <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <h2 class="text-base font-semibold text-slate-900">Surveillance Queue</h2>
-                                <p class="mt-1 text-xs text-slate-500">Recent outbreak cases in the last 7 days</p>
-                            </div>
-                        </div>
+                        <span class="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-600">
+                            Gastroenteritis · Active
+                        </span>
+                    </div>
 
-                        <ul class="mt-6 space-y-3">
-                            <li v-if="recentCases.length === 0" class="text-sm text-slate-500">
-                                No recent outbreak cases.
-                            </li>
+                    <div class="relative mt-6 overflow-hidden rounded-2xl bg-slate-50 p-6 shadow-inner">
+                        <div class="absolute left-[42%] top-[31%] h-px w-[24%] -rotate-[14deg] border-t border-dashed border-slate-300" />
+                        <div class="absolute left-[40%] top-[50%] h-px w-[18%] rotate-2 border-t border-dashed border-slate-300" />
+                        <div class="absolute left-[44%] top-[52%] h-px w-[24%] -rotate-[18deg] border-t border-dashed border-slate-300" />
 
-                            <li
-                                v-for="medicalCase in recentCases"
-                                :key="medicalCase.id"
-                                class="rounded-2xl border border-slate-200 px-4 py-3 shadow-sm"
+                        <div class="relative h-[22rem]">
+                            <div
+                                v-for="node in clusterNodes"
+                                :key="node.label"
+                                class="absolute flex items-center justify-center rounded-full text-center text-[10px] font-semibold leading-tight shadow-lg"
+                                :class="node.className"
                             >
-                                <div class="flex items-center justify-between gap-3">
-                                    <div>
-                                        <p class="text-sm font-semibold text-slate-800">
-                                            {{ medicalCase.student_name || 'Unknown Student' }}
-                                        </p>
-                                        <p class="text-xs text-slate-500">
-                                            {{ medicalCase.student_number || 'No ID' }} · {{ medicalCase.medical_condition || 'Unknown Condition' }}
-                                        </p>
-                                    </div>
-                                    <span
-                                        class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                                        :class="{
-                                            'bg-red-50 text-red-700': medicalCase.severity_level === 'severe',
-                                            'bg-orange-50 text-orange-700': medicalCase.severity_level === 'moderate',
-                                            'bg-yellow-50 text-yellow-700': medicalCase.severity_level === 'mild',
-                                        }"
-                                    >
-                                        {{ medicalCase.severity_level }}
-                                    </span>
+                                <span class="px-2 leading-tight">
+                                    {{ node.label }}
+                                    <span class="mt-0.5 block text-[9px] font-medium opacity-80">{{ node.meta }}</span>
+                                </span>
+                            </div>
+
+                            <div
+                                v-for="position in clusterNodePositions"
+                                :key="`${position.left}-${position.top}`"
+                                class="absolute h-px border-t border-dashed border-slate-300"
+                                :style="{ left: position.left, top: position.top, width: '20%' }"
+                            />
+                        </div>
+                    </div>
+                </article>
+
+                <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Surveillance Queue</h2>
+                            <p class="mt-1 text-xs text-slate-500">Recent outbreak cases in the last 7 days</p>
+                        </div>
+                    </div>
+
+                    <ul class="mt-6 space-y-3">
+                        <li v-if="recentCases.length === 0" class="text-sm text-slate-500">
+                            No recent outbreak cases.
+                        </li>
+
+                        <li
+                            v-for="medicalCase in recentCases"
+                            :key="medicalCase.id"
+                            class="rounded-2xl border border-slate-200 px-4 py-3 shadow-sm"
+                        >
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-800">
+                                        {{ medicalCase.student_name || 'Unknown Student' }}
+                                    </p>
+                                    <p class="text-xs text-slate-500">
+                                        {{ medicalCase.student_number || 'No ID' }} · {{ medicalCase.medical_condition || 'Unknown Condition' }}
+                                    </p>
                                 </div>
-                                <p class="mt-2 text-xs text-slate-600">
-                                    {{ formatDateTime(medicalCase.onset_date) }} · {{ medicalCase.college || 'Unknown' }}/{{ medicalCase.department || 'Unknown' }}
-                                </p>
-                            </li>
-                        </ul>
-                    </article>
-                </section>
-            </div>
+                                <span
+                                    class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                    :class="{
+                                        'bg-red-50 text-red-700': medicalCase.severity_level === 'severe',
+                                        'bg-orange-50 text-orange-700': medicalCase.severity_level === 'moderate',
+                                        'bg-yellow-50 text-yellow-700': medicalCase.severity_level === 'mild',
+                                    }"
+                                >
+                                    {{ medicalCase.severity_level }}
+                                </span>
+                            </div>
+                            <p class="mt-2 text-xs text-slate-600">
+                                {{ formatDateTime(medicalCase.onset_date) }} · {{ medicalCase.college || 'Unknown' }}/{{ medicalCase.department || 'Unknown' }}
+                            </p>
+                        </li>
+                    </ul>
+                </article>
+            </section>
         </div>
+    </div>
 </template>

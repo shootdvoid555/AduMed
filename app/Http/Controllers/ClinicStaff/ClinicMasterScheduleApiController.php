@@ -9,12 +9,15 @@ use App\Support\ClinicScheduleSnapshot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
 class ClinicMasterScheduleApiController extends Controller
 {
     public function approve(Request $request, StudentAppointment $studentAppointment)
     {
+        Gate::forUser($request->user())->authorize('manage', $studentAppointment);
+
         // Allow idempotent approve: if already approved return success.
         if ($studentAppointment->status === 'approved') {
             return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
@@ -34,6 +37,8 @@ class ClinicMasterScheduleApiController extends Controller
 
     public function reject(Request $request, StudentAppointment $studentAppointment)
     {
+        Gate::forUser($request->user())->authorize('manage', $studentAppointment);
+
         $data = $request->validate([
             'remark' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -60,6 +65,8 @@ class ClinicMasterScheduleApiController extends Controller
 
     public function reschedule(Request $request, StudentAppointment $studentAppointment)
     {
+        Gate::forUser($request->user())->authorize('manage', $studentAppointment);
+
         $data = $request->validate([
             'remark' => ['nullable', 'string', 'max:1000'],
         ]);
