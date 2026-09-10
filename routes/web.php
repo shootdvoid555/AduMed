@@ -63,8 +63,13 @@ Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::clas
     ->middleware(['auth'])
     ->name('clinic.schedule.snapshot');
 
-// Clinic staff API for schedule management
-Route::middleware('auth:web,student')->group(function () {
+// Read-only availability lookup: students need this to see open slots when booking.
+Route::get('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 'indexAvailabilities'])
+    ->middleware('auth:web,student')
+    ->name('clinic.availabilities.index');
+
+// Clinic staff API for schedule management (mutating actions only — staff guard required)
+Route::middleware('auth:web')->group(function () {
     Route::patch('/clinic/appointments/{studentAppointment}/approve', [ClinicMasterScheduleApiController::class, 'approve'])
         ->name('clinic.appointments.approve');
 
@@ -73,9 +78,6 @@ Route::middleware('auth:web,student')->group(function () {
 
     Route::patch('/clinic/appointments/{studentAppointment}/reschedule', [ClinicMasterScheduleApiController::class, 'reschedule'])
         ->name('clinic.appointments.reschedule');
-
-    Route::get('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 'indexAvailabilities'])
-        ->name('clinic.availabilities.index');
 
     Route::post('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 'storeAvailability'])
         ->name('clinic.availabilities.store');

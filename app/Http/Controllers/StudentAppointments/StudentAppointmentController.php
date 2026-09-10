@@ -9,6 +9,7 @@ use App\Models\StudentAppointment;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -168,7 +169,7 @@ class StudentAppointmentController extends Controller
         /** @var Student $student */
         $student = $request->user('student');
 
-        abort_unless($studentAppointment->student_number === $student->student_number, 403);
+        Gate::forUser($student)->authorize('dismiss', $studentAppointment);
 
         $studentAppointment->update(['rejection_note' => null]);
 
@@ -185,7 +186,7 @@ class StudentAppointmentController extends Controller
         /** @var Student $student */
         $student = $request->user('student');
 
-        abort_unless($studentAppointment->student_number === $student->student_number, 403);
+        Gate::forUser($student)->authorize('cancel', $studentAppointment);
 
         if ($studentAppointment->status === 'pending') {
             $studentAppointment->delete();
