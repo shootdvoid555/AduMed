@@ -1,9 +1,3 @@
-databases:
-  - name: adumed-db
-    plan: free
-    databaseName: adumed
-    user: adumed
-
 services:
   - type: web
     name: adumed
@@ -27,10 +21,12 @@ services:
         sync: false
       - key: DB_CONNECTION
         value: pgsql
+      # This project's database lives on Supabase (see README.md), not Render.
+      # Set this manually in the Render dashboard to your Supabase connection
+      # string from Project Settings > Database > Connection Pooling (port 6543):
+      # postgresql://postgres.[project]:[password]@aws-[region].pooler.supabase.com:6543/postgres?sslmode=require
       - key: DATABASE_URL
-        fromDatabase:
-          name: adumed-db
-          property: connectionString
+        sync: false
       - key: SESSION_DRIVER
         value: database
       - key: SESSION_SECURE_COOKIE
