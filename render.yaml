@@ -1,0 +1,47 @@
+databases:
+  - name: adumed-db
+    plan: free
+    databaseName: adumed
+    user: adumed
+
+services:
+  - type: web
+    name: adumed
+    plan: free
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: AduMed
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: false
+      - key: APP_KEY
+        generateValue: true
+      # Render only assigns the *.onrender.com URL once the service is created.
+      # Set this manually in the Render dashboard after first deploy (Settings > Environment),
+      # e.g. https://adumed.onrender.com — then redeploy.
+      - key: APP_URL
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DATABASE_URL
+        fromDatabase:
+          name: adumed-db
+          property: connectionString
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_SECURE_COOKIE
+        value: true
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: MAIL_MAILER
+        value: log
+      - key: SMS_PROVIDER
+        value: log
+      - key: CRON_SECRET
+        generateValue: true

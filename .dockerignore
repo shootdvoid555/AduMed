@@ -1,0 +1,8 @@
+.git
+node_modules
+vendor
+public/build
+bootstrap/cache/*.php
+.env
+.env.*
+!.env.example
