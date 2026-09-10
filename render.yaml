@@ -13,6 +13,8 @@ services:
         value: production
       - key: APP_DEBUG
         value: false
+      - key: LOG_CHANNEL
+        value: stderr
       - key: APP_KEY
         generateValue: true
       # Render only assigns the *.onrender.com URL once the service is created.
