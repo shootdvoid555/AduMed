@@ -14,4 +14,4 @@ jobs:
           curl --fail --show-error --max-time 60 \
             --retry 5 --retry-delay 5 --retry-max-time 180 --retry-all-errors \
             -H "X-Cron-Token: ${{ secrets.CRON_SECRET }}" \
-            https://adumed-clinic.onrender.com/internal/run-scheduled-tasks
+            https://adumed-mybx.onrender.com/internal/run-scheduled-tasks
