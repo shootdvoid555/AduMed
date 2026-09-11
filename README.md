@@ -181,7 +181,7 @@ SMS_API_KEY=
 SMS_SENDER_ID=
 ```
 
-The daily reminder job requires the Laravel scheduler (`php artisan schedule:run`) to be running via cron/supervisor in production — this isn't set up yet.
+The daily reminder job requires the Laravel scheduler (`php artisan schedule:run`) to be running via cron/supervisor in production. Since Render's free plan has no Cron Job service, a GitHub Actions workflow (`.github/workflows/scheduler.yml`) pings `GET /internal/run-scheduled-tasks` every 10 minutes to trigger it — see `CRON_SECRET` below.
 
 ## Database Setup
 

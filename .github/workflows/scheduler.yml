@@ -1,0 +1,16 @@
+name: Run scheduler
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Laravel scheduler
+        run: |
+          curl --fail --show-error --max-time 60 \
+            -H "X-Cron-Token: ${{ secrets.CRON_SECRET }}" \
+            https://adumed.onrender.com/internal/run-scheduled-tasks
