@@ -26,6 +26,11 @@ services:
       # Render only assigns the *.onrender.com URL once the service is created.
       # Set this manually in the Render dashboard after first deploy (Settings > Environment),
       # e.g. https://adumed.onrender.com — then redeploy.
+      # This is no longer cosmetic: every link in an outgoing email is built
+      # from it, and the account-activation link is a *signed* URL whose
+      # signature covers scheme and host. If this is wrong or unset, activation
+      # emails point somewhere that cannot validate them and no newly
+      # registered patient can get into their account.
       - key: APP_URL
         sync: false
       - key: DB_CONNECTION
