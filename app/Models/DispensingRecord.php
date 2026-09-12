@@ -8,6 +8,7 @@ class DispensingRecord extends Model
 {
     protected $fillable = [
         'student_number',
+        'employee_number',
         'appointment_id',
         'dispensed_by',
         'dispensed_items',
@@ -24,6 +25,11 @@ class DispensingRecord extends Model
     public function student()
     {
         return $this->belongsTo(Student::class, 'student_number', 'student_number');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_number', 'employee_number');
     }
 
     public function appointment()

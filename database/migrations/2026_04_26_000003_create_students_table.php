@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('students', function (Blueprint $table) {
-            $table->string('student_number', 32)->primary();
+            $table->unsignedInteger('student_number')->primary();
             $table->string('last_name');
             $table->string('first_name');
             $table->string('middle_initial', 1)->nullable();

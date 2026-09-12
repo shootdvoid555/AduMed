@@ -27,7 +27,7 @@ class StoreStudentAppointmentRequest extends FormRequest
     {
         return [
             'full_name' => ['required', 'string', 'max:255'],
-            'id_number' => ['required', 'string', 'max:100'],
+            'id_number' => ['required', 'integer', 'digits_between:9,10'],
             'scheduled_at' => ['required', 'date', 'after:now', Rule::unique('student_appointments', 'scheduled_at')->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'rejected', 'rescheduled']))],
             'appointment_type' => ['required', 'string', 'in:Cleaning,Pasta,General'],
             'clinic_branch' => ['required', 'string', 'in:ST Clinic,SV Clinic,CS Clinic'],
@@ -51,15 +51,17 @@ class StoreStudentAppointmentRequest extends FormRequest
                 return;
             }
 
-            /** @var \App\Models\Student|null $student */
-            $student = $this->user('student');
+            /** @var \App\Models\Student|\App\Models\Employee|null $patient */
+            $patient = $this->user('student') ?? $this->user('employee');
 
-            if ($student === null) {
+            if ($patient === null) {
                 return;
             }
 
+            $numberColumn = $patient instanceof \App\Models\Student ? 'student_number' : 'employee_number';
+
             $alreadyBooked = StudentAppointment::query()
-                ->where('student_number', $student->student_number)
+                ->where($numberColumn, $patient->getKey())
                 ->where('appointment_type', $this->input('appointment_type'))
                 ->where('type_semester', $semesterKey)
                 ->whereNotIn('status', ['cancelled', 'rejected', 'rescheduled'])

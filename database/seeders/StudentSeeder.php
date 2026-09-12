@@ -23,12 +23,12 @@ class StudentSeeder extends Seeder
         };
 
         $students = [
-            ['number' => '2026-0001', 'name' => 'Juan Dela Cruz', 'college' => 'College of Medicine', 'department' => 'Internal Medicine', 'is_scholar' => true, 'scholar_type' => 'Dean\'s List'],
-            ['number' => '2026-0002', 'name' => 'Maria Santos', 'college' => 'College of Medicine', 'department' => 'Surgery', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => '2026-0003', 'name' => 'Jose Reyes', 'college' => 'College of Engineering', 'department' => 'Civil Engineering', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => '2026-0004', 'name' => 'Ana Fernandez', 'college' => 'College of Engineering', 'department' => 'Mechanical Engineering', 'is_scholar' => true, 'scholar_type' => 'CHED Scholarship'],
-            ['number' => '2026-0005', 'name' => 'Carlos Mendoza', 'college' => 'College of Business Administration', 'department' => 'Accounting', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => '2026-0006', 'name' => 'Rosa Martinez', 'college' => 'College of Business Administration', 'department' => 'Management', 'is_student_assistant' => true, 'assistant_dept' => 'Administration'],
+            ['number' => 202600001, 'name' => 'Juan Dela Cruz', 'college' => 'College of Medicine', 'department' => 'Internal Medicine', 'is_scholar' => true, 'scholar_type' => 'Dean\'s List'],
+            ['number' => 202600002, 'name' => 'Maria Santos', 'college' => 'College of Medicine', 'department' => 'Surgery', 'is_scholar' => false, 'scholar_type' => null],
+            ['number' => 202600003, 'name' => 'Jose Reyes', 'college' => 'College of Engineering', 'department' => 'Civil Engineering', 'is_scholar' => false, 'scholar_type' => null],
+            ['number' => 202600004, 'name' => 'Ana Fernandez', 'college' => 'College of Engineering', 'department' => 'Mechanical Engineering', 'is_scholar' => true, 'scholar_type' => 'CHED Scholarship'],
+            ['number' => 202600005, 'name' => 'Carlos Mendoza', 'college' => 'College of Business Administration', 'department' => 'Accounting', 'is_scholar' => false, 'scholar_type' => null],
+            ['number' => 202600006, 'name' => 'Rosa Martinez', 'college' => 'College of Business Administration', 'department' => 'Management', 'is_student_assistant' => true, 'assistant_dept' => 'Administration'],
         ];
 
         foreach ($students as $record) {

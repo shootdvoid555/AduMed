@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\ClinicStaff;
+use App\Models\Employee;
+use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -26,6 +28,7 @@ class DevTestUsersSeeder extends Seeder
             clinic_availabilities,
             clinic_staff,
             students,
+            employees,
             users
         RESTART IDENTITY CASCADE');
 
@@ -42,8 +45,8 @@ class DevTestUsersSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        Student::create([
-            'student_number' => '2026-0001',
+        $student = Student::create([
+            'student_number' => 193277777,
             'first_name' => 'Dev',
             'last_name' => 'Student',
             'password' => Hash::make('student-password'),
@@ -52,8 +55,31 @@ class DevTestUsersSeeder extends Seeder
             'is_enrolled' => true,
         ]);
 
+        // Mirrors what clinic-staff registration now creates, so this test
+        // account is also findable in Clinical Triage, not just able to log in.
+        PatientMedicalInfo::create([
+            'student_number' => $student->student_number,
+            'college' => $student->college,
+            'department' => $student->department,
+        ]);
+
+        $employee = Employee::create([
+            'employee_number' => 1932555555,
+            'first_name' => 'Dev',
+            'last_name' => 'Employee',
+            'password' => Hash::make('password'),
+            'department' => 'Registrar\'s Office',
+            'role' => 'Staff',
+        ]);
+
+        PatientMedicalInfo::create([
+            'employee_number' => $employee->employee_number,
+            'department' => $employee->department,
+        ]);
+
         $this->command?->info('Dev test users created:');
         $this->command?->info('  Clinic staff: admin@clinic.test / password');
-        $this->command?->info('  Student:      2026-0001 / student-password');
+        $this->command?->info('  Student:      193277777 / student-password');
+        $this->command?->info('  Employee:     1932555555 / password');
     }
 }

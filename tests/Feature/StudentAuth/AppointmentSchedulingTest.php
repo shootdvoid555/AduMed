@@ -8,23 +8,25 @@ use Illuminate\Support\Facades\Hash;
 
 test('authenticated student can view scheduling page with appointments', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-2101',
+        'student_number' => 202602101,
         'first_name' => 'Test',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $otherStudent = Student::query()->create([
-        'student_number' => '2026-2999',
+        'student_number' => 202602999,
         'first_name' => 'Other',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     StudentAppointment::query()->create([
         'student_number' => $student->student_number,
         'full_name' => 'Sample Student',
-        'id_number' => '2026-2101',
+        'id_number' => '202602101',
         'scheduled_at' => Carbon::now()->addDays(3),
         'reason' => 'Tooth pain check',
         'appointment_type' => 'Cleaning',
@@ -35,7 +37,7 @@ test('authenticated student can view scheduling page with appointments', functio
     StudentAppointment::query()->create([
         'student_number' => $otherStudent->student_number,
         'full_name' => 'Other Student',
-        'id_number' => '2026-2999',
+        'id_number' => '202602999',
         'scheduled_at' => Carbon::now()->addDays(4),
         'reason' => 'Should not be visible',
         'appointment_type' => 'Cleaning',
@@ -54,17 +56,18 @@ test('authenticated student can view scheduling page with appointments', functio
 
 test('authenticated student can schedule an appointment', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-2102',
+        'student_number' => 202602102,
         'first_name' => 'Sample',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
 
     $response = $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Sample Student Two',
-        'id_number' => '2026-2102',
+        'id_number' => '202602102',
         'scheduled_at' => $scheduledAt,
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -76,7 +79,7 @@ test('authenticated student can schedule an appointment', function () {
     $this->assertDatabaseHas('student_appointments', [
         'student_number' => $student->student_number,
         'full_name' => 'Sample Student Two',
-        'id_number' => '2026-2102',
+        'id_number' => '202602102',
         'reason' => 'Routine cleaning',
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -86,24 +89,26 @@ test('authenticated student can schedule an appointment', function () {
 
 test('student cannot book an already reserved time slot', function () {
     $firstStudent = Student::query()->create([
-        'student_number' => '2026-2106',
+        'student_number' => 202602106,
         'first_name' => 'First',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $secondStudent = Student::query()->create([
-        'student_number' => '2026-2107',
+        'student_number' => 202602107,
         'first_name' => 'Second',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
 
     $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
         'full_name' => 'Reserved Student',
-        'id_number' => '2026-2106',
+        'id_number' => '202602106',
         'scheduled_at' => $scheduledAt,
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -112,7 +117,7 @@ test('student cannot book an already reserved time slot', function () {
 
     $this->actingAs($secondStudent, 'student')->post('/student/appointments', [
         'full_name' => 'Blocked Student',
-        'id_number' => '2026-2107',
+        'id_number' => '202602107',
         'scheduled_at' => $scheduledAt,
         'appointment_type' => 'General',
         'clinic_branch' => 'SV Clinic',
@@ -124,17 +129,18 @@ test('student cannot book an already reserved time slot', function () {
 
 test('student can only book cleaning once per semester', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-2108',
+        'student_number' => 202602108,
         'first_name' => 'Cleaning',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Cleaning Student',
-        'id_number' => '2026-2108',
+        'id_number' => '202602108',
         'scheduled_at' => $scheduledAt,
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -143,7 +149,7 @@ test('student can only book cleaning once per semester', function () {
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Cleaning Student',
-        'id_number' => '2026-2108',
+        'id_number' => '202602108',
         'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -153,15 +159,16 @@ test('student can only book cleaning once per semester', function () {
 
 test('student can rebook cleaning in same semester after cancelling previous appointment', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-2110',
+        'student_number' => 202602110,
         'first_name' => 'Rebook',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $firstResponse = $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Rebook Student',
-        'id_number' => '2026-2110',
+        'id_number' => '202602110',
         'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -181,7 +188,7 @@ test('student can rebook cleaning in same semester after cancelling previous app
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Rebook Student',
-        'id_number' => '2026-2110',
+        'id_number' => '202602110',
         'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -191,17 +198,18 @@ test('student can rebook cleaning in same semester after cancelling previous app
 
 test('student can only book pasta once per semester', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-2109',
+        'student_number' => 202602109,
         'first_name' => 'Pasta',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Pasta Student',
-        'id_number' => '2026-2109',
+        'id_number' => '202602109',
         'scheduled_at' => $scheduledAt,
         'appointment_type' => 'Pasta',
         'clinic_branch' => 'CS Clinic',
@@ -210,7 +218,7 @@ test('student can only book pasta once per semester', function () {
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Pasta Student',
-        'id_number' => '2026-2109',
+        'id_number' => '202602109',
         'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Pasta',
         'clinic_branch' => 'CS Clinic',
@@ -226,21 +234,22 @@ test('guest cannot schedule an appointment', function () {
         'appointment_type' => 'General',
         'clinic_branch' => 'SV Clinic',
         'reason' => 'Test',
-    ])->assertRedirect('/student/login');
+    ])->assertRedirect('/patient/login');
 });
 
 test('student can cancel own pending appointment by deleting it', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-2103',
+        'student_number' => 202602103,
         'first_name' => 'Student',
         'last_name' => 'Three',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $appointment = StudentAppointment::query()->create([
         'student_number' => $student->student_number,
         'full_name' => 'Student Three',
-        'id_number' => '2026-2103',
+        'id_number' => '202602103',
         'scheduled_at' => Carbon::now()->addDays(4),
         'reason' => 'Bracket concern',
         'appointment_type' => 'Pasta',
@@ -260,23 +269,25 @@ test('student can cancel own pending appointment by deleting it', function () {
 
 test('student cannot cancel another students appointment', function () {
     $student = Student::query()->create([
-        'student_number' => '2026-2104',
+        'student_number' => 202602104,
         'first_name' => 'My',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $otherStudent = Student::query()->create([
-        'student_number' => '2026-2105',
+        'student_number' => 202602105,
         'first_name' => 'Other',
         'last_name' => 'Student',
         'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
     ]);
 
     $appointment = StudentAppointment::query()->create([
         'student_number' => $otherStudent->student_number,
         'full_name' => 'Other Student',
-        'id_number' => '2026-2105',
+        'id_number' => '202602105',
         'scheduled_at' => Carbon::now()->addDays(5),
         'reason' => 'Other student record',
         'appointment_type' => 'General',

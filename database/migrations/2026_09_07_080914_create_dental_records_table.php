@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('dental_records', function (Blueprint $table) {
             $table->id();
-            $table->string('student_number');
+            $table->unsignedInteger('student_number');
             $table->json('chart');
             $table->string('submitted_by')->nullable();
             $table->timestamps();

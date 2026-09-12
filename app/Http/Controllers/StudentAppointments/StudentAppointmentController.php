@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StudentAppointments;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StudentAuth\StoreStudentAppointmentRequest;
+use App\Models\Employee;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
@@ -15,9 +16,22 @@ use Inertia\Response;
 
 class StudentAppointmentController extends Controller
 {
-    private function notificationCount(Student $student): int
+    /**
+     * Resolve the currently authenticated patient, whichever guard (student or employee) they logged in through.
+     */
+    private function resolvePatient(Request $request): Student|Employee
     {
-        return $student->appointments()
+        return $request->user('student') ?? $request->user('employee');
+    }
+
+    private function patientType(Student|Employee $patient): string
+    {
+        return $patient instanceof Student ? 'student' : 'employee';
+    }
+
+    private function notificationCount(Student|Employee $patient): int
+    {
+        return $patient->appointments()
             ->whereIn('status', ['rejected', 'rescheduled'])
             ->whereNotNull('rejection_note')
             ->count();
@@ -28,9 +42,8 @@ class StudentAppointmentController extends Controller
      */
     public function apiHistory(Request $request): Response
     {
-        /** @var Student $student */
-        $student = $request->user('student');
-        $appointments = $student->appointments()
+        $patient = $this->resolvePatient($request);
+        $appointments = $patient->appointments()
             ->orderByRaw('COALESCE(scheduled_at, appointment_date) DESC')
             ->limit(100)
             ->get()
@@ -48,10 +61,11 @@ class StudentAppointmentController extends Controller
             ->values();
 
         return Inertia::render('StudentAppointments/History', [
-            'studentName' => $student->name,
-            'studentNumber' => $student->student_number,
+            'patientType' => $this->patientType($patient),
+            'studentName' => $patient->name,
+            'studentNumber' => $patient->getKey(),
             'appointments' => $appointments,
-            'notificationCount' => $this->notificationCount($student),
+            'notificationCount' => $this->notificationCount($patient),
         ]);
     }
 
@@ -60,10 +74,9 @@ class StudentAppointmentController extends Controller
      */
     public function index(Request $request): Response
     {
-        /** @var Student $student */
-        $student = $request->user('student');
+        $patient = $this->resolvePatient($request);
 
-        $appointments = $student->appointments()
+        $appointments = $patient->appointments()
             ->whereNotNull('scheduled_at')
             ->orderBy('scheduled_at')
             ->get()
@@ -93,12 +106,13 @@ class StudentAppointmentController extends Controller
             ->values();
 
         return Inertia::render('StudentAppointments/SchedulingScaffold', [
-            'studentName' => $student->name,
-            'studentNumber' => $student->student_number,
+            'patientType' => $this->patientType($patient),
+            'studentName' => $patient->name,
+            'studentNumber' => $patient->getKey(),
             'appointments' => $appointments,
             'allBookedTimes' => $allBookedTimes,
             'status' => session('status'),
-            'notificationCount' => $this->notificationCount($student),
+            'notificationCount' => $this->notificationCount($patient),
         ]);
     }
 
@@ -107,10 +121,9 @@ class StudentAppointmentController extends Controller
      */
     public function notifications(Request $request): Response
     {
-        /** @var Student $student */
-        $student = $request->user('student');
+        $patient = $this->resolvePatient($request);
 
-        $notifications = $student->appointments()
+        $notifications = $patient->appointments()
             ->whereIn('status', ['rejected', 'rescheduled', 'approved'])
             ->whereNotNull('rejection_note')
             ->orderByDesc('updated_at')
@@ -128,26 +141,26 @@ class StudentAppointmentController extends Controller
             ->values();
 
         return Inertia::render('StudentAppointments/Notifications', [
-            'studentName' => $student->name,
-            'studentNumber' => $student->student_number,
+            'patientType' => $this->patientType($patient),
+            'studentName' => $patient->name,
+            'studentNumber' => $patient->getKey(),
             'notifications' => $notifications,
             'notificationCount' => $notifications->count(),
         ]);
     }
 
     /**
-     * Store a newly created student appointment.
+     * Store a newly created appointment for the authenticated patient (student or employee).
      */
     public function store(StoreStudentAppointmentRequest $request): RedirectResponse
     {
-        /** @var Student $student */
-        $student = $request->user('student');
+        $patient = $this->resolvePatient($request);
 
         $validated = $request->validated();
 
-        $student->appointments()->create([
-            'full_name' => $validated['full_name'] ?? $student->name,
-            'id_number' => $validated['id_number'] ?? $student->student_number,
+        $patient->appointments()->create([
+            'full_name' => $validated['full_name'] ?? $patient->name,
+            'id_number' => $validated['id_number'] ?? $patient->getKey(),
             'scheduled_at' => $validated['scheduled_at'],
             'reason' => $validated['reason'] ?? null,
             'appointment_type' => $validated['appointment_type'],
@@ -156,8 +169,10 @@ class StudentAppointmentController extends Controller
             'status' => 'pending',
         ]);
 
+        $routeName = $this->patientType($patient) . '.appointments.index';
+
         return redirect()
-            ->route('student.appointments.index')
+            ->route($routeName)
             ->with('status', 'Appointment scheduled successfully.');
     }
 
@@ -166,27 +181,27 @@ class StudentAppointmentController extends Controller
      */
     public function dismissNotification(Request $request, StudentAppointment $studentAppointment): RedirectResponse
     {
-        /** @var Student $student */
-        $student = $request->user('student');
+        $patient = $this->resolvePatient($request);
 
-        Gate::forUser($student)->authorize('dismiss', $studentAppointment);
+        Gate::forUser($patient)->authorize('dismiss', $studentAppointment);
 
         $studentAppointment->update(['rejection_note' => null]);
 
+        $routeName = $this->patientType($patient) . '.appointments.notifications';
+
         return redirect()
-            ->route('student.appointments.notifications')
+            ->route($routeName)
             ->with('status', 'Notification dismissed.');
     }
 
     /**
-     * Cancel an existing student appointment.
+     * Cancel an existing appointment.
      */
     public function cancel(Request $request, StudentAppointment $studentAppointment): RedirectResponse
     {
-        /** @var Student $student */
-        $student = $request->user('student');
+        $patient = $this->resolvePatient($request);
 
-        Gate::forUser($student)->authorize('cancel', $studentAppointment);
+        Gate::forUser($patient)->authorize('cancel', $studentAppointment);
 
         if ($studentAppointment->status === 'pending') {
             $studentAppointment->delete();
@@ -194,8 +209,10 @@ class StudentAppointmentController extends Controller
             $studentAppointment->update(['status' => 'cancelled']);
         }
 
+        $routeName = $this->patientType($patient) . '.appointments.index';
+
         return redirect()
-            ->route('student.appointments.index')
+            ->route($routeName)
             ->with('status', 'Appointment cancelled.');
     }
 }

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\StudentAuth;
+namespace App\Http\Requests\PatientAuth;
 
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-class StudentLoginRequest extends FormRequest
+class PatientLoginRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -28,13 +28,22 @@ class StudentLoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'student_number' => ['required', 'string', 'max:255'],
+            'id_number' => ['required', 'integer', 'digits_between:9,10'],
             'password' => ['required', 'string'],
         ];
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * A 9-digit number is a student_number, a 10-digit number is an employee_number.
+     */
+    public function guardName(): string
+    {
+        return strlen((string) $this->input('id_number')) === 9 ? 'student' : 'employee';
+    }
+
+    /**
+     * Attempt to authenticate the request's credentials against the guard
+     * implied by the id_number's length.
      *
      * @throws ValidationException
      */
@@ -42,11 +51,14 @@ class StudentLoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::guard('student')->attempt($this->only('student_number', 'password'), $this->boolean('remember'))) {
+        $guard = $this->guardName();
+        $credentialKey = $guard === 'student' ? 'student_number' : 'employee_number';
+
+        if (! Auth::guard($guard)->attempt([$credentialKey => $this->input('id_number'), 'password' => $this->input('password')], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'student_number' => trans('auth.failed'),
+                'id_number' => trans('auth.failed'),
             ]);
         }
 
@@ -69,7 +81,7 @@ class StudentLoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'student_number' => trans('auth.throttle', [
+            'id_number' => trans('auth.throttle', [
                 'seconds' => $seconds,
                 'minutes' => ceil($seconds / 60),
             ]),
@@ -81,6 +93,6 @@ class StudentLoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('student_number')).'|'.$this->ip());
+        return Str::transliterate(Str::lower($this->string('id_number')).'|'.$this->ip());
     }
 }

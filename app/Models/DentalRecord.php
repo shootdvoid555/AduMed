@@ -9,6 +9,7 @@ class DentalRecord extends Model
 {
     protected $fillable = [
         'student_number',
+        'employee_number',
         'chart',
         'submitted_by',
     ];
@@ -23,5 +24,10 @@ class DentalRecord extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_number', 'student_number');
+    }
+
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'employee_number', 'employee_number');
     }
 }

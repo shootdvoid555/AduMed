@@ -31,7 +31,7 @@ class Student extends Authenticatable
      *
      * @var string
      */
-    protected $keyType = 'string';
+    protected $keyType = 'int';
 
     /**
      * The attributes that are mass assignable.
@@ -48,6 +48,7 @@ class Student extends Authenticatable
         'password',
         'college',
         'department',
+        'birthdate',
         'is_enrolled',
         'is_scholar',
         'scholar_type',
@@ -74,10 +75,20 @@ class Student extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'birthdate' => 'date',
             'is_enrolled' => 'boolean',
             'is_scholar' => 'boolean',
             'is_student_assistant' => 'boolean',
         ];
+    }
+
+    /**
+     * Computed age from birthdate. Null until the student has supplied a
+     * birthdate themselves (never collected during staff-side registration).
+     */
+    public function getAgeAttribute(): ?int
+    {
+        return $this->birthdate?->age;
     }
 
     /**

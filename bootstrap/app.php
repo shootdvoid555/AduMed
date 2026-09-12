@@ -18,11 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+            \App\Http\Middleware\TrackClinicStaffActivity::class,
         ]);
 
         $middleware->redirectGuestsTo(function (Request $request): string {
-            if ($request->is('student') || $request->is('student/*')) {
-                return route('student.login');
+            if ($request->is('student') || $request->is('student/*') || $request->is('employee') || $request->is('employee/*')) {
+                return route('patient.login');
             }
 
             return route('login');
@@ -33,8 +34,16 @@ return Application::configure(basePath: dirname(__DIR__))
                 return route('student.appointments.index');
             }
 
+            if (Auth::guard('employee')->check()) {
+                return route('employee.appointments.index');
+            }
+
             return route('dashboard');
         });
+
+        $middleware->alias([
+            'profile.complete' => \App\Http\Middleware\EnsureProfileIsComplete::class,
+        ]);
 
         //
     })

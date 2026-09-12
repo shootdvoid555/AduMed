@@ -12,13 +12,13 @@ defineProps<{
 }>();
 
 const form = useForm({
-    student_number: '',
+    id_number: '',
     password: '',
     remember: false,
 });
 
 const submit = () => {
-    form.post(route('student.login.store'), {
+    form.post(route('patient.login.store'), {
         onFinish: () => {
             form.reset('password');
         },
@@ -28,10 +28,10 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Student Appointment Login" />
+        <Head title="Patient Login" />
 
         <div class="mb-4 text-sm text-gray-600">
-            Sign in with your student credentials to access appointment scheduling.
+            Sign in with your student or employee number to access appointment scheduling.
         </div>
 
         <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
@@ -40,19 +40,25 @@ const submit = () => {
 
         <form @submit.prevent="submit">
             <div>
-                <InputLabel for="student_number" value="Student Number" />
+                <InputLabel for="id_number" value="Student / Employee Number" />
 
                 <TextInput
-                    id="student_number"
+                    id="id_number"
                     type="text"
+                    inputmode="numeric"
+                    pattern="\d{9,10}"
+                    maxlength="10"
                     class="mt-1 block w-full"
-                    v-model="form.student_number"
+                    v-model="form.id_number"
                     required
                     autofocus
                     autocomplete="username"
                 />
+                <p class="mt-1 text-xs text-gray-500">
+                    9 digits for students, 10 digits for employees.
+                </p>
 
-                <InputError class="mt-2" :message="form.errors.student_number" />
+                <InputError class="mt-2" :message="form.errors.id_number" />
             </div>
 
             <div class="mt-4">

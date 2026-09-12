@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('dispensing_records', function (Blueprint $table) {
             $table->id();
-            $table->string('student_number');
+            $table->unsignedInteger('student_number');
             $table->foreign('student_number')->references('student_number')->on('students')->onDelete('cascade');
             $table->foreignId('appointment_id')->nullable()->constrained('student_appointments')->onDelete('set null');
             $table->string('dispensed_by');

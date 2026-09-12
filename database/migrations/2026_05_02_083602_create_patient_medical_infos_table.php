@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('patient_medical_infos', function (Blueprint $table) {
             $table->id();
-            $table->string('student_number', 32);
+            $table->unsignedInteger('student_number');
             $table->foreign('student_number')->references('student_number')->on('students')->cascadeOnDelete();
             $table->string('medical_condition')->nullable(); // e.g., fever, cough, gastrointestinal
             $table->text('symptoms')->nullable(); // Detailed symptoms description

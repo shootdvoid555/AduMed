@@ -19,6 +19,7 @@ class StudentAppointment extends Model
      */
     protected $fillable = [
         'student_number',
+        'employee_number',
         'parent_appointment_id',
         'full_name',
         'id_number',
@@ -59,6 +60,14 @@ class StudentAppointment extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_number', 'student_number');
+    }
+
+    /**
+     * Get the employee that owns this appointment (mutually exclusive with student()).
+     */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'employee_number', 'employee_number');
     }
 
     public function dispensingRecord(): HasOne

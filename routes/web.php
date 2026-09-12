@@ -3,12 +3,14 @@
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
+use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
+use App\Http\Controllers\PatientAuth\PatientAuthenticatedSessionController;
+use App\Http\Controllers\ProfileCompletionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
-use App\Http\Controllers\StudentAuth\StudentAuthenticatedSessionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +52,15 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
     Route::patch('/appointment/{id}/resolve', [ClinicalTriageController::class, 'resolveFollowUp'])
         ->name('appointment.resolve');
+
+    Route::get('/patients/register', [PatientRegistrationController::class, 'create'])
+        ->name('patients.register');
+
+    Route::post('/patients', [PatientRegistrationController::class, 'store'])
+        ->name('patients.store');
+
+    Route::post('/patients/quick', [PatientRegistrationController::class, 'quickRegister'])
+        ->name('patients.quick');
 });
 
 // Odontogram Routes
@@ -65,9 +76,9 @@ Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::clas
     ->middleware(['auth'])
     ->name('clinic.schedule.snapshot');
 
-// Read-only availability lookup: students need this to see open slots when booking.
+// Read-only availability lookup: students and employees need this to see open slots when booking.
 Route::get('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 'indexAvailabilities'])
-    ->middleware('auth:web,student')
+    ->middleware('auth:web,student,employee')
     ->name('clinic.availabilities.index');
 
 // Clinic staff API for schedule management (mutating actions only — staff guard required)
@@ -122,17 +133,29 @@ Route::get('/clinic-staff/odontogram', [OdontogramController::class, 'index'])
     ->middleware(['auth'])
     ->name('clinic-staff.odontogram');
 
-Route::prefix('student')->group(function () {
-    Route::get('/login', [StudentAuthenticatedSessionController::class, 'create'])
-        ->middleware('guest:student')
-        ->name('student.login');
+// Unified patient login: one form for both students (9-digit number) and
+// employees (10-digit number), routed to the right guard by digit length.
+Route::get('/patient/login', [PatientAuthenticatedSessionController::class, 'create'])
+    ->middleware('guest:student,employee')
+    ->name('patient.login');
 
-    Route::middleware('guest:student')->group(function () {
-        Route::post('/login', [StudentAuthenticatedSessionController::class, 'store'])
-            ->name('student.login.store');
+Route::post('/patient/login', [PatientAuthenticatedSessionController::class, 'store'])
+    ->middleware('guest:student,employee')
+    ->name('patient.login.store');
+
+Route::post('/patient/logout', [PatientAuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth:student,employee')
+    ->name('patient.logout');
+
+Route::prefix('student')->group(function () {
+    Route::middleware('auth:student')->group(function () {
+        Route::get('/profile/complete', [ProfileCompletionController::class, 'edit'])
+            ->name('student.profile.complete');
+        Route::post('/profile/complete', [ProfileCompletionController::class, 'update'])
+            ->name('student.profile.complete.store');
     });
 
-    Route::middleware('auth:student')->group(function () {
+    Route::middleware(['auth:student', 'profile.complete'])->group(function () {
         Route::get('/appointments', [StudentAppointmentController::class, 'index'])
             ->name('student.appointments.index');
         Route::get('/appointments/history', [StudentAppointmentController::class, 'apiHistory'])
@@ -145,8 +168,30 @@ Route::prefix('student')->group(function () {
             ->name('student.appointments.notifications');
         Route::delete('/appointments/{studentAppointment}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
             ->name('student.appointments.dismiss-notification');
-        Route::post('/logout', [StudentAuthenticatedSessionController::class, 'destroy'])
-            ->name('student.logout');
+    });
+});
+
+Route::prefix('employee')->group(function () {
+    Route::middleware('auth:employee')->group(function () {
+        Route::get('/profile/complete', [ProfileCompletionController::class, 'edit'])
+            ->name('employee.profile.complete');
+        Route::post('/profile/complete', [ProfileCompletionController::class, 'update'])
+            ->name('employee.profile.complete.store');
+    });
+
+    Route::middleware(['auth:employee', 'profile.complete'])->group(function () {
+        Route::get('/appointments', [StudentAppointmentController::class, 'index'])
+            ->name('employee.appointments.index');
+        Route::get('/appointments/history', [StudentAppointmentController::class, 'apiHistory'])
+            ->name('employee.appointments.history');
+        Route::post('/appointments', [StudentAppointmentController::class, 'store'])
+            ->name('employee.appointments.store');
+        Route::patch('/appointments/{studentAppointment}/cancel', [StudentAppointmentController::class, 'cancel'])
+            ->name('employee.appointments.cancel');
+        Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
+            ->name('employee.appointments.notifications');
+        Route::delete('/appointments/{studentAppointment}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
+            ->name('employee.appointments.dismiss-notification');
     });
 });
 

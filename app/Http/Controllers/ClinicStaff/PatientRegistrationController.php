@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Http\Controllers\ClinicStaff;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ClinicStaff\StorePatientRegistrationRequest;
+use App\Models\Employee;
+use App\Models\PatientMedicalInfo;
+use App\Models\Student;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class PatientRegistrationController extends Controller
+{
+    public function create(): Response
+    {
+        return Inertia::render('ClinicStaff/PatientRegistration', [
+            'prefillStudentNumber' => request()->query('student_number'),
+            'registeredPatient' => session('registeredPatient'),
+        ]);
+    }
+
+    public function store(StorePatientRegistrationRequest $request): RedirectResponse
+    {
+        ['patient' => $patient, 'initial_password' => $initialPassword] = $this->registerPatient($request->validated());
+
+        return redirect()
+            ->route('clinical.patients.register')
+            ->with('registeredPatient', [
+                'student_number' => $patient->getKey(),
+                'name' => $patient->name,
+                'initial_password' => $initialPassword,
+            ]);
+    }
+
+    /**
+     * Quick inline registration used from the Clinical Triage "patient not found"
+     * state, so staff can register a walk-in and continue straight into triage
+     * without leaving the page.
+     */
+    public function quickRegister(StorePatientRegistrationRequest $request): JsonResponse
+    {
+        ['patient' => $patient, 'initial_password' => $initialPassword] = $this->registerPatient($request->validated());
+
+        $isEmployee = $patient instanceof Employee;
+
+        return response()->json([
+            'id' => $patient->getKey(),
+            'user' => [
+                'id' => $patient->getKey(),
+                'name' => $patient->name,
+                'email' => $patient->email,
+                'avatar_url' => null,
+                'student_id' => $patient->getKey(),
+            ],
+            'program' => $patient->department ?? 'General',
+            'role' => $isEmployee ? 'Employee' : 'Student',
+            'year_level' => null,
+            'college' => $isEmployee ? null : $patient->college,
+            'total_visits' => 0,
+            'active_cases' => 0,
+            'initial_password' => $initialPassword,
+        ], 201);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{patient: Student|Employee, initial_password: string}
+     */
+    private function registerPatient(array $validated): array
+    {
+        return $validated['patient_type'] === 'employee'
+            ? $this->registerEmployee($validated)
+            : $this->registerStudent($validated);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{patient: Student, initial_password: string}
+     */
+    private function registerStudent(array $validated): array
+    {
+        $initialPassword = Str::lower($validated['last_name']) . $validated['student_number'];
+
+        $student = DB::transaction(function () use ($validated, $initialPassword) {
+            $student = Student::create([
+                'student_number' => $validated['student_number'],
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'middle_initial' => $validated['middle_initial'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'password' => Hash::make($initialPassword),
+                'college' => $validated['college'] ?? null,
+                'department' => $validated['department'] ?? null,
+                'is_enrolled' => true,
+            ]);
+
+            PatientMedicalInfo::create([
+                'student_number' => $student->student_number,
+                'college' => $validated['college'] ?? null,
+                'department' => $validated['department'] ?? null,
+            ]);
+
+            return $student;
+        });
+
+        return ['patient' => $student, 'initial_password' => $initialPassword];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{patient: Employee, initial_password: string}
+     */
+    private function registerEmployee(array $validated): array
+    {
+        $initialPassword = Str::lower($validated['last_name']) . $validated['employee_number'];
+
+        $employee = DB::transaction(function () use ($validated, $initialPassword) {
+            $employee = Employee::create([
+                'employee_number' => $validated['employee_number'],
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'middle_initial' => $validated['middle_initial'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'password' => Hash::make($initialPassword),
+                'department' => $validated['department'] ?? null,
+                'role' => $validated['role'] ?? null,
+            ]);
+
+            PatientMedicalInfo::create([
+                'employee_number' => $employee->employee_number,
+                'department' => $validated['department'] ?? null,
+            ]);
+
+            return $employee;
+        });
+
+        return ['patient' => $employee, 'initial_password' => $initialPassword];
+    }
+}

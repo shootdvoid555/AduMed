@@ -17,6 +17,7 @@ class PatientMedicalInfo extends Model
      */
     protected $fillable = [
         'student_number',
+        'employee_number',
         'medical_condition',
         'symptoms',
         'onset_date',
@@ -45,5 +46,13 @@ class PatientMedicalInfo extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_number', 'student_number');
+    }
+
+    /**
+     * Get the employee that owns this medical info (mutually exclusive with student()).
+     */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'employee_number', 'employee_number');
     }
 }

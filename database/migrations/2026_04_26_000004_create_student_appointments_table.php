@@ -17,7 +17,7 @@ return new class extends Migration
 
         Schema::create('student_appointments', function (Blueprint $table) {
             $table->id();
-            $table->string('student_number', 32);
+            $table->unsignedInteger('student_number');
             $table->foreign('student_number')->references('student_number')->on('students')->cascadeOnDelete();
             $table->dateTime('scheduled_at');
             $table->string('reason', 500)->nullable();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Employee;
 use App\Models\Student;
 use App\Models\User;
 
@@ -47,6 +48,11 @@ return [
             'driver' => 'session',
             'provider' => 'students',
         ],
+
+        'employee' => [
+            'driver' => 'session',
+            'provider' => 'employees',
+        ],
     ],
 
     /*
@@ -75,6 +81,11 @@ return [
         'students' => [
             'driver' => 'eloquent',
             'model' => Student::class,
+        ],
+
+        'employees' => [
+            'driver' => 'eloquent',
+            'model' => Employee::class,
         ],
 
         // 'users' => [
