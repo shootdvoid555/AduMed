@@ -96,10 +96,7 @@ export function useOdontogram() {
     });
 
     // Helper: Normalize patient identifier
-    const normalizePatientIdentifier = (value: string | number): string => {
-        const raw = String(value).trim();
-        return /^\d{8}$/.test(raw) ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
-    };
+    const normalizePatientIdentifier = (value: string | number): string => String(value).trim();
 
     const resetChart = (): void => {
         toothNumbers.forEach((number) => {
@@ -110,7 +107,7 @@ export function useOdontogram() {
     };
 
     // Fetch the patient's existing dental chart, if any
-    const fetchChart = async (studentNumber: string): Promise<void> => {
+    const fetchChart = async (studentNumber: string | number): Promise<void> => {
         isLoadingChart.value = true;
         resetChart();
 

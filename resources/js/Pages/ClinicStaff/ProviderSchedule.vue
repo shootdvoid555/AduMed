@@ -85,15 +85,15 @@ function closeModal(): void {
                 <div class="flex items-center gap-3">
                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
                         <p class="text-2xl font-bold text-slate-800">{{ summary.thisMonth }}</p>
-                        <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">This Month</p>
+                        <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400">This Month</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
                         <p class="text-2xl font-bold text-blue-600">{{ summary.today }}</p>
-                        <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Today</p>
+                        <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Today</p>
                     </div>
                     <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center shadow-sm">
                         <p class="text-2xl font-bold text-amber-600">{{ summary.pending }}</p>
-                        <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-500">Pending</p>
+                        <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-amber-500">Pending</p>
                     </div>
                 </div>
             </div>
@@ -159,7 +159,7 @@ function closeModal(): void {
                                         {{ appointmentAtSlot(slot)!.reason }}
                                     </p>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                                <span class="shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">
                                     Approved
                                 </span>
                             </div>

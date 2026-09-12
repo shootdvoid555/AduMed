@@ -36,10 +36,16 @@ defineProps<{
                 <!-- Status Badges -->
                 <div class="mt-2 flex flex-wrap gap-2">
                     <span
-                        v-if="patient.basic_info"
+                        v-if="patient.age != null"
                         class="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800"
                     >
-                        Basic Info
+                        Age: {{ patient.age }}
+                    </span>
+                    <span
+                        v-else
+                        class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500"
+                    >
+                        Age not yet provided
                     </span>
                     <span
                         v-if="patient.program"

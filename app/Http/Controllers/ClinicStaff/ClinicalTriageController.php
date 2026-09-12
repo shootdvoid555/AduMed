@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
 use App\Models\DispensingRecord;
+use App\Models\Employee;
 use App\Models\InventoryItem;
 use App\Models\Student;
 use App\Models\StudentAppointment;
@@ -35,39 +36,38 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'No patient identifier provided.'], 422);
             }
 
-            $normalizedStudentNumber = null;
-            if (preg_match('/^\d{8}$/', $query)) {
-                $normalizedStudentNumber = substr($query, 0, 4) . '-' . substr($query, 4);
-            }
-
             $medicalInfo = PatientMedicalInfo::where('student_number', $query)
-                ->orWhere('student_number', $normalizedStudentNumber)
+                ->orWhere('employee_number', $query)
                 ->first();
 
             if (!$medicalInfo) {
                 return response()->json(['message' => 'Patient not found.'], 404);
             }
 
-            $student = $medicalInfo->student;
-            if (!$student) {
+            $patient = $medicalInfo->employee_number ? $medicalInfo->employee : $medicalInfo->student;
+            if (!$patient) {
                 return response()->json(['message' => 'Patient record not found.'], 404);
             }
 
-            $totalVisits = StudentAppointment::where('student_number', $student->student_number)->count();
+            $isEmployee = $patient instanceof Employee;
+            $numberColumn = $isEmployee ? 'employee_number' : 'student_number';
+
+            $totalVisits = StudentAppointment::where($numberColumn, $patient->getKey())->count();
 
             $patientData = [
-                'id' => $student->student_number,
+                'id' => $patient->getKey(),
                 'user' => [
-                    'id' => $student->student_number,
-                    'name' => $student->name,
+                    'id' => $patient->getKey(),
+                    'name' => $patient->name,
                     'email' => null,
                     'avatar_url' => null,
-                    'student_id' => $student->student_number,
+                    'student_id' => $patient->getKey(),
                 ],
-                'program' => $student->department ?? 'General',
-                'role' => 'Student',
+                'program' => $patient->department ?? 'General',
+                'role' => $isEmployee ? 'Employee' : 'Student',
                 'year_level' => null,
-                'college' => $student->college ?? null,
+                'college' => $isEmployee ? null : $patient->college,
+                'age' => $patient->age,
                 'total_visits' => $totalVisits,
                 'active_cases' => 0,
             ];
@@ -82,14 +82,19 @@ class ClinicalTriageController extends Controller
     {
         try {
             $student = Student::where('student_number', $patientId)->first();
-            if (!$student) {
-                return response()->json(['message' => 'Student not found.'], 404);
+            $employee = $student ? null : Employee::where('employee_number', $patientId)->first();
+
+            if (!$student && !$employee) {
+                return response()->json(['message' => 'Patient not found.'], 404);
             }
+
+            $numberColumn = $employee ? 'employee_number' : 'student_number';
+            $numberValue = $employee ? $employee->employee_number : $student->student_number;
 
             $staffName = auth()->user()?->name ?? 'Staff';
 
             $history = StudentAppointment::query()
-                ->where('student_number', $student->student_number)
+                ->where($numberColumn, $numberValue)
                 ->whereNull('parent_appointment_id')
                 ->with(['dispensingRecord', 'followUpVisits.dispensingRecord'])
                 ->orderByRaw('COALESCE(appointment_date, scheduled_at, created_at) DESC')
@@ -166,7 +171,11 @@ class ClinicalTriageController extends Controller
     public function dispense(Request $request): JsonResponse
     {
         $request->validate([
-            'student_number' => 'required|exists:students,student_number',
+            'student_number' => ['required', function ($attribute, $value, $fail) {
+                if (!Student::where('student_number', $value)->exists() && !Employee::where('employee_number', $value)->exists()) {
+                    $fail('The selected patient could not be found.');
+                }
+            }],
             'items' => 'required|array|min:1',
             'items.*.id' => 'required|integer|exists:inventory_items,id',
             'items.*.quantity' => 'required|integer|min:1',
@@ -175,6 +184,9 @@ class ClinicalTriageController extends Controller
 
         try {
             DB::transaction(function () use ($request) {
+                $patientNumber = $request->input('student_number');
+                $isEmployee = Employee::where('employee_number', $patientNumber)->exists();
+
                 $dispensedItems = [];
 
                 foreach ($request->input('items') as $item) {
@@ -198,7 +210,8 @@ class ClinicalTriageController extends Controller
                 $staffName = auth()->user() ? auth()->user()->name : 'Staff';
 
                 DispensingRecord::create([
-                    'student_number' => $request->input('student_number'),
+                    'student_number' => $isEmployee ? null : $patientNumber,
+                    'employee_number' => $isEmployee ? $patientNumber : null,
                     'appointment_id' => null,
                     'dispensed_by' => $staffName,
                     'dispensed_items' => $dispensedItems,
@@ -217,7 +230,11 @@ class ClinicalTriageController extends Controller
     public function storeConsultation(Request $request): JsonResponse
     {
         $request->validate([
-            'student_id' => 'required|exists:students,student_number',
+            'student_id' => ['required', function ($attribute, $value, $fail) {
+                if (!Student::where('student_number', $value)->exists() && !Employee::where('employee_number', $value)->exists()) {
+                    $fail('The selected patient could not be found.');
+                }
+            }],
             'parent_appointment_id' => 'nullable|integer|exists:student_appointments,id',
             'vitals.blood_pressure' => 'nullable|string',
             'vitals.temperature' => 'nullable|numeric',
@@ -236,14 +253,17 @@ class ClinicalTriageController extends Controller
 
         try {
             $student = Student::where('student_number', $request->input('student_id'))->first();
-            if (!$student) {
-                return response()->json(['message' => 'Student record not found.'], 404);
+            $employee = $student ? null : Employee::where('employee_number', $request->input('student_id'))->first();
+
+            if (!$student && !$employee) {
+                return response()->json(['message' => 'Patient record not found.'], 404);
             }
 
-            $appointment = DB::transaction(function () use ($request, $student) {
+            $appointment = DB::transaction(function () use ($request, $student, $employee) {
                 $symptoms = $request->input('symptom_assessments', []);
                 $appointment = StudentAppointment::create([
-                    'student_number' => $student->student_number,
+                    'student_number' => $student?->student_number,
+                    'employee_number' => $employee?->employee_number,
                     'parent_appointment_id' => $request->input('parent_appointment_id'),
                     'appointment_date' => now(),
                     'chief_complaint' => collect($symptoms)->pluck('body_region')->filter()->join(', ') ?: 'Follow-up Visit',
@@ -282,7 +302,8 @@ class ClinicalTriageController extends Controller
                     $staffName = auth()->user() ? auth()->user()->name : 'Staff';
 
                     DispensingRecord::create([
-                        'student_number' => $student->student_number,
+                        'student_number' => $student?->student_number,
+                        'employee_number' => $employee?->employee_number,
                         'appointment_id' => $appointment->id,
                         'dispensed_by' => $staffName,
                         'dispensed_items' => $dispensedItems,

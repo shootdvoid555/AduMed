@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ClinicPortalLayout, { type NavigationItem } from '@/Layouts/ClinicPortalLayout.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 
@@ -17,28 +17,34 @@ type Appointment = {
 };
 
 const props = defineProps<{
+    patientType: 'student' | 'employee';
     studentName: string | null;
-    studentNumber: string;
+    studentNumber: string | number;
     appointments: Appointment[];
     notificationCount: number;
 }>();
 
-const navigationItems = computed(() => [
+const routeName = (name: string) => `${props.patientType}.${name}`;
+
+const navigationItems = computed<NavigationItem[]>(() => [
     {
         label: 'Book Appointment',
-        href: route('student.appointments.index'),
-        active: route().current('student.appointments.index'),
+        href: route(routeName('appointments.index')),
+        active: route().current(routeName('appointments.index')),
+        icon: 'calendar',
     },
     {
         label: 'Appointment History',
-        href: route('student.appointments.history'),
-        active: route().current('student.appointments.history'),
+        href: route(routeName('appointments.history')),
+        active: route().current(routeName('appointments.history')),
+        icon: 'hourglass',
     },
     {
         label: 'Notifications',
-        href: route('student.appointments.notifications'),
-        active: route().current('student.appointments.notifications'),
+        href: route(routeName('appointments.notifications')),
+        active: route().current(routeName('appointments.notifications')),
         count: props.notificationCount,
+        icon: 'bell',
     },
 ]);
 
@@ -98,7 +104,7 @@ const confirmCancelAppointment = async () => {
     confirmingCancelId.value = null;
 
     try {
-        await cancelForm.patch(route('student.appointments.cancel', id), {
+        await cancelForm.patch(route(routeName('appointments.cancel'), id), {
             onSuccess: () => {
                 router.reload();
             },
@@ -118,13 +124,13 @@ const confirmCancelAppointment = async () => {
 
     <ClinicPortalLayout
         brand-title="ADU Dental Clinic"
-        brand-tagline="Student Portal"
-        :home-href="route('student.appointments.index')"
+        brand-tagline="Patient Portal"
+        :home-href="route(routeName('appointments.index'))"
         :navigation-items="navigationItems"
-        :user-name="studentName || 'Student'"
+        :user-name="studentName || (patientType === 'employee' ? 'Employee' : 'Student')"
         :user-meta="`ID ${studentNumber}`"
-        :logout-href="route('student.logout')"
-        access-label="Student Access"
+        :logout-href="route('patient.logout')"
+        role-label="Patient Access"
     >
         <main class="min-w-0 flex-1">
             <header class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
@@ -132,7 +138,7 @@ const confirmCancelAppointment = async () => {
                     <p class="text-sm text-slate-500">
                         Patient Portal <span class="mx-2">></span> <span class="font-semibold text-slate-700">Appointment History</span>
                     </p>
-                    <div class="text-sm text-slate-600">Student {{ studentNumber }}</div>
+                    <div class="text-sm text-slate-600">ID {{ studentNumber }}</div>
                 </div>
                 <p class="mt-2 text-lg font-semibold text-slate-800">Your Appointments.</p>
             </header>

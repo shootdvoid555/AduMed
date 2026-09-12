@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ClinicPortalLayout, { type NavigationItem } from '@/Layouts/ClinicPortalLayout.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 
@@ -15,28 +15,34 @@ type NotificationItem = {
 };
 
 const props = defineProps<{
+    patientType: 'student' | 'employee';
     studentName: string | null;
-    studentNumber: string;
+    studentNumber: string | number;
     notifications: NotificationItem[];
     notificationCount: number;
 }>();
 
-const navigationItems = computed(() => [
+const routeName = (name: string) => `${props.patientType}.${name}`;
+
+const navigationItems = computed<NavigationItem[]>(() => [
     {
         label: 'Book Appointment',
-        href: route('student.appointments.index'),
-        active: route().current('student.appointments.index'),
+        href: route(routeName('appointments.index')),
+        active: route().current(routeName('appointments.index')),
+        icon: 'calendar',
     },
     {
         label: 'Appointment History',
-        href: route('student.appointments.history'),
-        active: route().current('student.appointments.history'),
+        href: route(routeName('appointments.history')),
+        active: route().current(routeName('appointments.history')),
+        icon: 'hourglass',
     },
     {
         label: 'Notifications',
-        href: route('student.appointments.notifications'),
-        active: route().current('student.appointments.notifications'),
+        href: route(routeName('appointments.notifications')),
+        active: route().current(routeName('appointments.notifications')),
         count: props.notificationCount,
+        icon: 'bell',
     },
 ]);
 
@@ -85,7 +91,7 @@ const confirmDismiss = () => {
     if (!confirmingDismissId.value) return;
     const id = confirmingDismissId.value;
     confirmingDismissId.value = null;
-    dismissForm.delete(route('student.appointments.dismiss-notification', id));
+    dismissForm.delete(route(routeName('appointments.dismiss-notification'), id));
 };
 </script>
 
@@ -94,13 +100,13 @@ const confirmDismiss = () => {
 
     <ClinicPortalLayout
         brand-title="ADU Dental Clinic"
-        brand-tagline="Student Portal"
-        :home-href="route('student.appointments.index')"
+        brand-tagline="Patient Portal"
+        :home-href="route(routeName('appointments.index'))"
         :navigation-items="navigationItems"
-        :user-name="studentName || 'Student'"
+        :user-name="studentName || (patientType === 'employee' ? 'Employee' : 'Student')"
         :user-meta="`ID ${studentNumber}`"
-        :logout-href="route('student.logout')"
-        access-label="Student Access"
+        :logout-href="route('patient.logout')"
+        role-label="Patient Access"
     >
         <main class="min-w-0 flex-1">
             <header class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
@@ -109,7 +115,7 @@ const confirmDismiss = () => {
                         Patient Portal <span class="mx-2">></span>
                         <span class="font-semibold text-slate-700">Notifications</span>
                     </p>
-                    <div class="text-sm text-slate-600">Student {{ studentNumber }}</div>
+                    <div class="text-sm text-slate-600">ID {{ studentNumber }}</div>
                 </div>
                 <p class="mt-2 text-lg font-semibold text-slate-800">Clinic Notifications</p>
             </header>
@@ -118,7 +124,7 @@ const confirmDismiss = () => {
                 <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                     <div class="mb-4 flex items-center justify-between">
                         <h3 class="text-base font-semibold text-slate-900">Messages from the Clinic</h3>
-                        <span class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-600">
+                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
                             {{ notificationCount }} notification{{ notificationCount !== 1 ? 's' : '' }}
                         </span>
                     </div>
@@ -139,7 +145,7 @@ const confirmDismiss = () => {
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Appointed Schedule</p>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Appointed Schedule</p>
                                     <p class="text-sm font-bold text-slate-900">{{ formatAppointmentDate(notif.scheduled_at) }}</p>
                                     <p class="mt-0.5 text-xs text-slate-500">
                                         {{ notif.appointment_type || 'General' }} &middot; {{ notif.clinic_branch || 'Clinic' }}
@@ -147,14 +153,14 @@ const confirmDismiss = () => {
                                 </div>
                                 <div class="flex shrink-0 items-center gap-2">
                                     <span
-                                        class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase"
+                                        class="rounded-full px-2.5 py-1 text-xs font-bold uppercase"
                                         :class="notif.status === 'rejected' ? 'bg-red-100 text-red-700' : notif.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
                                     >
                                         {{ notif.status }}
                                     </span>
                                     <button
                                         type="button"
-                                        class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
+                                        class="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
                                         :disabled="dismissForm.processing"
                                         @click="requestDismiss(notif.id)"
                                     >
@@ -167,7 +173,7 @@ const confirmDismiss = () => {
                                 {{ notif.rejection_note }}
                             </div>
 
-                            <p class="mt-2 text-[11px] text-slate-400">
+                            <p class="mt-2 text-xs text-slate-400">
                                 Sent {{ formatSentTime(notif.updated_at) }}
                             </p>
                         </li>

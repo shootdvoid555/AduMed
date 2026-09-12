@@ -2,7 +2,7 @@ export interface ScheduledAppointment {
     id: number;
     full_name: string;
     id_number: string;
-    student_number: string;
+    student_number: number;
     scheduled_at: string;
     appointment_type: string;
     clinic_branch: string;

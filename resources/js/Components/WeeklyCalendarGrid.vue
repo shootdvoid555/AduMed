@@ -105,20 +105,20 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
 
         <div class="mt-3 rounded-lg border border-slate-100 bg-slate-50 px-4 py-2.5">
             <div class="flex flex-wrap items-center gap-4">
-                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Legend</span>
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400">Legend</span>
                 <div class="flex items-center gap-1.5">
                     <div class="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-dashed border-slate-300 bg-white">
                         +
                     </div>
-                    <span class="text-[11px] font-medium text-slate-600">Open Slot (Closed)</span>
+                    <span class="text-xs font-medium text-slate-600">Open Slot (Closed)</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <div class="h-3.5 w-3.5 rounded-sm border-2 border-dashed border-[#2463EB] bg-[#2463EB]/30"></div>
-                    <span class="text-[11px] font-medium text-slate-600">Opened (Pending Booking)</span>
+                    <span class="text-xs font-medium text-slate-600">Opened (Pending Booking)</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <div class="h-3.5 w-3.5 rounded-sm bg-[#2463EB]"></div>
-                    <span class="text-[11px] font-medium text-slate-600">Booked</span>
+                    <span class="text-xs font-medium text-slate-600">Booked</span>
                 </div>
             </div>
         </div>
@@ -127,7 +127,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
             <table class="w-full min-w-[880px] table-fixed border-collapse">
                 <thead>
                     <tr>
-                        <th class="w-[90px] border-b border-r border-slate-200 bg-slate-50 px-3 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                        <th class="w-[90px] border-b border-r border-slate-200 bg-slate-50 px-3 py-3 text-left text-xs font-bold uppercase tracking-widest text-slate-400">
                             Time
                         </th>
                         <th
@@ -136,7 +136,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                             class="border-b border-slate-200 px-2 py-3 text-center"
                             :class="isPastDate(day) ? 'bg-slate-50' : 'bg-white'"
                         >
-                            <p class="text-[11px] font-bold uppercase tracking-widest" :class="isPastDate(day) ? 'text-slate-400' : 'text-slate-500'">
+                            <p class="text-xs font-bold uppercase tracking-widest" :class="isPastDate(day) ? 'text-slate-400' : 'text-slate-500'">
                                 {{ day.toLocaleDateString('en-US', { weekday: 'short' }) }}
                             </p>
                             <p class="mt-0.5 text-sm font-black" :class="isPastDate(day) ? 'text-slate-500' : 'text-slate-900'">
@@ -148,8 +148,8 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                 <tbody>
                     <tr v-for="(time, idx) in slotKeys" :key="time">
                         <td class="border-r border-slate-200 bg-slate-50 px-3 py-3 align-middle">
-                            <p class="text-[11px] font-black text-slate-800">{{ formatTime(time) }}</p>
-                            <p class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Slot {{ idx + 1 }}</p>
+                            <p class="text-xs font-black text-slate-800">{{ formatTime(time) }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Slot {{ idx + 1 }}</p>
                         </td>
                         <td
                             v-for="day in weekDays"
@@ -169,17 +169,17 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                             >
                                 <div class="pointer-events-none text-sm">
                                     <template v-if="isPastDate(day)">
-                                        <div class="text-[12px] font-bold text-slate-300">Past</div>
+                                        <div class="text-xs font-bold text-slate-300">Past</div>
                                     </template>
                                     <template v-else-if="availabilities[dateKeyFromDate(day)]?.slots?.[time]?.open">
-                                        <div class="text-[11px] font-bold uppercase tracking-wide">Open</div>
-                                        <div class="text-[10px]">
+                                        <div class="text-xs font-bold uppercase tracking-wide">Open</div>
+                                        <div class="text-xs">
                                             {{ availabilities[dateKeyFromDate(day)]?.slots?.[time]?.booked ?? 0 }}
                                             booked
                                         </div>
                                     </template>
                                     <template v-else>
-                                        <div class="text-[11px] font-semibold text-slate-400">+ Open Slot</div>
+                                        <div class="text-xs font-semibold text-slate-400">+ Open Slot</div>
                                     </template>
                                 </div>
 

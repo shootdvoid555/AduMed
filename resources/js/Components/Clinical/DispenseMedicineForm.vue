@@ -52,7 +52,7 @@ const handleBlur = () => {
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="space-y-4">
         <!-- Header -->
         <div class="border-b border-gray-200 pb-4">
             <h3 class="text-sm font-bold uppercase tracking-wide text-gray-900">

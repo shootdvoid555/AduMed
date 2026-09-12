@@ -56,10 +56,10 @@ const requestStatusClasses = (status: string) => {
     <div class="mt-5 flex flex-col xl:col-span-0">
         <div class="flex items-center justify-between">
             <div>
-                <h2 class="text-[13px] font-bold text-[#18181B]">Pending Online Requests</h2>
-                <p class="mt-0.5 text-[11px] text-slate-400">From patient portal (live data)</p>
+                <h2 class="text-sm font-bold text-[#18181B]">Pending Online Requests</h2>
+                <p class="mt-0.5 text-xs text-slate-400">From patient portal (live data)</p>
             </div>
-            <span class="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-700">
+            <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
                 {{ pendingRequests.length }} waiting
             </span>
         </div>
@@ -77,14 +77,14 @@ const requestStatusClasses = (status: string) => {
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <p class="text-sm font-bold text-slate-900">{{ request.full_name || 'Unnamed Patient' }}</p>
-                        <p class="mt-1 text-[11px] text-slate-500">{{ request.id_number || 'No ID provided' }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ request.id_number || 'No ID provided' }}</p>
                     </div>
-                    <span :class="['rounded-full px-2.5 py-1 text-[10px] font-bold', requestStatusClasses(request.status)]">
+                    <span :class="['rounded-full px-2.5 py-1 text-xs font-bold', requestStatusClasses(request.status)]">
                         {{ request.status.toUpperCase() }}
                     </span>
                 </div>
                 <p class="mt-3 text-sm text-slate-700">{{ formatDateTime(request.scheduled_at) }}</p>
-                <p class="mt-1 text-[11px] font-bold uppercase tracking-widest text-[#2463EB]">Web Portal Request</p>
+                <p class="mt-1 text-xs font-bold uppercase tracking-widest text-[#2463EB]">Web Portal Request</p>
                 <p class="mt-2 text-sm text-slate-500">{{ request.clinic_branch || 'Unassigned branch' }}</p>
                 <div class="mt-4 flex flex-wrap items-center gap-2">
                     <button

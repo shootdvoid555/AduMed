@@ -13,34 +13,42 @@ defineProps<{
     summary: ScheduleSummary;
 }>();
 
-const metricsConfig: { key: string; label: string; subtitle: string; icon: IconName; bgClass: string }[] = [
+const metricsConfig: { key: string; label: string; subtitle: string; icon: IconName; cardBg: string; cardBorder: string; iconColor: string }[] = [
     {
         key: 'pendingRequests',
         label: 'Pending Requests',
         subtitle: 'Online queue',
         icon: 'hourglass',
-        bgClass: 'bg-amber-600',
+        cardBg: 'bg-amber-50',
+        cardBorder: 'border-amber-300',
+        iconColor: 'text-amber-700',
     },
     {
         key: 'upcomingAppointments',
         label: 'Upcoming Appointments',
         subtitle: 'Soon',
         icon: 'calendar',
-        bgClass: 'bg-sky-600',
+        cardBg: 'bg-brand-50',
+        cardBorder: 'border-brand-300',
+        iconColor: 'text-brand-700',
     },
     {
         key: 'rejectedRequests',
         label: 'Rejected Requests',
         subtitle: 'Staff remarks',
         icon: 'no-symbol',
-        bgClass: 'bg-rose-600',
+        cardBg: 'bg-red-50',
+        cardBorder: 'border-red-300',
+        iconColor: 'text-red-700',
     },
     {
         key: 'activeStaff',
         label: 'Active Staff',
         subtitle: 'On duty',
         icon: 'users',
-        bgClass: 'bg-emerald-600',
+        cardBg: 'bg-green-50',
+        cardBorder: 'border-green-300',
+        iconColor: 'text-green-700',
     },
 ];
 </script>
@@ -50,18 +58,15 @@ const metricsConfig: { key: string; label: string; subtitle: string; icon: IconN
         <article
             v-for="metric in metricsConfig"
             :key="metric.key"
-            :class="[
-                metric.bgClass,
-                'relative overflow-hidden rounded-3xl p-5 text-white shadow-lg',
-            ]"
+            :class="['rounded-2xl border p-4 shadow-sm', metric.cardBg, metric.cardBorder]"
         >
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide opacity-90">{{ metric.label }}</p>
-                    <p class="mt-3 text-4xl font-bold">{{ summary[metric.key as keyof typeof summary] }}</p>
-                    <p class="mt-2 text-sm opacity-80">{{ metric.subtitle }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ metric.label }}</p>
+                    <p class="mt-3 text-4xl font-bold text-slate-900">{{ summary[metric.key as keyof typeof summary] }}</p>
+                    <p class="mt-2 text-sm text-slate-500">{{ metric.subtitle }}</p>
                 </div>
-                <IconPlaceholder :icon="metric.icon" custom-class="bg-white text-slate-900" />
+                <IconPlaceholder :icon="metric.icon" :custom-class="`bg-white ${metric.iconColor}`" />
             </div>
         </article>
     </div>

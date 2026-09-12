@@ -109,7 +109,7 @@ function changeMonth(delta: number): void {
             <span
                 v-for="label in DAY_LABELS"
                 :key="label"
-                class="text-center text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                class="text-center text-xs font-semibold uppercase tracking-wide text-slate-400"
             >
                 {{ label }}
             </span>
@@ -190,7 +190,7 @@ function changeMonth(delta: number): void {
 
         <!-- Legend -->
         <div class="mt-3 flex items-center gap-4 px-1">
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Legend</span>
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Legend</span>
             <div class="flex items-center gap-1.5">
                 <span class="h-1.5 w-4 rounded-full bg-blue-500" />
                 <span class="text-xs text-slate-600">Approved</span>

@@ -3,21 +3,22 @@
  */
 
 export interface User {
-    id: string;  // Now student_number (string)
+    id: number;  // student_number
     name: string;
     email: string;
     avatar_url?: string;
-    student_id?: string;  // Alias for student_number
+    student_id?: number;  // Alias for student_number
 }
 
 export interface PatientSearchResult {
-    id: string;  // student_number
+    id: number;  // student_number or employee_number
     user: User;
     basic_info?: BasicInfo;
     program?: string;
     role?: string;
     year_level?: string;
     college?: string;
+    age?: number | null;
     total_visits?: number;
     active_cases?: number;
 }
@@ -62,7 +63,7 @@ export interface FollowUpPlan {
 }
 
 export interface ConsultationRecord {
-    student_id: string;  // student_number
+    student_id: number;  // student_number
     vitals: VitalSigns;
     symptom_assessments: SymptomAssessment[];
     nurse_remarks: string;

@@ -13,6 +13,11 @@ export function useClinicalTriage() {
     const currentPatient = ref<PatientSearchResult | null>(null);
     const searchError = ref<string>('');
 
+    // Inline Quick-Registration State (walk-in patients not yet on file)
+    const isRegistering = ref<boolean>(false);
+    const registerError = ref<string>('');
+    const registeredPassword = ref<string>('');
+
     // Medical History State
     const medicalHistory = ref<any[]>([]);
     const isLoadingHistory = ref<boolean>(false);
@@ -120,8 +125,56 @@ export function useClinicalTriage() {
         }
     };
 
+    // Quick-register a walk-in patient not yet on file, then load them straight into triage
+    const registerPatient = async (payload: {
+        student_number: string | number;
+        first_name: string;
+        last_name: string;
+        middle_initial?: string;
+    }): Promise<boolean> => {
+        isRegistering.value = true;
+        registerError.value = '';
+        registeredPassword.value = '';
+
+        try {
+            const response = await fetch(route('clinical.patients.quick'), {
+                method: 'POST',
+                headers: jsonHeaders(),
+                credentials: 'same-origin',
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                const firstError = data.errors ? Object.values(data.errors)[0] : null;
+                registerError.value = (Array.isArray(firstError) ? firstError[0] : null)
+                    ?? data.message
+                    ?? 'Failed to register patient.';
+                isRegistering.value = false;
+                return false;
+            }
+
+            const { initial_password, ...patient } = data;
+            currentPatient.value = patient as PatientSearchResult;
+            registeredPassword.value = initial_password;
+            searchError.value = '';
+            searchQuery.value = String(patient.id);
+
+            await fetchMedicalHistory(patient.id);
+
+            isRegistering.value = false;
+            return true;
+        } catch (error) {
+            console.error('Error registering patient:', error);
+            registerError.value = 'Failed to register patient.';
+            isRegistering.value = false;
+            return false;
+        }
+    };
+
     // Fetch medical history for current patient
-    const fetchMedicalHistory = async (patientId: string): Promise<void> => {
+    const fetchMedicalHistory = async (patientId: string | number): Promise<void> => {
         isLoadingHistory.value = true;
 
         try {
@@ -448,15 +501,14 @@ export function useClinicalTriage() {
         currentPatient.value = null;
         medicalHistory.value = [];
         searchError.value = '';
+        registerError.value = '';
+        registeredPassword.value = '';
         resetForm();
         resetDispenseForm();
     };
 
     // Helper: Normalize patient identifier
-    const normalizePatientIdentifier = (value: string | number): string => {
-        const raw = String(value).trim();
-        return /^\d{8}$/.test(raw) ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
-    };
+    const normalizePatientIdentifier = (value: string | number): string => String(value).trim();
 
     return {
         // Search State
@@ -464,6 +516,12 @@ export function useClinicalTriage() {
         isLoadingSearch,
         currentPatient,
         searchError,
+
+        // Inline Quick-Registration State
+        isRegistering,
+        registerError,
+        registeredPassword,
+        registerPatient,
 
         // History State
         medicalHistory,
