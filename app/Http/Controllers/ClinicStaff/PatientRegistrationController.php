@@ -7,6 +7,7 @@ use App\Http\Requests\ClinicStaff\StorePatientRegistrationRequest;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
+use App\Notifications\PatientAccountCreatedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -80,12 +81,30 @@ class PatientRegistrationController extends Controller
     }
 
     /**
+     * Invite the patient to activate their own account.
+     *
+     * Note what is *not* passed: $initialPassword. It is derived from the
+     * patient's surname and ID number, so anyone holding a student directory
+     * could guess it — the invite carries a signed, expiring link instead. The
+     * password is still returned to the registering staff member on screen,
+     * which is the right channel for reading it to a walk-in.
+     */
+    private function sendActivationInvite(Student|Employee $patient): void
+    {
+        if (blank($patient->email) && blank($patient->phone)) {
+            return;
+        }
+
+        $patient->notify(new PatientAccountCreatedNotification($patient));
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      * @return array{patient: Student, initial_password: string}
      */
     private function registerStudent(array $validated): array
     {
-        $initialPassword = Str::lower($validated['last_name']) . $validated['student_number'];
+        $initialPassword = Str::lower($validated['last_name']).$validated['student_number'];
 
         $student = DB::transaction(function () use ($validated, $initialPassword) {
             $student = Student::create([
@@ -110,6 +129,8 @@ class PatientRegistrationController extends Controller
             return $student;
         });
 
+        $this->sendActivationInvite($student);
+
         return ['patient' => $student, 'initial_password' => $initialPassword];
     }
 
@@ -119,7 +140,7 @@ class PatientRegistrationController extends Controller
      */
     private function registerEmployee(array $validated): array
     {
-        $initialPassword = Str::lower($validated['last_name']) . $validated['employee_number'];
+        $initialPassword = Str::lower($validated['last_name']).$validated['employee_number'];
 
         $employee = DB::transaction(function () use ($validated, $initialPassword) {
             $employee = Employee::create([
@@ -141,6 +162,8 @@ class PatientRegistrationController extends Controller
 
             return $employee;
         });
+
+        $this->sendActivationInvite($employee);
 
         return ['patient' => $employee, 'initial_password' => $initialPassword];
     }

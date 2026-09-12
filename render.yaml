@@ -11,6 +11,8 @@ services:
         value: AduMed
       - key: APP_ENV
         value: production
+      - key: APP_TIMEZONE
+        value: Asia/Manila
       - key: APP_DEBUG
         value: false
       - key: LOG_CHANNEL
@@ -44,9 +46,42 @@ services:
         value: database
       - key: QUEUE_CONNECTION
         value: database
+      # `php artisan serve` is single-threaded by default, so the queue drain at
+      # /internal/run-scheduled-tasks blocks every other request — including
+      # Render's /up health check — for its whole duration. Measured locally:
+      # /up took 42.8s during a 45s drain with one worker, 0.03s with two.
+      # This only takes effect alongside the `--no-reload` flag in
+      # docker-entrypoint.sh; without it artisan serve ignores this variable
+      # and warns. Watch for OOM restarts on the free plan if it is raised.
+      - key: PHP_CLI_SERVER_WORKERS
+        value: 2
+      # Ship on the `log` drivers. Verify the rendered messages in Render's
+      # stderr first, then flip these two in the dashboard — an env change on
+      # Render needs no code redeploy.
       - key: MAIL_MAILER
         value: log
       - key: SMS_PROVIDER
         value: log
+      - key: MAIL_FROM_NAME
+        value: AduMed Clinic
+      - key: SMS_TIMEOUT
+        value: 10
+      # Secrets — set in the Render dashboard, never committed.
+      - key: RESEND_API_KEY
+        sync: false
+      # Must be on the Resend-verified sending domain.
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      # A monitored clinic inbox; patient replies to notifications land here.
+      - key: MAIL_REPLY_TO_ADDRESS
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
+        sync: false
+      # Comma-separated numbers. Leave unset in production; set it on any
+      # non-production deploy pointed at real patient data.
+      - key: SMS_ALLOWLIST
+        sync: false
       - key: CRON_SECRET
         generateValue: true

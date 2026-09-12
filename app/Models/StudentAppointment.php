@@ -32,6 +32,7 @@ class StudentAppointment extends Model
         'clinic_branch',
         'type_semester',
         'status',
+        'reminder_sent_at',
         'rejection_note',
         'consultation_vitals',
         'consultation_symptoms',
@@ -48,10 +49,23 @@ class StudentAppointment extends Model
         return [
             'scheduled_at' => 'datetime',
             'appointment_date' => 'datetime',
+            'reminder_sent_at' => 'datetime',
             'consultation_vitals' => 'array',
             'consultation_symptoms' => 'array',
             'follow_up_plan' => 'array',
         ];
+    }
+
+    /**
+     * The patient this appointment belongs to, whichever kind they are.
+     *
+     * student_number and employee_number are mutually exclusive, and code that
+     * reached only for ->student silently skipped every employee-booked
+     * appointment. Call this instead of either relation.
+     */
+    public function patient(): Student|Employee|null
+    {
+        return $this->student ?? $this->employee;
     }
 
     /**

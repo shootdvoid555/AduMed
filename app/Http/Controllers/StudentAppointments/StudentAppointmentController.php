@@ -8,8 +8,10 @@ use App\Models\Employee;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,12 +31,30 @@ class StudentAppointmentController extends Controller
         return $patient instanceof Student ? 'student' : 'employee';
     }
 
+    /**
+     * Cut-off for the legacy rejection_note read. Appointments touched before
+     * this deploy predate the notifications table, so their staff remarks are
+     * still shown; anything after it arrives as a real notification. Drop the
+     * legacy half of this (and LEGACY_NOTIFICATION_CUTOFF) after a semester.
+     */
+    private const LEGACY_NOTIFICATION_CUTOFF = '2026-09-13 00:00:00';
+
     private function notificationCount(Student|Employee $patient): int
     {
+        return $patient->unreadNotifications()->count()
+            + $this->legacyNotificationQuery($patient)->count();
+    }
+
+    /**
+     * Appointments whose only record of a clinic remark is the rejection_note
+     * column, written before notifications were delivered properly.
+     */
+    private function legacyNotificationQuery(Student|Employee $patient): HasMany
+    {
         return $patient->appointments()
-            ->whereIn('status', ['rejected', 'rescheduled'])
+            ->whereIn('status', ['rejected', 'rescheduled', 'approved'])
             ->whereNotNull('rejection_note')
-            ->count();
+            ->where('updated_at', '<', self::LEGACY_NOTIFICATION_CUTOFF);
     }
 
     /**
@@ -123,21 +143,13 @@ class StudentAppointmentController extends Controller
     {
         $patient = $this->resolvePatient($request);
 
-        $notifications = $patient->appointments()
-            ->whereIn('status', ['rejected', 'rescheduled', 'approved'])
-            ->whereNotNull('rejection_note')
-            ->orderByDesc('updated_at')
-            ->limit(100)
-            ->get()
-            ->map(fn (StudentAppointment $appointment): array => [
-                'id' => $appointment->id,
-                'scheduled_at' => ($appointment->scheduled_at ?? $appointment->appointment_date)?->format('Y-m-d H:i:s'),
-                'appointment_type' => $appointment->appointment_type,
-                'clinic_branch' => $appointment->clinic_branch,
-                'status' => $appointment->status,
-                'rejection_note' => $appointment->rejection_note,
-                'updated_at' => $appointment->updated_at?->toIso8601String(),
-            ])
+        // Dual read: real notifications, merged with the pre-deploy remarks that
+        // only ever existed in the rejection_note column, so no history vanishes
+        // on the day this ships.
+        $notifications = $this->databaseNotifications($patient)
+            ->merge($this->legacyNotifications($patient))
+            ->sortByDesc('updated_at')
+            ->take(100)
             ->values();
 
         return Inertia::render('StudentAppointments/Notifications', [
@@ -145,8 +157,58 @@ class StudentAppointmentController extends Controller
             'studentName' => $patient->name,
             'studentNumber' => $patient->getKey(),
             'notifications' => $notifications,
-            'notificationCount' => $notifications->count(),
+            'notificationCount' => $this->notificationCount($patient),
         ]);
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function databaseNotifications(Student|Employee $patient): Collection
+    {
+        return $patient->notifications()
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn ($notification): array => [
+                'id' => $notification->id,
+                'legacy' => false,
+                'title' => $notification->data['title'] ?? 'Clinic notification',
+                'message' => $notification->data['message'] ?? '',
+                'scheduled_at' => isset($notification->data['scheduled_at'])
+                    ? Carbon::parse($notification->data['scheduled_at'])->format('Y-m-d H:i:s')
+                    : null,
+                'appointment_type' => $notification->data['appointment_type'] ?? null,
+                'clinic_branch' => $notification->data['clinic_branch'] ?? null,
+                'status' => $notification->data['status'] ?? 'info',
+                'read' => $notification->read_at !== null,
+                'updated_at' => $notification->created_at?->toIso8601String(),
+            ]);
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function legacyNotifications(Student|Employee $patient): Collection
+    {
+        return $this->legacyNotificationQuery($patient)
+            ->orderByDesc('updated_at')
+            ->limit(100)
+            ->get()
+            ->map(fn (StudentAppointment $appointment): array => [
+                // Prefixed so it can never collide with a notification UUID,
+                // and so the front end can tell the two sources apart.
+                'id' => 'legacy-'.$appointment->id,
+                'legacy' => true,
+                'title' => 'Appointment '.$appointment->status,
+                'message' => (string) $appointment->rejection_note,
+                'scheduled_at' => ($appointment->scheduled_at ?? $appointment->appointment_date)?->format('Y-m-d H:i:s'),
+                'appointment_type' => $appointment->appointment_type,
+                'clinic_branch' => $appointment->clinic_branch,
+                'status' => $appointment->status,
+                'read' => false,
+                'updated_at' => $appointment->updated_at?->toIso8601String(),
+            ]);
     }
 
     /**
@@ -169,7 +231,7 @@ class StudentAppointmentController extends Controller
             'status' => 'pending',
         ]);
 
-        $routeName = $this->patientType($patient) . '.appointments.index';
+        $routeName = $this->patientType($patient).'.appointments.index';
 
         return redirect()
             ->route($routeName)
@@ -177,17 +239,23 @@ class StudentAppointmentController extends Controller
     }
 
     /**
-     * Dismiss a notification by clearing the rejection_note on the appointment.
+     * Dismiss a notification by marking it read.
+     *
+     * Note what this no longer does: null out rejection_note. That column is
+     * the clinic's only record of *why* an appointment was rejected, and
+     * dismissing a message in the patient's inbox must not destroy it.
      */
-    public function dismissNotification(Request $request, StudentAppointment $studentAppointment): RedirectResponse
+    public function dismissNotification(Request $request, string $notification): RedirectResponse
     {
         $patient = $this->resolvePatient($request);
 
-        Gate::forUser($patient)->authorize('dismiss', $studentAppointment);
+        $routeName = $this->patientType($patient).'.appointments.notifications';
 
-        $studentAppointment->update(['rejection_note' => null]);
-
-        $routeName = $this->patientType($patient) . '.appointments.notifications';
+        // Legacy rows have nothing to mark read — the column stays, and the
+        // entry ages out of the dual-read window on its own.
+        if (! str_starts_with($notification, 'legacy-')) {
+            $patient->notifications()->whereKey($notification)->firstOrFail()->markAsRead();
+        }
 
         return redirect()
             ->route($routeName)
@@ -209,7 +277,7 @@ class StudentAppointmentController extends Controller
             $studentAppointment->update(['status' => 'cancelled']);
         }
 
-        $routeName = $this->patientType($patient) . '.appointments.index';
+        $routeName = $this->patientType($patient).'.appointments.index';
 
         return redirect()
             ->route($routeName)

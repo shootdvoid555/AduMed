@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\NotifySlotClosureCancellationsJob;
 use App\Models\ClinicAvailability;
 use App\Models\StudentAppointment;
+use App\Notifications\AppointmentStatusChangedNotification;
 use App\Support\ClinicScheduleSnapshot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -31,6 +33,8 @@ class ClinicMasterScheduleApiController extends Controller
         $studentAppointment->status = 'approved';
         $studentAppointment->rejection_note = 'Your appointment has been approved by clinic staff.';
         $studentAppointment->save();
+
+        $this->notifyPatient($studentAppointment, 'approved');
 
         return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
     }
@@ -60,6 +64,8 @@ class ClinicMasterScheduleApiController extends Controller
         $studentAppointment->rejection_note = $data['remark'] ?? null;
         $studentAppointment->save();
 
+        $this->notifyPatient($studentAppointment, 'rejected', $data['remark'] ?? null);
+
         return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
     }
 
@@ -88,7 +94,23 @@ class ClinicMasterScheduleApiController extends Controller
         $studentAppointment->rejection_note = $data['remark'] ?? null;
         $studentAppointment->save();
 
+        $this->notifyPatient($studentAppointment, 'rescheduled', $data['remark'] ?? null);
+
         return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
+    }
+
+    /**
+     * Tell the patient their appointment changed.
+     *
+     * Called only on the branches that actually transition the appointment —
+     * never on the idempotent early returns above, so a staff double-click
+     * cannot send the same patient two texts.
+     */
+    private function notifyPatient(StudentAppointment $appointment, string $status, ?string $remark = null): void
+    {
+        $appointment->patient()?->notify(
+            new AppointmentStatusChangedNotification($appointment, $status, $remark)
+        );
     }
 
     public function indexAvailabilities(Request $request)
@@ -254,8 +276,11 @@ class ClinicMasterScheduleApiController extends Controller
         ]);
 
         $remark = $data['remark'] ?? null;
+        $closureNote = $remark ?? 'Appointment slot was closed by clinic staff.';
 
-        DB::transaction(function () use ($request, $data, $remark) {
+        $cancelledIds = [];
+
+        DB::transaction(function () use ($request, $data, $closureNote, &$cancelledIds) {
             foreach ($data['updates'] as $row) {
                 $date = Carbon::parse($row['date'])->toDateString();
                 $isOpen = (bool) $row['is_open'];
@@ -269,25 +294,20 @@ class ClinicMasterScheduleApiController extends Controller
                 $closedSlots = array_diff($previousSlots, $newSlots);
 
                 // Reject any pending appointments that fall in the closed slots.
-                if (! empty($closedSlots) && $remark !== null) {
-                    foreach ($closedSlots as $slotTime) {
-                        [$hour, $minute] = explode(':', $slotTime);
-                        StudentAppointment::query()
-                            ->where('status', 'pending')
-                            ->whereDate('scheduled_at', $date)
-                            ->whereTime('scheduled_at', Carbon::createFromTime((int) $hour, (int) $minute)->toTimeString())
-                            ->update(['status' => 'rejected', 'rejection_note' => $remark]);
-                    }
-                } elseif (! empty($closedSlots)) {
-                    // Close without remark — still reject pending appointments with a generic note.
-                    foreach ($closedSlots as $slotTime) {
-                        [$hour, $minute] = explode(':', $slotTime);
-                        StudentAppointment::query()
-                            ->where('status', 'pending')
-                            ->whereDate('scheduled_at', $date)
-                            ->whereTime('scheduled_at', Carbon::createFromTime((int) $hour, (int) $minute)->toTimeString())
-                            ->update(['status' => 'rejected', 'rejection_note' => 'Appointment slot was closed by clinic staff.']);
-                    }
+                foreach ($closedSlots as $slotTime) {
+                    [$hour, $minute] = explode(':', $slotTime);
+
+                    $affected = StudentAppointment::query()
+                        ->where('status', 'pending')
+                        ->whereDate('scheduled_at', $date)
+                        ->whereTime('scheduled_at', Carbon::createFromTime((int) $hour, (int) $minute)->toTimeString());
+
+                    // Collect the ids before the mass update so the patients can
+                    // be notified, without giving up the update()'s whole point
+                    // of never loading the rows themselves.
+                    $cancelledIds = array_merge($cancelledIds, (clone $affected)->pluck('id')->all());
+
+                    $affected->update(['status' => 'rejected', 'rejection_note' => $closureNote]);
                 }
 
                 $availability->is_open = $isOpen;
@@ -297,6 +317,13 @@ class ClinicMasterScheduleApiController extends Controller
                 $availability->save();
             }
         });
+
+        // Dispatched after the commit, not inside it: queue.after_commit is
+        // false, so a job queued mid-transaction can start before the rows it
+        // reads are visible.
+        if ($cancelledIds !== []) {
+            NotifySlotClosureCancellationsJob::dispatch($cancelledIds, $closureNote);
+        }
 
         return response()->json(['ok' => true]);
     }

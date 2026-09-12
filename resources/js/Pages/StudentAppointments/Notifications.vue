@@ -5,12 +5,17 @@ import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 
 type NotificationItem = {
-    id: number;
+    // A notifications-table UUID, or "legacy-<appointment id>" for a remark
+    // that predates real notification delivery.
+    id: string;
+    legacy: boolean;
+    title: string;
+    message: string;
     scheduled_at: string | null;
     appointment_type: string | null;
     clinic_branch: string | null;
     status: string;
-    rejection_note: string;
+    read: boolean;
     updated_at: string | null;
 };
 
@@ -81,14 +86,14 @@ const formatSentTime = (value: string | null) => {
 };
 
 const dismissForm = useForm({});
-const confirmingDismissId = ref<number | null>(null);
+const confirmingDismissId = ref<string | null>(null);
 
-const requestDismiss = (id: number) => {
+const requestDismiss = (id: string) => {
     confirmingDismissId.value = id;
 };
 
 const confirmDismiss = () => {
-    if (!confirmingDismissId.value) return;
+    if (confirmingDismissId.value === null) return;
     const id = confirmingDismissId.value;
     confirmingDismissId.value = null;
     dismissForm.delete(route(routeName('appointments.dismiss-notification'), id));
@@ -141,13 +146,16 @@ const confirmDismiss = () => {
                         <li
                             v-for="notif in notifications"
                             :key="notif.id"
-                            class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                            class="rounded-xl border bg-white p-4 shadow-sm"
+                            :class="notif.read ? 'border-slate-200 opacity-70' : 'border-slate-300'"
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Appointed Schedule</p>
-                                    <p class="text-sm font-bold text-slate-900">{{ formatAppointmentDate(notif.scheduled_at) }}</p>
-                                    <p class="mt-0.5 text-xs text-slate-500">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">{{ notif.title }}</p>
+                                    <p v-if="notif.scheduled_at" class="text-sm font-bold text-slate-900">
+                                        {{ formatAppointmentDate(notif.scheduled_at) }}
+                                    </p>
+                                    <p v-if="notif.appointment_type || notif.clinic_branch" class="mt-0.5 text-xs text-slate-500">
                                         {{ notif.appointment_type || 'General' }} &middot; {{ notif.clinic_branch || 'Clinic' }}
                                     </p>
                                 </div>
@@ -159,6 +167,7 @@ const confirmDismiss = () => {
                                         {{ notif.status }}
                                     </span>
                                     <button
+                                        v-if="!notif.read && !notif.legacy"
                                         type="button"
                                         class="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
                                         :disabled="dismissForm.processing"
@@ -170,7 +179,7 @@ const confirmDismiss = () => {
                             </div>
 
                             <div class="mt-3 rounded-md border border-slate-100 bg-slate-50 p-3 text-sm text-slate-700">
-                                {{ notif.rejection_note }}
+                                {{ notif.message }}
                             </div>
 
                             <p class="mt-2 text-xs text-slate-400">
@@ -185,7 +194,7 @@ const confirmDismiss = () => {
         <ConfirmDialog
             :show="confirmingDismissId !== null"
             title="Dismiss Notification"
-            message="Are you sure you want to dismiss this notification? The clinic's remark will be removed and it won't appear here again."
+            message="Mark this notification as read? It stays in your history, just no longer counted as new."
             confirm-label="Yes, dismiss it"
             cancel-label="Keep it"
             :danger="false"
