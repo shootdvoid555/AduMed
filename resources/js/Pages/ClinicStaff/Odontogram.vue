@@ -109,14 +109,12 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
 <template>
     <Head title="Odontogram" />
 
-    <div class="bg-white">
-        <div class="px-4 py-6 sm:px-6 lg:px-8">
-            <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">Odontogram</h1>
-        </div>
-    </div>
+    <Teleport to="#layout-topbar-title">
+        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Odontogram</h1>
+    </Teleport>
 
     <div class="py-8">
-        <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <div class="space-y-4 px-4 sm:px-6 lg:px-8">
             <!-- 01 PATIENT SEARCH -->
             <div class="rounded-lg bg-white p-6 shadow-sm">
                 <h3 class="mb-6 text-sm font-bold uppercase tracking-wide text-gray-900">

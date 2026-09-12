@@ -391,14 +391,12 @@ const handleSubmitCloseRemark = async () => {
 <template>
     <Head title="Clinic Master Schedule" />
 
-    <div class="bg-white">
-        <div class="px-4 py-6 sm:px-6 lg:px-8">
-            <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">Clinic Master Schedule</h1>
-        </div>
-    </div>
+    <Teleport to="#layout-topbar-title">
+        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Clinic Master Schedule</h1>
+    </Teleport>
 
     <div class="py-6">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="px-4 sm:px-6 lg:px-8">
             <ToastContainer ref="toastContainer" />
 
             <!-- 01 SCHEDULE METRICS / OVERVIEW -->
@@ -422,7 +420,7 @@ const handleSubmitCloseRemark = async () => {
                 </div>
 
                 <!-- 03 PENDING APPOINTMENTS SIDEBAR -->
-                <div class="lg:col-span-1 space-y-6">
+                <div class="lg:col-span-1 space-y-4">
                     <PendingRequestsSidebar
                         :pending-requests="pendingRequestsLive"
                         @approve="handleSingleApprove"

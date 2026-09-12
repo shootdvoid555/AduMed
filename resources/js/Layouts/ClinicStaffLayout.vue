@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
-import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import ClinicPortalLayout, { type NavigationItem } from '@/Layouts/ClinicPortalLayout.vue';
 
 const page = usePage();
 
@@ -17,38 +17,54 @@ const userMeta = computed(() => {
     return page.props.auth.user?.email ?? null;
 });
 
-const navigationItems = computed(() => {
+const roleLabel = computed(() => page.props.auth.staff?.position ?? 'Clinic Staff');
+
+const navigationItems = computed<NavigationItem[]>(() => {
     const currentRoute = page.url;
     return [
         {
             label: 'Overview',
             href: route('dashboard'),
             active: route().current('dashboard'),
+            icon: 'activity',
         },
         {
             label: 'Clinical Triage',
             href: route('clinical.triage.index'),
             active: route().current('clinical.triage.index'),
+            icon: 'stethoscope',
+        },
+        {
+            label: 'Register Patient',
+            href: route('clinical.patients.register'),
+            active: route().current('clinical.patients.register'),
+            icon: 'users',
         },
         {
             label: 'Clinic Master Schedule',
             href: route('clinic.master.schedule'),
             active: route().current('clinic.master.schedule'),
-        },
-        {
-            label: 'Physician Schedule',
-            href: route('physician.schedule'),
-            active: route().current('physician.schedule'),
-        },
-        {
-            label: 'Dentist Schedule',
-            href: route('dentist.schedule'),
-            active: route().current('dentist.schedule'),
+            icon: 'calendar',
+            children: [
+                {
+                    label: 'Physician Schedule',
+                    href: route('physician.schedule'),
+                    active: route().current('physician.schedule'),
+                    icon: 'stethoscope',
+                },
+                {
+                    label: 'Dentist Schedule',
+                    href: route('dentist.schedule'),
+                    active: route().current('dentist.schedule'),
+                    icon: 'tooth',
+                },
+            ],
         },
         {
             label: 'Odontogram',
             href: route('clinic-staff.odontogram'),
             active: route().current('clinic-staff.odontogram'),
+            icon: 'tooth',
         },
     ];
     void currentRoute;
@@ -64,7 +80,7 @@ const navigationItems = computed(() => {
         :user-name="userName"
         :user-meta="userMeta"
         :logout-href="route('logout')"
-        access-label="Staff Access"
+        :role-label="roleLabel"
     >
         <slot />
     </ClinicPortalLayout>

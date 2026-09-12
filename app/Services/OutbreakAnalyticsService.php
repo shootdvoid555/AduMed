@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
+use App\Models\StudentAppointment;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -41,12 +42,20 @@ class OutbreakAnalyticsService
         $sevenDaysAgo = now()->subDays(7)->startOfDay();
         $now = now();
 
-        // Aggregate 7-day outbreak cases by college & department in 1 query to avoid N+1 queries
-        $caseCounts = PatientMedicalInfo::where('is_outbreak_case', true)
-            ->whereBetween('onset_date', [$sevenDaysAgo, $now])
-            ->whereNotNull('college')
-            ->select('college', 'department', DB::raw('COUNT(*) as total'))
-            ->groupBy('college', 'department')
+        // Aggregate 7-day *actual* completed-visit cases by college & department in 1 query
+        // to avoid N+1 queries. Sourced from completed appointments rather than
+        // PatientMedicalInfo, since that table only ever holds an empty stub row
+        // created at account-registration time, not real clinic visits.
+        $caseCounts = StudentAppointment::query()
+            ->join('students', 'students.student_number', '=', 'student_appointments.student_number')
+            ->where('student_appointments.status', 'completed')
+            ->whereRaw(
+                'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
+                [$sevenDaysAgo, $now]
+            )
+            ->whereNotNull('students.college')
+            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(*) as total'))
+            ->groupBy('students.college', 'students.department')
             ->get()
             ->keyBy(fn ($item): string => "{$item->college}|{$item->department}");
 
@@ -90,6 +99,119 @@ class OutbreakAnalyticsService
                 'attack_rate' => $highestRiskArea['attack_rate'],
             ] : null,
             'attack_rates' => $attackRates->take(5)->values(), // Top 5 risk areas
+        ];
+    }
+
+    /**
+     * Get every affiliation (student college/department, or employee department)
+     * with at least one real completed-visit case in the window. Unlike
+     * calculateAttackRates(), this covers employees too and isn't capped to
+     * top 5 — the "Cases by Affiliation" card scrolls through the full list.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getCasesByAffiliation(int $days = 7): Collection
+    {
+        $since = now()->subDays($days)->startOfDay();
+        $now = now();
+
+        $studentCases = StudentAppointment::query()
+            ->join('students', 'students.student_number', '=', 'student_appointments.student_number')
+            ->where('student_appointments.status', 'completed')
+            ->whereRaw(
+                'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
+                [$since, $now]
+            )
+            ->whereNotNull('students.college')
+            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(*) as case_count'))
+            ->groupBy('students.college', 'students.department')
+            ->get()
+            ->map(fn ($row) => [
+                'college' => $row->college,
+                'department' => $row->department,
+                'case_count' => (int) $row->case_count,
+            ]);
+
+        $employeeCases = StudentAppointment::query()
+            ->join('employees', 'employees.employee_number', '=', 'student_appointments.employee_number')
+            ->where('student_appointments.status', 'completed')
+            ->whereRaw(
+                'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
+                [$since, $now]
+            )
+            ->whereNotNull('employees.department')
+            ->select('employees.department as department', DB::raw('COUNT(*) as case_count'))
+            ->groupBy('employees.department')
+            ->get()
+            ->map(fn ($row) => [
+                'college' => null,
+                'department' => $row->department,
+                'case_count' => (int) $row->case_count,
+            ]);
+
+        return $studentCases->concat($employeeCases)->sortByDesc('case_count')->values();
+    }
+
+    /**
+     * Build a daily, per-condition case trend from completed appointments for
+     * the epidemic curve. Conditions are grouped by chief_complaint text; only
+     * the most frequent ones in the window are broken out individually, the
+     * rest are bucketed as "Other".
+     *
+     * @return array{conditions: array<int, string>, series: array<int, array{date: string, counts: array<string, int>}>}
+     */
+    public function getConditionTrend(int $days = 90, int $topConditions = 5): array
+    {
+        $since = now()->subDays($days - 1)->startOfDay();
+        $now = now();
+
+        $cases = StudentAppointment::query()
+            ->where('status', 'completed')
+            ->whereRaw(
+                'COALESCE(appointment_date, scheduled_at, created_at) BETWEEN ? AND ?',
+                [$since, $now]
+            )
+            ->select(
+                DB::raw('COALESCE(chief_complaint, \'General Consultation\') as condition_label'),
+                DB::raw('DATE(COALESCE(appointment_date, scheduled_at, created_at)) as day')
+            )
+            ->get();
+
+        $topLabels = $cases
+            ->countBy('condition_label')
+            ->sortDesc()
+            ->take($topConditions)
+            ->keys()
+            ->values();
+
+        $hasOther = $cases->pluck('condition_label')->unique()->count() > $topLabels->count();
+        $conditions = $hasOther ? $topLabels->push('Other')->values() : $topLabels;
+
+        $casesByDay = $cases->groupBy('day');
+
+        $series = collect(range($days - 1, 0))
+            ->map(function (int $offset) use ($casesByDay, $topLabels): array {
+                $day = now()->subDays($offset)->startOfDay();
+                $dayKey = $day->toDateString();
+                $dayCases = $casesByDay->get($dayKey, collect());
+
+                $counts = $topLabels->mapWithKeys(fn ($label) => [
+                    $label => $dayCases->where('condition_label', $label)->count(),
+                ])->all();
+
+                $otherCount = $dayCases->whereNotIn('condition_label', $topLabels)->count();
+                if ($otherCount > 0) {
+                    $counts['Other'] = $otherCount;
+                }
+
+                return ['date' => $dayKey, 'counts' => $counts];
+            })
+            ->values()
+            ->all();
+
+        return [
+            'conditions' => $conditions->all(),
+            'series' => $series,
         ];
     }
 

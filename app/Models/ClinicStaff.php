@@ -21,6 +21,7 @@ class ClinicStaff extends Model
         'position',
         'clinic_branch',
         'is_active',
+        'last_seen_at',
     ];
 
     /**
@@ -32,6 +33,7 @@ class ClinicStaff extends Model
     {
         return [
             'is_active' => 'boolean',
+            'last_seen_at' => 'datetime',
         ];
     }
 

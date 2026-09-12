@@ -17,6 +17,10 @@ const {
     isLoadingSearch,
     currentPatient,
     searchError,
+    isRegistering,
+    registerError,
+    registeredPassword,
+    registerPatient,
     medicalHistory,
     isLoadingHistory,
     formData,
@@ -107,6 +111,20 @@ const handleFetchRecord = async (): Promise<void> => {
     await fetchPatientRecord(searchQuery.value);
 };
 
+const quickRegisterForm = ref({ first_name: '', last_name: '', middle_initial: '' });
+
+const handleQuickRegister = async (): Promise<void> => {
+    const success = await registerPatient({
+        student_number: searchQuery.value,
+        first_name: quickRegisterForm.value.first_name,
+        last_name: quickRegisterForm.value.last_name,
+        middle_initial: quickRegisterForm.value.middle_initial || undefined,
+    });
+    if (success) {
+        quickRegisterForm.value = { first_name: '', last_name: '', middle_initial: '' };
+    }
+};
+
 const handleSearch = async (event: KeyboardEvent): Promise<void> => {
     if (event.key === 'Enter') {
         await handleFetchRecord();
@@ -139,14 +157,12 @@ const handleUpdateDispenseNotes = (val: string): void => {
 <template>
     <Head title="Clinical Triage" />
 
-    <div class="bg-white">
-        <div class="px-4 py-6 sm:px-6 lg:px-8">
-            <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">Clinical Triage</h1>
-        </div>
-    </div>
+    <Teleport to="#layout-topbar-title">
+        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Clinical Triage</h1>
+    </Teleport>
 
     <div class="py-12">
-        <div class="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
+        <div class="space-y-8 px-4 sm:px-6 lg:px-8">
             <!-- SUCCESS / ERROR MESSAGES -->
             <div v-if="submitSuccess" class="rounded-lg bg-green-50 p-4 text-green-800">
                 <p class="font-medium">Success!</p>
@@ -189,7 +205,50 @@ const handleUpdateDispenseNotes = (val: string): void => {
                     </PrimaryButton>
                 </div>
 
-                <p v-if="searchError" class="mt-3 text-sm text-red-600">{{ searchError }}</p>
+                <div v-if="searchError" class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-4">
+                    <p class="text-sm text-amber-800">{{ searchError }} Register them now to continue.</p>
+
+                    <form @submit.prevent="handleQuickRegister" class="mt-3 grid gap-3 sm:grid-cols-3">
+                        <input
+                            v-model="quickRegisterForm.first_name"
+                            type="text"
+                            placeholder="First name"
+                            required
+                            class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        />
+                        <input
+                            v-model="quickRegisterForm.last_name"
+                            type="text"
+                            placeholder="Last name"
+                            required
+                            class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        />
+                        <input
+                            v-model="quickRegisterForm.middle_initial"
+                            type="text"
+                            maxlength="1"
+                            placeholder="M.I. (optional)"
+                            class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        />
+
+                        <div class="sm:col-span-3">
+                            <PrimaryButton type="submit" :disabled="isRegistering">
+                                {{ isRegistering ? 'Registering...' : 'Register & Continue' }}
+                            </PrimaryButton>
+                        </div>
+                    </form>
+
+                    <p v-if="registerError" class="mt-2 text-sm text-red-600">{{ registerError }}</p>
+                </div>
+            </div>
+
+            <!-- QUICK-REGISTRATION SUCCESS -->
+            <div v-if="registeredPassword" class="rounded-lg bg-green-50 p-4 text-green-800">
+                <p class="font-medium">Patient registered.</p>
+                <p class="mt-1 text-sm">
+                    Initial password: <span class="font-mono">{{ registeredPassword }}</span>
+                </p>
+                <p class="text-xs text-green-700">Share this with the patient now — it will not be shown again.</p>
             </div>
 
             <!-- PATIENT PROFILE CARD -->
@@ -200,7 +259,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
             <!-- MAIN CONTENT: Two Column Layout -->
             <div v-if="currentPatient" class="grid grid-cols-1 gap-8 lg:grid-cols-3">
                 <!-- LEFT COLUMN: Actions & History -->
-                <div class="space-y-6 lg:col-span-1">
+                <div class="space-y-4 lg:col-span-1">
                     <!-- Action Buttons -->
                     <div class="rounded-lg bg-white p-6 shadow-sm">
                         <h4 class="mb-4 font-semibold text-gray-900">Actions</h4>

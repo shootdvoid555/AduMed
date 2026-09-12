@@ -2,13 +2,13 @@
 
 use App\Jobs\ProcessOutbreakAnalysisJob;
 use App\Models\ClinicStaff;
-use App\Models\PatientMedicalInfo;
 use App\Models\Student;
+use App\Models\StudentAppointment;
 use App\Models\User;
 use App\Services\OutbreakAnalyticsService;
 use Illuminate\Support\Facades\DB;
 
-function makeStudent(string $number, string $college, string $department, bool $enrolled = true): Student
+function makeStudent(int $number, string $college, string $department, bool $enrolled = true): Student
 {
     return Student::create([
         'student_number' => $number,
@@ -21,23 +21,22 @@ function makeStudent(string $number, string $college, string $department, bool $
     ]);
 }
 
+/**
+ * Represents an actual completed clinic visit — the only thing that should
+ * count as a "case" for outbreak analytics.
+ */
 function makeCase(
-    string $studentNumber,
+    int $studentNumber,
     string $college,
     string $department,
     int $daysAgo,
-    bool $outbreak = true,
     string $condition = 'Influenza-like illness'
-): PatientMedicalInfo {
-    return PatientMedicalInfo::create([
+): StudentAppointment {
+    return StudentAppointment::create([
         'student_number' => $studentNumber,
-        'medical_condition' => $condition,
-        'symptoms' => 'benchmark',
-        'onset_date' => now()->subDays($daysAgo)->toDateString(),
-        'severity_level' => 'moderate',
-        'is_outbreak_case' => $outbreak,
-        'college' => $college,
-        'department' => $department,
+        'appointment_date' => now()->subDays($daysAgo),
+        'chief_complaint' => $condition,
+        'status' => 'completed',
     ]);
 }
 
@@ -59,10 +58,10 @@ function makeAdmin(string $email, string $position): User
 }
 
 it('computes attack rate below the outbreak threshold', function () {
-    collect(range(1, 100))->each(fn ($i) => makeStudent('S'.$i, 'College A', 'Department A'));
+    collect(range(1, 100))->each(fn ($i) => makeStudent($i, 'College A', 'Department A'));
 
     collect(range(1, 3))->each(
-        fn ($i) => makeCase('S'.$i, 'College A', 'Department A', daysAgo: 2)
+        fn ($i) => makeCase($i, 'College A', 'Department A', daysAgo: 2)
     );
 
     $rates = app(OutbreakAnalyticsService::class)->calculateAttackRates();
@@ -74,10 +73,10 @@ it('computes attack rate below the outbreak threshold', function () {
 });
 
 it('flags an outbreak when the attack rate reaches 5%', function () {
-    collect(range(1, 100))->each(fn ($i) => makeStudent('S'.$i, 'College A', 'Department A'));
+    collect(range(1, 100))->each(fn ($i) => makeStudent($i, 'College A', 'Department A'));
 
     collect(range(1, 5))->each(
-        fn ($i) => makeCase('S'.$i, 'College A', 'Department A', daysAgo: 2)
+        fn ($i) => makeCase($i, 'College A', 'Department A', daysAgo: 2)
     );
 
     $row = app(OutbreakAnalyticsService::class)
@@ -89,11 +88,11 @@ it('flags an outbreak when the attack rate reaches 5%', function () {
 });
 
 it('only counts outbreak cases within the 7-day window', function () {
-    collect(range(1, 100))->each(fn ($i) => makeStudent('S'.$i, 'College A', 'Department A'));
+    collect(range(1, 100))->each(fn ($i) => makeStudent($i, 'College A', 'Department A'));
 
-    makeCase('S1', 'College A', 'Department A', daysAgo: 7);
-    makeCase('S2', 'College A', 'Department A', daysAgo: 8);
-    makeCase('S3', 'College A', 'Department A', daysAgo: 14);
+    makeCase(1, 'College A', 'Department A', daysAgo: 7);
+    makeCase(2, 'College A', 'Department A', daysAgo: 8);
+    makeCase(3, 'College A', 'Department A', daysAgo: 14);
 
     $row = app(OutbreakAnalyticsService::class)
         ->calculateAttackRates()
@@ -115,10 +114,10 @@ it('handles an empty population without dividing by zero', function () {
 });
 
 it('notifies clinic admins once per newly crossed threshold and deduplicates repeats', function () {
-    collect(range(1, 100))->each(fn ($i) => makeStudent('S'.$i, 'College A', 'Department A'));
+    collect(range(1, 100))->each(fn ($i) => makeStudent($i, 'College A', 'Department A'));
 
     collect(range(1, 10))->each(
-        fn ($i) => makeCase('S'.$i, 'College A', 'Department A', daysAgo: 1)
+        fn ($i) => makeCase($i, 'College A', 'Department A', daysAgo: 1)
     );
 
     makeAdmin('admin@clinic.com', 'Administrator');

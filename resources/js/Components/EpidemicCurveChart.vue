@@ -4,11 +4,20 @@ import AppIcon from '@/Components/AppIcon.vue';
 
 const VueApexCharts = defineAsyncComponent(() => import('vue3-apexcharts'));
 
-const SYMPTOM_COLORS = {
-    fever: '#ee4444',
-    conjunctivitis: '#f59e0b',
-    gastroenteritis: '#8b5cf6',
-};
+type SeriesPoint = { date: string; counts: Record<string, number> };
+
+const props = defineProps<{
+    conditions: string[];
+    series: SeriesPoint[];
+}>();
+
+// Stable palette cycled across whatever real conditions the backend returns;
+// "Other" is always pinned to a neutral gray.
+const PALETTE = ['#ee4444', '#f59e0b', '#8b5cf6', '#0ea5e9', '#22c55e'];
+const OTHER_COLOR = '#94a3b8';
+
+const conditionColor = (condition: string, index: number) =>
+    condition === 'Other' ? OTHER_COLOR : PALETTE[index % PALETTE.length];
 
 const ranges = [
     { label: '3D',  days: 3  },
@@ -24,51 +33,32 @@ const periodOffset = ref(0);
 
 watch(activeRange, () => { periodOffset.value = 0; });
 
-// ─── Dummy data: 90 days anchored to today ──────────────────────────────────
-const allData = (() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+// ─── Real data from the backend, keyed by day ───────────────────────────────
+type DayEntry = { date: number } & Record<string, number | null>;
 
-    const fever = [
-        1,1,2,3,4,6,7,8,7,6,5,4,3,2,1,1,2,3,5,7,8,7,6,5,4,3,2,1,1,2,
-        3,4,5,6,7,6,5,4,3,2,2,3,4,6,8,7,6,5,4,3,2,2,3,4,5,5,4,3,2,1,
-        1,2,3,4,5,6,7,8,7,6,5,4,3,2,2,3,5,7,8,7,6,5,4,3,2,2,1,2,3,2,
-    ];
-    const conjunctivitis = [
-        0,1,1,2,3,3,4,3,3,2,2,1,1,0,0,1,1,2,3,4,4,3,2,2,1,1,0,0,1,1,
-        2,2,3,3,4,3,3,2,2,1,1,2,3,4,4,3,3,2,2,1,0,1,2,3,3,2,2,1,1,0,
-        0,1,1,2,2,3,3,4,3,3,2,2,1,1,0,1,2,3,4,4,3,2,2,1,1,0,1,1,2,1,
-    ];
-    const gastroenteritis = [
-        0,0,1,1,2,3,3,4,5,4,3,3,2,1,1,1,2,3,4,5,4,4,3,2,1,1,0,1,1,2,
-        2,3,4,5,5,4,3,2,2,1,1,2,3,4,5,5,4,3,2,1,1,1,2,3,4,3,3,2,1,1,
-        0,0,1,1,2,3,3,4,5,4,3,3,2,1,1,2,3,4,5,4,4,3,2,1,1,0,1,2,1,0,
-    ];
-
-    return Array.from({ length: 90 }, (_, i) => {
-        const d = new Date(today);
-        d.setDate(today.getDate() - (89 - i));
-        return {
-            date: d.getTime(),
-            fever:           fever[i]           ?? 0,
-            conjunctivitis:  conjunctivitis[i]  ?? 0,
-            gastroenteritis: gastroenteritis[i] ?? 0,
-        };
-    });
-})();
-
-// O(1) lookup by 'YYYY-MM-DD'
-const dataByDate = new Map(
-    allData.map((d) => {
-        const dt  = new Date(d.date);
-        const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-        return [key, d];
+const allData = computed<DayEntry[]>(() =>
+    props.series.map((point) => {
+        const [year, month, day] = point.date.split('-').map(Number);
+        const entry: DayEntry = { date: new Date(year, month - 1, day).getTime() };
+        for (const condition of props.conditions) {
+            entry[condition] = point.counts[condition] ?? 0;
+        }
+        return entry;
     }),
 );
 
-// ─── Month-view dataset (30D mode) ───────────────────────────────────────────
-type DayEntry = { date: number; fever: number | null; conjunctivitis: number | null; gastroenteritis: number | null };
+// O(1) lookup by 'YYYY-MM-DD'
+const dataByDate = computed(() => {
+    const map = new Map<string, DayEntry>();
+    for (const d of allData.value) {
+        const dt  = new Date(d.date);
+        const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        map.set(key, d);
+    }
+    return map;
+});
 
+// ─── Month-view dataset (30D mode) ───────────────────────────────────────────
 const monthData = computed<DayEntry[]>(() => {
     const anchor = new Date();
     anchor.setDate(1);
@@ -84,14 +74,14 @@ const monthData = computed<DayEntry[]>(() => {
         const d   = new Date(year, month, i + 1);
         const ts  = d.getTime();
         const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
-        const found    = dataByDate.get(key);
+        const found    = dataByDate.value.get(key);
         const isFuture = ts > todayMs;
-        return {
-            date:            ts,
-            fever:           isFuture ? null : (found?.fever           ?? 0),
-            conjunctivitis:  isFuture ? null : (found?.conjunctivitis  ?? 0),
-            gastroenteritis: isFuture ? null : (found?.gastroenteritis ?? 0),
-        };
+
+        const entry: DayEntry = { date: ts };
+        for (const condition of props.conditions) {
+            entry[condition] = isFuture ? null : (found?.[condition] ?? 0);
+        }
+        return entry;
     });
 });
 
@@ -101,22 +91,29 @@ const activeDays = computed(() => ranges.find((r) => r.label === activeRange.val
 const maxOffset = computed(() =>
     activeRange.value === '30D'
         ? 2
-        : Math.floor((allData.length - activeDays.value) / activeDays.value),
+        : Math.floor((allData.value.length - activeDays.value) / activeDays.value),
 );
 
 const slicedData = computed<DayEntry[]>(() => {
     if (activeRange.value === '30D') return monthData.value;
-    const end   = allData.length - periodOffset.value * activeDays.value;
+    const end   = allData.value.length - periodOffset.value * activeDays.value;
     const start = Math.max(0, end - activeDays.value);
-    return allData.slice(start, end);
+    return allData.value.slice(start, end);
 });
 
 // ─── Chart series ────────────────────────────────────────────────────────────
-const activeSeries = computed(() => [
-    { name: 'Fever',           data: slicedData.value.map((d) => [d.date, d.fever]) },
-    { name: 'Conjunctivitis',  data: slicedData.value.map((d) => [d.date, d.conjunctivitis]) },
-    { name: 'Gastroenteritis', data: slicedData.value.map((d) => [d.date, d.gastroenteritis]) },
-]);
+const activeSeries = computed(() =>
+    props.conditions.map((condition) => ({
+        name: condition,
+        data: slicedData.value.map((d) => [d.date, d[condition]]),
+    })),
+);
+
+const hasCases = computed(() =>
+    slicedData.value.some((day) =>
+        props.conditions.some((condition) => (day[condition] ?? 0) > 0),
+    ),
+);
 
 // ─── Subtitle ────────────────────────────────────────────────────────────────
 const formatShort = (d: Date) =>
@@ -126,16 +123,9 @@ const subtitle = computed(() => {
     const slice = slicedData.value;
     if (!slice.length) return '';
 
-    if (activeRange.value === '30D') {
-        const first     = new Date(slice[0].date);
-        const last      = new Date(slice[slice.length - 1].date);
-        const monthName = first.toLocaleString('en-US', { month: 'long', year: 'numeric' });
-        return `${monthName} — ${formatShort(first)} – ${formatShort(last)}`;
-    }
-
     const start = formatShort(new Date(slice[0].date));
     const end   = formatShort(new Date(slice[slice.length - 1].date));
-    return `${activeDays.value}-day case trend by disease — ${start} – ${end}`;
+    return `${activeDays.value}-day case trend by condition: ${start} – ${end}`;
 });
 
 // ─── x-axis max ──────────────────────────────────────────────────────────────
@@ -163,7 +153,7 @@ const chartOptions = computed(() => ({
         animations:  { enabled: true, speed: 300 },
         fontFamily:  'inherit',
     },
-    colors:      [SYMPTOM_COLORS.fever, SYMPTOM_COLORS.conjunctivitis, SYMPTOM_COLORS.gastroenteritis],
+    colors:      props.conditions.map(conditionColor),
     stroke:      { curve: 'smooth' as const, width: 2 },
     fill: {
         type:     'gradient',
@@ -176,7 +166,8 @@ const chartOptions = computed(() => ({
         max:         xMax.value,
         tickAmount:  activeRange.value === '30D' ? 10 : Math.min(activeDays.value, 10),
         labels: {
-            style:             { fontSize: '11px', colors: '#94a3b8' },
+            style:             { fontSize: '11px', fontWeight: 600, colors: '#94a3b8' },
+            offsetY:           4,
             datetimeUTC:       false,
             datetimeFormatter: {
                 year:  'yyyy',
@@ -192,7 +183,8 @@ const chartOptions = computed(() => ({
         min:        0,
         tickAmount: 4,
         labels: {
-            style:     { fontSize: '11px', colors: '#94a3b8' },
+            style:     { fontSize: '11px', fontWeight: 600, colors: '#94a3b8' },
+            offsetX:   -4,
             formatter: (val: number) => Math.round(val).toString(),
         },
     },
@@ -214,11 +206,12 @@ const chartOptions = computed(() => ({
 }));
 
 // ─── Legend ──────────────────────────────────────────────────────────────────
-const legendItems = [
-    { label: 'Fever',           color: SYMPTOM_COLORS.fever },
-    { label: 'Conjunctivitis',  color: SYMPTOM_COLORS.conjunctivitis },
-    { label: 'Gastroenteritis', color: SYMPTOM_COLORS.gastroenteritis },
-];
+const legendItems = computed(() =>
+    props.conditions.map((condition, index) => ({
+        label: condition,
+        color: conditionColor(condition, index),
+    })),
+);
 
 const navBase     = 'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition';
 const navActive   = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
@@ -226,7 +219,7 @@ const navDisabled = 'border-slate-100 bg-white text-slate-300 cursor-not-allowed
 </script>
 
 <template>
-    <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <!-- Header -->
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -255,7 +248,17 @@ const navDisabled = 'border-slate-100 bg-white text-slate-300 cursor-not-allowed
 
         <!-- Chart -->
         <div class="mt-5 w-full">
+            <div
+                v-if="!hasCases"
+                class="flex h-[264px] flex-col items-center justify-center gap-2 text-center"
+            >
+                <AppIcon name="activity" class="h-8 w-8 text-slate-300" />
+                <p class="text-sm font-medium text-slate-500">No cases recorded in this period</p>
+                <p class="text-xs text-slate-400">Completed consultations will appear here.</p>
+            </div>
+
             <VueApexCharts
+                v-else
                 type="area"
                 width="100%"
                 height="264"
