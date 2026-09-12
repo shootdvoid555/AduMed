@@ -18,7 +18,8 @@ export type IconName =
     | 'magnifying-glass'
     | 'trending-up'
     | 'information-circle'
-    | 'activity';
+    | 'activity'
+    | 'bell';
 
 defineProps<{
     name: IconName;
@@ -27,7 +28,6 @@ defineProps<{
 
 <template>
     <svg
-        class="h-5 w-5"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -73,5 +73,6 @@ defineProps<{
             <path d="M12 11v5.5M12 7.5h.01" />
         </template>
         <path v-else-if="name === 'activity'" d="M3 12h4l2.5-7 4 14 2.5-7H21" />
+        <path v-else-if="name === 'bell'" d="M6 9a6 6 0 0 1 12 0c0 3.5 1 5 1.5 6H4.5C5 14 6 12.5 6 9ZM10 19a2 2 0 0 0 4 0" />
     </svg>
 </template>

@@ -48,7 +48,7 @@ const updatePassword = () => {
             </p>
         </header>
 
-        <form @submit.prevent="updatePassword" class="mt-6 space-y-6">
+        <form @submit.prevent="updatePassword" class="mt-6 space-y-4">
             <div>
                 <InputLabel for="current_password" value="Current Password" />
 
