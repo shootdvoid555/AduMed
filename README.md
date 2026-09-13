@@ -7,6 +7,7 @@ A Laravel-based clinic appointment management system built with modern web techn
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Configuration](#configuration)
+- [Deploying to Render](#deploying-to-render)
 - [Collaboration Notes](#collaboration-notes)
 - [Notifications (Appointment Reminders)](#notifications-appointment-reminders)
 - [Database Setup](#database-setup)
@@ -84,8 +85,8 @@ This project uses **PostgreSQL via Supabase** for the database.
 2. Sign in or create an account
 3. Create a new project (or use existing one)
 4. Go to **Project Settings** → **Database**
-5. Copy the connection string under "Connection Pooling" (RECOMMENDED - use port 6543)
-6. It should look like: `postgresql://postgres.[project]:[password]@aws-[region].pooler.supabase.com:6543/postgres?sslmode=require`
+5. Copy the connection string under "Connection Pooling" — use the **Session pooler (port 5432)**, not the Transaction pooler (6543). `config/database.php` requires native prepared statements for correct boolean/JSON binding, and transaction-mode pooling does not reliably support them.
+6. It should look like: `postgresql://postgres.[project]:[password]@aws-[region].pooler.supabase.com:5432/postgres?sslmode=require`
 
 #### Update `.env` File
 
@@ -93,12 +94,12 @@ Add to your `.env`:
 
 ```env
 DB_CONNECTION=pgsql
-DATABASE_URL=postgresql://postgres.[project]:[password]@aws-[region].pooler.supabase.com:6543/postgres?sslmode=require
+DATABASE_URL=postgresql://postgres.[project]:[password]@aws-[region].pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
 Replace:
 - `[project]` - Your Supabase project ID
-- `[password]` - Your database password
+- `[password]` - Your database password (URL-encode any `@ : / ? # &` characters)
 - `[region]` - Your database region (e.g., ap-south-1)
 
 ### 3. AI API Configuration
@@ -139,6 +140,24 @@ APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
 APP_FAKER_LOCALE=en_US
 ```
+
+## Deploying to Render
+
+`render.yaml` supplies most environment variables automatically. The ones declared
+`sync: false` are deliberately left blank by the blueprint and **must be entered by hand**
+under Settings → Environment on the Render service, or the container will not boot:
+
+| Variable | Value |
+| --- | --- |
+| `APP_KEY` | Output of `php artisan key:generate --show` (the full `base64:...` string). Do **not** use Render's "Generate" button — it produces a random string, not a valid 32-byte AES-256-CBC cipher key. |
+| `APP_URL` | The real service URL, e.g. `https://adumed-mybx.onrender.com`. Activation links are *signed* URLs whose signature covers scheme and host, so a wrong value silently breaks new-patient activation. |
+| `DATABASE_URL` | The Supabase Session pooler string from [Supabase Database Setup](#2-supabase-database-setup) above. |
+
+The mail and SMS secrets (`RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_REPLY_TO_ADDRESS`,
+`SMS_API_KEY`, `SMS_SENDER_ID`) can stay unset while `MAIL_MAILER` and `SMS_PROVIDER` are
+`log`; set them when flipping those drivers over to real delivery.
+
+Saving an environment variable on Render triggers a redeploy on its own — no code push needed.
 
 ## Collaboration Notes
 
@@ -321,6 +340,13 @@ AduMed/
 - Check that your Supabase project is active
 - Ensure `sslmode=require` is in your connection string
 - Test connection: `php artisan tinker` → `DB::connection()->getPdo()`
+
+If the error names host `127.0.0.1`, port `5432`, database `laravel` and user `root`, those are
+Laravel's stock defaults from `config/database.php` — it means `DATABASE_URL` is unset or empty,
+not that the database is unreachable. On Render, check Settings → Environment (see
+[Deploying to Render](#deploying-to-render)); note the `pgsql` connection reads `DATABASE_URL`,
+whereas every other connection in that file reads `DB_URL`, so a value entered under `DB_URL` is
+silently ignored.
 
 ### Frontend Not Updating
 

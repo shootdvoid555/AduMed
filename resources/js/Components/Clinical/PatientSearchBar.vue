@@ -40,14 +40,17 @@ const handleInput = (value: string) => {
     highlightedIndex.value = -1;
 };
 
+let blurTimeout: ReturnType<typeof setTimeout> | undefined;
+
 const handleSelect = (suggestion: PatientSuggestion) => {
+    clearTimeout(blurTimeout);
     showDropdown.value = false;
     highlightedIndex.value = -1;
     emit('select', suggestion);
 };
 
 const handleBlur = () => {
-    setTimeout(() => { showDropdown.value = false; }, 150);
+    blurTimeout = setTimeout(() => { showDropdown.value = false; }, 150);
 };
 
 const move = (delta: number) => {
