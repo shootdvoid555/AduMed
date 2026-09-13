@@ -10,10 +10,17 @@ type RequestItem = {
     rejection_note: string | null;
 };
 
-defineProps<{
-    pendingRequests: RequestItem[];
-    approvingId?: number | null;
-}>();
+withDefaults(
+    defineProps<{
+        pendingRequests: RequestItem[];
+        approvingId?: number | null;
+        // False when the clinic calendar has no open, unbooked, future slot.
+        // Rescheduling means offering the patient a specific time, so with
+        // nothing to offer the action is unavailable rather than a dead end.
+        canOfferSlot?: boolean;
+    }>(),
+    { approvingId: null, canOfferSlot: true },
+);
 
 const emit = defineEmits<{
     approve: [id: number];
@@ -99,7 +106,8 @@ const requestStatusClasses = (status: string) => {
                     <button
                         type="button"
                         class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100 disabled:opacity-60 disabled:cursor-not-allowed"
-                        :disabled="approvingId === request.id"
+                        :disabled="approvingId === request.id || !canOfferSlot"
+                        :title="canOfferSlot ? undefined : 'No open slots available to offer. Open a slot on the calendar first.'"
                         @click="emit('reschedule', request.id)"
                     >
                         Reschedule

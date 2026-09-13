@@ -193,6 +193,10 @@ Route::prefix('student')->group(function () {
             ->name('student.appointments.store');
         Route::patch('/appointments/{studentAppointment}/cancel', [StudentAppointmentController::class, 'cancel'])
             ->name('student.appointments.cancel');
+        Route::patch('/appointments/{studentAppointment}/accept-reschedule', [StudentAppointmentController::class, 'acceptReschedule'])
+            ->name('student.appointments.accept-reschedule');
+        Route::patch('/appointments/{studentAppointment}/decline-reschedule', [StudentAppointmentController::class, 'declineReschedule'])
+            ->name('student.appointments.decline-reschedule');
         Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
             ->name('student.appointments.notifications');
         Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
@@ -229,6 +233,10 @@ Route::prefix('employee')->group(function () {
             ->name('employee.appointments.store');
         Route::patch('/appointments/{studentAppointment}/cancel', [StudentAppointmentController::class, 'cancel'])
             ->name('employee.appointments.cancel');
+        Route::patch('/appointments/{studentAppointment}/accept-reschedule', [StudentAppointmentController::class, 'acceptReschedule'])
+            ->name('employee.appointments.accept-reschedule');
+        Route::patch('/appointments/{studentAppointment}/decline-reschedule', [StudentAppointmentController::class, 'declineReschedule'])
+            ->name('employee.appointments.decline-reschedule');
         Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
             ->name('employee.appointments.notifications');
         Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])

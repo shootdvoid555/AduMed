@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\StudentAppointments;
 
+use App\Exceptions\SlotUnavailableException;
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StudentAuth\StoreStudentAppointmentRequest;
@@ -9,6 +10,7 @@ use App\Models\StudentAppointment;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -163,5 +165,87 @@ class StudentAppointmentController extends Controller
         return redirect()
             ->route($routeName)
             ->with('status', 'Appointment cancelled.');
+    }
+
+    /**
+     * Take the slot the clinic offered.
+     *
+     * The offered slot has been held since the offer was made, so this should
+     * normally succeed — but it is re-checked under a transaction anyway,
+     * because an offer that has just expired releases its hold and the slot
+     * can be gone by the time the patient taps Accept.
+     */
+    public function acceptReschedule(Request $request, StudentAppointment $studentAppointment): RedirectResponse
+    {
+        $patient = $this->resolvePatient($request);
+
+        Gate::forUser($patient)->authorize('respondToOffer', $studentAppointment);
+
+        $routeName = $this->patientType($patient).'.home';
+
+        if (! $studentAppointment->hasOutstandingOffer()) {
+            return redirect()
+                ->route($routeName)
+                ->with('status', 'That reschedule offer is no longer available. Please book a new appointment.');
+        }
+
+        $proposed = $studentAppointment->proposed_scheduled_at;
+
+        try {
+            DB::transaction(function () use ($studentAppointment, $proposed): void {
+                if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->id)) {
+                    throw new SlotUnavailableException;
+                }
+
+                $studentAppointment->update([
+                    'scheduled_at' => $proposed,
+                    'status' => 'approved',
+                    'proposed_scheduled_at' => null,
+                    'reschedule_offer_expires_at' => null,
+                    // The reminder belongs to the old date; let it send again.
+                    'reminder_sent_at' => null,
+                ]);
+            });
+        } catch (SlotUnavailableException) {
+            return redirect()
+                ->route($routeName)
+                ->with('status', 'That slot was taken before you accepted. Please book a new appointment.');
+        }
+
+        return redirect()
+            ->route($routeName)
+            ->with('status', 'Your new appointment time is confirmed.');
+    }
+
+    /**
+     * Turn down the offered slot.
+     *
+     * Declining closes the request: the patient books afresh rather than the
+     * clinic offering slot after slot, so the held slot goes back to the pool
+     * immediately.
+     */
+    public function declineReschedule(Request $request, StudentAppointment $studentAppointment): RedirectResponse
+    {
+        $patient = $this->resolvePatient($request);
+
+        Gate::forUser($patient)->authorize('respondToOffer', $studentAppointment);
+
+        $routeName = $this->patientType($patient).'.home';
+
+        if (! $studentAppointment->hasOutstandingOffer()) {
+            return redirect()
+                ->route($routeName)
+                ->with('status', 'That reschedule offer is no longer available.');
+        }
+
+        $studentAppointment->update([
+            'status' => 'cancelled',
+            'proposed_scheduled_at' => null,
+            'reschedule_offer_expires_at' => null,
+        ]);
+
+        return redirect()
+            ->route($routeName)
+            ->with('status', 'Offer declined. You can book another appointment whenever you are ready.');
     }
 }

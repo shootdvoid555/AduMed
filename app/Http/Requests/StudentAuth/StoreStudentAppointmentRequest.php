@@ -6,7 +6,6 @@ use App\Models\StudentAppointment;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreStudentAppointmentRequest extends FormRequest
 {
@@ -28,7 +27,14 @@ class StoreStudentAppointmentRequest extends FormRequest
         return [
             'full_name' => ['required', 'string', 'max:255'],
             'id_number' => ['required', 'integer', 'digits_between:9,10'],
-            'scheduled_at' => ['required', 'date', 'after:now', Rule::unique('student_appointments', 'scheduled_at')->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'rejected', 'rescheduled']))],
+            // Slot exclusivity lives in StudentAppointment::slotIsTaken(), which
+            // also accounts for slots held by an outstanding reschedule offer —
+            // a plain unique rule on scheduled_at cannot see those.
+            'scheduled_at' => ['required', 'date', 'after:now', function ($attribute, $value, $fail): void {
+                if (StudentAppointment::slotIsTaken($value)) {
+                    $fail('This time slot is already booked.');
+                }
+            }],
             'appointment_type' => ['required', 'string', 'in:Cleaning,Pasta,General'],
             'clinic_branch' => ['required', 'string', 'in:ST Clinic,SV Clinic,CS Clinic'],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -84,7 +90,6 @@ class StoreStudentAppointmentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'scheduled_at.unique' => 'This time slot is already booked.',
         ];
     }
 

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +26,8 @@ class StudentAppointment extends Model
         'full_name',
         'id_number',
         'scheduled_at',
+        'proposed_scheduled_at',
+        'reschedule_offer_expires_at',
         'appointment_date',
         'reason',
         'chief_complaint',
@@ -48,6 +52,8 @@ class StudentAppointment extends Model
     {
         return [
             'scheduled_at' => 'datetime',
+            'proposed_scheduled_at' => 'datetime',
+            'reschedule_offer_expires_at' => 'datetime',
             'appointment_date' => 'datetime',
             'reminder_sent_at' => 'datetime',
             'consultation_vitals' => 'array',
@@ -97,5 +103,62 @@ class StudentAppointment extends Model
     public function parentAppointment(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_appointment_id');
+    }
+
+    /**
+     * Statuses that no longer hold the slot named by scheduled_at.
+     *
+     * 'rescheduled' belongs here: once the clinic has offered a different
+     * slot, the original time is free for somebody else, and the offered one
+     * is held through proposed_scheduled_at instead.
+     */
+    public const SLOT_RELEASING_STATUSES = ['cancelled', 'rejected', 'rescheduled'];
+
+    /**
+     * A reschedule offer the patient can still answer.
+     */
+    public function scopeWithOutstandingOffer(Builder $query): Builder
+    {
+        return $query->where('status', 'rescheduled')
+            ->whereNotNull('proposed_scheduled_at')
+            ->where(fn (Builder $q) => $q
+                ->whereNull('reschedule_offer_expires_at')
+                ->orWhere('reschedule_offer_expires_at', '>', now()));
+    }
+
+    public function hasOutstandingOffer(): bool
+    {
+        return $this->status === 'rescheduled'
+            && $this->proposed_scheduled_at !== null
+            && ($this->reschedule_offer_expires_at === null || $this->reschedule_offer_expires_at->isFuture());
+    }
+
+    /**
+     * Every appointment currently occupying $when, whether by being booked
+     * into it or by holding it as an open reschedule offer.
+     *
+     * Slots are exclusive, so this is the single definition of "taken" that
+     * booking validation, the staff capacity counts and the accept endpoint
+     * all have to agree on — they disagreed before, which is how a slot could
+     * read as free in one place and booked in another.
+     */
+    public static function occupying(Carbon|string $when, ?int $ignoreId = null): Builder
+    {
+        $at = $when instanceof Carbon ? $when : Carbon::parse($when);
+
+        return static::query()
+            ->when($ignoreId !== null, fn (Builder $q) => $q->whereKeyNot($ignoreId))
+            ->where(fn (Builder $q) => $q
+                ->where(fn (Builder $booked) => $booked
+                    ->where('scheduled_at', $at)
+                    ->whereNotIn('status', self::SLOT_RELEASING_STATUSES))
+                ->orWhere(fn (Builder $held) => $held
+                    ->where('proposed_scheduled_at', $at)
+                    ->withOutstandingOffer()));
+    }
+
+    public static function slotIsTaken(Carbon|string $when, ?int $ignoreId = null): bool
+    {
+        return static::occupying($when, $ignoreId)->exists();
     }
 }

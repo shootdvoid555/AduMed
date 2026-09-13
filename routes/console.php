@@ -25,6 +25,16 @@ Schedule::command('appointments:send-reminders')
     ->onOneServer()
     ->runInBackground();
 
+// Hourly for the same reason as the reminders above: the external cron pinger
+// skews, and an offer holds its slot against every other booking until it is
+// closed, so a missed daily window strands that slot for another 24 hours.
+Schedule::command('appointments:expire-reschedule-offers')
+    ->hourly()
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->runInBackground();
+
 Schedule::command('queue:prune-failed --hours=168')
     ->weekly()
     ->timezone('Asia/Manila');

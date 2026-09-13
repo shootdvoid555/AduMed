@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import {
     usePatientLinks,
     usePatientNavigation,
 } from '@/composables/usePatientNavigation';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 type Appointment = {
     id: number;
@@ -35,6 +36,16 @@ type CareNote = {
     items: CareNoteItem[];
 };
 
+type RescheduleOffer = {
+    id: number;
+    original_scheduled_at: string | null;
+    proposed_scheduled_at: string;
+    expires_at: string | null;
+    appointment_type: string | null;
+    clinic_branch: string | null;
+    remark: string | null;
+};
+
 type ActivityItem = {
     id: string;
     title: string;
@@ -51,6 +62,7 @@ const props = defineProps<{
     upcomingAppointments: Appointment[];
     nextAppointment: Appointment | null;
     careNotes: CareNote[];
+    rescheduleOffer: RescheduleOffer | null;
     recentActivity: ActivityItem[];
     status?: string;
 }>();
@@ -121,6 +133,20 @@ function countdown(value: string | null): string {
     return `In ${days} days`;
 }
 
+const offerForm = useForm({});
+const confirmingDecline = ref(false);
+
+function acceptOffer() {
+    if (!props.rescheduleOffer) return;
+    offerForm.patch(route(routeName('appointments.accept-reschedule'), props.rescheduleOffer.id));
+}
+
+function declineOffer() {
+    if (!props.rescheduleOffer) return;
+    confirmingDecline.value = false;
+    offerForm.patch(route(routeName('appointments.decline-reschedule'), props.rescheduleOffer.id));
+}
+
 function describeItem(item: CareNoteItem): string {
     const amount = [item.quantity, item.unit].filter(Boolean).join(' ');
 
@@ -169,6 +195,75 @@ function describeItem(item: CareNoteItem): string {
                 >
                     {{ status }}
                 </div>
+
+                <!-- Reschedule offer: the one thing on this page that needs an answer -->
+                <section
+                    v-if="rescheduleOffer"
+                    class="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm sm:p-6"
+                >
+                    <div class="flex items-start gap-3">
+                        <AppIcon name="exclamation-triangle" class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                        <div class="min-w-0">
+                            <h2 class="text-base font-semibold text-slate-900">The clinic needs to move your appointment</h2>
+                            <p v-if="rescheduleOffer.original_scheduled_at" class="mt-1 text-sm text-slate-700">
+                                Your original time was
+                                {{ formatLongDate(rescheduleOffer.original_scheduled_at) }} at
+                                {{ formatTime(rescheduleOffer.original_scheduled_at) }}.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 rounded-xl bg-white p-4 ring-1 ring-amber-200">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Offered instead</p>
+                        <p class="mt-1 text-lg font-semibold text-slate-900">
+                            {{ formatLongDate(rescheduleOffer.proposed_scheduled_at) }}
+                        </p>
+                        <p class="mt-1 text-sm text-slate-600">
+                            {{ formatTime(rescheduleOffer.proposed_scheduled_at) }} ·
+                            {{ rescheduleOffer.appointment_type || 'General' }} ·
+                            {{ rescheduleOffer.clinic_branch || 'Clinic' }}
+                        </p>
+                    </div>
+
+                    <p v-if="rescheduleOffer.remark" class="mt-3 text-sm text-slate-700">
+                        <span class="font-semibold">Note from the clinic:</span> {{ rescheduleOffer.remark }}
+                    </p>
+
+                    <p v-if="rescheduleOffer.expires_at" class="mt-3 text-xs text-slate-600">
+                        This slot is held for you until {{ formatLongDate(rescheduleOffer.expires_at) }}. If you do
+                        not answer by then it is released and your request is closed.
+                    </p>
+
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                            :disabled="offerForm.processing"
+                            @click="acceptOffer"
+                        >
+                            <AppIcon name="check-circle" class="h-4 w-4" />
+                            Accept this time
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                            :disabled="offerForm.processing"
+                            @click="confirmingDecline = true"
+                        >
+                            Decline
+                        </button>
+                    </div>
+                </section>
+
+                <ConfirmDialog
+                    :show="confirmingDecline"
+                    title="Decline this time?"
+                    message="Declining closes this request and releases the slot. You can book a new appointment whenever you are ready."
+                    confirm-label="Decline"
+                    danger
+                    @confirm="declineOffer"
+                    @cancel="confirmingDecline = false"
+                />
 
                 <!-- Next appointment -->
                 <section
