@@ -2,11 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Student;
-use App\Models\StudentAppointment;
-use App\Notifications\AppointmentReminderNotification;
-use App\Notifications\AppointmentStatusChangedNotification;
-use App\Notifications\PatientAccountCreatedNotification;
+use App\Support\NotificationSamples;
 use App\Support\PhoneNumber;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Notification;
@@ -18,6 +14,9 @@ use Illuminate\Support\Facades\Notification;
  * Nothing is written to the database, so this is safe to run against
  * production — useful for checking a template renders before a real patient
  * ever sees it, and for demonstrating the feature without seeding data.
+ *
+ * The samples themselves live in App\Support\NotificationSamples, shared with
+ * the staff Notification Test page.
  */
 class TestNotificationsCommand extends Command
 {
@@ -55,35 +54,7 @@ class TestNotificationsCommand extends Command
             return self::FAILURE;
         }
 
-        // Not persisted — these exist only to give the templates something to
-        // render. Running this command changes no clinic data.
-        $patient = new Student([
-            'student_number' => 202600000,
-            'first_name' => 'Sample',
-            'last_name' => 'Patient',
-            'email' => $email,
-            'phone' => $phone,
-        ]);
-        $patient->student_number = 202600000;
-
-        $appointment = new StudentAppointment([
-            'full_name' => 'Sample Patient',
-            'id_number' => 202600000,
-            'scheduled_at' => now()->addDay()->setTime(9, 0),
-            'appointment_type' => 'Cleaning',
-            'clinic_branch' => 'ST Clinic',
-            'reason' => 'Routine check-up',
-            'status' => 'approved',
-        ]);
-
-        // Keys are kebab-case so they can be typed after --only.
-        $samples = [
-            'appointment-reminder' => new AppointmentReminderNotification($appointment),
-            'appointment-approved' => new AppointmentStatusChangedNotification($appointment, 'approved'),
-            'appointment-rejected' => new AppointmentStatusChangedNotification($appointment, 'rejected', 'The clinic is closed that afternoon.'),
-            'appointment-rescheduled' => new AppointmentStatusChangedNotification($appointment, 'rescheduled', 'Please pick another slot.'),
-            'account-created' => new PatientAccountCreatedNotification($patient),
-        ];
+        ['patient' => $patient, 'notifications' => $samples] = NotificationSamples::build($email, $phone);
 
         // On a live provider every extra sample is a billed SMS, so --only lets
         // you verify one template without paying for the other four.
