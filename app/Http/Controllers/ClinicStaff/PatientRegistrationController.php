@@ -60,7 +60,8 @@ class PatientRegistrationController extends Controller
                 'avatar_url' => null,
                 'student_id' => $patient->getKey(),
             ],
-            'program' => $patient->department ?? 'General',
+            'program' => ($isEmployee ? null : $patient->program) ?? 'General',
+            'department' => $isEmployee ? $patient->department : null,
             'role' => $isEmployee ? 'Employee' : 'Student',
             'year_level' => null,
             'college' => $isEmployee ? null : $patient->college,
@@ -113,14 +114,14 @@ class PatientRegistrationController extends Controller
                 'phone' => $validated['phone'] ?? null,
                 'password' => Hash::make($initialPassword),
                 'college' => $validated['college'] ?? null,
-                'department' => $validated['department'] ?? null,
+                'program' => $validated['program'] ?? null,
                 'is_enrolled' => true,
             ]);
 
             PatientMedicalInfo::create([
                 'student_number' => $student->student_number,
                 'college' => $validated['college'] ?? null,
-                'department' => $validated['department'] ?? null,
+                'program' => $validated['program'] ?? null,
             ]);
 
             return $student;
@@ -152,9 +153,9 @@ class PatientRegistrationController extends Controller
                 'role' => $validated['role'] ?? null,
             ]);
 
+            // An employee has no program; their department stays on the roster row.
             PatientMedicalInfo::create([
                 'employee_number' => $employee->employee_number,
-                'department' => $validated['department'] ?? null,
             ]);
 
             return $employee;

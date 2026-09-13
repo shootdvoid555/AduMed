@@ -51,7 +51,7 @@ class DevTestUsersSeeder extends Seeder
             'last_name' => 'Student',
             'password' => Hash::make('student-password'),
             'college' => 'College of Medicine',
-            'department' => 'Internal Medicine',
+            'program' => 'Internal Medicine',
             'is_enrolled' => true,
         ]);
 
@@ -60,7 +60,7 @@ class DevTestUsersSeeder extends Seeder
         PatientMedicalInfo::create([
             'student_number' => $student->student_number,
             'college' => $student->college,
-            'department' => $student->department,
+            'program' => $student->program,
         ]);
 
         $employee = Employee::create([
@@ -72,9 +72,9 @@ class DevTestUsersSeeder extends Seeder
             'role' => 'Staff',
         ]);
 
+        // An employee has no program; their department stays on the roster row.
         PatientMedicalInfo::create([
             'employee_number' => $employee->employee_number,
-            'department' => $employee->department,
         ]);
 
         $this->command?->info('Dev test users created:');

@@ -61,7 +61,7 @@ class OutbreakAlertNotification extends Notification implements ShouldQueue
             $message->line(sprintf(
                 '- %s%s — %s%% attack rate (%d case(s) in a population of %d)',
                 $area['college'],
-                filled($area['department'] ?? null) ? ' / '.$area['department'] : '',
+                filled($area['program'] ?? null) ? ' / '.$area['program'] : '',
                 $area['attack_rate'],
                 $area['new_cases'],
                 $area['population_at_risk'],

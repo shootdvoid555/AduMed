@@ -15,6 +15,7 @@ export interface PatientSearchResult {
     user: User;
     basic_info?: BasicInfo;
     program?: string;
+    department?: string | null;
     role?: string;
     year_level?: string;
     college?: string;
@@ -27,6 +28,7 @@ export interface PatientSuggestion {
     id: number;  // student_number or employee_number
     name: string;
     role: 'Student' | 'Employee';
+    program?: string | null;
     department?: string | null;
     college?: string | null;
 }

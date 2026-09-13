@@ -27,6 +27,7 @@ const form = useForm({
     email: '',
     phone: '',
     college: '',
+    program: '',
     department: '',
     role: '',
 });
@@ -187,14 +188,14 @@ const submit = () => {
                 </div>
 
                 <div>
-                    <InputLabel for="department" value="Department (optional)" />
+                    <InputLabel for="program" value="Program (optional)" />
                     <TextInput
-                        id="department"
+                        id="program"
                         type="text"
                         class="mt-1 block w-full"
-                        v-model="form.department"
+                        v-model="form.program"
                     />
-                    <InputError class="mt-2" :message="form.errors.department" />
+                    <InputError class="mt-2" :message="form.errors.program" />
                 </div>
             </div>
 

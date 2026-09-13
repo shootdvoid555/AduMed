@@ -32,7 +32,7 @@ function triageStudent(int $number, string $firstName, string $lastName): Studen
         'last_name' => $lastName,
         'password' => 'password',
         'college' => 'College of Science',
-        'department' => 'Biology',
+        'program' => 'Biology',
         'is_enrolled' => true,
     ]);
 }
@@ -119,7 +119,7 @@ it('suggests both students and employees', function () {
     expect(collect($response->json())->pluck('role')->sort()->values()->all())
         ->toBe(['Employee', 'Student']);
     expect(collect($response->json())->firstWhere('role', 'Employee'))
-        ->toMatchArray(['id' => 5551234, 'name' => 'Mario Santos', 'department' => 'Registrar', 'college' => null]);
+        ->toMatchArray(['id' => 5551234, 'name' => 'Mario Santos', 'program' => null, 'department' => 'Registrar', 'college' => null]);
 });
 
 it('resolves a student who has no medical info row', function () {
