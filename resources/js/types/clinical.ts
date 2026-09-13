@@ -23,6 +23,14 @@ export interface PatientSearchResult {
     active_cases?: number;
 }
 
+export interface PatientSuggestion {
+    id: number;  // student_number or employee_number
+    name: string;
+    role: 'Student' | 'Employee';
+    department?: string | null;
+    college?: string | null;
+}
+
 export interface BasicInfo {
     date_of_birth?: string;
     blood_type?: string;

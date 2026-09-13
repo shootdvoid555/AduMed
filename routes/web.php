@@ -39,6 +39,9 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
     Route::get('/patient/search', [ClinicalTriageController::class, 'searchPatient'])
         ->name('patient.search');
 
+    Route::get('/patient/suggest', [ClinicalTriageController::class, 'suggestPatients'])
+        ->name('patient.suggest');
+
     Route::get('/patient/{patientId}/history', [ClinicalTriageController::class, 'getMedicalHistory'])
         ->name('patient.history');
 
