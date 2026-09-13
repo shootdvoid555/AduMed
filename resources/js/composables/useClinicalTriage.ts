@@ -144,6 +144,8 @@ export function useClinicalTriage() {
         first_name: string;
         last_name: string;
         middle_initial?: string;
+        email?: string;
+        phone?: string;
     }): Promise<boolean> => {
         isRegistering.value = true;
         registerError.value = '';

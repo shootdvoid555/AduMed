@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ClinicStaff\QuickRegisterPatientRequest;
 use App\Http\Requests\ClinicStaff\StorePatientRegistrationRequest;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
@@ -44,7 +45,7 @@ class PatientRegistrationController extends Controller
      * state, so staff can register a walk-in and continue straight into triage
      * without leaving the page.
      */
-    public function quickRegister(StorePatientRegistrationRequest $request): JsonResponse
+    public function quickRegister(QuickRegisterPatientRequest $request): JsonResponse
     {
         ['patient' => $patient, 'initial_password' => $initialPassword] = $this->registerPatient($request->validated());
 
