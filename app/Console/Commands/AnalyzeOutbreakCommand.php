@@ -20,7 +20,7 @@ class AnalyzeOutbreakCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Analyze incoming patient data, compute attack rates per college/program, and update cached outbreak metrics.';
+    protected $description = 'Analyze incoming patient data, compute attack rates per college/department, and update cached outbreak metrics.';
 
     /**
      * Execute the console command.
@@ -35,10 +35,10 @@ class AnalyzeOutbreakCommand extends Command
             $attackRates = $results['attack_rates'];
 
             $this->table(
-                ['College', 'Program', 'New Cases (7d)', 'Population', 'Attack Rate (%)', 'Status'],
+                ['College', 'Department', 'New Cases (7d)', 'Population', 'Attack Rate (%)', 'Status'],
                 $attackRates->map(fn ($row) => [
                     $row['college'],
-                    $row['program'] ?? 'N/A',
+                    $row['department'] ?? 'N/A',
                     $row['new_cases'],
                     $row['population_at_risk'],
                     $row['attack_rate'].'%',

@@ -28,8 +28,8 @@ export interface PatientSuggestion {
     id: number;  // student_number or employee_number
     name: string;
     role: 'Student' | 'Employee';
-    program?: string | null;
     department?: string | null;
+    program?: string | null;
     college?: string | null;
 }
 

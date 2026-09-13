@@ -108,3 +108,43 @@ it('does not relax the full registration form', function () {
 
     expect(Student::query()->find(202311130))->toBeNull();
 });
+
+/**
+ * A student's affiliation is three levels deep — college > department >
+ * program — and the triage card leads with the program. An employee has a
+ * department (their workplace) and no program at all.
+ */
+it('stores a student across all three affiliation levels', function () {
+    $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
+        'student_number' => 202311131,
+        'first_name' => 'Sabel',
+        'last_name' => 'Basilio',
+        'college' => 'College of Engineering',
+        'department' => 'Civil Engineering',
+        'program' => 'BS Civil Engineering',
+    ])->assertCreated()
+        ->assertJsonPath('college', 'College of Engineering')
+        ->assertJsonPath('department', 'Civil Engineering')
+        ->assertJsonPath('program', 'BS Civil Engineering');
+
+    $student = Student::query()->findOrFail(202311131);
+
+    expect($student->program)->toBe('BS Civil Engineering')
+        ->and($student->department)->toBe('Civil Engineering')
+        ->and($student->college)->toBe('College of Engineering');
+});
+
+it('gives an employee a department but never a program', function () {
+    $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
+        'student_number' => 2023111251,
+        'first_name' => 'Tandang',
+        'last_name' => 'Sora',
+        'department' => "Registrar's Office",
+        'program' => 'BS Civil Engineering',
+    ])->assertCreated()
+        ->assertJsonPath('department', "Registrar's Office")
+        // Falls back to 'General' rather than echoing the program that was sent.
+        ->assertJsonPath('program', 'General');
+
+    expect(Employee::query()->findOrFail(2023111251)->department)->toBe("Registrar's Office");
+});

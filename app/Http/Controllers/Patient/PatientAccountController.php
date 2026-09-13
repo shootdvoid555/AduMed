@@ -106,6 +106,7 @@ class PatientAccountController extends Controller
 
         if ($patient instanceof Student) {
             $details[] = ['label' => 'College', 'value' => $patient->college];
+            $details[] = ['label' => 'Department', 'value' => $patient->department];
             $details[] = ['label' => 'Program', 'value' => $patient->program];
             $details[] = ['label' => 'Scholarship', 'value' => $patient->is_scholar ? ($patient->scholar_type ?: 'Scholar') : null];
         } else {

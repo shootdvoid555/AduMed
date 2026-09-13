@@ -14,7 +14,7 @@ type MetricSummary = {
     activeOutbreaks: number;
     highestRiskArea: {
         college: string;
-        program: string;
+        department: string;
         attack_rate: number;
     } | null;
     activeStaffCount: number;
@@ -22,7 +22,6 @@ type MetricSummary = {
 
 type AffiliationCase = {
     college: string | null;
-    program: string | null;
     department: string | null;
     case_count: number;
 };
@@ -49,7 +48,7 @@ const outbreakCards = computed<{ label: string; value: number; note: string; car
     {
         label: 'Active Outbreaks',
         value: props.summary.activeOutbreaks,
-        note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college + ' ' + props.summary.highestRiskArea.program : 'No active outbreaks'} leading`,
+        note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college + ' ' + props.summary.highestRiskArea.department : 'No active outbreaks'} leading`,
         cardBg: 'bg-red-50',
         cardBorder: 'border-red-300',
         iconColor: 'text-red-700',

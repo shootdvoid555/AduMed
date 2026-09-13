@@ -4,7 +4,6 @@ import AppIcon from '@/Components/AppIcon.vue';
 
 type AffiliationCase = {
     college: string | null;
-    program: string | null;
     department: string | null;
     case_count: number;
 };
@@ -15,7 +14,7 @@ const props = defineProps<{
 
 const highestCount = computed(() => Math.max(...props.items.map((item) => item.case_count), 1));
 
-const affiliationLabel = (item: AffiliationCase) => (item.college ? `${item.college} ${item.program ?? ''}`.trim() : `${item.department ?? 'Unknown'} (Employee)`);
+const affiliationLabel = (item: AffiliationCase) => (item.college ? `${item.college} ${item.department ?? ''}`.trim() : `${item.department ?? 'Unknown'} (Employee)`);
 </script>
 
 <template>
@@ -23,7 +22,7 @@ const affiliationLabel = (item: AffiliationCase) => (item.college ? `${item.coll
         <div class="flex items-start justify-between gap-3">
             <div>
                 <h2 class="text-base font-semibold text-slate-900">Cases by Affiliation</h2>
-                <p class="mt-1 text-xs text-slate-500">Actual clinic visits in the last 7 days, by college/program</p>
+                <p class="mt-1 text-xs text-slate-500">Actual clinic visits in the last 7 days, by college/department</p>
             </div>
         </div>
 
@@ -37,7 +36,7 @@ const affiliationLabel = (item: AffiliationCase) => (item.college ? `${item.coll
         </div>
 
         <ul v-else class="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1">
-            <li v-for="item in items" :key="`${item.college}-${item.program ?? item.department}`" class="space-y-2">
+            <li v-for="item in items" :key="`${item.college}-${item.department}`" class="space-y-2">
                 <div class="flex items-center justify-between gap-3 text-sm">
                     <span class="max-w-[16rem] truncate font-medium text-slate-600">
                         {{ affiliationLabel(item) }}

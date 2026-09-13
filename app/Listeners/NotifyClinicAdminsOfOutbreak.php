@@ -17,7 +17,7 @@ class NotifyClinicAdminsOfOutbreak implements ShouldQueue
     private const CACHE_TTL_SECONDS = 60 * 60 * 24 * 7;
 
     /**
-     * Send an OutbreakAlertNotification to clinic admins for every college/program
+     * Send an OutbreakAlertNotification to clinic admins for every college/department
      * that has newly crossed the 5.0% attack-rate threshold. Dry runs of previously
      * alerted areas are suppressed to avoid alert fatigue on every scheduled cycle.
      */
@@ -26,7 +26,7 @@ class NotifyClinicAdminsOfOutbreak implements ShouldQueue
         $activeAreas = $event->outbreakAreas->mapWithKeys(fn (array $area): array => [
             $this->areaKey($area) => [
                 'college' => $area['college'],
-                'program' => $area['program'] ?? null,
+                'department' => $area['department'] ?? null,
                 'new_cases' => $area['new_cases'],
                 'population_at_risk' => $area['population_at_risk'],
                 'attack_rate' => $area['attack_rate'],
@@ -75,6 +75,6 @@ class NotifyClinicAdminsOfOutbreak implements ShouldQueue
 
     private function areaKey(array $area): string
     {
-        return "{$area['college']}|{$area['program']}";
+        return "{$area['college']}|{$area['department']}";
     }
 }
