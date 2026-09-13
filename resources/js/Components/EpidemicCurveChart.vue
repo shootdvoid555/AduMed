@@ -125,7 +125,7 @@ const subtitle = computed(() => {
 
     const start = formatShort(new Date(slice[0].date));
     const end   = formatShort(new Date(slice[slice.length - 1].date));
-    return `${activeDays.value}-day case trend by condition: ${start} – ${end}`;
+    return `${activeDays.value}-day case trend by symptom: ${start} – ${end}`;
 });
 
 // ─── x-axis max ──────────────────────────────────────────────────────────────
