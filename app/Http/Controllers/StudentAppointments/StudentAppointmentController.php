@@ -56,13 +56,7 @@ class StudentAppointmentController extends Controller
         $bookedWindowStart = Carbon::now()->startOfMonth()->startOfDay();
         $bookedWindowEnd = Carbon::now()->addMonths(2)->endOfMonth()->endOfDay();
 
-        $allBookedTimes = StudentAppointment::query()
-            ->where('status', '!=', 'cancelled')
-            ->whereBetween('scheduled_at', [$bookedWindowStart, $bookedWindowEnd])
-            ->orderBy('scheduled_at')
-            ->pluck('scheduled_at')
-            ->map(fn ($dateTime): string => $dateTime->format('Y-m-d H:i:s'))
-            ->values();
+        $allBookedTimes = StudentAppointment::occupiedTimesBetween($bookedWindowStart, $bookedWindowEnd);
 
         return Inertia::render('StudentAppointments/SchedulingScaffold', [
             ...$this->patientProps($patient),

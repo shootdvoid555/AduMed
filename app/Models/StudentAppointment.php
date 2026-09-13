@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 
 class StudentAppointment extends Model
 {
@@ -160,5 +161,36 @@ class StudentAppointment extends Model
     public static function slotIsTaken(Carbon|string $when, ?int $ignoreId = null): bool
     {
         return static::occupying($when, $ignoreId)->exists();
+    }
+
+    /**
+     * Every moment inside the window that is spoken for, as 'Y-m-d H:i:s'.
+     *
+     * The list the patient's booking calendar greys out, and it has to mean
+     * the same thing as occupying(): a rejected or rescheduled slot is free
+     * and must not be greyed out, while a slot held by a live reschedule
+     * offer must be, or the patient picks it and is refused at validation.
+     *
+     * @return Collection<int, string>
+     */
+    public static function occupiedTimesBetween(Carbon $start, Carbon $end): Collection
+    {
+        $booked = static::query()
+            ->whereNotIn('status', self::SLOT_RELEASING_STATUSES)
+            ->whereBetween('scheduled_at', [$start, $end])
+            ->pluck('scheduled_at');
+
+        $held = static::query()
+            ->withOutstandingOffer()
+            ->whereBetween('proposed_scheduled_at', [$start, $end])
+            ->pluck('proposed_scheduled_at');
+
+        return $booked
+            ->concat($held)
+            ->filter()
+            ->map(fn (Carbon $at): string => $at->format('Y-m-d H:i:s'))
+            ->unique()
+            ->sort()
+            ->values();
     }
 }

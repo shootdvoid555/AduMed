@@ -286,3 +286,91 @@ it('shows the outstanding offer on the patient home page', function () {
             // The stale original time must not also be advertised as upcoming.
             ->has('upcomingAppointments', 0));
 });
+
+it('does not grey out a slot whose only appointment was rejected', function () {
+    $student = offerStudent();
+    $slot = now()->addDays(5)->setTime(13, 0);
+
+    StudentAppointment::query()->create([
+        'student_number' => $student->student_number,
+        'full_name' => $student->name,
+        'id_number' => (string) $student->student_number,
+        'scheduled_at' => $slot,
+        'appointment_type' => 'General',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'rejected',
+    ]);
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments')
+        ->assertInertia(fn ($page) => $page
+            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+
+    expect(StudentAppointment::slotIsTaken($slot))->toBeFalse();
+});
+
+it('does not grey out a cancelled slot either', function () {
+    $student = offerStudent();
+    $slot = now()->addDays(5)->setTime(15, 0);
+
+    StudentAppointment::query()->create([
+        'student_number' => $student->student_number,
+        'full_name' => $student->name,
+        'id_number' => (string) $student->student_number,
+        'scheduled_at' => $slot,
+        'appointment_type' => 'General',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'cancelled',
+    ]);
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments')
+        ->assertInertia(fn ($page) => $page
+            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+});
+
+it('still greys out a genuinely booked slot', function () {
+    $student = offerStudent();
+    $slot = now()->addDays(6)->setTime(9, 0);
+
+    StudentAppointment::query()->create([
+        'student_number' => $student->student_number,
+        'full_name' => $student->name,
+        'id_number' => (string) $student->student_number,
+        'scheduled_at' => $slot,
+        'appointment_type' => 'General',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'approved',
+    ]);
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments')
+        ->assertInertia(fn ($page) => $page
+            ->where('allBookedTimes', fn ($times) => in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+});
+
+it('greys out a slot held by a live reschedule offer', function () {
+    $student = offerStudent();
+    $slot = offerSlot(pendingFor($student), $student);
+
+    // The other patient must see the held slot as unavailable rather than
+    // picking it and being refused by validation a moment later.
+    $this->actingAs(offerStudent(202607005), 'student')
+        ->get('/student/appointments')
+        ->assertInertia(fn ($page) => $page
+            ->where('allBookedTimes', fn ($times) => in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+});
+
+it('stops greying out the held slot once the offer is declined', function () {
+    $student = offerStudent();
+    $appointment = pendingFor($student);
+    $slot = offerSlot($appointment, $student);
+
+    $this->actingAs($student, 'student')
+        ->patch("/student/appointments/{$appointment->id}/decline-reschedule");
+
+    $this->actingAs(offerStudent(202607006), 'student')
+        ->get('/student/appointments')
+        ->assertInertia(fn ($page) => $page
+            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+});
