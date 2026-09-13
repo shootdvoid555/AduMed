@@ -18,4 +18,6 @@ export type PageProps<
         user: User;
         staff?: ClinicStaffSummary | null;
     };
+    /** Appointments awaiting a staff decision; 0 for patients. */
+    staffPendingAppointments: number;
 };

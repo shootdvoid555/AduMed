@@ -19,6 +19,15 @@ const userMeta = computed(() => {
 
 const roleLabel = computed(() => page.props.auth.staff?.position ?? 'Clinic Staff');
 
+/**
+ * Appointments waiting on a staff decision. This is the staff equivalent of the
+ * patients' unread count: it marks the one nav item that has work sitting
+ * behind it, and clears itself once the queue is empty.
+ */
+const pendingAppointments = computed(
+    () => page.props.staffPendingAppointments ?? 0,
+);
+
 const navigationItems = computed<NavigationItem[]>(() => {
     void page.url;
     return [
@@ -45,6 +54,7 @@ const navigationItems = computed<NavigationItem[]>(() => {
             href: route('clinic.master.schedule'),
             active: route().current('clinic.master.schedule'),
             icon: 'calendar',
+            count: pendingAppointments.value,
             children: [
                 {
                     label: 'Physician Schedule',
