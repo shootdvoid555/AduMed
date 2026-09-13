@@ -23,7 +23,8 @@ class TestNotificationsCommand extends Command
 {
     protected $signature = 'notifications:test
                             {--to= : Email address and/or mobile number, comma-separated}
-                            {--channel=* : Limit to specific channels (mail, sms)}';
+                            {--channel=* : Limit to specific channels (mail, sms)}
+                            {--only= : Send just one sample by key, e.g. account-created}';
 
     protected $description = 'Send a sample of each patient notification to a given address or number';
 
@@ -75,13 +76,26 @@ class TestNotificationsCommand extends Command
             'status' => 'approved',
         ]);
 
+        // Keys are kebab-case so they can be typed after --only.
         $samples = [
-            'appointment reminder' => new AppointmentReminderNotification($appointment),
-            'appointment approved' => new AppointmentStatusChangedNotification($appointment, 'approved'),
-            'appointment rejected' => new AppointmentStatusChangedNotification($appointment, 'rejected', 'The clinic is closed that afternoon.'),
-            'appointment rescheduled' => new AppointmentStatusChangedNotification($appointment, 'rescheduled', 'Please pick another slot.'),
-            'account created' => new PatientAccountCreatedNotification($patient),
+            'appointment-reminder' => new AppointmentReminderNotification($appointment),
+            'appointment-approved' => new AppointmentStatusChangedNotification($appointment, 'approved'),
+            'appointment-rejected' => new AppointmentStatusChangedNotification($appointment, 'rejected', 'The clinic is closed that afternoon.'),
+            'appointment-rescheduled' => new AppointmentStatusChangedNotification($appointment, 'rescheduled', 'Please pick another slot.'),
+            'account-created' => new PatientAccountCreatedNotification($patient),
         ];
+
+        // On a live provider every extra sample is a billed SMS, so --only lets
+        // you verify one template without paying for the other four.
+        if ($only = trim((string) $this->option('only'))) {
+            if (! array_key_exists($only, $samples)) {
+                $this->error("Unknown sample '{$only}'. Valid keys: ".implode(', ', array_keys($samples)).'.');
+
+                return self::FAILURE;
+            }
+
+            $samples = [$only => $samples[$only]];
+        }
 
         $this->info(sprintf('Sending %d sample(s) over: %s', count($samples), implode(', ', $channels)));
 

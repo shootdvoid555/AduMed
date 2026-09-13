@@ -29,14 +29,18 @@ class PatientRegistrationController extends Controller
 
     public function store(StorePatientRegistrationRequest $request): RedirectResponse
     {
-        ['patient' => $patient, 'initial_password' => $initialPassword] = $this->registerPatient($request->validated());
+        ['patient' => $patient] = $this->registerPatient($request->validated());
 
+        // The password itself is deliberately not flashed. It is derived from
+        // the patient's surname and ID number, so printing it on a shared clinic
+        // screen adds an exposure the rule alone does not — staff can tell the
+        // patient how to build it without it ever being displayed.
         return redirect()
             ->route('clinical.patients.register')
             ->with('registeredPatient', [
                 'student_number' => $patient->getKey(),
                 'name' => $patient->name,
-                'initial_password' => $initialPassword,
+                'patient_type' => $patient instanceof Employee ? 'employee' : 'student',
             ]);
     }
 

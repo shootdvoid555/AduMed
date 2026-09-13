@@ -95,17 +95,27 @@ it('rejects registration without an email or phone on file', function () {
     Notification::assertNothingSent();
 });
 
-it('still shows the initial password to the registering staff member', function () {
+/**
+ * The initial password is derived from the surname and ID number, so printing
+ * it on a shared clinic screen adds an exposure the rule alone does not. Staff
+ * are told how to build it instead; the value itself is never sent to the page.
+ */
+it('never sends the initial password to the registration screen', function () {
     $staff = registerPatientAs();
 
-    $this->actingAs($staff)->post('/clinical/patients', [
+    $response = $this->actingAs($staff)->post('/clinical/patients', [
         'patient_type' => 'student',
         'student_number' => 202600127,
         'first_name' => 'Gabriela',
         'last_name' => 'Silang',
         'email' => 'gabriela.silang@example.com',
         'phone' => '09171234567',
-    ])->assertSessionHas('registeredPatient.initial_password', 'silang202600127');
+    ]);
+
+    $response->assertSessionHas('registeredPatient.patient_type', 'student')
+        ->assertSessionMissing('registeredPatient.initial_password');
+
+    expect(session('registeredPatient'))->not->toContain('silang202600127');
 });
 
 it('lets a patient activate their account through the signed link', function () {
