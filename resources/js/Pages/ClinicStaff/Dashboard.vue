@@ -35,45 +35,61 @@ const props = defineProps<{
     };
 }>();
 
-const outbreakCards = computed<{ label: string; value: number; suffix?: string; note: string; cardBg: string; cardBorder: string; iconColor: string; glyph: IconName }[]>(() => [
-    {
-        label: 'Total Cases (7 Days)',
-        value: props.summary.totalCases7d,
-        note: 'Students with a completed clinic visit',
-        cardBg: 'bg-brand-50',
-        cardBorder: 'border-brand-300',
-        iconColor: 'text-brand-700',
-        glyph: 'activity',
-    },
-    {
-        label: 'Active Outbreaks',
-        value: props.summary.activeOutbreaks,
-        note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college + ' ' + props.summary.highestRiskArea.department : 'No active outbreaks'} leading`,
-        cardBg: 'bg-red-50',
-        cardBorder: 'border-red-300',
-        iconColor: 'text-red-700',
-        glyph: 'exclamation-triangle',
-    },
-    {
-        label: 'Attack Rate Alert',
-        value: props.summary.highestRiskArea ? props.summary.highestRiskArea.attack_rate : 0,
-        suffix: '%',
-        note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college : 'No data'} highest risk area`,
-        cardBg: 'bg-amber-50',
-        cardBorder: 'border-amber-300',
-        iconColor: 'text-amber-700',
-        glyph: 'trending-up',
-    },
-    {
-        label: 'Active Staff',
-        value: props.summary.activeStaffCount,
-        note: 'Staff currently logged in',
-        cardBg: 'bg-slate-50',
-        cardBorder: 'border-slate-300',
-        iconColor: 'text-slate-700',
-        glyph: 'users',
-    },
-]);
+// A card's note describes the figure above it, so it only makes sense while there
+// is a figure. At zero each one falls back to plainly saying there is nothing yet,
+// rather than naming a "leading" or "highest risk" area that isn't leading anything.
+const outbreakCards = computed<{ label: string; value: number; suffix?: string; note: string; cardBg: string; cardBorder: string; iconColor: string; glyph: IconName }[]>(() => {
+    const riskArea = props.summary.highestRiskArea;
+    const attackRate = riskArea ? riskArea.attack_rate : 0;
+
+    return [
+        {
+            label: 'Total Cases (7 Days)',
+            value: props.summary.totalCases7d,
+            note: props.summary.totalCases7d === 0
+                ? 'No completed clinic visits in the last 7 days'
+                : 'Students with a completed clinic visit',
+            cardBg: 'bg-brand-50',
+            cardBorder: 'border-brand-300',
+            iconColor: 'text-brand-700',
+            glyph: 'activity',
+        },
+        {
+            label: 'Active Outbreaks',
+            value: props.summary.activeOutbreaks,
+            note: props.summary.activeOutbreaks === 0 || !riskArea
+                ? 'No active outbreaks right now'
+                : `${riskArea.college} ${riskArea.department} leading`,
+            cardBg: 'bg-red-50',
+            cardBorder: 'border-red-300',
+            iconColor: 'text-red-700',
+            glyph: 'exclamation-triangle',
+        },
+        {
+            label: 'Attack Rate Alert',
+            value: attackRate,
+            suffix: '%',
+            note: attackRate === 0 || !riskArea
+                ? 'No area is showing elevated risk'
+                : `${riskArea.college} highest risk area`,
+            cardBg: 'bg-amber-50',
+            cardBorder: 'border-amber-300',
+            iconColor: 'text-amber-700',
+            glyph: 'trending-up',
+        },
+        {
+            label: 'Active Staff',
+            value: props.summary.activeStaffCount,
+            note: props.summary.activeStaffCount === 0
+                ? 'No staff currently logged in'
+                : 'Staff currently logged in',
+            cardBg: 'bg-slate-50',
+            cardBorder: 'border-slate-300',
+            iconColor: 'text-slate-700',
+            glyph: 'users',
+        },
+    ];
+});
 </script>
 
 <template>
