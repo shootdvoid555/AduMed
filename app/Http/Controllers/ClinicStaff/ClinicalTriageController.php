@@ -79,7 +79,9 @@ class ClinicalTriageController extends Controller
                 'avatar_url' => null,
                 'student_id' => $patient->getKey(),
             ],
-            'program' => $patient->department ?? 'General',
+            // A student takes a program; a department is where an employee works.
+            'program' => ($isEmployee ? null : $patient->program) ?? 'General',
+            'department' => $isEmployee ? $patient->department : null,
             'role' => $isEmployee ? 'Employee' : 'Student',
             'year_level' => null,
             'college' => $isEmployee ? null : $patient->college,
@@ -131,13 +133,15 @@ class ClinicalTriageController extends Controller
                 'id' => $student->getKey(),
                 'name' => $student->name,
                 'role' => 'Student',
-                'department' => $student->department,
+                'program' => $student->program,
+                'department' => null,
                 'college' => $student->college,
             ])
             ->concat($employees->map(fn (Employee $employee) => [
                 'id' => $employee->getKey(),
                 'name' => $employee->name,
                 'role' => 'Employee',
+                'program' => null,
                 'department' => $employee->department,
                 'college' => null,
             ]))

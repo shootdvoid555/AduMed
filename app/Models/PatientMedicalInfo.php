@@ -24,7 +24,7 @@ class PatientMedicalInfo extends Model
         'severity_level',
         'is_outbreak_case',
         'college',
-        'department',
+        'program',
     ];
 
     /**
