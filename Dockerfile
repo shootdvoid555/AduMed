@@ -7,7 +7,12 @@ WORKDIR /app
 
 COPY composer.json composer.lock ./
 COPY database/ database/
-RUN composer install --no-dev --no-scripts --optimize-autoloader --ignore-platform-reqs
+# No --ignore-platform-reqs: it is what let a lock resolved against PHP 8.5 on
+# a dev machine install into the 8.3 runtime below, where every Symfony 8
+# package silently expected a PHP 8.4 builtin. composer.json pins
+# config.platform.php to the runtime version, so this resolves and validates
+# against exactly what stage 3 runs, whatever PHP the composer image ships.
+RUN composer install --no-dev --no-scripts --optimize-autoloader
 
 ########################################
 # Stage 2: build frontend assets
@@ -26,7 +31,7 @@ RUN npm run build
 ########################################
 # Stage 3: PHP application
 ########################################
-FROM php:8.3-cli AS app
+FROM php:8.4-cli AS app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
