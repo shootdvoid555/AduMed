@@ -1,5 +1,6 @@
 import { ref, computed, reactive } from 'vue';
-import type { PatientSearchResult } from '@/types/clinical';
+import type { PatientSearchResult, PatientSuggestion } from '@/types/clinical';
+import { usePatientSuggestions } from '@/composables/usePatientSuggestions';
 
 export type ToothCategory = 'Cleaning' | 'Pasta';
 export type ToothSurface = 'top' | 'left' | 'right' | 'front' | 'back';
@@ -69,6 +70,10 @@ export function useOdontogram() {
     const currentPatient = ref<PatientSearchResult | null>(null);
     const searchError = ref<string>('');
 
+    // Patient Typeahead State
+    const { patientSuggestions, isSuggestingPatients, suggestPatients, clearSuggestions } =
+        usePatientSuggestions();
+
     // Chart State
     const odontogram = reactive<Record<number, SurfaceState>>(emptyChart());
     const selectedCategory = ref<ToothCategory>('Cleaning');
@@ -81,6 +86,9 @@ export function useOdontogram() {
     const submitSuccess = ref<boolean>(false);
 
     const hasValidPatient = computed(() => currentPatient.value !== null);
+
+    /** With no patient loaded the chart is a read-only preview, not an editable record. */
+    const isChartLocked = computed(() => !hasValidPatient.value);
 
     // Helper: Get CSRF Token
     const getCsrfToken = (): string => {
@@ -172,8 +180,16 @@ export function useOdontogram() {
         }
     };
 
+    // Load the picked suggestion through the existing exact-number lookup
+    const selectPatientSuggestion = async (suggestion: PatientSuggestion): Promise<boolean> => {
+        searchQuery.value = String(suggestion.id);
+        clearSuggestions();
+        return await fetchPatientRecord(suggestion.id);
+    };
+
     const clearSearch = (): void => {
         searchQuery.value = '';
+        clearSuggestions();
         currentPatient.value = null;
         searchError.value = '';
         submitError.value = '';
@@ -204,6 +220,10 @@ export function useOdontogram() {
     });
 
     function assignSurface(toothNumber: number, surface: ToothSurface) {
+        if (isChartLocked.value) {
+            return;
+        }
+
         const currentValue = odontogram[toothNumber][surface];
 
         if (currentValue === selectedCategory.value) {
@@ -275,6 +295,10 @@ export function useOdontogram() {
         currentPatient,
         searchError,
         hasValidPatient,
+        patientSuggestions,
+        isSuggestingPatients,
+        suggestPatients,
+        selectPatientSuggestion,
 
         // Chart State
         odontogram,
@@ -284,6 +308,7 @@ export function useOdontogram() {
         lastSavedAt,
         pastaToothNumber,
         categoryCounts,
+        isChartLocked,
 
         // Submit State
         isSubmitting,

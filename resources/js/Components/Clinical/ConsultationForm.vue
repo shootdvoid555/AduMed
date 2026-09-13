@@ -234,7 +234,7 @@ const handleDispenseBlur = () => {
                         <div class="flex flex-wrap gap-2">
                             <span
                                 v-for="(symptom, symptomIndex) in region.symptoms"
-                                :key="symptomIndex"
+                                :key="symptom"
                                 class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-800"
                             >
                                 {{ symptom }}

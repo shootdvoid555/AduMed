@@ -6,6 +6,7 @@ import type {
     DispensedItem,
     PatientSuggestion,
 } from '@/types/clinical';
+import { usePatientSuggestions } from '@/composables/usePatientSuggestions';
 
 export function useClinicalTriage() {
     // Search & Patient State
@@ -15,8 +16,8 @@ export function useClinicalTriage() {
     const searchError = ref<string>('');
 
     // Patient Typeahead State
-    const patientSuggestions = ref<PatientSuggestion[]>([]);
-    const isSuggestingPatients = ref<boolean>(false);
+    const { patientSuggestions, isSuggestingPatients, suggestPatients, clearSuggestions } =
+        usePatientSuggestions();
 
     // Inline Quick-Registration State (walk-in patients not yet on file)
     const isRegistering = ref<boolean>(false);
@@ -130,48 +131,10 @@ export function useClinicalTriage() {
         }
     };
 
-    // Suggest patients as the user types (name or student / employee number)
-    let patientSuggestTimer: ReturnType<typeof setTimeout> | null = null;
-    let patientSuggestAbort: AbortController | null = null;
-    const suggestPatients = async (q: string): Promise<void> => {
-        if (patientSuggestTimer) {
-            clearTimeout(patientSuggestTimer);
-        }
-
-        if (!q.trim()) {
-            patientSuggestions.value = [];
-            return;
-        }
-
-        patientSuggestTimer = setTimeout(async () => {
-            if (patientSuggestAbort) patientSuggestAbort.abort();
-            patientSuggestAbort = new AbortController();
-            isSuggestingPatients.value = true;
-            try {
-                const response = await fetch(route('clinical.patient.suggest', { q }), {
-                    signal: patientSuggestAbort.signal,
-                    credentials: 'same-origin',
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                });
-
-                if (response.ok) {
-                    patientSuggestions.value = await response.json();
-                }
-            } catch (error: any) {
-                if (error?.name !== 'AbortError') {
-                    console.error('Error suggesting patients:', error);
-                    patientSuggestions.value = [];
-                }
-            } finally {
-                isSuggestingPatients.value = false;
-            }
-        }, 300);
-    };
-
     // Load the picked suggestion through the existing exact-number lookup
     const selectPatientSuggestion = async (suggestion: PatientSuggestion): Promise<boolean> => {
         searchQuery.value = String(suggestion.id);
-        patientSuggestions.value = [];
+        clearSuggestions();
         return await fetchPatientRecord(suggestion.id);
     };
 
@@ -550,7 +513,7 @@ export function useClinicalTriage() {
         searchQuery.value = '';
         currentPatient.value = null;
         medicalHistory.value = [];
-        patientSuggestions.value = [];
+        clearSuggestions();
         searchError.value = '';
         registerError.value = '';
         registeredPassword.value = '';
