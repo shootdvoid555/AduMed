@@ -35,11 +35,11 @@ const props = defineProps<{
     };
 }>();
 
-const outbreakCards = computed<{ label: string; value: number; note: string; cardBg: string; cardBorder: string; iconColor: string; glyph: IconName }[]>(() => [
+const outbreakCards = computed<{ label: string; value: number; suffix?: string; note: string; cardBg: string; cardBorder: string; iconColor: string; glyph: IconName }[]>(() => [
     {
         label: 'Total Cases (7 Days)',
         value: props.summary.totalCases7d,
-        note: 'Actual completed clinic visits',
+        note: 'Students with a completed clinic visit',
         cardBg: 'bg-brand-50',
         cardBorder: 'border-brand-300',
         iconColor: 'text-brand-700',
@@ -56,7 +56,8 @@ const outbreakCards = computed<{ label: string; value: number; note: string; car
     },
     {
         label: 'Attack Rate Alert',
-        value: props.summary.highestRiskArea ? Math.round(props.summary.highestRiskArea.attack_rate * 100) / 100 : 0,
+        value: props.summary.highestRiskArea ? props.summary.highestRiskArea.attack_rate : 0,
+        suffix: '%',
         note: `${props.summary.highestRiskArea ? props.summary.highestRiskArea.college : 'No data'} highest risk area`,
         cardBg: 'bg-amber-50',
         cardBorder: 'border-amber-300',
@@ -102,7 +103,7 @@ const outbreakCards = computed<{ label: string; value: number; note: string; car
                             <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
                                 {{ card.label }}
                             </p>
-                            <p class="mt-2 text-4xl font-semibold tracking-tight text-slate-900">{{ card.value }}</p>
+                            <p class="mt-2 text-4xl font-semibold tracking-tight text-slate-900">{{ card.value }}{{ card.suffix ?? '' }}</p>
                             <p class="mt-3 text-xs text-slate-500">{{ card.note }}</p>
                         </div>
                         <div class="rounded-xl bg-white p-3 shadow-sm" :class="card.iconColor">
