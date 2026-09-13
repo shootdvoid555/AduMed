@@ -8,6 +8,7 @@ use App\Models\StudentAppointment;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class OutbreakAnalyticsService
 {
@@ -54,7 +55,7 @@ class OutbreakAnalyticsService
                 [$sevenDaysAgo, $now]
             )
             ->whereNotNull('students.college')
-            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(*) as total'))
+            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(DISTINCT student_appointments.student_number) as total'))
             ->groupBy('students.college', 'students.department')
             ->get()
             ->keyBy(fn ($item): string => "{$item->college}|{$item->department}");
@@ -153,10 +154,13 @@ class OutbreakAnalyticsService
     }
 
     /**
-     * Build a daily, per-condition case trend from completed appointments for
-     * the epidemic curve. Conditions are grouped by chief_complaint text; only
-     * the most frequent ones in the window are broken out individually, the
-     * rest are bucketed as "Other".
+     * Build a daily, per-symptom case trend from completed appointments for the
+     * epidemic curve. Symptoms come from the consultation_symptoms JSON the nurse
+     * records during triage; only the most frequent ones in the window are broken
+     * out individually, the rest are bucketed as "Other".
+     *
+     * Visits with no symptoms recorded contribute nothing — a symptom curve has
+     * nothing to say about them.
      *
      * @return array{conditions: array<int, string>, series: array<int, array{date: string, counts: array<string, int>}>}
      */
@@ -172,34 +176,48 @@ class OutbreakAnalyticsService
                 [$since, $now]
             )
             ->select(
-                DB::raw('COALESCE(chief_complaint, \'General Consultation\') as condition_label'),
+                'consultation_symptoms',
                 DB::raw('DATE(COALESCE(appointment_date, scheduled_at, created_at)) as day')
             )
-            ->get();
+            ->get()
+            // One entry per visit: the day, plus the distinct symptoms logged on it.
+            // A symptom recorded under two body regions is still a single case.
+            ->map(fn ($appointment) => [
+                'day' => $appointment->day,
+                'symptoms' => $this->extractSymptomLabels($appointment->consultation_symptoms),
+            ])
+            ->filter(fn (array $case) => $case['symptoms'] !== [])
+            ->values();
 
         $topLabels = $cases
-            ->countBy('condition_label')
+            ->flatMap(fn (array $case) => $case['symptoms'])
+            ->countBy()
             ->sortDesc()
             ->take($topConditions)
             ->keys()
             ->values();
 
-        $hasOther = $cases->pluck('condition_label')->unique()->count() > $topLabels->count();
-        $conditions = $hasOther ? $topLabels->push('Other')->values() : $topLabels;
+        $distinctLabels = $cases->flatMap(fn (array $case) => $case['symptoms'])->unique();
+        $hasOther = $distinctLabels->count() > $topLabels->count();
+        $conditions = $hasOther ? $topLabels->collect()->push('Other')->values() : $topLabels;
 
         $casesByDay = $cases->groupBy('day');
 
         $series = collect(range($days - 1, 0))
             ->map(function (int $offset) use ($casesByDay, $topLabels): array {
-                $day = now()->subDays($offset)->startOfDay();
-                $dayKey = $day->toDateString();
+                $dayKey = now()->subDays($offset)->startOfDay()->toDateString();
                 $dayCases = $casesByDay->get($dayKey, collect());
 
-                $counts = $topLabels->mapWithKeys(fn ($label) => [
-                    $label => $dayCases->where('condition_label', $label)->count(),
+                $counts = $topLabels->mapWithKeys(fn (string $label) => [
+                    $label => $dayCases->filter(
+                        fn (array $case) => in_array($label, $case['symptoms'], true)
+                    )->count(),
                 ])->all();
 
-                $otherCount = $dayCases->whereNotIn('condition_label', $topLabels)->count();
+                // Each visit counts once per distinct off-top symptom it reported.
+                $otherCount = $dayCases->sum(
+                    fn (array $case) => count(array_diff($case['symptoms'], $topLabels->all()))
+                );
                 if ($otherCount > 0) {
                     $counts['Other'] = $otherCount;
                 }
@@ -213,6 +231,30 @@ class OutbreakAnalyticsService
             'conditions' => $conditions->all(),
             'series' => $series,
         ];
+    }
+
+    /**
+     * Flatten a consultation_symptoms payload into distinct, display-ready symptom
+     * labels. The column is nurse-typed free text, so entries are normalised
+     * (whitespace collapsed, title-cased) to keep "fever" and "Fever" on one series,
+     * and anything not shaped like a symptom string is skipped rather than thrown on.
+     *
+     * @return array<int, string>
+     */
+    private function extractSymptomLabels(mixed $assessments): array
+    {
+        if (! is_array($assessments)) {
+            return [];
+        }
+
+        return collect($assessments)
+            ->flatMap(fn ($assessment) => is_array($assessment) ? ($assessment['symptoms'] ?? []) : [])
+            ->filter(fn ($symptom) => is_string($symptom))
+            ->map(fn (string $symptom) => Str::title(trim(preg_replace('/\s+/u', ' ', $symptom))))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**
