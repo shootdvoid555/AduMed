@@ -70,6 +70,22 @@ const submit = () => {
         </div>
 
         <form @submit.prevent="submit" class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
+            <!--
+                A field belonging to the branch that is not rendered still gets
+                validated, and its InputError has nowhere to appear. Without this
+                the form would bounce back looking untouched, as if the button
+                did nothing. Every error is listed here regardless of branch.
+            -->
+            <div
+                v-if="Object.keys(form.errors).length"
+                class="rounded-md border border-red-200 bg-red-50 p-3"
+            >
+                <p class="text-sm font-semibold text-red-800">Please fix the following:</p>
+                <ul class="mt-1 list-inside list-disc text-sm text-red-700">
+                    <li v-for="(message, field) in form.errors" :key="field">{{ message }}</li>
+                </ul>
+            </div>
+
             <div>
                 <InputLabel value="Patient Type" />
                 <div class="mt-1 flex gap-4">

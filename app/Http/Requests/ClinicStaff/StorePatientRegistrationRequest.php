@@ -25,8 +25,13 @@ class StorePatientRegistrationRequest extends FormRequest
     {
         return [
             'patient_type' => ['required', 'string', 'in:student,employee'],
-            'student_number' => ['required_if:patient_type,student', 'integer', 'digits:9', 'unique:students,student_number'],
-            'employee_number' => ['required_if:patient_type,employee', 'integer', 'digits:10', 'unique:employees,employee_number'],
+            // The form posts both number fields whichever type is selected, so
+            // the unused one arrives as null. Without `nullable` the integer and
+            // digits rules still run against that null and fail — on a field the
+            // other branch of the form is not even rendering, so the error has
+            // nowhere to show and registration looks like it silently did nothing.
+            'student_number' => ['nullable', 'required_if:patient_type,student', 'integer', 'digits:9', 'unique:students,student_number'],
+            'employee_number' => ['nullable', 'required_if:patient_type,employee', 'integer', 'digits:10', 'unique:employees,employee_number'],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],
