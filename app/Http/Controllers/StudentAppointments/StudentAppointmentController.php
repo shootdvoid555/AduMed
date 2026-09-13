@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\StudentAppointments;
 
+use App\Exceptions\DuplicateAppointmentException;
 use App\Exceptions\SlotUnavailableException;
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StudentAuth\StoreStudentAppointmentRequest;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -191,6 +194,12 @@ class StudentAppointmentController extends Controller
                     throw new SlotUnavailableException;
                 }
 
+                // Accepting moves this row out of 'rescheduled' and back under
+                // the one-per-type-per-semester rule, so check before writing.
+                if ($studentAppointment->hasConflictingActiveAppointment()) {
+                    throw new DuplicateAppointmentException;
+                }
+
                 $studentAppointment->update([
                     'scheduled_at' => $proposed,
                     'status' => 'approved',
@@ -204,11 +213,41 @@ class StudentAppointmentController extends Controller
             return redirect()
                 ->route($routeName)
                 ->with('status', 'That slot was taken before you accepted. Please book a new appointment.');
+        } catch (DuplicateAppointmentException) {
+            return redirect()
+                ->route($routeName)
+                ->with('status', 'You already have another appointment of this type this semester. Cancel it first, then book the new time.');
+        } catch (QueryException $e) {
+            // Backstop for any uniqueness rule we have not enumerated: the
+            // patient sees a readable message instead of a white 500.
+            if (! $this->isUniqueViolation($e)) {
+                throw $e;
+            }
+
+            Log::warning('Reschedule acceptance hit a unique violation.', [
+                'appointment_id' => $studentAppointment->id,
+                'proposed_scheduled_at' => $proposed?->toIso8601String(),
+                'constraint' => $e->errorInfo[2] ?? $e->getMessage(),
+            ]);
+
+            return redirect()
+                ->route($routeName)
+                ->with('status', 'That slot was taken before you accepted. Please book a new appointment.');
         }
 
         return redirect()
             ->route($routeName)
             ->with('status', 'Your new appointment time is confirmed.');
+    }
+
+    /**
+     * Whether a query failure was a unique-index collision.
+     *
+     * 23505 is Postgres; SQLite reports the generic 23000 for the same thing.
+     */
+    private function isUniqueViolation(QueryException $e): bool
+    {
+        return in_array((string) $e->getCode(), ['23505', '23000'], true);
     }
 
     /**

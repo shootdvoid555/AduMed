@@ -44,6 +44,7 @@ class Employee extends Authenticatable
         'employee_number',
         'first_name',
         'last_name',
+        'suffix',
         'middle_initial',
         'email',
         'phone',
@@ -51,7 +52,6 @@ class Employee extends Authenticatable
         'email_opt_out',
         'password',
         'department',
-        'role',
         'birthdate',
     ];
 
@@ -91,6 +91,9 @@ class Employee extends Authenticatable
             $parts[] = $this->middle_initial.'.';
         }
         $parts[] = $this->last_name;
+        if ($this->suffix) {
+            $parts[] = $this->suffix;
+        }
 
         return implode(' ', $parts);
     }

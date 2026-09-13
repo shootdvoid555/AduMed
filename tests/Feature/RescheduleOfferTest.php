@@ -35,7 +35,7 @@ function pendingFor(Student $student): StudentAppointment
     ]);
 }
 
-function offerSlot(StudentAppointment $appointment, Student $student, ?\Illuminate\Support\Carbon $at = null): \Illuminate\Support\Carbon
+function offerSlot(StudentAppointment $appointment, Student|\App\Models\Employee $patient, ?\Illuminate\Support\Carbon $at = null): \Illuminate\Support\Carbon
 {
     $at ??= openSlotAt(now()->addWeek()->setTime(11, 0));
 
@@ -180,6 +180,102 @@ it('moves the appointment onto the offered slot when the patient accepts', funct
         ->and($appointment->scheduled_at->toDateTimeString())->toBe($slot->toDateTimeString())
         ->and($appointment->proposed_scheduled_at)->toBeNull()
         ->and($appointment->reschedule_offer_expires_at)->toBeNull();
+});
+
+it('accepts an offer for a slot whose only other appointment was rejected', function () {
+    $student = offerStudent();
+    $appointment = pendingFor($student);
+    $slot = offerSlot($appointment, $student);
+
+    // A rejected row releases its slot as far as the application is concerned,
+    // so the accept must not trip over it on the way in.
+    StudentAppointment::query()->create([
+        'student_number' => offerStudent(202607010)->student_number,
+        'full_name' => 'Turned Away',
+        'id_number' => '202607010',
+        'scheduled_at' => $slot,
+        'appointment_type' => 'General',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'rejected',
+    ]);
+
+    $this->actingAs($student, 'student')
+        ->patch("/student/appointments/{$appointment->id}/accept-reschedule")
+        ->assertRedirect(route('student.home'));
+
+    $appointment->refresh();
+
+    expect($appointment->status)->toBe('approved')
+        ->and($appointment->scheduled_at->toDateTimeString())->toBe($slot->toDateTimeString());
+});
+
+it('refuses the offer when the patient already holds another appointment of that type', function () {
+    $student = offerStudent();
+    $appointment = pendingFor($student);
+    $appointment->update(['type_semester' => '2026-1']);
+    offerSlot($appointment, $student);
+
+    // Booked while the offer sat unanswered: accepting would put the patient
+    // back over the one-per-type-per-semester rule.
+    StudentAppointment::query()->create([
+        'student_number' => $student->student_number,
+        'full_name' => $student->name,
+        'id_number' => (string) $student->student_number,
+        'scheduled_at' => now()->addDays(3)->setTime(15, 0),
+        'appointment_type' => 'Cleaning',
+        'type_semester' => '2026-1',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($student, 'student')
+        ->patch("/student/appointments/{$appointment->id}/accept-reschedule")
+        ->assertRedirect(route('student.home'))
+        ->assertSessionHas('status', fn (string $message) => str_contains($message, 'already have another appointment'));
+
+    expect($appointment->refresh()->status)->toBe('rescheduled')
+        ->and($appointment->proposed_scheduled_at)->not->toBeNull();
+});
+
+it('lets an employee accept an offer for a slot another appointment was rejected from', function () {
+    $employee = \App\Models\Employee::query()->create([
+        'employee_number' => 2026007001,
+        'first_name' => 'Offer',
+        'last_name' => 'Employee',
+        'email' => 'offer.employee@example.com',
+        'phone' => '09171234569',
+        'password' => Hash::make('password'),
+        'birthdate' => '1990-01-01',
+    ]);
+
+    $appointment = StudentAppointment::query()->create([
+        'employee_number' => $employee->employee_number,
+        'full_name' => $employee->name,
+        'id_number' => (string) $employee->employee_number,
+        'scheduled_at' => now()->addDays(2)->setTime(13, 0),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'pending',
+    ]);
+
+    $slot = offerSlot($appointment, $employee);
+
+    StudentAppointment::query()->create([
+        'student_number' => offerStudent(202607011)->student_number,
+        'full_name' => 'Turned Away',
+        'id_number' => '202607011',
+        'scheduled_at' => $slot,
+        'appointment_type' => 'General',
+        'clinic_branch' => 'ST Clinic',
+        'status' => 'rejected',
+    ]);
+
+    $this->actingAs($employee, 'employee')
+        ->patch("/employee/appointments/{$appointment->id}/accept-reschedule")
+        ->assertRedirect(route('employee.home'));
+
+    expect($appointment->refresh()->status)->toBe('approved')
+        ->and($appointment->scheduled_at->toDateTimeString())->toBe($slot->toDateTimeString());
 });
 
 it('cancels the request and releases the slot when the patient declines', function () {

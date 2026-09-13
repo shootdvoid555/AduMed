@@ -44,6 +44,7 @@ class Student extends Authenticatable
         'student_number',
         'first_name',
         'last_name',
+        'suffix',
         'middle_initial',
         'email',
         'phone',
@@ -57,6 +58,8 @@ class Student extends Authenticatable
         'is_enrolled',
         'is_scholar',
         'scholar_type',
+        'is_athlete',
+        'sport',
         'is_student_assistant',
         'student_assistant_department',
     ];
@@ -87,6 +90,7 @@ class Student extends Authenticatable
             'is_enrolled' => 'boolean',
             'is_scholar' => 'boolean',
             'is_student_assistant' => 'boolean',
+            'is_athlete' => 'boolean',
         ];
     }
 
@@ -110,6 +114,9 @@ class Student extends Authenticatable
             $parts[] = $this->middle_initial.'.';
         }
         $parts[] = $this->last_name;
+        if ($this->suffix) {
+            $parts[] = $this->suffix;
+        }
 
         return implode(' ', $parts);
     }

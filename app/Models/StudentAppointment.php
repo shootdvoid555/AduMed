@@ -164,6 +164,38 @@ class StudentAppointment extends Model
     }
 
     /**
+     * Another live appointment of this one's type and semester, for the same
+     * patient.
+     *
+     * A patient may only hold one, and the database enforces it with a partial
+     * unique index over (student_number, appointment_type, type_semester)
+     * excluding SLOT_RELEASING_STATUSES. Anything that moves a row back into
+     * that set — accepting a reschedule offer, most of all — has to ask this
+     * first, or the index answers with a 500.
+     */
+    public function hasConflictingActiveAppointment(): bool
+    {
+        if ($this->appointment_type === null || $this->type_semester === null) {
+            return false;
+        }
+
+        $column = $this->student_number !== null ? 'student_number' : 'employee_number';
+        $identifier = $this->{$column};
+
+        if ($identifier === null) {
+            return false;
+        }
+
+        return static::query()
+            ->whereKeyNot($this->getKey())
+            ->where($column, $identifier)
+            ->where('appointment_type', $this->appointment_type)
+            ->where('type_semester', $this->type_semester)
+            ->whereNotIn('status', self::SLOT_RELEASING_STATUSES)
+            ->exists();
+    }
+
+    /**
      * Every moment inside the window that is spoken for, as 'Y-m-d H:i:s'.
      *
      * The list the patient's booking calendar greys out, and it has to mean
