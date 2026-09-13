@@ -14,7 +14,7 @@ const props = defineProps<{
     registeredPatient?: {
         student_number: number;
         name: string;
-        initial_password: string;
+        patient_type: 'student' | 'employee';
     } | null;
 }>();
 
@@ -62,10 +62,14 @@ const submit = () => {
                 ID number: <span class="font-mono">{{ registeredPatient.student_number }}</span>
             </p>
             <p class="text-sm">
-                Initial password: <span class="font-mono">{{ registeredPatient.initial_password }}</span>
+                Initial password:
+                <span class="font-medium">
+                    last name + {{ registeredPatient.patient_type === 'employee' ? 'employee' : 'student' }} number
+                </span>
+                (small caps)
             </p>
             <p class="mt-1 text-xs text-green-700">
-                Share this password with the patient now — it will not be shown again.
+                Tell the patient how to build their password — it is never displayed.
             </p>
         </div>
 
