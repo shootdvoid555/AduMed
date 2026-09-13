@@ -3,7 +3,9 @@
 namespace App\Notifications\Channels;
 
 use App\Services\Sms\SmsProvider;
+use App\Support\PhoneNumber;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Log;
 
 class SmsChannel
 {
@@ -28,8 +30,19 @@ class SmsChannel
             return;
         }
 
-        $message = $notification->toSms($notifiable);
+        $normalized = PhoneNumber::normalize($phone);
 
-        $this->provider->send($phone, $message);
+        if ($normalized === null) {
+            // Return rather than throw: bad data will not fix itself on retry,
+            // and failing here would also abort the remaining channels.
+            Log::warning('SmsChannel: skipping notification, recipient number is not a PH mobile number.', [
+                'notifiable' => $notifiable::class,
+                'notification' => $notification::class,
+            ]);
+
+            return;
+        }
+
+        $this->provider->send($normalized, $notification->toSms($notifiable));
     }
 }

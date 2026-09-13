@@ -30,8 +30,12 @@ class SendAppointmentRemindersJob implements ShouldQueue
 
     /**
      * The maximum number of seconds the job may run before being timed out.
+     *
+     * Deliberately under the --max-time=45 budget of the cron queue drain: the
+     * job marks each appointment as it goes, so a partial run simply continues
+     * on the next tick rather than losing work.
      */
-    public int $timeout = 300;
+    public int $timeout = 40;
 
     /**
      * Get the middleware the job should pass through.
@@ -48,21 +52,44 @@ class SendAppointmentRemindersJob implements ShouldQueue
      */
     public function handle(): void
     {
-        $tomorrow = now()->addDay()->toDateString();
+        $start = now()->addDay()->startOfDay();
+        $end = $start->copy()->addDay();
 
+        // Range filter on COALESCE(appointment_date, scheduled_at) rather than
+        // whereDate(). Two reasons: patients only ever write scheduled_at (the
+        // old whereDate('appointment_date') matched nothing but already-triaged
+        // visits), and a range can use the (status, scheduled_at) index that a
+        // function-wrapped whereDate cannot.
         $appointments = StudentAppointment::query()
-            ->whereDate('appointment_date', $tomorrow)
             ->where('status', 'approved')
-            ->with('student')
+            ->whereNull('reminder_sent_at')
+            ->whereRaw('COALESCE(appointment_date, scheduled_at) >= ?', [$start])
+            ->whereRaw('COALESCE(appointment_date, scheduled_at) < ?', [$end])
+            ->with(['student', 'employee'])
             ->get();
 
         Log::info('SendAppointmentRemindersJob: sending reminders', [
-            'date' => $tomorrow,
+            'date' => $start->toDateString(),
             'count' => $appointments->count(),
         ]);
 
         foreach ($appointments as $appointment) {
-            $appointment->student?->notify(new AppointmentReminderNotification($appointment));
+            $patient = $appointment->patient();
+
+            if ($patient === null) {
+                Log::warning('SendAppointmentRemindersJob: appointment has no patient record; skipping.', [
+                    'appointment_id' => $appointment->id,
+                ]);
+
+                continue;
+            }
+
+            $patient->notify(new AppointmentReminderNotification($appointment));
+
+            // Stamped immediately after dispatch so a later failure in the same
+            // batch cannot cause the earlier patients to be texted twice on the
+            // next hourly run.
+            $appointment->forceFill(['reminder_sent_at' => now()])->save();
         }
     }
 }

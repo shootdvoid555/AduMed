@@ -14,7 +14,10 @@ return new class extends Migration
         // notifiable_id was a bigint (from morphs()), but Student's primary
         // key is a string (e.g. "2026-0009"), which broke database
         // notifications for students. Widen it to a string to match.
+        // Drop the morphs() index first: SQLite refuses to drop a column that
+        // is still referenced by an index.
         Schema::table('notifications', function (Blueprint $table) {
+            $table->dropIndex('notifications_notifiable_type_notifiable_id_index');
             $table->dropColumn('notifiable_id');
         });
 
@@ -30,6 +33,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('notifications', function (Blueprint $table) {
+            $table->dropIndex('notifications_notifiable_type_notifiable_id_index');
             $table->dropColumn('notifiable_id');
         });
 

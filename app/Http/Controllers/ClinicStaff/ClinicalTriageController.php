@@ -40,42 +40,111 @@ class ClinicalTriageController extends Controller
                 ->orWhere('employee_number', $query)
                 ->first();
 
-            if (!$medicalInfo) {
+            $patient = $medicalInfo
+                ? ($medicalInfo->employee_number ? $medicalInfo->employee : $medicalInfo->student)
+                : null;
+
+            // A patient with no patient_medical_infos row is still a real patient —
+            // fall back to the rosters so they are reachable from triage.
+            if (!$patient) {
+                $patient = Student::find($query) ?? Employee::find($query);
+            }
+
+            if (!$patient) {
                 return response()->json(['message' => 'Patient not found.'], 404);
             }
 
-            $patient = $medicalInfo->employee_number ? $medicalInfo->employee : $medicalInfo->student;
-            if (!$patient) {
-                return response()->json(['message' => 'Patient record not found.'], 404);
-            }
-
-            $isEmployee = $patient instanceof Employee;
-            $numberColumn = $isEmployee ? 'employee_number' : 'student_number';
-
-            $totalVisits = StudentAppointment::where($numberColumn, $patient->getKey())->count();
-
-            $patientData = [
-                'id' => $patient->getKey(),
-                'user' => [
-                    'id' => $patient->getKey(),
-                    'name' => $patient->name,
-                    'email' => null,
-                    'avatar_url' => null,
-                    'student_id' => $patient->getKey(),
-                ],
-                'program' => $patient->department ?? 'General',
-                'role' => $isEmployee ? 'Employee' : 'Student',
-                'year_level' => null,
-                'college' => $isEmployee ? null : $patient->college,
-                'age' => $patient->age,
-                'total_visits' => $totalVisits,
-                'active_cases' => 0,
-            ];
-
-            return response()->json($patientData);
+            return response()->json($this->buildPatientPayload($patient));
         } catch (\Exception $e) {
             return response()->json(['message' => 'Error searching patient: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Build the triage patient payload shared by the medical-info and roster lookup paths.
+     */
+    private function buildPatientPayload(Student|Employee $patient): array
+    {
+        $isEmployee = $patient instanceof Employee;
+        $numberColumn = $isEmployee ? 'employee_number' : 'student_number';
+
+        $totalVisits = StudentAppointment::where($numberColumn, $patient->getKey())->count();
+
+        return [
+            'id' => $patient->getKey(),
+            'user' => [
+                'id' => $patient->getKey(),
+                'name' => $patient->name,
+                'email' => null,
+                'avatar_url' => null,
+                'student_id' => $patient->getKey(),
+            ],
+            'program' => $patient->department ?? 'General',
+            'role' => $isEmployee ? 'Employee' : 'Student',
+            'year_level' => null,
+            'college' => $isEmployee ? null : $patient->college,
+            'age' => $patient->age,
+            'total_visits' => $totalVisits,
+            'active_cases' => 0,
+        ];
+    }
+
+    /**
+     * Typeahead suggestions for the triage search bar. Matches on the student /
+     * employee number as text, or on either name column.
+     */
+    public function suggestPatients(Request $request): JsonResponse
+    {
+        $request->validate(['q' => 'nullable|string|max:100']);
+
+        $q = trim((string) $request->input('q', ''));
+
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $like = '%' . strtolower($q) . '%';
+
+        // MySQL spells the unbounded text cast CHAR; Postgres reads bare CHAR as
+        // char(1) and would silently truncate the number to its first digit.
+        $textType = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? 'CHAR' : 'TEXT';
+
+        $match = fn ($query, string $keyColumn) => $query
+            ->whereRaw('CAST(' . $keyColumn . ' AS ' . $textType . ') LIKE ?', [$like])
+            ->orWhereRaw('LOWER(first_name) LIKE ?', [$like])
+            ->orWhereRaw('LOWER(last_name) LIKE ?', [$like]);
+
+        $students = Student::query()
+            ->where(fn ($query) => $match($query, 'student_number'))
+            ->orderBy('last_name')
+            ->limit(10)
+            ->get();
+
+        $employees = Employee::query()
+            ->where(fn ($query) => $match($query, 'employee_number'))
+            ->orderBy('last_name')
+            ->limit(10)
+            ->get();
+
+        $suggestions = $students
+            ->map(fn (Student $student) => [
+                'id' => $student->getKey(),
+                'name' => $student->name,
+                'role' => 'Student',
+                'department' => $student->department,
+                'college' => $student->college,
+            ])
+            ->concat($employees->map(fn (Employee $employee) => [
+                'id' => $employee->getKey(),
+                'name' => $employee->name,
+                'role' => 'Employee',
+                'department' => $employee->department,
+                'college' => null,
+            ]))
+            ->take(10)
+            ->values();
+
+        return response()->json($suggestions);
     }
 
     public function getMedicalHistory(string $patientId): JsonResponse

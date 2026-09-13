@@ -9,6 +9,7 @@ import { computed } from 'vue';
 
 const props = defineProps<{
     patientName: string;
+    patientPhone: string | null;
 }>();
 
 const page = usePage();
@@ -21,6 +22,7 @@ const form = useForm({
     birthdate: '',
     password: '',
     password_confirmation: '',
+    phone: props.patientPhone ?? '',
 });
 
 const submit = () => {
@@ -70,6 +72,25 @@ const submit = () => {
                 />
 
                 <InputError class="mt-2" :message="form.errors.birthdate" />
+            </div>
+
+            <div class="mt-4">
+                <InputLabel for="phone" value="Mobile Number (optional)" />
+
+                <TextInput
+                    id="phone"
+                    type="tel"
+                    class="mt-1 block w-full"
+                    v-model="form.phone"
+                    placeholder="09171234567"
+                    autocomplete="tel"
+                />
+
+                <p class="mt-1 text-xs text-gray-500">
+                    Used for appointment reminders and status updates by SMS.
+                </p>
+
+                <InputError class="mt-2" :message="form.errors.phone" />
             </div>
 
             <div class="mt-4">

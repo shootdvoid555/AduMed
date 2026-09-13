@@ -6,6 +6,8 @@ use App\Events\OutbreakThresholdExceededEvent;
 use App\Listeners\NotifyClinicAdminsOfOutbreak;
 use App\Notifications\Channels\SmsChannel;
 use App\Services\Sms\LogSmsProvider;
+use App\Services\Sms\NullSmsProvider;
+use App\Services\Sms\SemaphoreSmsProvider;
 use App\Services\Sms\SmsProvider;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Facades\Notification;
@@ -19,9 +21,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Placeholder binding — swap for a real provider (e.g. Semaphore, Twilio)
-        // once one is chosen; nothing else in the app needs to change.
-        $this->app->bind(SmsProvider::class, LogSmsProvider::class);
+        // Driver selected by SMS_PROVIDER. Note the default arm rather than an
+        // explicit 'log' arm: a typo'd env value degrades to logging instead of
+        // crashing every notification the app tries to send.
+        $this->app->singleton(SmsProvider::class, fn ($app): SmsProvider => match (config('services.sms.provider')) {
+            'semaphore' => $app->make(SemaphoreSmsProvider::class),
+            'null' => $app->make(NullSmsProvider::class),
+            default => $app->make(LogSmsProvider::class),
+        });
     }
 
     /**

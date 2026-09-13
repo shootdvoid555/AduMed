@@ -1,12 +1,13 @@
 <?php
 
-use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
+use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
+use App\Http\Controllers\PatientAuth\ActivateAccountController;
 use App\Http\Controllers\PatientAuth\PatientAuthenticatedSessionController;
 use App\Http\Controllers\ProfileCompletionController;
 use App\Http\Controllers\ProfileController;
@@ -34,13 +35,16 @@ Route::get('/clinic-master-schedule', ClinicStaffClinicMasterScheduleController:
 Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function () {
     Route::get('/triage', [ClinicalTriageController::class, 'index'])
         ->name('triage.index');
-    
+
     Route::get('/patient/search', [ClinicalTriageController::class, 'searchPatient'])
         ->name('patient.search');
-    
+
+    Route::get('/patient/suggest', [ClinicalTriageController::class, 'suggestPatients'])
+        ->name('patient.suggest');
+
     Route::get('/patient/{patientId}/history', [ClinicalTriageController::class, 'getMedicalHistory'])
         ->name('patient.history');
-    
+
     Route::post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
         ->name('consultation.store');
 
@@ -143,6 +147,17 @@ Route::post('/patient/login', [PatientAuthenticatedSessionController::class, 'st
     ->middleware('guest:student,employee')
     ->name('patient.login.store');
 
+// Account activation from the signed link emailed on registration. `signed`
+// is the whole authorization story here — the patient has no password yet —
+// so it is paired with a throttle, mirroring verification.verify in auth.php.
+Route::get('/patient/activate/{type}/{id}', [ActivateAccountController::class, 'create'])
+    ->middleware(['guest:student,employee', 'signed', 'throttle:6,1'])
+    ->name('patient.activate');
+
+Route::post('/patient/activate/{type}/{id}', [ActivateAccountController::class, 'store'])
+    ->middleware(['guest:student,employee', 'signed', 'throttle:6,1'])
+    ->name('patient.activate.store');
+
 Route::post('/patient/logout', [PatientAuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth:student,employee')
     ->name('patient.logout');
@@ -166,7 +181,7 @@ Route::prefix('student')->group(function () {
             ->name('student.appointments.cancel');
         Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
             ->name('student.appointments.notifications');
-        Route::delete('/appointments/{studentAppointment}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
+        Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
             ->name('student.appointments.dismiss-notification');
     });
 });
@@ -190,7 +205,7 @@ Route::prefix('employee')->group(function () {
             ->name('employee.appointments.cancel');
         Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
             ->name('employee.appointments.notifications');
-        Route::delete('/appointments/{studentAppointment}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
+        Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
             ->name('employee.appointments.dismiss-notification');
     });
 });
@@ -204,7 +219,21 @@ Route::get('/internal/run-scheduled-tasks', function (Request $request) {
     abort_if(blank($token) || ! hash_equals($token, (string) $request->header('X-Cron-Token')), 403);
 
     Artisan::call('schedule:run');
-    Artisan::call('queue:work', ['--stop-when-empty' => true, '--tries' => 1]);
+
+    // The drain runs inside this web request, so it is bounded rather than
+    // allowed to run to empty: --max-time keeps it comfortably under a request
+    // timeout and leaves any remainder in the `jobs` table for the next tick.
+    // --tries=3 matters as much — the old --tries=1 overrode each job's own
+    // $tries, so a single provider timeout dropped a notification into
+    // failed_jobs permanently.
+    Artisan::call('queue:work', [
+        '--stop-when-empty' => true,
+        '--tries' => 3,
+        '--backoff' => 30,
+        '--timeout' => 30,
+        '--max-time' => 45,
+        '--max-jobs' => 50,
+    ]);
 
     return response()->json(['ok' => true]);
 })->name('internal.run-scheduled-tasks');

@@ -23,11 +23,6 @@ class StudentAppointmentPolicy
         return $this->view($patient, $studentAppointment);
     }
 
-    public function dismiss(Student|Employee $patient, StudentAppointment $studentAppointment): bool
-    {
-        return $this->view($patient, $studentAppointment);
-    }
-
     public function manage(User $user, StudentAppointment $studentAppointment): bool
     {
         return true;

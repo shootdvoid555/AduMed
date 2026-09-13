@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Casts\PhoneNumberCast;
+use App\Models\Concerns\RoutesSmsNotifications;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -10,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
 
 class Student extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, RoutesSmsNotifications;
 
     /**
      * The primary key for the model.
@@ -75,6 +77,7 @@ class Student extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'phone' => PhoneNumberCast::class,
             'birthdate' => 'date',
             'is_enrolled' => 'boolean',
             'is_scholar' => 'boolean',
@@ -99,9 +102,10 @@ class Student extends Authenticatable
     {
         $parts = [$this->first_name];
         if ($this->middle_initial) {
-            $parts[] = $this->middle_initial . '.';
+            $parts[] = $this->middle_initial.'.';
         }
         $parts[] = $this->last_name;
+
         return implode(' ', $parts);
     }
 

@@ -28,13 +28,21 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    // Placeholder SMS provider config. Currently unused — the app logs SMS
-    // instead of sending (see App\Services\Sms\LogSmsProvider). Fill these in
-    // once a provider (e.g. Semaphore, Twilio) is chosen.
+    // SMS delivery. 'provider' selects the driver bound to
+    // App\Services\Sms\SmsProvider in AppServiceProvider:
+    //   log       — writes to the log, sends nothing (safe default)
+    //   semaphore — live delivery via https://semaphore.co
+    //   null      — discards everything (kill switch / tests)
     'sms' => [
         'provider' => env('SMS_PROVIDER', 'log'),
         'api_key' => env('SMS_API_KEY'),
-        'sender_id' => env('SMS_SENDER_ID'),
+        // 'SEMAPHORE' is Semaphore's shared sender name, valid before a custom
+        // sender ID has been approved for the account.
+        'sender_id' => env('SMS_SENDER_ID', 'SEMAPHORE'),
+        'timeout' => (int) env('SMS_TIMEOUT', 10),
+        // Comma-separated numbers. When non-empty, only these are ever texted —
+        // the guard that keeps a staging deploy off real patients' phones.
+        'allowlist' => env('SMS_ALLOWLIST'),
     ],
 
     // Shared secret for the /internal/run-scheduled-tasks endpoint, used by an

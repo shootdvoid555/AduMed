@@ -59,13 +59,15 @@ return [
     | Application Timezone
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. The timezone
-    | is set to "UTC" by default as it is suitable for most use cases.
+    | The clinic and every one of its patients is in the Philippines, so the
+    | app runs on Manila time. This is not cosmetic: student_appointments
+    | .scheduled_at is a `timestamp without time zone` that has always held
+    | Manila wall-clock (the slot picker posts 09:00/11:00/13:00/15:00
+    | verbatim), so UTC made PHP misread every stored appointment by 8 hours.
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => env('APP_TIMEZONE', 'Asia/Manila'),
 
     /*
     |--------------------------------------------------------------------------

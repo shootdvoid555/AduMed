@@ -2,6 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import PatientSearchBar from '@/Components/Clinical/PatientSearchBar.vue';
 import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
 import ConsultationForm from '@/Components/Clinical/ConsultationForm.vue';
 import DispenseMedicineForm from '@/Components/Clinical/DispenseMedicineForm.vue';
@@ -17,6 +18,10 @@ const {
     isLoadingSearch,
     currentPatient,
     searchError,
+    patientSuggestions,
+    isSuggestingPatients,
+    suggestPatients,
+    selectPatientSuggestion,
     isRegistering,
     registerError,
     registeredPassword,
@@ -105,7 +110,7 @@ const handleSubmitFollowUp = async (data: { symptoms: any[]; nurseRemarks: strin
 
 const handleFetchRecord = async (): Promise<void> => {
     if (!searchQuery.value.trim()) {
-        searchError.value = 'Please enter a patient ID.';
+        searchError.value = 'Please enter a student or employee number.';
         return;
     }
     await fetchPatientRecord(searchQuery.value);
@@ -125,27 +130,28 @@ const handleQuickRegister = async (): Promise<void> => {
     }
 };
 
-const handleSearch = async (event: KeyboardEvent): Promise<void> => {
-    if (event.key === 'Enter') {
-        await handleFetchRecord();
-    }
+// The data-entry card scrolls internally, so reveal its top rather than the window's.
+const dataEntryCard = ref<HTMLElement | null>(null);
+
+const scrollDataEntryToTop = (): void => {
+    setTimeout(() => {
+        dataEntryCard.value
+            ?.querySelector('[data-triage-scroll]')
+            ?.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
 };
 
 const handleSubmitConsultation = async (): Promise<void> => {
     const success = await submitConsultation();
     if (success) {
-        setTimeout(() => {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }, 100);
+        scrollDataEntryToTop();
     }
 };
 
 const handleSubmitDispense = async (): Promise<void> => {
     const success = await submitDispenseOnly();
     if (success) {
-        setTimeout(() => {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }, 100);
+        scrollDataEntryToTop();
     }
 };
 
@@ -162,84 +168,61 @@ const handleUpdateDispenseNotes = (val: string): void => {
     </Teleport>
 
     <div class="py-12">
-        <div class="space-y-8 px-4 sm:px-6 lg:px-8">
+        <div class="space-y-4 px-4 sm:px-6 lg:px-8">
             <!-- SUCCESS / ERROR MESSAGES -->
             <div v-if="submitSuccess" class="rounded-lg bg-green-50 p-4 text-green-800">
                 <p class="font-medium">Success!</p>
                 <p class="text-sm">Consultation record has been submitted successfully.</p>
             </div>
 
-            <!-- 01 PATIENT SEARCH -->
-            <div class="rounded-lg bg-white p-6 shadow-sm">
-                <h3 class="mb-6 text-sm font-bold uppercase tracking-wide text-gray-900">
-                    <span class="text-blue-600">01</span> Enter Patient ID
-                </h3>
+            <!-- PATIENT SEARCH (slim, persistent) -->
+            <PatientSearchBar
+                v-model="searchQuery"
+                :suggestions="patientSuggestions"
+                :is-suggesting="isSuggestingPatients"
+                :is-loading="isLoadingSearch"
+                :has-patient="!!currentPatient"
+                @update:model-value="suggestPatients"
+                @search="handleFetchRecord"
+                @select="selectPatientSuggestion"
+                @clear="clearSearch"
+            />
 
-                <div class="flex flex-col gap-3 sm:flex-row">
-                    <div class="relative flex-1">
-                        <input
-                            v-model="searchQuery"
-                            type="text"
-                            placeholder="Search by patient ID or student number..."
-                            @keyup="handleSearch"
-                            class="w-full rounded-md border border-gray-300 px-4 py-2 pl-10 shadow-sm placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
-                        <AppIcon name="magnifying-glass" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <!-- QUICK-REGISTRATION FALLBACK -->
+            <div v-if="searchError" class="rounded-md border border-amber-200 bg-amber-50 p-4">
+                <p class="text-sm text-amber-800">{{ searchError }} Register them now to continue.</p>
+
+                <form @submit.prevent="handleQuickRegister" class="mt-3 grid gap-3 sm:grid-cols-3">
+                    <input
+                        v-model="quickRegisterForm.first_name"
+                        type="text"
+                        placeholder="First name"
+                        required
+                        class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+                    <input
+                        v-model="quickRegisterForm.last_name"
+                        type="text"
+                        placeholder="Last name"
+                        required
+                        class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+                    <input
+                        v-model="quickRegisterForm.middle_initial"
+                        type="text"
+                        maxlength="1"
+                        placeholder="M.I. (optional)"
+                        class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+
+                    <div class="sm:col-span-3">
+                        <PrimaryButton type="submit" :disabled="isRegistering">
+                            {{ isRegistering ? 'Registering...' : 'Register & Continue' }}
+                        </PrimaryButton>
                     </div>
+                </form>
 
-                    <button
-                        v-if="currentPatient"
-                        type="button"
-                        @click="clearSearch"
-                        class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50"
-                    >
-                        Clear
-                    </button>
-
-                    <PrimaryButton
-                        type="button"
-                        :disabled="isLoadingSearch"
-                        @click="handleFetchRecord"
-                    >
-                        {{ isLoadingSearch ? 'Fetching...' : 'Fetch Record' }}
-                    </PrimaryButton>
-                </div>
-
-                <div v-if="searchError" class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-4">
-                    <p class="text-sm text-amber-800">{{ searchError }} Register them now to continue.</p>
-
-                    <form @submit.prevent="handleQuickRegister" class="mt-3 grid gap-3 sm:grid-cols-3">
-                        <input
-                            v-model="quickRegisterForm.first_name"
-                            type="text"
-                            placeholder="First name"
-                            required
-                            class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
-                        <input
-                            v-model="quickRegisterForm.last_name"
-                            type="text"
-                            placeholder="Last name"
-                            required
-                            class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
-                        <input
-                            v-model="quickRegisterForm.middle_initial"
-                            type="text"
-                            maxlength="1"
-                            placeholder="M.I. (optional)"
-                            class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
-
-                        <div class="sm:col-span-3">
-                            <PrimaryButton type="submit" :disabled="isRegistering">
-                                {{ isRegistering ? 'Registering...' : 'Register & Continue' }}
-                            </PrimaryButton>
-                        </div>
-                    </form>
-
-                    <p v-if="registerError" class="mt-2 text-sm text-red-600">{{ registerError }}</p>
-                </div>
+                <p v-if="registerError" class="mt-2 text-sm text-red-600">{{ registerError }}</p>
             </div>
 
             <!-- QUICK-REGISTRATION SUCCESS -->
@@ -269,25 +252,27 @@ const handleUpdateDispenseNotes = (val: string): void => {
                                 type="button"
                                 @click="activeTab = 'consultation'"
                                 :class="[
-                                    'w-full rounded-lg px-4 py-3 font-medium transition',
+                                    'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition',
                                     activeTab === 'consultation'
                                         ? 'bg-blue-600 text-white shadow-md'
                                         : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
                                 ]"
                             >
-                                Start New Consultation
+                                <AppIcon name="stethoscope" class="mr-2 h-4 w-4" />
+                                New Consultation
                             </button>
 
                             <button
                                 type="button"
                                 @click="activeTab = 'dispense'"
                                 :class="[
-                                    'w-full rounded-lg px-4 py-3 font-medium transition',
+                                    'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition',
                                     activeTab === 'dispense'
                                         ? 'bg-green-600 text-white shadow-md'
                                         : 'border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
                                 ]"
                             >
+                                <AppIcon name="pill" class="mr-2 h-4 w-4" />
                                 Dispense Medicine Only
                             </button>
                         </div>
@@ -317,8 +302,8 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 </div>
 
                 <!-- RIGHT COLUMN: Consultation Form OR Dispense Form -->
-                <div class="lg:col-span-2">
-                    <div class="rounded-lg bg-white p-6 shadow-sm">
+                <div class="lg:col-span-2 lg:sticky lg:top-6 lg:self-start">
+                    <div ref="dataEntryCard" class="flex flex-col rounded-lg bg-white p-6 shadow-sm lg:max-h-[calc(100vh-8rem)]">
                         <!-- Consultation Tab -->
                         <ConsultationForm
                             v-if="activeTab === 'consultation'"
@@ -384,7 +369,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
             <div v-if="!currentPatient" class="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-12 text-center">
                 <p class="mb-2 text-lg font-medium text-gray-600">No patient selected</p>
                 <p class="text-sm text-gray-500">
-                    Enter a patient ID and click "Fetch Record" to begin clinical triage.
+                    Search by name, student number, or employee number to begin clinical triage.
                 </p>
             </div>
         </div>

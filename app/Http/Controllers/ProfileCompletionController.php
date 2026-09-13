@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
+use App\Rules\PhilippineMobileNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -22,6 +23,7 @@ class ProfileCompletionController extends Controller
 
         return Inertia::render('Auth/CompleteProfile', [
             'patientName' => $patient->name,
+            'patientPhone' => $patient->phone,
         ]);
     }
 
@@ -37,6 +39,9 @@ class ProfileCompletionController extends Controller
             'current_password' => ['required', 'string'],
             'birthdate' => ['required', 'date', 'before:today'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            // Optional, but a number the patient confirms themselves beats one
+            // a staff member typed in during walk-in registration.
+            'phone' => ['nullable', 'string', 'max:32', new PhilippineMobileNumber],
         ]);
 
         if (! Hash::check($validated['current_password'], $patient->password)) {
@@ -45,10 +50,11 @@ class ProfileCompletionController extends Controller
             ]);
         }
 
-        $patient->update([
+        $patient->update(array_filter([
             'birthdate' => $validated['birthdate'],
             'password' => Hash::make($validated['password']),
-        ]);
+            'phone' => $validated['phone'] ?? null,
+        ], fn ($value): bool => $value !== null));
 
         $routeName = $patient instanceof Student ? 'student.appointments.index' : 'employee.appointments.index';
 
