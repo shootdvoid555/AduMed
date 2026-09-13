@@ -4,6 +4,7 @@ import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import Checkbox from '@/Components/Checkbox.vue';
 import TextInput from '@/Components/TextInput.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -24,12 +25,16 @@ const form = useForm({
     first_name: '',
     last_name: '',
     middle_initial: '',
+    suffix: '',
     email: '',
     phone: '',
     college: '',
     department: '',
     program: '',
-    role: '',
+    is_athlete: false,
+    sport: '',
+    is_student_assistant: false,
+    student_assistant_department: '',
 });
 
 const submit = () => {
@@ -137,16 +142,31 @@ const submit = () => {
                 </div>
             </div>
 
-            <div>
-                <InputLabel for="middle_initial" value="Middle Initial (optional)" />
-                <TextInput
-                    id="middle_initial"
-                    type="text"
-                    maxlength="1"
-                    class="mt-1 block w-24"
-                    v-model="form.middle_initial"
-                />
-                <InputError class="mt-2" :message="form.errors.middle_initial" />
+            <div class="flex gap-4">
+                <div>
+                    <InputLabel for="middle_initial" value="Middle Initial (optional)" />
+                    <TextInput
+                        id="middle_initial"
+                        type="text"
+                        maxlength="1"
+                        class="mt-1 block w-24"
+                        v-model="form.middle_initial"
+                    />
+                    <InputError class="mt-2" :message="form.errors.middle_initial" />
+                </div>
+
+                <div>
+                    <InputLabel for="suffix" value="Suffix (optional)" />
+                    <TextInput
+                        id="suffix"
+                        type="text"
+                        maxlength="20"
+                        placeholder="Jr, III"
+                        class="mt-1 block w-32"
+                        v-model="form.suffix"
+                    />
+                    <InputError class="mt-2" :message="form.errors.suffix" />
+                </div>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -210,6 +230,49 @@ const submit = () => {
                 </div>
             </div>
 
+            <!--
+                A student can be both, so these are independent. Each detail
+                field stays disabled and dimmed until its box is ticked, which
+                is also what the server enforces via required_if.
+            -->
+            <div v-if="form.patient_type === 'student'" class="space-y-4 rounded-lg border border-gray-200 p-4">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="flex items-center gap-2">
+                            <Checkbox v-model:checked="form.is_athlete" />
+                            <span class="text-sm text-gray-700">Athlete</span>
+                        </label>
+
+                        <TextInput
+                            id="sport"
+                            type="text"
+                            placeholder="Sport represented"
+                            class="mt-2 block w-full disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                            v-model="form.sport"
+                            :disabled="!form.is_athlete"
+                        />
+                        <InputError class="mt-2" :message="form.errors.sport" />
+                    </div>
+
+                    <div>
+                        <label class="flex items-center gap-2">
+                            <Checkbox v-model:checked="form.is_student_assistant" />
+                            <span class="text-sm text-gray-700">Student assistant</span>
+                        </label>
+
+                        <TextInput
+                            id="student_assistant_department"
+                            type="text"
+                            placeholder="Department they reside in"
+                            class="mt-2 block w-full disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                            v-model="form.student_assistant_department"
+                            :disabled="!form.is_student_assistant"
+                        />
+                        <InputError class="mt-2" :message="form.errors.student_assistant_department" />
+                    </div>
+                </div>
+            </div>
+
             <div v-else class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <InputLabel for="department" value="Department (optional)" />
@@ -220,17 +283,6 @@ const submit = () => {
                         v-model="form.department"
                     />
                     <InputError class="mt-2" :message="form.errors.department" />
-                </div>
-
-                <div>
-                    <InputLabel for="role" value="Role (optional)" />
-                    <TextInput
-                        id="role"
-                        type="text"
-                        class="mt-1 block w-full"
-                        v-model="form.role"
-                    />
-                    <InputError class="mt-2" :message="form.errors.role" />
                 </div>
             </div>
 

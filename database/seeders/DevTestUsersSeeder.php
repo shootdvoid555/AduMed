@@ -71,7 +71,6 @@ class DevTestUsersSeeder extends Seeder
             'last_name' => 'Employee',
             'password' => Hash::make('password'),
             'department' => 'Registrar\'s Office',
-            'role' => 'Staff',
         ]);
 
         PatientMedicalInfo::create([

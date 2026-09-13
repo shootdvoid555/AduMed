@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Notifications\PatientAccountCreatedNotification;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 
 function quickRegisterAs(): User
 {
@@ -147,4 +148,79 @@ it('gives an employee a department but never a program', function () {
         ->assertJsonPath('program', 'General');
 
     expect(Employee::query()->findOrFail(2023111251)->department)->toBe("Registrar's Office");
+});
+
+it('records a student who is both an athlete and a student assistant', function () {
+    $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
+        'student_number' => 202311132,
+        'first_name' => 'Teodora',
+        'last_name' => 'Alonso',
+        'suffix' => 'III',
+        'is_athlete' => true,
+        'sport' => 'Volleyball',
+        'is_student_assistant' => true,
+        'student_assistant_department' => 'Administration',
+    ])->assertCreated();
+
+    $student = Student::query()->findOrFail(202311132);
+
+    expect($student->is_athlete)->toBeTrue()
+        ->and($student->sport)->toBe('Volleyball')
+        ->and($student->is_student_assistant)->toBeTrue()
+        ->and($student->student_assistant_department)->toBe('Administration')
+        ->and($student->suffix)->toBe('III')
+        // The suffix reads as part of the name rather than being stuck on the surname.
+        ->and($student->name)->toBe('Teodora Alonso III');
+});
+
+it('requires the sport only while the athlete box is ticked', function () {
+    $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
+        'student_number' => 202311133,
+        'first_name' => 'Gregoria',
+        'last_name' => 'De Jesus',
+        'is_athlete' => true,
+    ])->assertStatus(422)->assertJsonValidationErrors('sport');
+
+    $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
+        'student_number' => 202311133,
+        'first_name' => 'Gregoria',
+        'last_name' => 'De Jesus',
+        'is_athlete' => false,
+    ])->assertCreated();
+
+    expect(Student::query()->findOrFail(202311133)->sport)->toBeNull();
+});
+
+/**
+ * A sport typed in before the box was unticked must not be carried through —
+ * the form dims the field, and the stored record should agree with it.
+ */
+it('drops a detail whose flag was left unticked', function () {
+    $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
+        'student_number' => 202311134,
+        'first_name' => 'Melchora',
+        'last_name' => 'Aquino',
+        'is_athlete' => false,
+        'sport' => 'Basketball',
+        'is_student_assistant' => false,
+        'student_assistant_department' => 'Registrar',
+    ])->assertCreated();
+
+    $student = Student::query()->findOrFail(202311134);
+
+    expect($student->sport)->toBeNull()
+        ->and($student->student_assistant_department)->toBeNull();
+});
+
+it('gives an employee a suffix and no role column at all', function () {
+    $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
+        'student_number' => 2023111252,
+        'first_name' => 'Emilio',
+        'last_name' => 'Jacinto',
+        'suffix' => 'Jr',
+        'department' => 'Registrar\'s Office',
+    ])->assertCreated();
+
+    expect(Employee::query()->findOrFail(2023111252)->name)->toBe('Emilio Jacinto Jr')
+        ->and(Schema::hasColumn('employees', 'role'))->toBeFalse();
 });

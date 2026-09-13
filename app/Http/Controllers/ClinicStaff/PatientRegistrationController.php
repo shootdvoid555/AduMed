@@ -104,12 +104,16 @@ class PatientRegistrationController extends Controller
     {
         $initialPassword = Str::lower($validated['last_name']).$validated['student_number'];
 
-        $student = DB::transaction(function () use ($validated, $initialPassword) {
+        $isAthlete = (bool) ($validated['is_athlete'] ?? false);
+        $isStudentAssistant = (bool) ($validated['is_student_assistant'] ?? false);
+
+        $student = DB::transaction(function () use ($validated, $initialPassword, $isAthlete, $isStudentAssistant) {
             $student = Student::create([
                 'student_number' => $validated['student_number'],
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'],
                 'middle_initial' => $validated['middle_initial'] ?? null,
+                'suffix' => $validated['suffix'] ?? null,
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'password' => Hash::make($initialPassword),
@@ -117,6 +121,14 @@ class PatientRegistrationController extends Controller
                 'department' => $validated['department'] ?? null,
                 'program' => $validated['program'] ?? null,
                 'is_enrolled' => true,
+                // The detail only means anything while its flag is set, so a
+                // sport left over from an unticked box is not carried through.
+                'is_athlete' => $isAthlete,
+                'sport' => $isAthlete ? ($validated['sport'] ?? null) : null,
+                'is_student_assistant' => $isStudentAssistant,
+                'student_assistant_department' => $isStudentAssistant
+                    ? ($validated['student_assistant_department'] ?? null)
+                    : null,
             ]);
 
             PatientMedicalInfo::create([
@@ -148,11 +160,11 @@ class PatientRegistrationController extends Controller
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'],
                 'middle_initial' => $validated['middle_initial'] ?? null,
+                'suffix' => $validated['suffix'] ?? null,
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'password' => Hash::make($initialPassword),
                 'department' => $validated['department'] ?? null,
-                'role' => $validated['role'] ?? null,
             ]);
 
             PatientMedicalInfo::create([

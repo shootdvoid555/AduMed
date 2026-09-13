@@ -30,6 +30,7 @@ class StorePatientRegistrationRequest extends FormRequest
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],
+            'suffix' => ['nullable', 'string', 'max:20'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
             // A student's affiliation is college > department > program;
@@ -37,7 +38,14 @@ class StorePatientRegistrationRequest extends FormRequest
             'college' => ['nullable', 'string', 'max:255'],
             'department' => ['nullable', 'string', 'max:255'],
             'program' => ['nullable', 'string', 'max:255'],
-            'role' => ['nullable', 'string', 'max:255'],
+
+            // Independent: a student athlete may also be a student assistant.
+            // The detail each flag unlocks is required only while it is set,
+            // which matches the form dimming the field until it is ticked.
+            'is_athlete' => ['boolean'],
+            'sport' => ['nullable', 'required_if:is_athlete,true', 'string', 'max:255'],
+            'is_student_assistant' => ['boolean'],
+            'student_assistant_department' => ['nullable', 'required_if:is_student_assistant,true', 'string', 'max:255'],
         ];
     }
 }
