@@ -60,13 +60,19 @@ services:
       # and warns. Watch for OOM restarts on the free plan if it is raised.
       - key: PHP_CLI_SERVER_WORKERS
         value: 2
-      # Ship on the `log` drivers. Verify the rendered messages in Render's
-      # stderr first, then flip these two in the dashboard — an env change on
-      # Render needs no code redeploy.
+      # Delivery drivers, dashboard-managed on purpose. Start a new service on
+      # the `log` drivers and verify the rendered messages in Render's stderr,
+      # then flip these to `resend` / `semaphore` — an env change on Render
+      # needs no code redeploy.
+      #
+      # These are `sync: false` rather than a committed `value: log` because a
+      # literal here wins on every blueprint sync: it would silently revert a
+      # live deploy back to the log drivers, and the only symptom is email and
+      # SMS quietly going nowhere while the in-app notification still appears.
       - key: MAIL_MAILER
-        value: log
+        sync: false
       - key: SMS_PROVIDER
-        value: log
+        sync: false
       - key: MAIL_FROM_NAME
         value: AduMed Clinic
       - key: SMS_TIMEOUT

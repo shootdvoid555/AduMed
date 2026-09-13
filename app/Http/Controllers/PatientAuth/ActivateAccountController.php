@@ -70,7 +70,7 @@ class ActivateAccountController extends Controller
         $request->session()->regenerate();
 
         return redirect()
-            ->route($guard.'.appointments.index')
+            ->route($guard.'.home')
             ->with('status', 'Your account is now active.');
     }
 

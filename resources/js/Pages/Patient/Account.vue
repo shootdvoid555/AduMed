@@ -1,0 +1,392 @@
+<script setup lang="ts">
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+import {
+    usePatientLinks,
+    usePatientNavigation,
+} from '@/composables/usePatientNavigation';
+import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+type Detail = {
+    label: string;
+    value: string | null;
+};
+
+const props = defineProps<{
+    patientType: 'student' | 'employee';
+    studentName: string | null;
+    studentNumber: string | number;
+    notificationCount: number;
+    contact: { email: string | null; phone: string | null };
+    preferences: { sms_opt_out: boolean; email_opt_out: boolean };
+    details: Detail[];
+    status?: string;
+}>();
+
+const routeName = (name: string) => `${props.patientType}.${name}`;
+
+const navigationItems = usePatientNavigation(
+    () => props.patientType,
+    () => props.notificationCount,
+);
+const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
+
+const contactForm = useForm({
+    email: props.contact.email ?? '',
+    phone: props.contact.phone ?? '',
+});
+
+const passwordInput = ref<HTMLInputElement | null>(null);
+const currentPasswordInput = ref<HTMLInputElement | null>(null);
+
+const passwordForm = useForm({
+    current_password: '',
+    password: '',
+    password_confirmation: '',
+});
+
+const preferencesForm = useForm({
+    sms_opt_out: props.preferences.sms_opt_out,
+    email_opt_out: props.preferences.email_opt_out,
+});
+
+function submitContact() {
+    contactForm.patch(route(routeName('account.update')), {
+        preserveScroll: true,
+    });
+}
+
+function submitPassword() {
+    passwordForm.put(route(routeName('account.password')), {
+        preserveScroll: true,
+        onSuccess: () => passwordForm.reset(),
+        onError: () => {
+            if (passwordForm.errors.password) {
+                passwordForm.reset('password', 'password_confirmation');
+                passwordInput.value?.focus();
+            }
+            if (passwordForm.errors.current_password) {
+                passwordForm.reset('current_password');
+                currentPasswordInput.value?.focus();
+            }
+        },
+    });
+}
+
+function submitPreferences() {
+    preferencesForm.patch(route(routeName('account.preferences')), {
+        preserveScroll: true,
+    });
+}
+</script>
+
+<template>
+    <Head title="Account" />
+
+    <ClinicPortalLayout
+        brand-title="ADU Dental Clinic"
+        brand-tagline="Patient Portal"
+        :home-href="homeHref"
+        :profile-href="profileHref"
+        :navigation-items="navigationItems"
+        :user-name="
+            studentName || (patientType === 'employee' ? 'Employee' : 'Student')
+        "
+        :user-meta="`ID ${studentNumber}`"
+        :logout-href="route('patient.logout')"
+        role-label="Patient Access"
+    >
+        <main class="min-w-0 flex-1">
+            <header
+                class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8"
+            >
+                <div class="flex items-center justify-between gap-4">
+                    <p class="text-sm text-slate-500">
+                        Patient Portal <span class="mx-2">></span>
+                        <span class="font-semibold text-slate-700"
+                            >Account</span
+                        >
+                    </p>
+                    <div class="text-sm text-slate-600">
+                        ID {{ studentNumber }}
+                    </div>
+                </div>
+                <p class="mt-2 text-lg font-semibold text-slate-800">
+                    Manage your account.
+                </p>
+            </header>
+
+            <div class="space-y-6 p-4 sm:p-6 lg:p-8">
+                <div
+                    v-if="status"
+                    class="rounded-2xl bg-green-50 px-4 py-3 text-sm font-medium text-green-800 ring-1 ring-green-200"
+                >
+                    {{ status }}
+                </div>
+
+                <!-- Clinic-owned details -->
+                <section
+                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Your details
+                    </h2>
+                    <p class="mt-1 text-sm text-slate-600">
+                        These are held by the clinic. Contact them or the
+                        registrar if anything here is wrong.
+                    </p>
+
+                    <dl class="mt-4 grid gap-4 sm:grid-cols-2">
+                        <div v-for="detail in details" :key="detail.label">
+                            <dt
+                                class="text-xs font-semibold uppercase tracking-wide text-slate-500"
+                            >
+                                {{ detail.label }}
+                            </dt>
+                            <dd class="mt-1 text-sm text-slate-800">
+                                {{ detail.value || '—' }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <!-- Contact details -->
+                <section
+                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Contact details
+                    </h2>
+                    <p class="mt-1 text-sm text-slate-600">
+                        The clinic sends appointment updates and reminders here,
+                        so keep both current.
+                    </p>
+
+                    <form
+                        class="mt-6 max-w-lg space-y-4"
+                        @submit.prevent="submitContact"
+                    >
+                        <div>
+                            <InputLabel for="email" value="Email address" />
+                            <TextInput
+                                id="email"
+                                v-model="contactForm.email"
+                                type="email"
+                                class="mt-1 block w-full"
+                                autocomplete="email"
+                            />
+                            <InputError
+                                class="mt-2"
+                                :message="contactForm.errors.email"
+                            />
+                        </div>
+
+                        <div>
+                            <InputLabel for="phone" value="Mobile number" />
+                            <TextInput
+                                id="phone"
+                                v-model="contactForm.phone"
+                                type="tel"
+                                class="mt-1 block w-full"
+                                autocomplete="tel"
+                                placeholder="09XXXXXXXXX"
+                            />
+                            <InputError
+                                class="mt-2"
+                                :message="contactForm.errors.phone"
+                            />
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <PrimaryButton :disabled="contactForm.processing"
+                                >Save</PrimaryButton
+                            >
+                            <Transition
+                                enter-active-class="transition ease-in-out"
+                                enter-from-class="opacity-0"
+                                leave-active-class="transition ease-in-out"
+                                leave-to-class="opacity-0"
+                            >
+                                <p
+                                    v-if="contactForm.recentlySuccessful"
+                                    class="text-sm text-slate-600"
+                                >
+                                    Saved.
+                                </p>
+                            </Transition>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Password -->
+                <section
+                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Password
+                    </h2>
+                    <p class="mt-1 text-sm text-slate-600">
+                        Use a long password you do not use anywhere else.
+                    </p>
+
+                    <form
+                        class="mt-6 max-w-lg space-y-4"
+                        @submit.prevent="submitPassword"
+                    >
+                        <div>
+                            <InputLabel
+                                for="current_password"
+                                value="Current password"
+                            />
+                            <TextInput
+                                id="current_password"
+                                ref="currentPasswordInput"
+                                v-model="passwordForm.current_password"
+                                type="password"
+                                class="mt-1 block w-full"
+                                autocomplete="current-password"
+                            />
+                            <InputError
+                                class="mt-2"
+                                :message="passwordForm.errors.current_password"
+                            />
+                        </div>
+
+                        <div>
+                            <InputLabel for="password" value="New password" />
+                            <TextInput
+                                id="password"
+                                ref="passwordInput"
+                                v-model="passwordForm.password"
+                                type="password"
+                                class="mt-1 block w-full"
+                                autocomplete="new-password"
+                            />
+                            <InputError
+                                class="mt-2"
+                                :message="passwordForm.errors.password"
+                            />
+                        </div>
+
+                        <div>
+                            <InputLabel
+                                for="password_confirmation"
+                                value="Confirm new password"
+                            />
+                            <TextInput
+                                id="password_confirmation"
+                                v-model="passwordForm.password_confirmation"
+                                type="password"
+                                class="mt-1 block w-full"
+                                autocomplete="new-password"
+                            />
+                            <InputError
+                                class="mt-2"
+                                :message="
+                                    passwordForm.errors.password_confirmation
+                                "
+                            />
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <PrimaryButton :disabled="passwordForm.processing"
+                                >Change password</PrimaryButton
+                            >
+                            <Transition
+                                enter-active-class="transition ease-in-out"
+                                enter-from-class="opacity-0"
+                                leave-active-class="transition ease-in-out"
+                                leave-to-class="opacity-0"
+                            >
+                                <p
+                                    v-if="passwordForm.recentlySuccessful"
+                                    class="text-sm text-slate-600"
+                                >
+                                    Saved.
+                                </p>
+                            </Transition>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Delivery preferences -->
+                <section
+                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Notification preferences
+                    </h2>
+                    <p class="mt-1 text-sm text-slate-600">
+                        Updates always appear in your Notifications page. These
+                        control the copies sent to you.
+                    </p>
+
+                    <form
+                        class="mt-6 max-w-lg space-y-4"
+                        @submit.prevent="submitPreferences"
+                    >
+                        <label class="flex items-start gap-3">
+                            <input
+                                v-model="preferencesForm.email_opt_out"
+                                type="checkbox"
+                                class="mt-1 rounded border-slate-300 text-brand-700 focus:ring-brand-500"
+                            />
+                            <span>
+                                <span
+                                    class="block text-sm font-medium text-slate-800"
+                                    >Stop sending me email</span
+                                >
+                                <span class="block text-xs text-slate-600">
+                                    Account activation email is always sent,
+                                    since you would otherwise be locked out.
+                                </span>
+                            </span>
+                        </label>
+
+                        <label class="flex items-start gap-3">
+                            <input
+                                v-model="preferencesForm.sms_opt_out"
+                                type="checkbox"
+                                class="mt-1 rounded border-slate-300 text-brand-700 focus:ring-brand-500"
+                            />
+                            <span>
+                                <span
+                                    class="block text-sm font-medium text-slate-800"
+                                    >Stop sending me text messages</span
+                                >
+                                <span class="block text-xs text-slate-600">
+                                    You will still get appointment reminders by
+                                    email unless you also turn those off.
+                                </span>
+                            </span>
+                        </label>
+
+                        <div class="flex items-center gap-4">
+                            <PrimaryButton
+                                :disabled="preferencesForm.processing"
+                                >Save preferences</PrimaryButton
+                            >
+                            <Transition
+                                enter-active-class="transition ease-in-out"
+                                enter-from-class="opacity-0"
+                                leave-active-class="transition ease-in-out"
+                                leave-to-class="opacity-0"
+                            >
+                                <p
+                                    v-if="preferencesForm.recentlySuccessful"
+                                    class="text-sm text-slate-600"
+                                >
+                                    Saved.
+                                </p>
+                            </Transition>
+                        </div>
+                    </form>
+                </section>
+            </div>
+        </main>
+    </ClinicPortalLayout>
+</template>

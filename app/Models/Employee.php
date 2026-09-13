@@ -47,6 +47,8 @@ class Employee extends Authenticatable
         'middle_initial',
         'email',
         'phone',
+        'sms_opt_out',
+        'email_opt_out',
         'password',
         'department',
         'role',
@@ -73,6 +75,8 @@ class Employee extends Authenticatable
         return [
             'password' => 'hashed',
             'phone' => PhoneNumberCast::class,
+            'sms_opt_out' => 'boolean',
+            'email_opt_out' => 'boolean',
             'birthdate' => 'date',
         ];
     }

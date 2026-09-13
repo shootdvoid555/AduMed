@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import ClinicPortalLayout, { type NavigationItem } from '@/Layouts/ClinicPortalLayout.vue';
+import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
+import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 
@@ -26,27 +27,11 @@ const props = defineProps<{
 
 const routeName = (name: string) => `${props.patientType}.${name}`;
 
-const navigationItems = computed<NavigationItem[]>(() => [
-    {
-        label: 'Book Appointment',
-        href: route(routeName('appointments.index')),
-        active: route().current(routeName('appointments.index')),
-        icon: 'calendar',
-    },
-    {
-        label: 'Appointment History',
-        href: route(routeName('appointments.history')),
-        active: route().current(routeName('appointments.history')),
-        icon: 'hourglass',
-    },
-    {
-        label: 'Notifications',
-        href: route(routeName('appointments.notifications')),
-        active: route().current(routeName('appointments.notifications')),
-        count: props.notificationCount,
-        icon: 'bell',
-    },
-]);
+const navigationItems = usePatientNavigation(
+    () => props.patientType,
+    () => props.notificationCount,
+);
+const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
 const statuses = ['all', 'pending', 'approved', 'rejected', 'rescheduled', 'cancelled', 'completed'] as const;
 const statusLabels: Record<string, string> = {
@@ -125,7 +110,8 @@ const confirmCancelAppointment = async () => {
     <ClinicPortalLayout
         brand-title="ADU Dental Clinic"
         brand-tagline="Patient Portal"
-        :home-href="route(routeName('appointments.index'))"
+        :home-href="homeHref"
+        :profile-href="profileHref"
         :navigation-items="navigationItems"
         :user-name="studentName || (patientType === 'employee' ? 'Employee' : 'Student')"
         :user-meta="`ID ${studentNumber}`"

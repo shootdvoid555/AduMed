@@ -42,7 +42,7 @@ class AppointmentReminderNotification extends Notification implements ShouldQueu
     {
         $channels = ['database'];
 
-        if (filled($notifiable->email)) {
+        if ($this->wantsMail($notifiable)) {
             $channels[] = 'mail';
         }
 

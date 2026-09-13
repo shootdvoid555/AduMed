@@ -36,7 +36,7 @@ class PatientAuthenticatedSessionController extends Controller
         $request->authenticate();
         $request->session()->regenerate();
 
-        $destination = $request->guardName() === 'student' ? '/student/appointments' : '/employee/appointments';
+        $destination = $request->guardName() === 'student' ? '/student/home' : '/employee/home';
 
         return Inertia::location(url($destination));
     }
