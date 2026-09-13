@@ -7,6 +7,13 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /up
     envVars:
+      # Render prunes any env var set in the dashboard that is not listed here,
+      # on every blueprint sync — and a sync happens on every push to the deploy
+      # branch, not just when you click "Apply". A var added only in the
+      # dashboard therefore survives until the next push and then vanishes with
+      # no error, which reads as "the rebuild ate my settings". Declare the key
+      # here first (`sync: false` if the dashboard should own the value), then
+      # set it in the dashboard.
       - key: APP_NAME
         value: AduMed
       - key: APP_ENV
@@ -60,6 +67,13 @@ services:
       # and warns. Watch for OOM restarts on the free plan if it is raised.
       - key: PHP_CLI_SERVER_WORKERS
         value: 2
+      # How many days an unanswered reschedule offer holds its slot before
+      # lapsing and returning it to the pool. Unset is fine: config/clinic.php
+      # defaults to 3. It is `sync: false` rather than a literal because this is
+      # a knob worth tuning on a live service, and a committed value would undo
+      # that tuning on the next blueprint sync.
+      - key: CLINIC_RESCHEDULE_OFFER_DAYS
+        sync: false
       # Delivery drivers, dashboard-managed on purpose. Start a new service on
       # the `log` drivers and verify the rendered messages in Render's stderr,
       # then flip these to `resend` / `semaphore` — an env change on Render

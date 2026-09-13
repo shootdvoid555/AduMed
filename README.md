@@ -157,6 +157,25 @@ The mail and SMS secrets (`RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_REPLY_TO_
 `SMS_API_KEY`, `SMS_SENDER_ID`) can stay unset while `MAIL_MAILER` and `SMS_PROVIDER` are
 `log`; set them when flipping those drivers over to real delivery.
 
+Optional: `CLINIC_RESCHEDULE_OFFER_DAYS` sets how long an unanswered reschedule offer holds
+its slot. Leave it unset for the 3-day default in `config/clinic.php`.
+
+### Adding a new environment variable
+
+**Declare the key in `render.yaml` before setting it in the dashboard.** The service is
+blueprint-managed, so Render treats `render.yaml` as the authoritative list and prunes any
+var that is not listed there on every blueprint sync — and a sync happens on every push to
+the deploy branch, not just when you click "Apply". A var added only in the dashboard will
+work until the next push and then disappear silently, which is easy to misread as the
+rebuild wiping it. What makes it more confusing: a manual "Deploy latest commit" from the
+dashboard does **not** touch environment variables, so the loss only ever correlates with
+pushes.
+
+Add the key with `sync: false` when the dashboard should own the value (secrets, anything
+tuned per-service), or with a committed `value:` when the blueprint should own it. Note
+that a committed `value:` wins on every sync and will overwrite whatever is in the
+dashboard.
+
 Saving an environment variable on Render triggers a redeploy on its own — no code push needed.
 
 ## Collaboration Notes
