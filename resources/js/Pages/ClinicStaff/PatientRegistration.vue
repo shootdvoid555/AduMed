@@ -208,17 +208,6 @@ const submit = () => {
                 </div>
 
                 <div>
-                    <InputLabel for="department" value="Department (optional)" />
-                    <TextInput
-                        id="department"
-                        type="text"
-                        class="mt-1 block w-full"
-                        v-model="form.department"
-                    />
-                    <InputError class="mt-2" :message="form.errors.department" />
-                </div>
-
-                <div>
                     <InputLabel for="program" value="Program (optional)" />
                     <TextInput
                         id="program"
