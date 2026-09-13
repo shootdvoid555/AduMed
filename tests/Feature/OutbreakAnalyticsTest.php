@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\OutbreakAnalyticsService;
 use Illuminate\Support\Facades\DB;
 
-function makeStudent(int $number, string $college, string $program, bool $enrolled = true): Student
+function makeStudent(int $number, string $college, string $department, bool $enrolled = true): Student
 {
     return Student::create([
         'student_number' => $number,
@@ -16,7 +16,7 @@ function makeStudent(int $number, string $college, string $program, bool $enroll
         'last_name' => 'Student '.$number,
         'password' => 'password',
         'college' => $college,
-        'program' => $program,
+        'department' => $department,
         'is_enrolled' => $enrolled,
     ]);
 }
@@ -28,7 +28,7 @@ function makeStudent(int $number, string $college, string $program, bool $enroll
 function makeCase(
     int $studentNumber,
     string $college,
-    string $program,
+    string $department,
     int $daysAgo,
     string $condition = 'Influenza-like illness'
 ): StudentAppointment {

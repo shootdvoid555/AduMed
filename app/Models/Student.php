@@ -51,6 +51,7 @@ class Student extends Authenticatable
         'email_opt_out',
         'password',
         'college',
+        'department',
         'program',
         'birthdate',
         'is_enrolled',

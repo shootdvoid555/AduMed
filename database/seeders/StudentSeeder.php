@@ -23,12 +23,12 @@ class StudentSeeder extends Seeder
         };
 
         $students = [
-            ['number' => 202600001, 'name' => 'Juan Dela Cruz', 'college' => 'College of Medicine', 'program' => 'Internal Medicine', 'is_scholar' => true, 'scholar_type' => 'Dean\'s List'],
-            ['number' => 202600002, 'name' => 'Maria Santos', 'college' => 'College of Medicine', 'program' => 'Surgery', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => 202600003, 'name' => 'Jose Reyes', 'college' => 'College of Engineering', 'program' => 'Civil Engineering', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => 202600004, 'name' => 'Ana Fernandez', 'college' => 'College of Engineering', 'program' => 'Mechanical Engineering', 'is_scholar' => true, 'scholar_type' => 'CHED Scholarship'],
-            ['number' => 202600005, 'name' => 'Carlos Mendoza', 'college' => 'College of Business Administration', 'program' => 'Accounting', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => 202600006, 'name' => 'Rosa Martinez', 'college' => 'College of Business Administration', 'program' => 'Management', 'is_student_assistant' => true, 'assistant_dept' => 'Administration'],
+            ['number' => 202600001, 'name' => 'Juan Dela Cruz', 'college' => 'College of Medicine', 'department' => 'Internal Medicine', 'program' => 'Doctor of Medicine', 'is_scholar' => true, 'scholar_type' => 'Dean\'s List'],
+            ['number' => 202600002, 'name' => 'Maria Santos', 'college' => 'College of Medicine', 'department' => 'Surgery', 'program' => 'Doctor of Medicine', 'is_scholar' => false, 'scholar_type' => null],
+            ['number' => 202600003, 'name' => 'Jose Reyes', 'college' => 'College of Engineering', 'department' => 'Civil Engineering', 'program' => 'BS Civil Engineering', 'is_scholar' => false, 'scholar_type' => null],
+            ['number' => 202600004, 'name' => 'Ana Fernandez', 'college' => 'College of Engineering', 'department' => 'Mechanical Engineering', 'program' => 'BS Mechanical Engineering', 'is_scholar' => true, 'scholar_type' => 'CHED Scholarship'],
+            ['number' => 202600005, 'name' => 'Carlos Mendoza', 'college' => 'College of Business Administration', 'department' => 'Accounting', 'program' => 'BS Accountancy', 'is_scholar' => false, 'scholar_type' => null],
+            ['number' => 202600006, 'name' => 'Rosa Martinez', 'college' => 'College of Business Administration', 'department' => 'Management', 'program' => 'BS Business Administration', 'is_student_assistant' => true, 'assistant_dept' => 'Administration'],
         ];
 
         foreach ($students as $record) {
@@ -42,6 +42,7 @@ class StudentSeeder extends Seeder
                     'last_name' => $nameData['last'],
                     'password' => Hash::make('student-password'),
                     'college' => $record['college'],
+                    'department' => $record['department'],
                     'program' => $record['program'],
                     'is_enrolled' => true,
                     'is_scholar' => $record['is_scholar'] ?? false,

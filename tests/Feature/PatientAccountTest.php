@@ -16,7 +16,7 @@ function accountStudent(int $number = 202601000): Student
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
         'college' => 'CS',
-        'program' => 'IT',
+        'department' => 'IT',
     ]);
 }
 

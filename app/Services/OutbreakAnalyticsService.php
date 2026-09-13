@@ -27,22 +27,22 @@ class OutbreakAnalyticsService
     public const ATTACK_RATE_THRESHOLD = 5.0;
 
     /**
-     * Calculate attack rate per college/program.
+     * Calculate attack rate per college/department.
      * Formula: Attack Rate (%) = (Number of New Cases / Total Population at Risk) * 100
      */
     public function calculateAttackRates(): Collection
     {
-        // Get all colleges/programs with their population (count of enrolled students) in 1 query
-        $colleges = Student::select('college', 'program', DB::raw('COUNT(*) as total_population'))
+        // Get all colleges/departments with their population (count of enrolled students) in 1 query
+        $colleges = Student::select('college', 'department', DB::raw('COUNT(*) as total_population'))
             ->where('is_enrolled', true)
             ->whereNotNull('college')
-            ->groupBy('college', 'program')
+            ->groupBy('college', 'department')
             ->get();
 
         $sevenDaysAgo = now()->subDays(7)->startOfDay();
         $now = now();
 
-        // Aggregate 7-day *actual* completed-visit cases by college & program in 1 query
+        // Aggregate 7-day *actual* completed-visit cases by college & department in 1 query
         // to avoid N+1 queries. Sourced from completed appointments rather than
         // PatientMedicalInfo, since that table only ever holds an empty stub row
         // created at account-registration time, not real clinic visits.
@@ -54,13 +54,13 @@ class OutbreakAnalyticsService
                 [$sevenDaysAgo, $now]
             )
             ->whereNotNull('students.college')
-            ->select('students.college as college', 'students.program as program', DB::raw('COUNT(*) as total'))
-            ->groupBy('students.college', 'students.program')
+            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(*) as total'))
+            ->groupBy('students.college', 'students.department')
             ->get()
-            ->keyBy(fn ($item): string => "{$item->college}|{$item->program}");
+            ->keyBy(fn ($item): string => "{$item->college}|{$item->department}");
 
         return $colleges->map(function ($college) use ($caseCounts) {
-            $key = "{$college->college}|{$college->program}";
+            $key = "{$college->college}|{$college->department}";
             $newCases = (int) ($caseCounts->get($key)?->total ?? 0);
 
             $populationAtRisk = $college->total_population ?: 1; // Avoid division by zero
@@ -68,7 +68,7 @@ class OutbreakAnalyticsService
 
             return [
                 'college' => $college->college,
-                'program' => $college->program,
+                'department' => $college->department,
                 'new_cases' => $newCases,
                 'population_at_risk' => $populationAtRisk,
                 'attack_rate' => round($attackRate, 2),
@@ -95,7 +95,7 @@ class OutbreakAnalyticsService
             'total_cases_7d' => $totalCases,
             'highest_risk_area' => $highestRiskArea ? [
                 'college' => $highestRiskArea['college'],
-                'program' => $highestRiskArea['program'],
+                'department' => $highestRiskArea['department'],
                 'attack_rate' => $highestRiskArea['attack_rate'],
             ] : null,
             'attack_rates' => $attackRates->take(5)->values(), // Top 5 risk areas
@@ -103,7 +103,7 @@ class OutbreakAnalyticsService
     }
 
     /**
-     * Get every affiliation (student college/program, or employee department)
+     * Get every affiliation (student college/department, or employee department)
      * with at least one real completed-visit case in the window. Unlike
      * calculateAttackRates(), this covers employees too and isn't capped to
      * top 5 — the "Cases by Affiliation" card scrolls through the full list.
@@ -123,13 +123,12 @@ class OutbreakAnalyticsService
                 [$since, $now]
             )
             ->whereNotNull('students.college')
-            ->select('students.college as college', 'students.program as program', DB::raw('COUNT(*) as case_count'))
-            ->groupBy('students.college', 'students.program')
+            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(*) as case_count'))
+            ->groupBy('students.college', 'students.department')
             ->get()
             ->map(fn ($row) => [
                 'college' => $row->college,
-                'program' => $row->program,
-                'department' => null,
+                'department' => $row->department,
                 'case_count' => (int) $row->case_count,
             ]);
 
@@ -146,7 +145,6 @@ class OutbreakAnalyticsService
             ->get()
             ->map(fn ($row) => [
                 'college' => null,
-                'program' => null,
                 'department' => $row->department,
                 'case_count' => (int) $row->case_count,
             ]);
