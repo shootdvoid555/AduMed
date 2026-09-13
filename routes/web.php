@@ -11,6 +11,8 @@ use App\Http\Controllers\PatientAuth\ActivateAccountController;
 use App\Http\Controllers\PatientAuth\PatientAuthenticatedSessionController;
 use App\Http\Controllers\ProfileCompletionController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Patient\PatientAccountController;
+use App\Http\Controllers\Patient\PatientHomeController;
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -171,6 +173,18 @@ Route::prefix('student')->group(function () {
     });
 
     Route::middleware(['auth:student', 'profile.complete'])->group(function () {
+        Route::get('/home', [PatientHomeController::class, 'show'])
+            ->name('student.home');
+
+        Route::get('/account', [PatientAccountController::class, 'edit'])
+            ->name('student.account.edit');
+        Route::patch('/account', [PatientAccountController::class, 'update'])
+            ->name('student.account.update');
+        Route::put('/account/password', [PatientAccountController::class, 'updatePassword'])
+            ->name('student.account.password');
+        Route::patch('/account/preferences', [PatientAccountController::class, 'updatePreferences'])
+            ->name('student.account.preferences');
+
         Route::get('/appointments', [StudentAppointmentController::class, 'index'])
             ->name('student.appointments.index');
         Route::get('/appointments/history', [StudentAppointmentController::class, 'apiHistory'])
@@ -195,6 +209,18 @@ Route::prefix('employee')->group(function () {
     });
 
     Route::middleware(['auth:employee', 'profile.complete'])->group(function () {
+        Route::get('/home', [PatientHomeController::class, 'show'])
+            ->name('employee.home');
+
+        Route::get('/account', [PatientAccountController::class, 'edit'])
+            ->name('employee.account.edit');
+        Route::patch('/account', [PatientAccountController::class, 'update'])
+            ->name('employee.account.update');
+        Route::put('/account/password', [PatientAccountController::class, 'updatePassword'])
+            ->name('employee.account.password');
+        Route::patch('/account/preferences', [PatientAccountController::class, 'updatePreferences'])
+            ->name('employee.account.preferences');
+
         Route::get('/appointments', [StudentAppointmentController::class, 'index'])
             ->name('employee.appointments.index');
         Route::get('/appointments/history', [StudentAppointmentController::class, 'apiHistory'])

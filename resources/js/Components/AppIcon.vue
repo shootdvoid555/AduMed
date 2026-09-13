@@ -20,6 +20,8 @@ export type IconName =
     | 'information-circle'
     | 'activity'
     | 'pill'
+    | 'home'
+    | 'user-circle'
     | 'bell';
 
 defineProps<{
@@ -75,6 +77,11 @@ defineProps<{
         </template>
         <path v-else-if="name === 'activity'" d="M3 12h4l2.5-7 4 14 2.5-7H21" />
         <path v-else-if="name === 'pill'" d="M10.5 3.5a4.95 4.95 0 0 1 7 7l-7 7a4.95 4.95 0 0 1-7-7l7-7ZM7 7l7 7" />
+        <path v-else-if="name === 'home'" d="m3.5 10.5 8.5-7 8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1v-9.5Z" />
+        <template v-else-if="name === 'user-circle'">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5ZM6.5 18.6a6 6 0 0 1 11 0" />
+        </template>
         <path v-else-if="name === 'bell'" d="M6 9a6 6 0 0 1 12 0c0 3.5 1 5 1.5 6H4.5C5 14 6 12.5 6 9ZM10 19a2 2 0 0 0 4 0" />
     </svg>
 </template>

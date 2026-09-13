@@ -47,6 +47,9 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
     {
         $channels = [];
 
+        // Not gated on email_opt_out: this mail carries the activation link.
+        // A patient who opted out of clinic email would otherwise have no way
+        // to ever reach their account and undo that choice.
         if (filled($notifiable->email)) {
             $channels[] = 'mail';
         }

@@ -54,7 +54,7 @@ class ProfileCompletionController extends Controller
             'phone' => $validated['phone'],
         ]);
 
-        $routeName = $patient instanceof Student ? 'student.appointments.index' : 'employee.appointments.index';
+        $routeName = $patient instanceof Student ? 'student.home' : 'employee.home';
 
         return redirect()->route($routeName)->with('status', 'Profile completed.');
     }

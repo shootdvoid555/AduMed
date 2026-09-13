@@ -130,7 +130,7 @@ it('lets a patient activate their account through the signed link', function () 
         'password' => 'a-password-of-their-own',
         'password_confirmation' => 'a-password-of-their-own',
         'phone' => '0917 123 4567',
-    ])->assertRedirect(route('student.appointments.index'));
+    ])->assertRedirect(route('student.home'));
 
     $student->refresh();
 

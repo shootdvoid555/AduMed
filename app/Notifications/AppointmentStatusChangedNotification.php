@@ -42,7 +42,7 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
     {
         $channels = ['database'];
 
-        if (filled($notifiable->email)) {
+        if ($this->wantsMail($notifiable)) {
             $channels[] = 'mail';
         }
 

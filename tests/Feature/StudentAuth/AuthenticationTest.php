@@ -24,7 +24,7 @@ test('student can authenticate using valid credentials', function () {
     ]);
 
     $this->assertAuthenticated('student');
-    $response->assertRedirect(route('student.appointments.index', absolute: false));
+    $response->assertRedirect(route('student.home', absolute: false));
 });
 
 test('employee can authenticate using valid credentials', function () {
@@ -41,7 +41,7 @@ test('employee can authenticate using valid credentials', function () {
     ]);
 
     $this->assertAuthenticated('employee');
-    $response->assertRedirect(route('employee.appointments.index', absolute: false));
+    $response->assertRedirect(route('employee.home', absolute: false));
 });
 
 test('student cannot authenticate with invalid credentials', function () {

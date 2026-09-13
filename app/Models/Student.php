@@ -47,6 +47,8 @@ class Student extends Authenticatable
         'middle_initial',
         'email',
         'phone',
+        'sms_opt_out',
+        'email_opt_out',
         'password',
         'college',
         'department',
@@ -78,6 +80,8 @@ class Student extends Authenticatable
         return [
             'password' => 'hashed',
             'phone' => PhoneNumberCast::class,
+            'sms_opt_out' => 'boolean',
+            'email_opt_out' => 'boolean',
             'birthdate' => 'date',
             'is_enrolled' => 'boolean',
             'is_scholar' => 'boolean',
