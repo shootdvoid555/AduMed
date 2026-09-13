@@ -150,23 +150,25 @@ const submit = () => {
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <InputLabel for="email" value="Email (optional)" />
+                    <InputLabel for="email" value="Email" />
                     <TextInput
                         id="email"
                         type="email"
                         class="mt-1 block w-full"
                         v-model="form.email"
+                        required
                     />
                     <InputError class="mt-2" :message="form.errors.email" />
                 </div>
 
                 <div>
-                    <InputLabel for="phone" value="Phone (optional)" />
+                    <InputLabel for="phone" value="Phone" />
                     <TextInput
                         id="phone"
                         type="text"
                         class="mt-1 block w-full"
                         v-model="form.phone"
+                        required
                     />
                     <InputError class="mt-2" :message="form.errors.phone" />
                 </div>

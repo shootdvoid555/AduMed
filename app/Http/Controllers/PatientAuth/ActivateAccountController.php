@@ -55,14 +55,14 @@ class ActivateAccountController extends Controller
         $validated = $request->validate([
             'birthdate' => ['required', 'date', 'before:today'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'phone' => ['nullable', 'string', 'max:32', new PhilippineMobileNumber],
+            'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
         ]);
 
-        $patient->update(array_filter([
+        $patient->update([
             'birthdate' => $validated['birthdate'],
             'password' => Hash::make($validated['password']),
-            'phone' => $validated['phone'] ?? null,
-        ], fn ($value): bool => $value !== null));
+            'phone' => $validated['phone'],
+        ]);
 
         $guard = $patient instanceof Student ? 'student' : 'employee';
 
