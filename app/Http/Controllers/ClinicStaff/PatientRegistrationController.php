@@ -91,10 +91,6 @@ class PatientRegistrationController extends Controller
      */
     private function sendActivationInvite(Student|Employee $patient): void
     {
-        if (blank($patient->email) && blank($patient->phone)) {
-            return;
-        }
-
         $patient->notify(new PatientAccountCreatedNotification($patient));
     }
 

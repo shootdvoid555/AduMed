@@ -72,6 +72,7 @@ it('emails a new patient a signed activation link', function () {
         'first_name' => 'Jose',
         'last_name' => 'Rizal',
         'email' => 'jose.rizal@example.com',
+        'phone' => '09171234567',
     ])->assertRedirect();
 
     $student = Student::query()->findOrFail(202600125);
@@ -79,7 +80,7 @@ it('emails a new patient a signed activation link', function () {
     Notification::assertSentTo($student, PatientAccountCreatedNotification::class);
 });
 
-it('skips the invite entirely when there is no email or phone on file', function () {
+it('rejects registration without an email or phone on file', function () {
     Notification::fake();
 
     $staff = registerPatientAs();
@@ -89,7 +90,7 @@ it('skips the invite entirely when there is no email or phone on file', function
         'student_number' => 202600126,
         'first_name' => 'Andres',
         'last_name' => 'Bonifacio',
-    ])->assertRedirect();
+    ])->assertSessionHasErrors(['email', 'phone']);
 
     Notification::assertNothingSent();
 });
@@ -103,6 +104,7 @@ it('still shows the initial password to the registering staff member', function 
         'first_name' => 'Gabriela',
         'last_name' => 'Silang',
         'email' => 'gabriela.silang@example.com',
+        'phone' => '09171234567',
     ])->assertSessionHas('registeredPatient.initial_password', 'silang202600127');
 });
 

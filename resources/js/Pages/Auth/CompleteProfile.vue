@@ -75,7 +75,7 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="phone" value="Mobile Number (optional)" />
+                <InputLabel for="phone" value="Mobile Number" />
 
                 <TextInput
                     id="phone"
@@ -84,6 +84,7 @@ const submit = () => {
                     v-model="form.phone"
                     placeholder="09171234567"
                     autocomplete="tel"
+                    required
                 />
 
                 <p class="mt-1 text-xs text-gray-500">
