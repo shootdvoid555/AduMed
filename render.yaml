@@ -7,13 +7,15 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /up
     envVars:
-      # Render prunes any env var set in the dashboard that is not listed here,
-      # on every blueprint sync — and a sync happens on every push to the deploy
-      # branch, not just when you click "Apply". A var added only in the
-      # dashboard therefore survives until the next push and then vanishes with
-      # no error, which reads as "the rebuild ate my settings". Declare the key
-      # here first (`sync: false` if the dashboard should own the value), then
-      # set it in the dashboard.
+      # How this file interacts with the dashboard, since it is easy to get
+      # backwards: Render *preserves* env vars that exist on the service but are
+      # not listed here — omitting a key does not delete it. What does get
+      # clobbered is a conflict: a key with a committed `value:` below
+      # overwrites whatever the dashboard holds, on every blueprint sync (a
+      # sync runs on each push that modifies this file). So `sync: false` is
+      # the marker for "the dashboard owns this value" — note Render only
+      # prompts for those during the initial Blueprint creation flow and
+      # ignores them on later syncs.
       - key: APP_NAME
         value: AduMed
       - key: APP_ENV
@@ -69,9 +71,10 @@ services:
         value: 2
       # How many days an unanswered reschedule offer holds its slot before
       # lapsing and returning it to the pool. Unset is fine: config/clinic.php
-      # defaults to 3. It is `sync: false` rather than a literal because this is
-      # a knob worth tuning on a live service, and a committed value would undo
-      # that tuning on the next blueprint sync.
+      # defaults to 3. Listed here only so the knob is discoverable and gets
+      # prompted for on a fresh Blueprint creation — `sync: false` rather than a
+      # literal because a committed value would overwrite live tuning on every
+      # sync.
       - key: CLINIC_RESCHEDULE_OFFER_DAYS
         sync: false
       # Delivery drivers, dashboard-managed on purpose. Start a new service on
