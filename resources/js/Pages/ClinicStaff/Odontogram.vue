@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
 import PatientSearchBar from '@/Components/Clinical/PatientSearchBar.vue';
 import { Head } from '@inertiajs/vue3';
@@ -122,9 +123,9 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
 <template>
     <Head title="Odontogram" />
 
-    <Teleport to="#layout-topbar-title">
+    <LayoutTeleport to="#layout-topbar-title">
         <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Odontogram</h1>
-    </Teleport>
+    </LayoutTeleport>
 
     <div class="py-8">
         <div class="space-y-4 px-4 sm:px-6 lg:px-8">

@@ -4,7 +4,7 @@ import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 
 export type NavigationChild = {
     label: string;
@@ -57,6 +57,18 @@ function handleOutsideClick(event: MouseEvent) {
 onMounted(() => document.addEventListener('click', handleOutsideClick));
 onBeforeUnmount(() => document.removeEventListener('click', handleOutsideClick));
 
+// Guards against overlapping Inertia visits: navigating away again before a
+// lazily-loaded page chunk finishes swapping in can race two unmount/mount
+// cycles over the same <Teleport> topbar targets and crash Vue's Teleport
+// removal (null parentNode). Blocking nav clicks mid-visit prevents that.
+const isNavigating = ref(false);
+const stopNavigationStart = router.on('start', () => { isNavigating.value = true; });
+const stopNavigationFinish = router.on('finish', () => { isNavigating.value = false; });
+onBeforeUnmount(() => {
+    stopNavigationStart();
+    stopNavigationFinish();
+});
+
 const openGroups = ref<Record<string, boolean>>({});
 
 function isGroupOpen(item: NavigationItem) {
@@ -97,7 +109,7 @@ function toggleGroup(item: NavigationItem) {
 
                 <div class="flex-1 px-4 py-5">
                     <p v-show="!collapsed" class="mb-3 text-xs uppercase tracking-[0.18em] text-slate-400">Menu</p>
-                    <div class="space-y-2">
+                    <div class="space-y-2" :class="{ 'pointer-events-none opacity-60': isNavigating }">
                         <template v-for="item in navigationItems" :key="item.href">
                             <div
                                 v-if="item.children && item.children.length"
@@ -249,7 +261,7 @@ function toggleGroup(item: NavigationItem) {
                     </div>
 
                     <div v-show="showingNavigationDropdown">
-                        <div class="space-y-1 pb-3 pt-2">
+                        <div class="space-y-1 pb-3 pt-2" :class="{ 'pointer-events-none opacity-60': isNavigating }">
                             <template v-for="item in navigationItems" :key="item.href">
                                 <ResponsiveNavLink
                                     :href="item.href"
