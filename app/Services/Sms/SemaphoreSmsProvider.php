@@ -3,6 +3,7 @@
 namespace App\Services\Sms;
 
 use App\Support\PhoneNumber;
+use App\Support\SmsAllowlist;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -39,7 +40,7 @@ class SemaphoreSmsProvider implements SmsProvider
             return;
         }
 
-        if (! $this->isAllowed($to)) {
+        if (! SmsAllowlist::permits($to)) {
             Log::info('Semaphore: recipient not on SMS_ALLOWLIST; message suppressed.', [
                 'to' => PhoneNumber::mask($to),
             ]);
@@ -67,7 +68,22 @@ class SemaphoreSmsProvider implements SmsProvider
         }
 
         if ($response->failed()) {
-            throw new SmsDeliveryException("Semaphore: HTTP {$response->status()} from the gateway.");
+            // Semaphore throttles per source IP and stays tripped for minutes,
+            // which on a shared cloud IP is a live failure mode rather than an
+            // edge case — name it, so it is not mistaken for a bad key.
+            if ($response->status() === 429) {
+                throw new SmsDeliveryException(
+                    'Semaphore: rate-limited this server (HTTP 429). Wait a few minutes before retrying.'
+                );
+            }
+
+            // The body is the only thing that distinguishes a gateway fault
+            // from a rejected request; without it a 500 says nothing at all.
+            throw new SmsDeliveryException(sprintf(
+                'Semaphore: HTTP %d from the gateway: %s',
+                $response->status(),
+                self::summarize($response->body()),
+            ));
         }
 
         $payload = $response->json();
@@ -113,25 +129,16 @@ class SemaphoreSmsProvider implements SmsProvider
     }
 
     /**
-     * Staging safety net. With SMS_ALLOWLIST set, a staging deploy pointed at a
-     * copy of the production database cannot text five hundred real students.
+     * Collapse a response body to one short readable line. Gateways answer with
+     * anything from JSON to a WAF's HTML error page, and neither belongs in a
+     * flash message at full length. Only the request carries the API key, so
+     * there is nothing here to redact.
      */
-    private function isAllowed(string $to): bool
+    public static function summarize(string $body): string
     {
-        $allowlist = (string) config('services.sms.allowlist', '');
+        $collapsed = trim((string) preg_replace('/\s+/', ' ', strip_tags($body)));
 
-        if (trim($allowlist) === '') {
-            return true;
-        }
-
-        $normalized = PhoneNumber::normalize($to);
-
-        $allowed = collect(explode(',', $allowlist))
-            ->map(fn (string $entry): ?string => PhoneNumber::normalize(trim($entry)))
-            ->filter()
-            ->all();
-
-        return in_array($normalized, $allowed, true);
+        return $collapsed === '' ? '(empty response body)' : Str::limit($collapsed, 200);
     }
 
     private function truncate(string $message): string
