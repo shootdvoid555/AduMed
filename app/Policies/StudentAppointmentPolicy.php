@@ -23,6 +23,17 @@ class StudentAppointmentPolicy
         return $this->view($patient, $studentAppointment);
     }
 
+    /**
+     * Accept or decline a slot the clinic has offered. Ownership is the whole
+     * check; whether the offer is still open is state, not authorization, and
+     * is handled by the controller so the patient gets an explanation rather
+     * than a 403.
+     */
+    public function respondToOffer(Student|Employee $patient, StudentAppointment $studentAppointment): bool
+    {
+        return $this->view($patient, $studentAppointment);
+    }
+
     public function manage(User $user, StudentAppointment $studentAppointment): bool
     {
         return true;

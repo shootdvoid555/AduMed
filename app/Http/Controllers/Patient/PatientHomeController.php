@@ -29,8 +29,13 @@ class PatientHomeController extends Controller
     /**
      * Statuses that still represent a commitment the patient should show up
      * for. Cancelled and rejected appointments are not "upcoming".
+     *
+     * 'rescheduled' is deliberately absent: its scheduled_at still points at
+     * the time the clinic is trying to move away from, so listing it here
+     * would tell the patient to turn up at a slot nobody expects them at. The
+     * offer card carries that appointment instead.
      */
-    private const ACTIVE_STATUSES = ['pending', 'approved', 'rescheduled'];
+    private const ACTIVE_STATUSES = ['pending', 'approved'];
 
     public function show(Request $request): Response
     {
@@ -46,8 +51,24 @@ class PatientHomeController extends Controller
             ->map(fn (StudentAppointment $appointment): array => $this->appointmentPayload($appointment))
             ->values();
 
+        // Offers come first on the page: they are the only thing here the
+        // patient must actually act on, and they expire.
+        $offer = $patient->appointments()
+            ->withOutstandingOffer()
+            ->orderBy('proposed_scheduled_at')
+            ->first();
+
         return Inertia::render('Patient/Home', [
             ...$this->patientProps($patient),
+            'rescheduleOffer' => $offer === null ? null : [
+                'id' => $offer->id,
+                'original_scheduled_at' => $offer->scheduled_at?->format('Y-m-d H:i:s'),
+                'proposed_scheduled_at' => $offer->proposed_scheduled_at->format('Y-m-d H:i:s'),
+                'expires_at' => $offer->reschedule_offer_expires_at?->format('Y-m-d H:i:s'),
+                'appointment_type' => $offer->appointment_type,
+                'clinic_branch' => $offer->clinic_branch,
+                'remark' => $offer->rejection_note,
+            ],
             'upcomingAppointments' => $upcoming,
             'nextAppointment' => $upcoming->first(),
             'careNotes' => $this->careNotes($patient),

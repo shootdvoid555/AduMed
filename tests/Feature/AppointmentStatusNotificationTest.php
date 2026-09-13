@@ -93,10 +93,18 @@ it('does not notify twice when staff reschedule twice', function () {
     $appointment = pendingAppointmentFor($student);
     $staff = User::factory()->create();
 
-    $payload = ['remark' => 'Please pick another slot.'];
+    $slot = openSlotAt(now()->addWeek()->setTime(11, 0));
+
+    $payload = [
+        'remark' => 'Please pick another slot.',
+        'proposed_scheduled_at' => $slot->toDateTimeString(),
+    ];
 
     $this->actingAs($staff)->patchJson("/clinic/appointments/{$appointment->id}/reschedule", $payload)->assertOk();
-    $this->actingAs($staff)->patchJson("/clinic/appointments/{$appointment->id}/reschedule", $payload)->assertOk();
+
+    // The second click is refused rather than silently re-offering: the row is
+    // no longer pending once an offer is outstanding.
+    $this->actingAs($staff)->patchJson("/clinic/appointments/{$appointment->id}/reschedule", $payload)->assertStatus(409);
 
     Notification::assertSentToTimes($student, AppointmentStatusChangedNotification::class, 1);
 });

@@ -184,24 +184,45 @@ export function useClinicApi() {
         }
     };
 
-    const rescheduleAppointment = async (id: number, remark: string): Promise<boolean> => {
+    /**
+     * Offer the patient a specific replacement slot.
+     *
+     * Returns the server's message rather than a bare boolean: the two ways
+     * this fails that staff can act on — the slot was taken a moment ago, or
+     * it is not open on the calendar — are worth showing verbatim instead of
+     * flattening into "failed".
+     */
+    const rescheduleAppointment = async (
+        id: number,
+        remark: string,
+        proposedScheduledAt: string,
+    ): Promise<{ ok: boolean; message?: string }> => {
         try {
             const res = await fetch(route('clinic.appointments.reschedule', id), {
                 method: 'PATCH',
                 headers: jsonHeaders(),
                 credentials: 'same-origin',
-                body: JSON.stringify({ remark }),
+                body: JSON.stringify({ remark, proposed_scheduled_at: proposedScheduledAt }),
             });
 
             if (!res.ok) {
-                console.error('Failed to reschedule appointment:', id);
-                return false;
+                console.error('Failed to reschedule appointment:', id, res.status);
+
+                const body = await res.json().catch(() => null);
+
+                return {
+                    ok: false,
+                    message:
+                        body?.message ??
+                        body?.errors?.proposed_scheduled_at?.[0] ??
+                        'Failed to offer a new slot.',
+                };
             }
 
-            return true;
+            return { ok: true };
         } catch (error) {
             console.error('Error rescheduling appointment:', error);
-            return false;
+            return { ok: false };
         }
     };
 

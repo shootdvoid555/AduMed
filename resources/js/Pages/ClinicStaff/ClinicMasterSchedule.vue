@@ -128,11 +128,10 @@ const toYmd = (d: Date) => {
     return `${year}-${month}-${day}`;
 };
 
-onMounted(() => {
-    // Always reset week start on mount (Inertia can keep component state between navigations).
-    currentWeekStart.value = getBusinessWeekStart(new Date());
-
-    // Single availability request covering both the visible work week and the current calendar month.
+// Single availability request covering both the visible work week and the
+// current calendar month. Re-run after offering a slot, so the offer's hold
+// shows up immediately in the operator's own slot list.
+const reloadAvailabilityWindow = async () => {
     const startWeek = new Date(currentWeekStart.value);
     const endWeek = new Date(startWeek);
     endWeek.setDate(startWeek.getDate() + 4);
@@ -141,9 +140,15 @@ onMounted(() => {
     const startLoad = startWeek < startMonth ? startWeek : startMonth;
     const endLoad = endWeek > endMonth ? endWeek : endMonth;
 
-    void loadAvailabilities(toYmd(startLoad), toYmd(endLoad)).then((ok) => {
-        if (!ok) toastContainer.value?.error('Could not load clinic availability.');
-    });
+    const ok = await loadAvailabilities(toYmd(startLoad), toYmd(endLoad));
+    if (!ok) toastContainer.value?.error('Could not load clinic availability.');
+};
+
+onMounted(() => {
+    // Always reset week start on mount (Inertia can keep component state between navigations).
+    currentWeekStart.value = getBusinessWeekStart(new Date());
+
+    void reloadAvailabilityWindow();
 
     schedulePollTimer = setInterval(() => {
         if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
@@ -347,11 +352,54 @@ const activeRescheduling = ref<number | null>(null);
 const isRescheduling = ref(false);
 const rescheduleForm = useForm({
     remark: '',
+    proposed_scheduled_at: '',
 });
 
+/**
+ * Open, unbooked, still-in-the-future slots the operator can actually offer.
+ *
+ * Rescheduling used to just tell the patient to go and find a slot themselves,
+ * which is useless when there are none. The operator picks from this list, and
+ * if it is empty there is nothing to offer and the action is not available.
+ */
+const offerableSlots = computed(() => {
+    const now = new Date();
+    const options: Array<{ value: string; label: string }> = [];
+
+    for (const [dateKey, day] of Object.entries(availabilities.value)) {
+        if (!day?.is_open || !day.slots) continue;
+
+        for (const [time, slot] of Object.entries(day.slots)) {
+            if (!slot?.open || slot.booked > 0) continue;
+
+            const at = new Date(`${dateKey}T${time}:00`);
+            if (at <= now) continue;
+
+            options.push({
+                value: `${dateKey} ${time}:00`,
+                label: at.toLocaleDateString(undefined, {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                }) + ` at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`,
+            });
+        }
+    }
+
+    return options.sort((a, b) => a.value.localeCompare(b.value));
+});
+
+const hasOfferableSlot = computed(() => offerableSlots.value.length > 0);
+
 const handleReschedule = (id: number) => {
+    if (!hasOfferableSlot.value) {
+        toastContainer.value?.error('No open slots available to offer. Open a slot on the calendar first.');
+        return;
+    }
+
     activeRescheduling.value = id;
     rescheduleForm.reset();
+    rescheduleForm.proposed_scheduled_at = offerableSlots.value[0]?.value ?? '';
 };
 
 const handleSubmitReschedule = async () => {
@@ -360,18 +408,27 @@ const handleSubmitReschedule = async () => {
         toastContainer.value?.error('Reschedule reason is required.');
         return;
     }
+    if (!rescheduleForm.proposed_scheduled_at) {
+        toastContainer.value?.error('Pick the slot you are offering the patient.');
+        return;
+    }
 
     isRescheduling.value = true;
-    const ok = await rescheduleAppointment(activeRescheduling.value, rescheduleForm.remark);
+    const result = await rescheduleAppointment(
+        activeRescheduling.value,
+        rescheduleForm.remark,
+        rescheduleForm.proposed_scheduled_at,
+    );
     isRescheduling.value = false;
 
-    if (ok) {
-        toastContainer.value?.success('Appointment marked for rescheduling and student notified.');
+    if (result.ok) {
+        toastContainer.value?.success('Slot offered — the patient has been asked to accept or decline.');
         activeRescheduling.value = null;
         rescheduleForm.reset();
         await refreshScheduleSnapshot();
+        await reloadAvailabilityWindow();
     } else {
-        toastContainer.value?.error('Failed to update appointment for rescheduling.');
+        toastContainer.value?.error(result.message ?? 'Failed to offer a new slot.');
     }
 };
 
@@ -424,6 +481,7 @@ const handleSubmitCloseRemark = async () => {
                 <div class="lg:col-span-1 space-y-4">
                     <PendingRequestsSidebar
                         :pending-requests="pendingRequestsLive"
+                        :can-offer-slot="hasOfferableSlot"
                         @approve="handleSingleApprove"
                         @reject="handleReject"
                         @reschedule="handleReschedule"
@@ -459,19 +517,39 @@ const handleSubmitCloseRemark = async () => {
         <!-- Reschedule remark modal -->
         <div v-if="activeRescheduling" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
             <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
-                <h3 class="text-lg font-semibold text-slate-900">Reschedule Appointment</h3>
-                <p class="mt-1 text-sm text-slate-500">Add a remark explaining why the appointment needs to be rescheduled.</p>
+                <h3 class="text-lg font-semibold text-slate-900">Offer a New Slot</h3>
+                <p class="mt-1 text-sm text-slate-500">
+                    Pick the slot you are offering and say why the original time will not work. The patient
+                    accepts or declines it, and the slot is held for them until they answer.
+                </p>
 
                 <div class="mt-4">
-                    <label class="block text-sm font-medium text-slate-700">Remark</label>
-                    <textarea v-model="rescheduleForm.remark" rows="4" class="mt-2 w-full rounded-md border border-slate-300 p-2" :disabled="isRescheduling"></textarea>
+                    <label for="proposed-slot" class="block text-sm font-medium text-slate-700">New slot</label>
+                    <select
+                        id="proposed-slot"
+                        v-model="rescheduleForm.proposed_scheduled_at"
+                        class="mt-2 w-full rounded-md border border-slate-300 p-2 text-sm"
+                        :disabled="isRescheduling"
+                    >
+                        <option v-for="slot in offerableSlots" :key="slot.value" :value="slot.value">
+                            {{ slot.label }}
+                        </option>
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Only open slots with nothing booked in them are listed.
+                    </p>
+                </div>
+
+                <div class="mt-4">
+                    <label for="reschedule-remark" class="block text-sm font-medium text-slate-700">Remark</label>
+                    <textarea id="reschedule-remark" v-model="rescheduleForm.remark" rows="3" class="mt-2 w-full rounded-md border border-slate-300 p-2" :disabled="isRescheduling"></textarea>
                 </div>
 
                 <div class="mt-4 flex justify-end gap-2">
                     <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" :disabled="isRescheduling" @click="activeRescheduling = null">Cancel</button>
                     <button type="button" class="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-1.5 text-sm text-white disabled:opacity-70" :disabled="isRescheduling" @click="handleSubmitReschedule">
                         <span v-if="isRescheduling" class="h-4 w-4 animate-spin rounded-full border-2 border-white/70 border-t-transparent"></span>
-                        {{ isRescheduling ? 'Sending...' : 'Reschedule' }}
+                        {{ isRescheduling ? 'Sending...' : 'Offer this slot' }}
                     </button>
                 </div>
             </div>

@@ -73,9 +73,7 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
                 ->error()
                 ->line('The clinic was not able to accommodate your appointment request for '.$when->format('l, F j, Y').' at '.$when->format('g:i A').'.')
                 ->line('You are welcome to book another slot through the portal.'),
-            'rescheduled' => $message
-                ->line('The clinic needs to move your appointment, originally set for '.$when->format('l, F j, Y').' at '.$when->format('g:i A').'.')
-                ->line('Please book a new slot through the portal at a time that suits you.'),
+            'rescheduled' => $this->offerLines($message, $when),
             default => $message
                 ->line('The status of your appointment on '.$when->format('l, F j, Y').' is now "'.$this->status.'".'),
         };
@@ -110,11 +108,18 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
                 $when->format('M j'),
                 $when->format('g:i A'),
             ),
-            'rescheduled' => sprintf(
-                'AduMed: Your appointment on %s at %s must be moved. Please book a new slot in the portal.',
-                $when->format('M j'),
-                $when->format('g:i A'),
-            ),
+            'rescheduled' => $this->proposed() !== null
+                ? sprintf(
+                    'AduMed: Your %s appointment must move. New slot offered: %s %s. Accept or decline in the portal.',
+                    $when->format('M j'),
+                    $this->proposed()->format('M j'),
+                    $this->proposed()->format('g:i A'),
+                )
+                : sprintf(
+                    'AduMed: Your appointment on %s at %s must be moved. Please book a new slot in the portal.',
+                    $when->format('M j'),
+                    $when->format('g:i A'),
+                ),
             default => sprintf(
                 'AduMed: Your appointment on %s is now %s. See the portal for details.',
                 $when->format('M j'),
@@ -137,6 +142,8 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
             'status' => $this->status,
             'remark' => $this->remark,
             'scheduled_at' => $when->toIso8601String(),
+            'proposed_scheduled_at' => $this->proposed()?->toIso8601String(),
+            'offer_expires_at' => $this->appointment->reschedule_offer_expires_at?->toIso8601String(),
             'clinic_branch' => $this->appointment->clinic_branch,
             'appointment_type' => $this->appointment->appointment_type,
             'generated_at' => now()->toIso8601String(),
@@ -148,7 +155,15 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
         $base = match ($this->status) {
             'approved' => sprintf('Your appointment on %s at %s has been approved.', $when->format('F j, Y'), $when->format('g:i A')),
             'rejected' => sprintf('Your appointment request for %s at %s was not approved.', $when->format('F j, Y'), $when->format('g:i A')),
-            'rescheduled' => sprintf('Your appointment on %s at %s needs to be rescheduled. Please book a new slot.', $when->format('F j, Y'), $when->format('g:i A')),
+            'rescheduled' => $this->proposed() !== null
+                ? sprintf(
+                    'Your appointment on %s at %s must be moved. The clinic is offering %s at %s — accept or decline it on your home page.',
+                    $when->format('F j, Y'),
+                    $when->format('g:i A'),
+                    $this->proposed()->format('F j, Y'),
+                    $this->proposed()->format('g:i A'),
+                )
+                : sprintf('Your appointment on %s at %s needs to be rescheduled. Please book a new slot.', $when->format('F j, Y'), $when->format('g:i A')),
             default => sprintf('Your appointment on %s is now "%s".', $when->format('F j, Y'), $this->status),
         };
 
@@ -170,8 +185,50 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
         return $this->appointment->scheduled_at ?? $this->appointment->appointment_date ?? now();
     }
 
+    private function proposed(): ?Carbon
+    {
+        return $this->appointment->proposed_scheduled_at;
+    }
+
+    /**
+     * The reschedule body.
+     *
+     * Two shapes, because rows rescheduled before offers existed have no
+     * proposed slot to name — those keep the old "go and book another" copy
+     * rather than rendering a blank date.
+     */
+    private function offerLines(MailMessage $message, Carbon $when): MailMessage
+    {
+        $proposed = $this->proposed();
+
+        if ($proposed === null) {
+            return $message
+                ->line('The clinic needs to move your appointment, originally set for '.$when->format('l, F j, Y').' at '.$when->format('g:i A').'.')
+                ->line('Please book a new slot through the portal at a time that suits you.');
+        }
+
+        $message
+            ->line('The clinic needs to move your appointment, originally set for '.$when->format('l, F j, Y').' at '.$when->format('g:i A').'.')
+            ->line('They have set aside this slot for you instead:')
+            ->line('**Date:** '.$proposed->format('l, F j, Y'))
+            ->line('**Time:** '.$proposed->format('g:i A'))
+            ->line('**Branch:** '.($this->appointment->clinic_branch ?? 'To be confirmed'));
+
+        if ($expires = $this->appointment->reschedule_offer_expires_at) {
+            $message->line('Please accept or decline by '.$expires->format('l, F j, Y').'. The slot is held for you until then.');
+        }
+
+        return $message->line('If you decline, your request is closed and you are welcome to book a different time.');
+    }
+
     private function appointmentsUrl(object $notifiable): string
     {
+        // Offers are answered on the home page, so that is where the mail and
+        // SMS should land when there is one outstanding.
+        if ($this->status === 'rescheduled' && $this->proposed() !== null) {
+            return $notifiable instanceof Student ? '/student/home' : '/employee/home';
+        }
+
         return $notifiable instanceof Student ? '/student/appointments' : '/employee/appointments';
     }
 }

@@ -8,6 +8,7 @@ use App\Models\ClinicAvailability;
 use App\Models\StudentAppointment;
 use App\Notifications\AppointmentStatusChangedNotification;
 use App\Support\ClinicScheduleSnapshot;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -75,28 +76,66 @@ class ClinicMasterScheduleApiController extends Controller
 
         $data = $request->validate([
             'remark' => ['nullable', 'string', 'max:1000'],
+            // The replacement slot is the point of the action now: staff name a
+            // time they can actually honour rather than telling the patient to
+            // go and find one, so this is required.
+            'proposed_scheduled_at' => ['required', 'date', 'after:now'],
         ]);
 
-        // Idempotent: if already rescheduled, update the note and return success.
-        if ($studentAppointment->status === 'rescheduled') {
-            $studentAppointment->rejection_note = $data['remark'] ?? $studentAppointment->rejection_note;
-            $studentAppointment->save();
-
-            return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
-        }
-
-        // Only pending appointments may be rescheduled.
+        // Only pending appointments may be rescheduled. Re-offering after a
+        // decline is not a thing: declining cancels, and the patient rebooks.
         if ($studentAppointment->status !== 'pending') {
             abort(409, 'Appointment is not in a pending state.');
         }
 
-        $studentAppointment->status = 'rescheduled';
-        $studentAppointment->rejection_note = $data['remark'] ?? null;
-        $studentAppointment->save();
+        $proposed = Carbon::parse($data['proposed_scheduled_at']);
+
+        if (! $this->slotIsOpen($proposed)) {
+            abort(422, 'That slot is not open on the clinic calendar.');
+        }
+
+        // Taken-check and write in one transaction: two operators working the
+        // same pending queue could otherwise offer one slot to two patients.
+        DB::transaction(function () use ($studentAppointment, $proposed, $data) {
+            if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->id)) {
+                abort(422, 'That slot has just been taken. Pick another one.');
+            }
+
+            $studentAppointment->status = 'rescheduled';
+            $studentAppointment->proposed_scheduled_at = $proposed;
+            // Never outlive the slot it is holding — an offer for Tuesday is
+            // worthless on Wednesday, and the hold would strand the slot.
+            $studentAppointment->reschedule_offer_expires_at = now()
+                ->addDays((int) config('clinic.reschedule_offer_days'))
+                ->min($proposed);
+            $studentAppointment->rejection_note = $data['remark'] ?? null;
+            $studentAppointment->save();
+        });
 
         $this->notifyPatient($studentAppointment, 'rescheduled', $data['remark'] ?? null);
 
         return response()->json(['ok' => true, 'appointment' => $studentAppointment]);
+    }
+
+    /**
+     * Whether the clinic calendar actually has $when marked open.
+     *
+     * Staff may only offer slots they have opened; without this the reschedule
+     * picker could propose a day the clinic is closed.
+     */
+    private function slotIsOpen(Carbon $when): bool
+    {
+        if (! Schema::hasTable('clinic_availabilities')) {
+            return true;
+        }
+
+        $availability = ClinicAvailability::query()
+            ->whereDate('date', $when->toDateString())
+            ->first();
+
+        return (bool) $availability?->is_open
+            && is_array($availability->slots)
+            && array_key_exists($when->format('H:i'), $availability->slots);
     }
 
     /**
@@ -167,58 +206,82 @@ class ClinicMasterScheduleApiController extends Controller
     }
 
     /**
+     * How many appointments occupy each slot, as staff should see it.
+     *
+     * Two passes, because a slot is occupied two different ways: by a booked
+     * appointment sitting on scheduled_at, and by an outstanding reschedule
+     * offer holding proposed_scheduled_at. Counting only the first was why a
+     * "rescheduled" row kept its old slot looking full while the slot it had
+     * actually been offered still read as free.
+     *
      * @return array<string, array<string, int>> [ 'Y-m-d' => [ 'H:i' => count ] ]
      */
     private function bookingCountsByDateAndSlot(?string $start, ?string $end): array
     {
-        $base = StudentAppointment::query()->where('status', '!=', 'cancelled');
+        $booked = StudentAppointment::query()
+            ->whereNotIn('status', StudentAppointment::SLOT_RELEASING_STATUSES);
+
+        $held = StudentAppointment::query()->withOutstandingOffer();
+
+        $counts = [];
+
+        foreach ([['scheduled_at', $booked], ['proposed_scheduled_at', $held]] as [$column, $query]) {
+            foreach ($this->countsForColumn($query, $column, $start, $end) as $date => $slots) {
+                foreach ($slots as $time => $count) {
+                    $counts[$date][$time] = ($counts[$date][$time] ?? 0) + $count;
+                }
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Group $query by the date and HH:MM of $column.
+     *
+     * @return array<string, array<string, int>>
+     */
+    private function countsForColumn(Builder $query, string $column, ?string $start, ?string $end): array
+    {
         if ($start) {
-            $base->where('scheduled_at', '>=', Carbon::parse($start)->startOfDay());
+            $query->where($column, '>=', Carbon::parse($start)->startOfDay());
         }
         if ($end) {
-            $base->where('scheduled_at', '<=', Carbon::parse($end)->endOfDay());
+            $query->where($column, '<=', Carbon::parse($end)->endOfDay());
         }
 
         $table = (new StudentAppointment)->getTable();
+        $qualified = "{$table}.{$column}";
         $driver = DB::connection()->getDriverName();
 
-        if ($driver === 'pgsql') {
-            $rows = (clone $base)
-                ->selectRaw("{$table}.scheduled_at::date::text as booking_date")
-                ->selectRaw("to_char({$table}.scheduled_at, 'HH24:MI') as booking_time")
-                ->selectRaw('COUNT(*) as c')
-                ->groupByRaw("{$table}.scheduled_at::date, to_char({$table}.scheduled_at, 'HH24:MI')")
-                ->get();
-        } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
-            $rows = (clone $base)
-                ->selectRaw("DATE({$table}.scheduled_at) as booking_date")
-                ->selectRaw("TIME_FORMAT({$table}.scheduled_at, '%H:%i') as booking_time")
-                ->selectRaw('COUNT(*) as c')
-                ->groupByRaw("DATE({$table}.scheduled_at), TIME_FORMAT({$table}.scheduled_at, '%H:%i')")
-                ->get();
-        } else {
-            $rows = (clone $base)
-                ->selectRaw("date({$table}.scheduled_at) as booking_date")
-                ->selectRaw("strftime('%H:%M', {$table}.scheduled_at) as booking_time")
-                ->selectRaw('COUNT(*) as c')
-                ->groupByRaw("date({$table}.scheduled_at), strftime('%H:%M', {$table}.scheduled_at)")
-                ->get();
-        }
+        [$dateExpr, $timeExpr] = match (true) {
+            $driver === 'pgsql' => ["{$qualified}::date", "to_char({$qualified}, 'HH24:MI')"],
+            in_array($driver, ['mysql', 'mariadb'], true) => ["DATE({$qualified})", "TIME_FORMAT({$qualified}, '%H:%i')"],
+            default => ["date({$qualified})", "strftime('%H:%M', {$qualified})"],
+        };
 
-        $bookings = [];
+        $selectDate = $driver === 'pgsql' ? "{$dateExpr}::text" : $dateExpr;
+
+        $rows = $query
+            ->selectRaw("{$selectDate} as booking_date")
+            ->selectRaw("{$timeExpr} as booking_time")
+            ->selectRaw('COUNT(*) as c')
+            ->groupByRaw("{$dateExpr}, {$timeExpr}")
+            ->get();
+
+        $counts = [];
         foreach ($rows as $row) {
             $d = $row->booking_date;
             if ($d instanceof \DateTimeInterface) {
                 $d = $d->format('Y-m-d');
             }
-            $t = $row->booking_time;
-            if (! isset($bookings[$d])) {
-                $bookings[$d] = [];
+            if ($d === null || $row->booking_time === null) {
+                continue;
             }
-            $bookings[$d][$t] = (int) $row->c;
+            $counts[$d][$row->booking_time] = (int) $row->c;
         }
 
-        return $bookings;
+        return $counts;
     }
 
     public function storeAvailability(Request $request)

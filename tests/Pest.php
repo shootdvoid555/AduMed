@@ -44,7 +44,25 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Mark a slot open on the clinic calendar and return the moment it sits at.
+ *
+ * Staff may only offer slots the clinic has actually opened, so any test that
+ * reschedules has to open one first.
+ */
+function openSlotAt(\Illuminate\Support\Carbon $at): \Illuminate\Support\Carbon
 {
-    // ..
+    $availability = \App\Models\ClinicAvailability::firstOrNew([
+        'date' => $at->toDateString(),
+    ]);
+
+    $slots = is_array($availability->slots) ? $availability->slots : [];
+    $slots[$at->format('H:i')] = true;
+
+    $availability->fill([
+        'is_open' => true,
+        'slots' => $slots,
+    ])->save();
+
+    return $at;
 }
