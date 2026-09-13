@@ -224,3 +224,50 @@ it('gives an employee a suffix and no role column at all', function () {
     expect(Employee::query()->findOrFail(2023111252)->name)->toBe('Emilio Jacinto Jr')
         ->and(Schema::hasColumn('employees', 'role'))->toBeFalse();
 });
+
+/**
+ * The registration form posts both number fields whichever patient type is
+ * selected, so the unused one arrives as null. It must not be validated as a
+ * number — the error would land on a field the rendered branch does not show,
+ * making the register button look dead.
+ */
+it('ignores the number field belonging to the other patient type', function () {
+    $this->actingAs(quickRegisterAs())->post('/clinical/patients', [
+        'patient_type' => 'student',
+        'student_number' => '202311135',
+        'employee_number' => '',
+        'first_name' => 'John',
+        'last_name' => 'Lo',
+        'middle_initial' => 'P',
+        'email' => 'john.lo@example.com',
+        'phone' => '09353130388',
+        'college' => 'College of Computing and Information Sciences',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(Student::query()->find(202311135))->not->toBeNull();
+
+    $this->actingAs(quickRegisterAs())->post('/clinical/patients', [
+        'patient_type' => 'employee',
+        'student_number' => '',
+        'employee_number' => '2023111253',
+        'first_name' => 'Ana',
+        'last_name' => 'Reyes',
+        'email' => 'ana.reyes@example.com',
+        'phone' => '09353130388',
+        'department' => 'Registrar',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(Employee::query()->find(2023111253))->not->toBeNull();
+});
+
+it('still demands the number that matches the chosen patient type', function () {
+    $this->actingAs(quickRegisterAs())->post('/clinical/patients', [
+        'patient_type' => 'student',
+        'student_number' => '',
+        'employee_number' => '',
+        'first_name' => 'John',
+        'last_name' => 'Lo',
+        'email' => 'john.lo@example.com',
+        'phone' => '09353130388',
+    ])->assertSessionHasErrors('student_number');
+});
