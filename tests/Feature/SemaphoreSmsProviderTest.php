@@ -42,6 +42,28 @@ it('posts the message in the form Semaphore documents', function () {
  * Semaphore answers 200 for failures too, so the status code proves nothing —
  * the body shape is what distinguishes success from failure.
  */
+/**
+ * An unregistered sender name is rejected outright, and this account has none
+ * registered — so the parameter must be absent rather than guessed at.
+ */
+it('omits sendername entirely when none is configured', function () {
+    config()->set('services.sms.sender_id', null);
+    Http::fake([SEMAPHORE_URL => Http::response(semaphoreSuccess(), 200)]);
+
+    (new SemaphoreSmsProvider)->send('09171234567', 'test');
+
+    Http::assertSent(fn ($request) => ! array_key_exists('sendername', $request->data()));
+});
+
+it('sends sendername once one is registered and configured', function () {
+    config()->set('services.sms.sender_id', 'ADUMED');
+    Http::fake([SEMAPHORE_URL => Http::response(semaphoreSuccess(), 200)]);
+
+    (new SemaphoreSmsProvider)->send('09171234567', 'test');
+
+    Http::assertSent(fn ($request) => $request['sendername'] === 'ADUMED');
+});
+
 it('throws on a 200 carrying a field-error envelope', function () {
     Http::fake([SEMAPHORE_URL => Http::response(['number' => ['The number field is invalid.']], 200)]);
 

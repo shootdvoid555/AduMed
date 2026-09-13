@@ -142,7 +142,11 @@ class NotificationTestController extends Controller
             'sms' => [
                 'driver' => $driver,
                 'configured' => config('services.sms.provider') ?? '(unset)',
-                'sender_id' => (string) config('services.sms.sender_id'),
+                // Blank is the correct state for an account with no registered
+                // sender name, so it is labelled rather than left looking unset.
+                'sender_id' => filled(config('services.sms.sender_id'))
+                    ? (string) config('services.sms.sender_id')
+                    : '(Semaphore default)',
                 'timeout' => (int) config('services.sms.timeout'),
                 'api_key_set' => filled(config('services.sms.api_key')),
                 'allowlist' => $allowlist,
