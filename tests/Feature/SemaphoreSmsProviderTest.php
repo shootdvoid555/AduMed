@@ -77,6 +77,31 @@ it('throws on a non-2xx response', function () {
         ->toThrow(SmsDeliveryException::class, 'HTTP 500');
 });
 
+/**
+ * Semaphore throttles per source IP and stays tripped for minutes. On a shared
+ * cloud IP that is a routine failure, and it must not read as a bad API key.
+ */
+it('names a 429 as rate limiting rather than a generic gateway error', function () {
+    Http::fake([SEMAPHORE_URL => Http::response('Too Many Attempts.', 429)]);
+
+    expect(fn () => (new SemaphoreSmsProvider)->send('09171234567', 'test'))
+        ->toThrow(SmsDeliveryException::class, 'rate-limited this server');
+});
+
+it('carries the gateway response body into the error', function () {
+    Http::fake([SEMAPHORE_URL => Http::response('<html><body>upstream exploded</body></html>', 500)]);
+
+    expect(fn () => (new SemaphoreSmsProvider)->send('09171234567', 'test'))
+        ->toThrow(SmsDeliveryException::class, 'upstream exploded');
+});
+
+it('says so plainly when the gateway returns an empty body', function () {
+    Http::fake([SEMAPHORE_URL => Http::response('', 503)]);
+
+    expect(fn () => (new SemaphoreSmsProvider)->send('09171234567', 'test'))
+        ->toThrow(SmsDeliveryException::class, '(empty response body)');
+});
+
 it('throws when the connection cannot be made', function () {
     Http::fake(fn () => throw new ConnectionException('cURL error 28: timed out'));
 

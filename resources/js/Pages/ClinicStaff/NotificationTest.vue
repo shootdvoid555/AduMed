@@ -12,11 +12,9 @@ defineOptions({ layout: ClinicStaffLayout });
 const props = defineProps<{
     samples: Record<string, string>;
     result?: {
-        ok: boolean;
         sample: string;
-        channels: string[];
-        sentAt?: string;
-        message?: string;
+        sentAt: string;
+        results: { channel: string; ok: boolean; message: string | null }[];
     } | null;
     delivery: {
         mail: {
@@ -30,8 +28,9 @@ const props = defineProps<{
             configured: string;
             sender_id: string;
             timeout: number;
+            api_key_set: boolean;
             allowlist: string[];
-            balance: number | null;
+            balance: { balance: number | null; error: string | null; checkedAt: string } | null;
         };
     };
 }>();
@@ -81,8 +80,14 @@ const smsVerdict = computed(() => {
 });
 
 const channelLabels: Record<string, string> = { mail: 'Email', sms: 'SMS' };
-const describeChannels = (channels: string[]) =>
-    channels.map((c) => channelLabels[c] ?? c).join(' and ');
+const channelLabel = (channel: string) => channelLabels[channel] ?? channel;
+
+const balanceLine = computed(() => {
+    const b = props.delivery.sms.balance;
+    if (!b) return null;
+    if (b.error) return b.error;
+    return `${b.balance} credits, checked ${new Date(b.checkedAt).toLocaleTimeString()}`;
+});
 </script>
 
 <template>
@@ -98,27 +103,29 @@ const describeChannels = (channels: string[]) =>
             </p>
         </div>
 
-        <div
-            v-if="result?.ok"
-            class="rounded-lg bg-green-50 p-4 text-green-800"
-        >
-            <p class="font-medium">
-                "{{ result.sample }}" was handed to {{ describeChannels(result.channels) }}.
+        <div v-if="result" class="space-y-2 rounded-lg bg-white p-4 shadow-sm">
+            <p class="text-sm font-medium text-gray-900">
+                "{{ result.sample }}" &middot; {{ result.sentAt }}
             </p>
-            <p class="mt-1 text-sm">
-                Sent {{ result.sentAt }}. Check the inbox or handset — a send that the provider
-                accepted can still take a moment to arrive.
-            </p>
-        </div>
-
-        <div
-            v-else-if="result"
-            class="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800"
-        >
-            <p class="font-medium">
-                "{{ result.sample }}" failed on {{ describeChannels(result.channels) }}.
-            </p>
-            <p class="mt-1 font-mono text-sm text-red-700">{{ result.message }}</p>
+            <!--
+                One row per channel. A single verdict cannot describe a send
+                where the email arrived and the text did not, which is exactly
+                what a Semaphore outage looks like.
+            -->
+            <div
+                v-for="row in result.results"
+                :key="row.channel"
+                class="rounded-md p-3"
+                :class="row.ok
+                    ? (row.message ? 'bg-amber-50 text-amber-900' : 'bg-green-50 text-green-800')
+                    : 'border border-red-200 bg-red-50 text-red-800'"
+            >
+                <p class="text-sm font-medium">
+                    {{ channelLabel(row.channel) }}:
+                    {{ row.ok ? (row.message ? 'accepted, but not delivered' : 'sent') : 'failed' }}
+                </p>
+                <p v-if="row.message" class="mt-1 font-mono text-xs">{{ row.message }}</p>
+            </div>
         </div>
 
         <div class="grid gap-6 lg:grid-cols-3">
@@ -252,11 +259,13 @@ const describeChannels = (channels: string[]) =>
                             <dt class="text-gray-500">Sender ID</dt>
                             <dd class="font-mono">{{ delivery.sms.sender_id }}</dd>
                         </div>
-                        <div v-if="delivery.sms.driver === 'semaphore'" class="flex justify-between gap-2">
-                            <dt class="text-gray-500">Credits</dt>
-                            <dd>
-                                {{ delivery.sms.balance ?? 'unavailable' }}
-                            </dd>
+                        <div class="flex justify-between gap-2">
+                            <dt class="text-gray-500">API key</dt>
+                            <dd>{{ delivery.sms.api_key_set ? 'set' : 'missing' }}</dd>
+                        </div>
+                        <div v-if="balanceLine" class="flex justify-between gap-2">
+                            <dt class="shrink-0 text-gray-500">Credits</dt>
+                            <dd class="text-right">{{ balanceLine }}</dd>
                         </div>
                         <div class="flex justify-between gap-2">
                             <dt class="text-gray-500">Allowlist</dt>

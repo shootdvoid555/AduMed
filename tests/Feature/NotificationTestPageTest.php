@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Notifications\AppointmentReminderNotification;
 use App\Notifications\PatientAccountCreatedNotification;
 use App\Support\NotificationSamples;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -34,13 +35,21 @@ it('sends the chosen sample on the chosen channels', function () {
             'channels' => ['mail', 'sms'],
         ])
         ->assertRedirect(route('clinical.notifications.test'))
-        ->assertSessionHas('testNotificationResult.ok', true);
+        ->assertSessionHas('testNotificationResult.results.0.ok', true)
+        ->assertSessionHas('testNotificationResult.results.1.ok', true);
 
-    Notification::assertCount(1);
+    // One sendNow per channel, so the fake records two — the recipient still
+    // gets exactly one email and one text.
+    Notification::assertCount(2);
     Notification::assertSentTo(
         NotificationSamples::build(null, null)['patient'],
         PatientAccountCreatedNotification::class,
-        fn ($notification, array $channels) => $channels === ['mail', 'sms'],
+        fn ($notification, array $channels) => $channels === ['mail'],
+    );
+    Notification::assertSentTo(
+        NotificationSamples::build(null, null)['patient'],
+        PatientAccountCreatedNotification::class,
+        fn ($notification, array $channels) => $channels === ['sms'],
     );
 });
 
@@ -88,4 +97,88 @@ it('rejects an unknown sample key', function () {
         ->assertSessionHasErrors('sample');
 
     Notification::assertNothingSent();
+});
+
+/**
+ * The email goes out before the SMS throws, so a single verdict for the whole
+ * send reported an already-delivered email as failed.
+ */
+it('reports each channel separately when only one of them fails', function () {
+    config()->set('services.sms.provider', 'semaphore');
+    config()->set('services.sms.api_key', 'test-key');
+    config()->set('services.sms.allowlist', null);
+    Http::fake(['https://api.semaphore.co/*' => Http::response('Too Many Attempts.', 429)]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('clinical.notifications.test.send'), [
+            'email' => 'staff@example.com',
+            'phone' => '09171234567',
+            'sample' => 'appointment-rescheduled',
+            'channels' => ['mail', 'sms'],
+        ])
+        ->assertSessionHas('testNotificationResult.results.0.channel', 'mail')
+        ->assertSessionHas('testNotificationResult.results.0.ok', true)
+        ->assertSessionHas('testNotificationResult.results.1.channel', 'sms')
+        ->assertSessionHas('testNotificationResult.results.1.ok', false);
+});
+
+it('flags a send that was accepted but suppressed by the allowlist', function () {
+    config()->set('services.sms.provider', 'semaphore');
+    config()->set('services.sms.api_key', 'test-key');
+    config()->set('services.sms.allowlist', '09991234567');
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('clinical.notifications.test.send'), [
+            'phone' => '09171234567',
+            'sample' => 'appointment-reminder',
+            'channels' => ['sms'],
+        ])
+        ->assertSessionHas('testNotificationResult.results.0.ok', true)
+        ->assertSessionHas(
+            'testNotificationResult.results.0.message',
+            fn (?string $m): bool => str_contains((string) $m, 'not on SMS_ALLOWLIST'),
+        );
+});
+
+it('warns that the log driver delivered nothing', function () {
+    $this->actingAs(User::factory()->create())
+        ->post(route('clinical.notifications.test.send'), [
+            'phone' => '09171234567',
+            'sample' => 'appointment-reminder',
+            'channels' => ['sms'],
+        ])
+        ->assertSessionHas(
+            'testNotificationResult.results.0.message',
+            fn (?string $m): bool => str_contains((string) $m, 'no text was actually sent'),
+        );
+});
+
+/**
+ * The balance call shares a per-IP rate limit with real patient SMS, so a page
+ * load must not spend it. Fetching it per render is what throttled the deploy.
+ */
+it('fetches the Semaphore balance once across repeated page loads', function () {
+    config()->set('services.sms.provider', 'semaphore');
+    config()->set('services.sms.api_key', 'test-key');
+    Http::fake(['https://api.semaphore.co/*' => Http::response(['credit_balance' => 1010], 200)]);
+
+    $staff = User::factory()->create();
+    $this->actingAs($staff)->get(route('clinical.notifications.test'))->assertOk();
+    $this->actingAs($staff)->get(route('clinical.notifications.test'))->assertOk();
+
+    Http::assertSentCount(1);
+});
+
+it('reports why the balance is missing instead of a bare unavailable', function () {
+    config()->set('services.sms.provider', 'semaphore');
+    config()->set('services.sms.api_key', 'test-key');
+    Http::fake(['https://api.semaphore.co/*' => Http::response('Too Many Attempts.', 429)]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('clinical.notifications.test'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('delivery.sms.balance.balance', null)
+            ->where('delivery.sms.balance.error', fn (string $e): bool => str_contains($e, 'rate-limited'))
+            ->etc()
+        );
 });
