@@ -4,6 +4,7 @@ import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
+import NavItemIcon from '@/Components/NavItemIcon.vue';
 import { Link, router } from '@inertiajs/vue3';
 
 export type NavigationChild = {
@@ -129,10 +130,9 @@ function toggleGroup(item: NavigationItem) {
                                         :class="collapsed ? 'justify-center' : 'justify-between'"
                                     >
                                         <span class="flex items-center gap-2">
-                                            <AppIcon v-if="item.icon" :name="item.icon" class="h-4 w-4 shrink-0" />
+                                            <NavItemIcon :name="item.icon" :count="item.count" :label="item.label" />
                                             <span v-show="!collapsed">{{ item.label }}</span>
                                         </span>
-                                        <span v-if="item.count && item.count > 0 && !collapsed" class="rounded-full bg-rose-500 px-1.5 py-0.5 text-xs font-bold text-white">{{ item.count }}</span>
                                     </Link>
                                     <button
                                         v-show="!collapsed"
@@ -198,10 +198,9 @@ function toggleGroup(item: NavigationItem) {
                                 ]"
                             >
                                 <span class="flex items-center gap-2">
-                                    <AppIcon v-if="item.icon" :name="item.icon" class="h-4 w-4 shrink-0" />
+                                    <NavItemIcon :name="item.icon" :count="item.count" :label="item.label" />
                                     <span v-show="!collapsed">{{ item.label }}</span>
                                 </span>
-                                <span v-if="item.count && item.count > 0 && !collapsed" class="rounded-full bg-rose-500 px-1.5 py-0.5 text-xs font-bold text-white">{{ item.count }}</span>
                             </Link>
                         </template>
                     </div>
@@ -267,12 +266,9 @@ function toggleGroup(item: NavigationItem) {
                                     :href="item.href"
                                     :active="item.active"
                                 >
-                                    <span class="flex items-center justify-between">
-                                        <span class="flex items-center gap-2">
-                                            <AppIcon v-if="item.icon" :name="item.icon" class="h-4 w-4 shrink-0" />
-                                            <span>{{ item.label }}</span>
-                                        </span>
-                                        <span v-if="item.count && item.count > 0" class="rounded-full bg-rose-500 px-1.5 py-0.5 text-xs font-bold text-white">{{ item.count }}</span>
+                                    <span class="flex items-center gap-2">
+                                        <NavItemIcon :name="item.icon" :count="item.count" :label="item.label" />
+                                        <span>{{ item.label }}</span>
                                     </span>
                                 </ResponsiveNavLink>
                                 <ResponsiveNavLink
