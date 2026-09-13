@@ -15,6 +15,16 @@ set -e
 # inside the container, and the app serves perfectly well against a blank
 # database that vanishes on the next deploy. Failing here is far better than
 # discovering that from a patient's missing records.
+#
+# Known way to trip this that is nobody's mistake: a blueprint sync that
+# *creates* a new service. Render only prompts for `sync: false` variables
+# during the initial Blueprint creation flow and ignores them on later syncs,
+# so a service created by a subsequent sync starts with APP_KEY and
+# DATABASE_URL empty and dies here on its first deploy. The blueprint then
+# shows "Failed sync" while the service you actually use carries on deploying
+# from its own branch, unaffected. That is the intended outcome — the new
+# service has no database — but see README.md before assuming a sync wiped
+# something: it did not, it stood up an empty service next door.
 for var in APP_KEY DATABASE_URL DB_CONNECTION; do
     if [ -z "$(printenv "$var" || true)" ]; then
         echo "FATAL: $var is not set. Add it under Settings > Environment for this" >&2

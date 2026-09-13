@@ -157,6 +157,50 @@ The mail and SMS secrets (`RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_REPLY_TO_
 `SMS_API_KEY`, `SMS_SENDER_ID`) can stay unset while `MAIL_MAILER` and `SMS_PROVIDER` are
 `log`; set them when flipping those drivers over to real delivery.
 
+Optional: `CLINIC_RESCHEDULE_OFFER_DAYS` sets how long an unanswered reschedule offer holds
+its slot. Leave it unset for the 3-day default in `config/clinic.php`.
+
+### How the blueprint and the dashboard interact
+
+The service is blueprint-managed, and the rule is easy to get backwards in the alarming
+direction. Render **preserves** environment variables that exist on the service but are
+not listed in `render.yaml` — omitting a key does not delete it, and
+[syncing a Blueprint never deletes an existing resource](https://render.com/docs/infrastructure-as-code).
+
+What does get clobbered is a *conflict*. A key declared here with a committed `value:`
+overwrites whatever the dashboard holds, every time the blueprint syncs, and a sync runs on
+each push that modifies `render.yaml`. That is why the delivery drivers (`MAIL_MAILER`,
+`SMS_PROVIDER`) are `sync: false` instead of `value: log`.
+
+So when adding a variable: use `sync: false` when the dashboard should own the value
+(secrets, per-service tuning), or a committed `value:` when the blueprint should own it and
+dashboard edits *should* be reverted. Be aware that Render only prompts for `sync: false`
+variables during the initial Blueprint creation flow and ignores them on later syncs — on
+an existing service you set them by hand under Settings → Environment.
+
+#### If your settings appear to "vanish"
+
+If env vars, the custom domain, and the service URL all seem to disappear at once, nothing
+was deleted — you are looking at a **different service**. A blueprint sync can *create* a
+new web service alongside the one you configured, and Render appends a suffix to the name
+when `adumed` is taken (hence `adumed-mybx`). The new service has none of your
+dashboard-entered values, because Render only prompts for `sync: false` variables during
+the initial Blueprint creation flow and ignores them on later syncs.
+
+That new service then fails to boot, by design: `docker-entrypoint.sh` hard-exits when
+`APP_KEY` or `DATABASE_URL` is empty, so the deploy shows `FATAL: APP_KEY is not set.` and
+the blueprint goes to **Failed sync**. Meanwhile the service you actually use keeps
+deploying on its own branch and looks fine, which makes the whole thing hard to read.
+
+To recover: fill the `sync: false` variables in on the new service under
+Settings → Environment and re-run **Manual sync**, then delete the orphans. Check
+Settings → Custom Domains on each service *before* deleting — deleting a service releases
+its domain, and moving it means repointing the DNS CNAME at the surviving service.
+
+Do **not** try to fix this by editing `name:` in `render.yaml` to match the real service.
+Render binds the blueprint to the service it created; a changed name reads as a new service
+and creates yet another one.
+
 Saving an environment variable on Render triggers a redeploy on its own — no code push needed.
 
 ## Collaboration Notes
