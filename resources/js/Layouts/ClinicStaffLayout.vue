@@ -20,7 +20,7 @@ const userMeta = computed(() => {
 const roleLabel = computed(() => page.props.auth.staff?.position ?? 'Clinic Staff');
 
 const navigationItems = computed<NavigationItem[]>(() => {
-    const currentRoute = page.url;
+    void page.url;
     return [
         {
             label: 'Overview',
@@ -67,7 +67,6 @@ const navigationItems = computed<NavigationItem[]>(() => {
             icon: 'tooth',
         },
     ];
-    void currentRoute;
 });
 </script>
 

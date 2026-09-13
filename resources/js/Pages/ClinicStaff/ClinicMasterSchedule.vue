@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
 import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
@@ -391,9 +392,9 @@ const handleSubmitCloseRemark = async () => {
 <template>
     <Head title="Clinic Master Schedule" />
 
-    <Teleport to="#layout-topbar-title">
+    <LayoutTeleport to="#layout-topbar-title">
         <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Clinic Master Schedule</h1>
-    </Teleport>
+    </LayoutTeleport>
 
     <div class="py-6">
         <div class="px-4 sm:px-6 lg:px-8">

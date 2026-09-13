@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import PatientSearchBar from '@/Components/Clinical/PatientSearchBar.vue';
 import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
@@ -163,9 +164,9 @@ const handleUpdateDispenseNotes = (val: string): void => {
 <template>
     <Head title="Clinical Triage" />
 
-    <Teleport to="#layout-topbar-title">
+    <LayoutTeleport to="#layout-topbar-title">
         <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Clinical Triage</h1>
-    </Teleport>
+    </LayoutTeleport>
 
     <div class="py-12">
         <div class="space-y-4 px-4 sm:px-6 lg:px-8">
