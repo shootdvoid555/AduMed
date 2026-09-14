@@ -88,11 +88,19 @@ function submit() {
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <InputLabel value="Destination Clinic *" />
-                            <TextInput
+                            <select
                                 v-model="form.destination_clinic"
-                                class="mt-1 block w-full"
-                                placeholder="e.g. SV - San Vincente Clinic"
-                            />
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            >
+                                <option value="" disabled>
+                                    Choose a clinic
+                                </option>
+                                <option value="ST Clinic (Main Branch)">
+                                    ST Clinic (Main Branch)
+                                </option>
+                                <option value="SV Clinic">SV Clinic</option>
+                                <option value="CS Clinic">CS Clinic</option>
+                            </select>
                             <InputError
                                 class="mt-1"
                                 :message="form.errors.destination_clinic"

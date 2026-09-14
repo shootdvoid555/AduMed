@@ -188,7 +188,7 @@ class InventoryController extends Controller
     {
         $validated = $request->validate([
             'inventory_item_id' => 'required|integer|exists:inventory_items,id',
-            'destination_clinic' => 'required|string|max:255',
+            'destination_clinic' => 'required|string|in:ST Clinic (Main Branch),SV Clinic,CS Clinic',
             'authorized_by' => 'required|string|max:255',
             'occurred_on' => 'required|date',
             'quantity' => 'required|integer|min:1',
