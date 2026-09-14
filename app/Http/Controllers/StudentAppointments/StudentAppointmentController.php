@@ -7,6 +7,7 @@ use App\Exceptions\SlotUnavailableException;
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StudentAuth\StoreStudentAppointmentRequest;
+use App\Models\Clinic;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -65,6 +66,11 @@ class StudentAppointmentController extends Controller
             ...$this->patientProps($patient),
             'appointments' => $appointments,
             'allBookedTimes' => $allBookedTimes,
+            'clinicBranches' => Clinic::query()
+                ->where('is_active', true)
+                ->where('accepts_appointments', true)
+                ->orderBy('name')
+                ->pluck('name'),
             'status' => session('status'),
         ]);
     }

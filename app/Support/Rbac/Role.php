@@ -46,6 +46,7 @@ final class Role
             Permission::PATIENT_MANAGEMENT,
             Permission::SYSTEM_SETTINGS,
             Permission::API_TESTING,
+            Permission::CLINIC_MANAGEMENT,
         ],
         self::DIRECTOR => [
             Permission::OVERVIEW,
