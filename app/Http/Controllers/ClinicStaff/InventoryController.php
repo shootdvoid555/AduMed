@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
+use App\Services\CsvImportService;
 use App\Services\InventoryStockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -15,8 +17,10 @@ use Inertia\Response;
 
 class InventoryController extends Controller
 {
-    public function __construct(private readonly InventoryStockService $stock)
-    {
+    public function __construct(
+        private readonly InventoryStockService $stock,
+        private readonly CsvImportService $csvImport,
+    ) {
     }
 
     public function dashboard(): Response
@@ -100,6 +104,7 @@ class InventoryController extends Controller
     {
         return Inertia::render('ClinicStaff/Inventory/ItemsRecord', [
             'items' => $this->serializedItems(),
+            'importResult' => session('importResult'),
         ]);
     }
 
@@ -136,6 +141,42 @@ class InventoryController extends Controller
         $item->delete();
 
         return back()->with('success', 'Item removed from the masterlist.');
+    }
+
+    public function itemsImport(ImportCsvFileRequest $request): RedirectResponse
+    {
+        $seen = [];
+
+        $result = $this->csvImport->import(
+            $request->file('file'),
+            [
+                'item_code' => ['required', 'string', 'max:50'],
+                'category' => ['required', 'string', 'max:50'],
+                'name' => ['required', 'string', 'max:255'],
+                'unit' => ['nullable', 'string', 'max:50'],
+                'beginning_balance' => ['required', 'integer', 'min:0'],
+                'critical_threshold' => ['required', 'integer', 'min:0'],
+                'description' => ['nullable', 'string'],
+            ],
+            function (array $row) use (&$seen) {
+                $code = $row['item_code'];
+
+                if (isset($seen[$code]) || InventoryItem::where('item_code', $code)->exists()) {
+                    return "Item code {$code} already exists — skipped.";
+                }
+
+                $seen[$code] = true;
+
+                InventoryItem::create([
+                    ...$row,
+                    'quantity' => 0,
+                ]);
+
+                return null;
+            },
+        );
+
+        return back()->with('importResult', $result);
     }
 
     public function itemBatches(InventoryItem $item): JsonResponse
