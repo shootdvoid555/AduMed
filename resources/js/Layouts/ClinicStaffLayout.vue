@@ -114,6 +114,14 @@ const navigationItems = computed<NavigationItem[]>(() => {
                 },
             ],
         },
+        // Gate this behind the super-admin role once one exists — it reveals
+        // delivery config and every send spends real SMS credits.
+        {
+            label: 'Notification Test',
+            href: route('clinical.notifications.test'),
+            active: route().current('clinical.notifications.test'),
+            icon: 'bell',
+        },
     ];
 });
 </script>

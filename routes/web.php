@@ -3,6 +3,7 @@
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
+use App\Http\Controllers\ClinicStaff\NotificationTestController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
@@ -68,6 +69,16 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
     Route::post('/patients/quick', [PatientRegistrationController::class, 'quickRegister'])
         ->name('patients.quick');
+
+    // Staff utility: send a sample notification to a chosen address or number
+    // to prove email and SMS delivery. Only 'auth' for now, but it exposes the
+    // delivery config and spends SMS credits, so it belongs behind the
+    // super-admin role once one exists.
+    Route::get('/notifications/test', [NotificationTestController::class, 'index'])
+        ->name('notifications.test');
+
+    Route::post('/notifications/test', [NotificationTestController::class, 'send'])
+        ->name('notifications.test.send');
 });
 
 // Odontogram Routes

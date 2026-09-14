@@ -17,7 +17,7 @@ type ScheduleSummary = {
     pendingRequests: number;
     upcomingAppointments: number;
     rejectedRequests: number;
-    activeStaff: number;
+    approvedRequests: number;
 };
 
 type RequestItem = {

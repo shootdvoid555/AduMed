@@ -6,7 +6,7 @@ type ScheduleSummary = {
     pendingRequests: number;
     upcomingAppointments: number;
     rejectedRequests: number;
-    activeStaff: number;
+    approvedRequests: number;
 };
 
 defineProps<{
@@ -42,9 +42,9 @@ const metricsConfig: { key: string; label: string; subtitle: string; icon: IconN
         iconColor: 'text-red-700',
     },
     {
-        key: 'activeStaff',
-        label: 'Active Staff',
-        subtitle: 'On duty',
+        key: 'approvedRequests',
+        label: 'Approved Requests',
+        subtitle: 'Confirmed',
         icon: 'users',
         cardBg: 'bg-green-50',
         cardBorder: 'border-green-300',
