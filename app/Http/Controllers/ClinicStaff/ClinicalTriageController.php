@@ -9,6 +9,7 @@ use App\Models\InventoryItem;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Models\PatientMedicalInfo;
+use App\Services\InventoryStockService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,10 @@ use Inertia\Response;
 
 class ClinicalTriageController extends Controller
 {
+    public function __construct(private readonly InventoryStockService $stock)
+    {
+    }
+
     public function index(): Response
     {
         return Inertia::render('ClinicStaff/ClinicalTriage');
@@ -263,14 +268,13 @@ class ClinicalTriageController extends Controller
                 $dispensedItems = [];
 
                 foreach ($request->input('items') as $item) {
-                    $inventoryItem = InventoryItem::lockForUpdate()->find($item['id']);
+                    $inventoryItem = InventoryItem::find($item['id']);
 
-                    if (!$inventoryItem || $inventoryItem->quantity < $item['quantity']) {
-                        $itemLabel = $inventoryItem ? $inventoryItem->name : 'item #' . $item['id'];
-                        abort(422, "Insufficient stock for {$itemLabel}.");
+                    if (!$inventoryItem) {
+                        abort(422, 'Insufficient stock for item #' . $item['id'] . '.');
                     }
 
-                    $inventoryItem->decrement('quantity', $item['quantity']);
+                    $this->stock->distribute($inventoryItem, $item['quantity']);
 
                     $dispensedItems[] = [
                         'id' => $inventoryItem->id,
@@ -355,14 +359,13 @@ class ClinicalTriageController extends Controller
                     $dispensedItems = [];
 
                     foreach ($dispensedItemsInput as $item) {
-                        $inventoryItem = InventoryItem::lockForUpdate()->find($item['id']);
+                        $inventoryItem = InventoryItem::find($item['id']);
 
-                        if (!$inventoryItem || $inventoryItem->quantity < $item['quantity']) {
-                            $itemLabel = $inventoryItem ? $inventoryItem->name : 'item #' . $item['id'];
-                            abort(422, "Insufficient stock for {$itemLabel}.");
+                        if (!$inventoryItem) {
+                            abort(422, 'Insufficient stock for item #' . $item['id'] . '.');
                         }
 
-                        $inventoryItem->decrement('quantity', $item['quantity']);
+                        $this->stock->distribute($inventoryItem, $item['quantity']);
 
                         $dispensedItems[] = [
                             'id' => $inventoryItem->id,

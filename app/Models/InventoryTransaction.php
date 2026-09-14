@@ -30,4 +30,9 @@ class InventoryTransaction extends Model
     {
         return $this->belongsTo(InventoryItem::class, 'inventory_item_id');
     }
+
+    public function batch()
+    {
+        return $this->hasOne(InventoryBatch::class);
+    }
 }
