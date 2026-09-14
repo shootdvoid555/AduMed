@@ -17,7 +17,7 @@ services:
       # prompts for those during the initial Blueprint creation flow and
       # ignores them on later syncs.
       - key: APP_NAME
-        value: AduMed
+        value: AdU Clinic Management System
       - key: APP_ENV
         value: production
       - key: APP_TIMEZONE
@@ -91,7 +91,7 @@ services:
       - key: SMS_PROVIDER
         sync: false
       - key: MAIL_FROM_NAME
-        value: AduMed Clinic
+        value: AdU Clinic Management System
       - key: SMS_TIMEOUT
         value: 10
       # Secrets — set in the Render dashboard, never committed.

@@ -6,7 +6,7 @@
 
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        <title inertia>AdU CMS</title>
 
         <link rel="icon" href="/images/adumed-logo.svg" type="image/svg+xml">
         <link rel="icon" href="/favicon.ico" sizes="32x32">
