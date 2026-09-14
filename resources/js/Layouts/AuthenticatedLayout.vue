@@ -6,26 +6,48 @@ import type { PageProps } from '@/types';
 
 const page = usePage<PageProps>();
 
-const navigationItems = computed<NavigationItem[]>(() => [
+const permissions = computed(() => page.props.auth.permissions ?? []);
+const has = (permission: string | string[]): boolean => {
+    const granted = permissions.value;
+    return Array.isArray(permission)
+        ? permission.some((p) => granted.includes(p))
+        : granted.includes(permission);
+};
+
+type RawNavigationItem = NavigationItem & { permission: string | string[] };
+
+const rawNavigationItems: RawNavigationItem[] = [
     {
         label: 'Dashboard',
         href: route('dashboard'),
         active: route().current('dashboard'),
         icon: 'activity',
+        permission: 'overview',
     },
     {
         label: 'Clinical Triage',
         href: route('clinical.triage.index'),
         active: route().current('clinical.triage.index'),
         icon: 'stethoscope',
+        permission: ['clinical_triage', 'consultation_dispensing'],
     },
     {
         label: 'Odontogram',
         href: route('clinic-staff.odontogram'),
         active: route().current('clinic-staff.odontogram'),
         icon: 'tooth',
+        permission: 'odontogram',
     },
-]);
+];
+
+const navigationItems = computed<NavigationItem[]>(() =>
+    rawNavigationItems.filter((item) => has(item.permission)),
+);
+
+const homeHref = computed(() => {
+    const landingRoute = page.props.auth.landingRoute;
+    return landingRoute ? route(landingRoute) : route('dashboard');
+});
 
 const userName = computed(() => page.props.auth.user.name);
 const userMeta = computed(() => page.props.auth.user.email);
@@ -36,7 +58,7 @@ const roleLabel = computed(() => page.props.auth.staff?.position ?? 'Account');
     <ClinicPortalLayout
         brand-title="AdU CMS"
         brand-tagline="Clinic Staff"
-        :home-href="route('dashboard')"
+        :home-href="homeHref"
         :navigation-items="navigationItems"
         :user-name="userName"
         :user-meta="userMeta"

@@ -42,7 +42,7 @@ it('shares the pending appointment count with staff pages', function () {
     badgeAppointment($student, 'pending', 10);
     badgeAppointment($student, 'approved', 11);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->get('/dashboard')
         ->assertInertia(fn (Assert $page) => $page
             ->where('staffPendingAppointments', 2)
@@ -52,7 +52,7 @@ it('shares the pending appointment count with staff pages', function () {
 it('clears the count once nothing is awaiting a decision', function () {
     badgeAppointment(badgeStudent(), 'approved');
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->get('/dashboard')
         ->assertInertia(fn (Assert $page) => $page
             ->where('staffPendingAppointments', 0)

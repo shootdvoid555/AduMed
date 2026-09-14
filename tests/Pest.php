@@ -45,6 +45,27 @@ expect()->extend('toBeOne', function () {
 */
 
 /**
+ * A staff user with a real RBAC role attached, for tests that just need "any
+ * authenticated staff member with full access" rather than exercising a
+ * specific role's restrictions. Defaults to director (every staff permission
+ * except the super-admin API testing tools).
+ */
+function staffUser(string $role = \App\Support\Rbac\Role::DIRECTOR): \App\Models\User
+{
+    $user = \App\Models\User::factory()->create();
+
+    \App\Models\ClinicStaff::create([
+        'user_id' => $user->id,
+        'employee_id' => 'TEST-'.$user->id,
+        'position' => 'Staff',
+        'role' => $role,
+        'is_active' => true,
+    ]);
+
+    return $user;
+}
+
+/**
  * Mark a slot open on the clinic calendar and return the moment it sits at.
  *
  * Staff may only offer slots the clinic has actually opened, so any test that

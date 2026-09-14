@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ClinicPortalLayout, {
+    type NavigationChild,
     type NavigationItem,
 } from '@/Layouts/ClinicPortalLayout.vue';
 import { usePage } from '@inertiajs/vue3';
@@ -34,7 +35,23 @@ const pendingAppointments = computed(
     () => page.props.staffPendingAppointments ?? 0,
 );
 
-const navigationItems = computed<NavigationItem[]>(() => {
+const permissions = computed(() => page.props.auth.permissions ?? []);
+
+const has = (permission: string | string[]): boolean => {
+    const granted = permissions.value;
+    return Array.isArray(permission)
+        ? permission.some((p) => granted.includes(p))
+        : granted.includes(permission);
+};
+
+type RawNavigationChild = NavigationChild & { permission: string | string[] };
+
+type RawNavigationItem = Omit<NavigationItem, 'children'> & {
+    permission: string | string[];
+    children?: RawNavigationChild[];
+};
+
+const rawNavigationItems = computed<RawNavigationItem[]>(() => {
     void page.url;
     return [
         {
@@ -42,18 +59,21 @@ const navigationItems = computed<NavigationItem[]>(() => {
             href: route('dashboard'),
             active: route().current('dashboard'),
             icon: 'activity',
+            permission: 'overview',
         },
         {
             label: 'Clinical Triage',
             href: route('clinical.triage.index'),
             active: route().current('clinical.triage.index'),
             icon: 'stethoscope',
+            permission: ['clinical_triage', 'consultation_dispensing'],
         },
         {
             label: 'Register Patient',
             href: route('clinical.patients.register'),
             active: route().current('clinical.patients.register'),
             icon: 'users',
+            permission: 'register_patient',
         },
         {
             label: 'Clinic Master Schedule',
@@ -61,18 +81,21 @@ const navigationItems = computed<NavigationItem[]>(() => {
             active: route().current('clinic.master.schedule'),
             icon: 'calendar',
             count: pendingAppointments.value,
+            permission: 'clinic_master_schedule',
             children: [
                 {
                     label: 'Physician Schedule',
                     href: route('physician.schedule'),
                     active: route().current('physician.schedule'),
                     icon: 'stethoscope',
+                    permission: 'physician_schedule',
                 },
                 {
                     label: 'Dentist Schedule',
                     href: route('dentist.schedule'),
                     active: route().current('dentist.schedule'),
                     icon: 'tooth',
+                    permission: 'dentist_schedule',
                 },
             ],
         },
@@ -81,48 +104,101 @@ const navigationItems = computed<NavigationItem[]>(() => {
             href: route('clinic-staff.odontogram'),
             active: route().current('clinic-staff.odontogram'),
             icon: 'tooth',
+            permission: 'odontogram',
         },
         {
             label: 'Inventory',
             href: route('inventory.dashboard'),
             active: route().current('inventory.*'),
             icon: 'box',
+            permission: 'inventory',
             children: [
                 {
                     label: 'Dashboard',
                     href: route('inventory.dashboard'),
                     active: route().current('inventory.dashboard'),
                     icon: 'activity',
+                    permission: 'inventory',
                 },
                 {
                     label: 'Items Record',
                     href: route('inventory.items.index'),
                     active: route().current('inventory.items.*'),
                     icon: 'information-circle',
+                    permission: 'inventory',
                 },
                 {
                     label: 'Receive Stocks',
                     href: route('inventory.receive.index'),
                     active: route().current('inventory.receive.*'),
                     icon: 'inbox-arrow-down',
+                    permission: 'inventory',
                 },
                 {
                     label: 'Distribute Items',
                     href: route('inventory.distribute.index'),
                     active: route().current('inventory.distribute.*'),
                     icon: 'truck',
+                    permission: 'inventory',
                 },
             ],
         },
-        // Gate this behind the super-admin role once one exists — it reveals
-        // delivery config and every send spends real SMS credits.
+        {
+            label: 'Staff Management',
+            href: route('staff.management.index'),
+            active: route().current('staff.management.*'),
+            icon: 'users',
+            permission: 'staff_management',
+        },
+        {
+            label: 'Patient Management',
+            href: route('patient.management.index'),
+            active: route().current('patient.management.*'),
+            icon: 'users',
+            permission: 'patient_management',
+        },
+        {
+            label: 'System Settings',
+            href: route('system.settings.edit'),
+            active: route().current('system.settings.*'),
+            icon: 'information-circle',
+            permission: 'system_settings',
+        },
         {
             label: 'Notification Test',
             href: route('clinical.notifications.test'),
             active: route().current('clinical.notifications.test'),
             icon: 'bell',
+            permission: 'api_testing',
         },
     ];
+});
+
+// A role that lacks the parent's own permission (e.g. physician has no
+// clinic_master_schedule) but does have a child's (physician_schedule) would
+// otherwise lose that child entirely, since it's nested under a page it
+// can't reach. Promote reachable children to the top level in that case,
+// instead of nesting them only when the parent itself is also visible.
+const navigationItems = computed<NavigationItem[]>(() => {
+    const items: NavigationItem[] = [];
+
+    for (const item of rawNavigationItems.value) {
+        const parentAllowed = has(item.permission);
+        const visibleChildren = (item.children ?? []).filter((child) => has(child.permission));
+
+        if (parentAllowed) {
+            items.push(item.children ? { ...item, children: visibleChildren } : item);
+        } else {
+            items.push(...visibleChildren);
+        }
+    }
+
+    return items;
+});
+
+const homeHref = computed(() => {
+    const landingRoute = page.props.auth.landingRoute;
+    return landingRoute ? route(landingRoute) : route('dashboard');
 });
 </script>
 
@@ -130,7 +206,7 @@ const navigationItems = computed<NavigationItem[]>(() => {
     <ClinicPortalLayout
         brand-title="AdU CMS"
         brand-tagline="Medical Personnel"
-        :home-href="route('dashboard')"
+        :home-href="homeHref"
         :navigation-items="navigationItems"
         :user-name="userName"
         :user-meta="userMeta"

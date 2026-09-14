@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\Rbac\PermissionResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,7 +38,15 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        // Not every role has the "overview" permission /dashboard requires
+        // (physicians and dentists don't) — land on the first page the
+        // staff member's actual permissions grant, per
+        // PermissionResolver::landingRouteName(), rather than a hardcoded
+        // route('dashboard') that would 403 them the instant they log in.
+        $staff = $request->user()?->clinicStaff;
+        $landingRoute = app(PermissionResolver::class)->landingRouteName($staff);
+
+        return redirect()->intended(route($landingRoute, absolute: false));
     }
 
     /**

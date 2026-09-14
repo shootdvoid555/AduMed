@@ -13,7 +13,7 @@ it('is closed to guests', function () {
 });
 
 it('shows the sample list and the live delivery config to staff', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->get(route('clinical.notifications.test'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('ClinicStaff/NotificationTest')
@@ -27,7 +27,7 @@ it('shows the sample list and the live delivery config to staff', function () {
 it('sends the chosen sample on the chosen channels', function () {
     Notification::fake();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->post(route('clinical.notifications.test.send'), [
             'email' => 'staff@example.com',
             'phone' => '09171234567',
@@ -56,7 +56,7 @@ it('sends the chosen sample on the chosen channels', function () {
 it('sends nothing else when one sample is picked', function () {
     Notification::fake();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->post(route('clinical.notifications.test.send'), [
             'email' => 'staff@example.com',
             'sample' => 'appointment-reminder',
@@ -74,7 +74,7 @@ it('sends nothing else when one sample is picked', function () {
 it('rejects a channel with no target to send to', function () {
     Notification::fake();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->post(route('clinical.notifications.test.send'), [
             'email' => 'staff@example.com',
             'sample' => 'account-created',
@@ -88,7 +88,7 @@ it('rejects a channel with no target to send to', function () {
 it('rejects an unknown sample key', function () {
     Notification::fake();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->post(route('clinical.notifications.test.send'), [
             'email' => 'staff@example.com',
             'sample' => 'acount-created',
@@ -109,7 +109,7 @@ it('reports each channel separately when only one of them fails', function () {
     config()->set('services.sms.allowlist', null);
     Http::fake(['https://api.semaphore.co/*' => Http::response('Too Many Attempts.', 429)]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->post(route('clinical.notifications.test.send'), [
             'email' => 'staff@example.com',
             'phone' => '09171234567',
@@ -127,7 +127,7 @@ it('flags a send that was accepted but suppressed by the allowlist', function ()
     config()->set('services.sms.api_key', 'test-key');
     config()->set('services.sms.allowlist', '09991234567');
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->post(route('clinical.notifications.test.send'), [
             'phone' => '09171234567',
             'sample' => 'appointment-reminder',
@@ -141,7 +141,7 @@ it('flags a send that was accepted but suppressed by the allowlist', function ()
 });
 
 it('warns that the log driver delivered nothing', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->post(route('clinical.notifications.test.send'), [
             'phone' => '09171234567',
             'sample' => 'appointment-reminder',
@@ -162,7 +162,7 @@ it('fetches the Semaphore balance once across repeated page loads', function () 
     config()->set('services.sms.api_key', 'test-key');
     Http::fake(['https://api.semaphore.co/*' => Http::response(['credit_balance' => 1010], 200)]);
 
-    $staff = User::factory()->create();
+    $staff = staffUser(\App\Support\Rbac\Role::SUPER_ADMIN);
     $this->actingAs($staff)->get(route('clinical.notifications.test'))->assertOk();
     $this->actingAs($staff)->get(route('clinical.notifications.test'))->assertOk();
 
@@ -174,7 +174,7 @@ it('reports why the balance is missing instead of a bare unavailable', function 
     config()->set('services.sms.api_key', 'test-key');
     Http::fake(['https://api.semaphore.co/*' => Http::response('Too Many Attempts.', 429)]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
         ->get(route('clinical.notifications.test'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('delivery.sms.balance.balance', null)

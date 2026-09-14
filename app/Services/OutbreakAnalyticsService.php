@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PatientMedicalInfo;
+use App\Models\Setting;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use Illuminate\Support\Collection;
@@ -23,9 +24,17 @@ class OutbreakAnalyticsService
     public const CACHE_TTL_MINUTES = 30;
 
     /**
-     * Attack rate percentage at or above which an area is flagged as an active outbreak.
+     * Fallback attack rate percentage at or above which an area is flagged as
+     * an active outbreak, used only if the "outbreak_attack_rate_threshold"
+     * setting hasn't been set. Directors can edit the live value from System
+     * Settings — see attackRateThreshold().
      */
     public const ATTACK_RATE_THRESHOLD = 5.0;
+
+    public function attackRateThreshold(): float
+    {
+        return (float) Setting::get('outbreak_attack_rate_threshold', self::ATTACK_RATE_THRESHOLD);
+    }
 
     /**
      * Calculate attack rate per college/department.
@@ -33,6 +42,8 @@ class OutbreakAnalyticsService
      */
     public function calculateAttackRates(): Collection
     {
+        $threshold = $this->attackRateThreshold();
+
         // Get all colleges/departments with their population (count of enrolled students) in 1 query
         $colleges = Student::select('college', 'department', DB::raw('COUNT(*) as total_population'))
             ->where('is_enrolled', true)
@@ -60,7 +71,7 @@ class OutbreakAnalyticsService
             ->get()
             ->keyBy(fn ($item): string => "{$item->college}|{$item->department}");
 
-        return $colleges->map(function ($college) use ($caseCounts) {
+        return $colleges->map(function ($college) use ($caseCounts, $threshold) {
             $key = "{$college->college}|{$college->department}";
             $newCases = (int) ($caseCounts->get($key)?->total ?? 0);
 
@@ -73,7 +84,7 @@ class OutbreakAnalyticsService
                 'new_cases' => $newCases,
                 'population_at_risk' => $populationAtRisk,
                 'attack_rate' => round($attackRate, 2),
-                'is_outbreak' => $attackRate >= self::ATTACK_RATE_THRESHOLD,
+                'is_outbreak' => $attackRate >= $threshold,
             ];
         })->sortByDesc('attack_rate');
     }

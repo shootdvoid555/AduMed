@@ -39,7 +39,7 @@ function offerSlot(StudentAppointment $appointment, Student|\App\Models\Employee
 {
     $at ??= openSlotAt(now()->addWeek()->setTime(11, 0));
 
-    test()->actingAs(User::factory()->create())
+    test()->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/reschedule", [
             'remark' => 'The dentist is out that morning.',
             'proposed_scheduled_at' => $at->toDateTimeString(),
@@ -53,7 +53,7 @@ it('records the offered slot and a deadline when staff reschedule', function () 
     $appointment = pendingFor($student);
     $slot = openSlotAt(now()->addWeek()->setTime(11, 0));
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/reschedule", [
             'remark' => 'The dentist is out that morning.',
             'proposed_scheduled_at' => $slot->toDateTimeString(),
@@ -71,7 +71,7 @@ it('requires a proposed slot', function () {
     $student = offerStudent();
     $appointment = pendingFor($student);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/reschedule", ['remark' => 'No slot named.'])
         ->assertStatus(422);
 
@@ -82,7 +82,7 @@ it('refuses a slot the clinic has not opened', function () {
     $student = offerStudent();
     $appointment = pendingFor($student);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/reschedule", [
             'remark' => 'Closed that day.',
             'proposed_scheduled_at' => now()->addWeek()->setTime(11, 0)->toDateTimeString(),
@@ -104,7 +104,7 @@ it('refuses a slot that is already booked', function () {
         'status' => 'approved',
     ]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/reschedule", [
             'remark' => 'Moving you.',
             'proposed_scheduled_at' => $slot->toDateTimeString(),
