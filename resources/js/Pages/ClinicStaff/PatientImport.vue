@@ -45,6 +45,7 @@ const importResult = computed(
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.students"
+                :template-url="route('clinical.patients.import.students.template')"
                 :result="importResult"
             />
         </section>
@@ -57,6 +58,7 @@ const importResult = computed(
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.employees"
+                :template-url="route('clinical.patients.import.employees.template')"
                 :result="importResult"
             />
         </section>

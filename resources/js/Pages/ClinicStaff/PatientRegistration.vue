@@ -48,12 +48,20 @@ const submit = () => {
     <Head title="Register Patient" />
 
     <div class="mx-auto max-w-2xl space-y-6">
-        <div>
-            <h1 class="text-lg font-bold text-gray-900">Register Walk-in Patient</h1>
-            <p class="mt-1 text-sm text-gray-600">
-                Create a patient record on their first clinic visit. This is required before the
-                patient can log in to their portal.
-            </p>
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <h1 class="text-lg font-bold text-gray-900">Register Walk-in Patient</h1>
+                <p class="mt-1 text-sm text-gray-600">
+                    Create a patient record on their first clinic visit. This is required before the
+                    patient can log in to their portal.
+                </p>
+            </div>
+            <a
+                :href="route('clinical.patients.import')"
+                class="shrink-0 whitespace-nowrap text-sm font-medium text-blue-600 hover:underline"
+            >
+                Import multiple via CSV &rarr;
+            </a>
         </div>
 
         <div v-if="registeredPatient" class="rounded-lg bg-green-50 p-4 text-green-800">
