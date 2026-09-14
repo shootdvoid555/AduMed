@@ -148,7 +148,7 @@ it('still cancels the appointments it notifies about', function () {
     expect(StudentAppointment::query()->whereIn('id', $ids)->where('status', 'rejected')->count())->toBe(2);
 });
 
-it('notifies every affected patient over SMS and in-app, but not email', function () {
+it('notifies every affected patient on every channel they have', function () {
     Notification::fake();
 
     [, $ids] = seedOpenSlotsWithBookings(3);
@@ -160,8 +160,24 @@ it('notifies every affected patient over SMS and in-app, but not email', functio
     Notification::assertSentTo(
         Student::query()->findOrFail(202600300),
         AppointmentStatusChangedNotification::class,
-        // Email is excluded on purpose: Resend's free tier is 100/day and one
-        // week-long closure can exhaust it, while Semaphore has no daily cap.
+        // Email was once excluded here to protect Resend's 100-a-day free tier.
+        // That left in-app as the only delivery whenever SMS was unavailable,
+        // for the most disruptive message the clinic sends.
+        fn ($notification, array $channels): bool => $channels === ['database', 'mail', 'sms'],
+    );
+});
+
+it('honours a patient who opted out of clinic email', function () {
+    Notification::fake();
+
+    [, $ids] = seedOpenSlotsWithBookings(1);
+    Student::query()->findOrFail(202600300)->update(['email_opt_out' => true]);
+
+    (new NotifySlotClosureCancellationsJob($ids, 'The clinic is closed.'))->handle();
+
+    Notification::assertSentTo(
+        Student::query()->findOrFail(202600300),
+        AppointmentStatusChangedNotification::class,
         fn ($notification, array $channels): bool => $channels === ['database', 'sms'],
     );
 });

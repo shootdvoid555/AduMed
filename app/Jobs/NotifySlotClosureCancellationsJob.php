@@ -59,12 +59,16 @@ class NotifySlotClosureCancellationsJob implements ShouldQueue
                         continue;
                     }
 
-                    // SMS + in-app only, no email: Resend's free tier allows 100
-                    // messages a day and a single week-long closure can exhaust
-                    // it, while Semaphore is prepaid per credit with no daily cap.
+                    // Every channel the patient has, deliberately. This was SMS
+                    // and in-app only, to keep a week-long closure from
+                    // exhausting Resend's 100-a-day free tier — but that traded
+                    // away the only working channel the moment SMS was
+                    // unavailable, and a clinic-cancelled appointment is the
+                    // most disruptive message the system sends. Hitting a daily
+                    // cap is recoverable; a patient turning up to a closed
+                    // clinic is not.
                     $patient->notifyNow(
                         new AppointmentStatusChangedNotification($appointment, 'rejected', $this->remark),
-                        ['database', 'sms'],
                     );
                 }
             });

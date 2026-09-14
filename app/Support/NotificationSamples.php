@@ -15,13 +15,14 @@ use Illuminate\Notifications\Notification;
  *
  * Nothing here touches the database, so a sample is safe to send from
  * production — it is how we check a template renders before a real patient
- * ever sees it. Shared by the `notifications:test` command and the staff
- * Notification Test page so the two can never drift.
+ * ever sees it. Kept separate from the `notifications:test` command that uses
+ * it so the samples stay reusable by anything else that needs to prove
+ * delivery without touching clinic data.
  */
 final class NotificationSamples
 {
     /**
-     * Kebab-case keys so they can be typed after `--only` and used as form values.
+     * Kebab-case keys so they can be typed after `--only`.
      *
      * @return array<string, string>
      */
