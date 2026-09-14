@@ -12,6 +12,12 @@ import { computed, ref } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
+type NearestBatch = {
+    batch_number: string | null;
+    expiry_date: string | null;
+    quantity_remaining: number;
+};
+
 type Item = {
     id: number;
     item_code: string | null;
@@ -23,6 +29,18 @@ type Item = {
     critical_threshold: number;
     expiry_date: string | null;
     status: 'in_stock' | 'low_stock' | 'critical' | 'out_of_stock';
+    batch_count: number;
+    nearest_batch: NearestBatch | null;
+};
+
+type Batch = {
+    id: number;
+    batch_number: string | null;
+    expiry_date: string | null;
+    quantity_received: number;
+    quantity_remaining: number;
+    supplier_name: string | null;
+    received_on: string | null;
 };
 
 const props = defineProps<{ items: Item[] }>();
@@ -105,7 +123,6 @@ const addForm = useForm({
     category: 'Medicine',
     name: '',
     unit: '',
-    expiry_date: '',
     beginning_balance: 0,
     critical_threshold: 0,
 });
@@ -115,9 +132,7 @@ const editForm = useForm({
     category: '',
     name: '',
     unit: '',
-    expiry_date: '',
     beginning_balance: 0,
-    quantity: 0,
     critical_threshold: 0,
 });
 
@@ -141,9 +156,7 @@ function openEdit(item: Item) {
     editForm.category = item.category;
     editForm.name = item.name;
     editForm.unit = item.unit ?? '';
-    editForm.expiry_date = item.expiry_date ?? '';
     editForm.beginning_balance = item.beginning_balance;
-    editForm.quantity = item.quantity;
     editForm.critical_threshold = item.critical_threshold;
     showEditModal.value = true;
 }
@@ -163,6 +176,31 @@ function destroyItem(item: Item) {
     router.delete(route('inventory.items.destroy', item.id), {
         preserveScroll: true,
     });
+}
+
+const expandedItemId = ref<number | null>(null);
+const batchesByItemId = ref<Record<number, Batch[]>>({});
+const loadingBatches = ref(false);
+
+async function toggleBatches(item: Item) {
+    if (expandedItemId.value === item.id) {
+        expandedItemId.value = null;
+        return;
+    }
+
+    expandedItemId.value = item.id;
+
+    if (!batchesByItemId.value[item.id]) {
+        loadingBatches.value = true;
+        try {
+            const response = await fetch(
+                route('inventory.items.batches', item.id),
+            );
+            batchesByItemId.value[item.id] = await response.json();
+        } finally {
+            loadingBatches.value = false;
+        }
+    }
 }
 </script>
 
@@ -242,98 +280,210 @@ function destroyItem(item: Item) {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr
-                            v-for="item in filteredItems"
-                            :key="item.id"
-                            class="border-b border-slate-50"
-                        >
-                            <td
-                                class="py-3 pr-4 font-mono text-xs text-slate-600"
-                            >
-                                {{ item.item_code }}
-                            </td>
-                            <td class="py-3 pr-4">
-                                <p class="font-medium text-slate-800">
-                                    {{ item.name }}
-                                </p>
-                                <p class="text-xs text-slate-400">
-                                    {{ item.unit }}
-                                </p>
-                            </td>
-                            <td class="py-3 pr-4">
-                                <span
-                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
-                                    >{{ item.category }}</span
+                        <template v-for="item in filteredItems" :key="item.id">
+                            <tr class="border-b border-slate-50">
+                                <td
+                                    class="py-3 pr-4 font-mono text-xs text-slate-600"
                                 >
-                            </td>
-                            <td class="py-3 pr-4 text-slate-600">
-                                {{ item.beginning_balance }}
-                            </td>
-                            <td class="py-3 pr-4">
-                                <p
-                                    class="font-semibold"
-                                    :class="
-                                        item.status === 'in_stock'
-                                            ? 'text-slate-800'
-                                            : 'text-red-600'
-                                    "
-                                >
-                                    {{ item.quantity }}
-                                </p>
-                                <div
-                                    class="mt-1 h-1.5 w-24 rounded-full bg-slate-100"
-                                >
-                                    <div
-                                        class="h-1.5 rounded-full"
+                                    {{ item.item_code }}
+                                </td>
+                                <td class="py-3 pr-4">
+                                    <p class="font-medium text-slate-800">
+                                        {{ item.name }}
+                                    </p>
+                                    <p class="text-xs text-slate-400">
+                                        {{ item.unit }}
+                                    </p>
+                                </td>
+                                <td class="py-3 pr-4">
+                                    <span
+                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                                        >{{ item.category }}</span
+                                    >
+                                </td>
+                                <td class="py-3 pr-4 text-slate-600">
+                                    {{ item.beginning_balance }}
+                                </td>
+                                <td class="py-3 pr-4">
+                                    <p
+                                        class="font-semibold"
                                         :class="
                                             item.status === 'in_stock'
-                                                ? 'bg-emerald-500'
-                                                : item.status === 'low_stock'
-                                                  ? 'bg-amber-500'
-                                                  : 'bg-red-500'
+                                                ? 'text-slate-800'
+                                                : 'text-red-600'
                                         "
-                                        :style="{
-                                            width: `${percentage(item)}%`,
-                                        }"
-                                    />
-                                </div>
-                            </td>
-                            <td class="py-3 pr-4">
-                                <span
-                                    class="rounded-full px-2 py-0.5 text-xs font-semibold"
-                                    :class="statusBadge(item.status)"
-                                >
-                                    {{ statusLabel(item.status) }}
-                                </span>
-                            </td>
-                            <td class="py-3 pr-4 text-slate-500">
-                                {{ item.expiry_date ?? 'N/A' }}
-                            </td>
-                            <td class="py-3">
-                                <div class="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        class="text-slate-400 hover:text-brand-700"
-                                        @click="openEdit(item)"
                                     >
-                                        <AppIcon
-                                            name="information-circle"
-                                            class="h-4 w-4"
-                                        />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="text-slate-400 hover:text-red-600"
-                                        @click="destroyItem(item)"
+                                        {{ item.quantity }}
+                                    </p>
+                                    <div
+                                        class="mt-1 h-1.5 w-24 rounded-full bg-slate-100"
                                     >
-                                        <AppIcon
-                                            name="x-circle"
-                                            class="h-4 w-4"
+                                        <div
+                                            class="h-1.5 rounded-full"
+                                            :class="
+                                                item.status === 'in_stock'
+                                                    ? 'bg-emerald-500'
+                                                    : item.status ===
+                                                        'low_stock'
+                                                      ? 'bg-amber-500'
+                                                      : 'bg-red-500'
+                                            "
+                                            :style="{
+                                                width: `${percentage(item)}%`,
+                                            }"
                                         />
+                                    </div>
+                                </td>
+                                <td class="py-3 pr-4">
+                                    <span
+                                        class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                        :class="statusBadge(item.status)"
+                                    >
+                                        {{ statusLabel(item.status) }}
+                                    </span>
+                                </td>
+                                <td class="py-3 pr-4 text-slate-500">
+                                    <button
+                                        v-if="
+                                            item.nearest_batch ||
+                                            item.batch_count > 0
+                                        "
+                                        type="button"
+                                        class="flex items-center gap-1 hover:text-brand-700"
+                                        @click="toggleBatches(item)"
+                                    >
+                                        <span>{{
+                                            item.nearest_batch?.expiry_date ??
+                                            'N/A'
+                                        }}</span>
+                                        <span
+                                            v-if="item.batch_count > 1"
+                                            class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
+                                        >
+                                            +{{ item.batch_count - 1 }} more
+                                        </span>
                                     </button>
-                                </div>
-                            </td>
-                        </tr>
+                                    <span v-else>N/A</span>
+                                </td>
+                                <td class="py-3">
+                                    <div class="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            class="text-slate-400 hover:text-brand-700"
+                                            @click="openEdit(item)"
+                                        >
+                                            <AppIcon
+                                                name="information-circle"
+                                                class="h-4 w-4"
+                                            />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="text-slate-400 hover:text-red-600"
+                                            @click="destroyItem(item)"
+                                        >
+                                            <AppIcon
+                                                name="x-circle"
+                                                class="h-4 w-4"
+                                            />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr
+                                v-if="expandedItemId === item.id"
+                                class="border-b border-slate-50 bg-slate-50/60"
+                            >
+                                <td colspan="8" class="px-4 py-3">
+                                    <p
+                                        v-if="
+                                            loadingBatches &&
+                                            !batchesByItemId[item.id]
+                                        "
+                                        class="text-xs text-slate-500"
+                                    >
+                                        Loading batches...
+                                    </p>
+                                    <table
+                                        v-else-if="
+                                            batchesByItemId[item.id]?.length
+                                        "
+                                        class="w-full text-left text-xs"
+                                    >
+                                        <thead>
+                                            <tr
+                                                class="text-[10px] uppercase tracking-wide text-slate-400"
+                                            >
+                                                <th class="pb-1 pr-4">
+                                                    Batch #
+                                                </th>
+                                                <th class="pb-1 pr-4">
+                                                    Expiry Date
+                                                </th>
+                                                <th class="pb-1 pr-4">
+                                                    Qty Remaining
+                                                </th>
+                                                <th class="pb-1 pr-4">
+                                                    Qty Received
+                                                </th>
+                                                <th class="pb-1 pr-4">
+                                                    Supplier
+                                                </th>
+                                                <th class="pb-1">
+                                                    Received On
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr
+                                                v-for="batch in batchesByItemId[
+                                                    item.id
+                                                ]"
+                                                :key="batch.id"
+                                                class="text-slate-600"
+                                            >
+                                                <td class="py-1 pr-4 font-mono">
+                                                    {{
+                                                        batch.batch_number ??
+                                                        '—'
+                                                    }}
+                                                </td>
+                                                <td class="py-1 pr-4">
+                                                    {{
+                                                        batch.expiry_date ??
+                                                        'N/A'
+                                                    }}
+                                                </td>
+                                                <td
+                                                    class="py-1 pr-4 font-semibold"
+                                                >
+                                                    {{
+                                                        batch.quantity_remaining
+                                                    }}
+                                                </td>
+                                                <td class="py-1 pr-4">
+                                                    {{
+                                                        batch.quantity_received
+                                                    }}
+                                                </td>
+                                                <td class="py-1 pr-4">
+                                                    {{
+                                                        batch.supplier_name ??
+                                                        '—'
+                                                    }}
+                                                </td>
+                                                <td class="py-1">
+                                                    {{ batch.received_on }}
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <p v-else class="text-xs text-slate-500">
+                                        No active batches for this item.
+                                    </p>
+                                </td>
+                            </tr>
+                        </template>
                         <tr v-if="!filteredItems.length">
                             <td
                                 colspan="8"
@@ -392,23 +542,14 @@ function destroyItem(item: Item) {
                 <TextInput v-model="addForm.name" class="mt-1 block w-full" />
                 <InputError class="mt-1" :message="addForm.errors.name" />
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <InputLabel value="Unit" />
-                    <TextInput
-                        v-model="addForm.unit"
-                        class="mt-1 block w-full"
-                    />
-                </div>
-                <div>
-                    <InputLabel value="Expiry Date" />
-                    <input
-                        v-model="addForm.expiry_date"
-                        type="date"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    />
-                </div>
+            <div>
+                <InputLabel value="Unit" />
+                <TextInput v-model="addForm.unit" class="mt-1 block w-full" />
             </div>
+            <p class="text-xs text-slate-500">
+                Stock quantity and expiry are tracked per batch — add initial
+                stock via Receive Stocks after creating this item.
+            </p>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <InputLabel value="Beginning Balance" />
@@ -492,37 +633,20 @@ function destroyItem(item: Item) {
                 <TextInput v-model="editForm.name" class="mt-1 block w-full" />
                 <InputError class="mt-1" :message="editForm.errors.name" />
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <InputLabel value="Unit" />
-                    <TextInput
-                        v-model="editForm.unit"
-                        class="mt-1 block w-full"
-                    />
-                </div>
-                <div>
-                    <InputLabel value="Expiry Date" />
-                    <input
-                        v-model="editForm.expiry_date"
-                        type="date"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    />
-                </div>
+            <div>
+                <InputLabel value="Unit" />
+                <TextInput v-model="editForm.unit" class="mt-1 block w-full" />
             </div>
-            <div class="grid gap-4 sm:grid-cols-3">
+            <p class="text-xs text-slate-500">
+                Current Balance ({{ editingItem?.quantity }}) and Expiry Date
+                are derived from this item's batches — use Receive Stocks or
+                Distribute Items to change them.
+            </p>
+            <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <InputLabel value="Beginning Balance" />
                     <input
                         v-model.number="editForm.beginning_balance"
-                        type="number"
-                        min="0"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    />
-                </div>
-                <div>
-                    <InputLabel value="Current Balance" />
-                    <input
-                        v-model.number="editForm.quantity"
                         type="number"
                         min="0"
                         class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"

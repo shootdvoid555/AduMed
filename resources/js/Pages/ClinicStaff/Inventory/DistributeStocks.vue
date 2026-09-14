@@ -7,7 +7,7 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -18,6 +18,13 @@ type Item = {
     unit: string | null;
     quantity: number;
     critical_threshold: number;
+};
+
+type Batch = {
+    id: number;
+    batch_number: string | null;
+    expiry_date: string | null;
+    quantity_remaining: number;
 };
 
 type HistoryRow = {
@@ -48,6 +55,61 @@ const remainingAfter = computed(() => {
     if (!selectedItem.value || !form.quantity)
         return selectedItem.value?.quantity ?? null;
     return selectedItem.value.quantity - Number(form.quantity);
+});
+
+const batches = ref<Batch[]>([]);
+const loadingBatches = ref(false);
+
+watch(
+    () => form.inventory_item_id,
+    async (itemId) => {
+        batches.value = [];
+        if (!itemId) return;
+
+        loadingBatches.value = true;
+        try {
+            const response = await fetch(
+                route('inventory.items.batches', itemId),
+            );
+            batches.value = await response.json();
+        } finally {
+            loadingBatches.value = false;
+        }
+    },
+);
+
+// Mirrors the server's FEFO draw-down (earliest expiry first, no-expiry batches last)
+// so staff can see which batch(es) a distribution will actually come from before submitting.
+const fefoPreview = computed(() => {
+    if (!form.quantity || !batches.value.length) return [];
+
+    let remaining = Number(form.quantity);
+    const preview: {
+        batch_number: string | null;
+        expiry_date: string | null;
+        quantity: number;
+    }[] = [];
+
+    const ordered = [...batches.value].sort((a, b) => {
+        if (!a.expiry_date && !b.expiry_date) return 0;
+        if (!a.expiry_date) return 1;
+        if (!b.expiry_date) return -1;
+        return a.expiry_date.localeCompare(b.expiry_date);
+    });
+
+    for (const batch of ordered) {
+        if (remaining <= 0) break;
+        const draw = Math.min(batch.quantity_remaining, remaining);
+        if (draw <= 0) continue;
+        preview.push({
+            batch_number: batch.batch_number,
+            expiry_date: batch.expiry_date,
+            quantity: draw,
+        });
+        remaining -= draw;
+    }
+
+    return preview;
 });
 
 function submit() {
@@ -188,6 +250,34 @@ function submit() {
                                     Remaining after: {{ remainingAfter }}
                                     {{ selectedItem?.unit }}
                                 </p>
+
+                                <div
+                                    v-if="fefoPreview.length"
+                                    class="mt-2 rounded-lg bg-brand-50 p-2.5 text-xs text-brand-800"
+                                >
+                                    <p class="font-semibold">
+                                        Will draw from (earliest expiry first):
+                                    </p>
+                                    <ul class="mt-1 space-y-0.5">
+                                        <li
+                                            v-for="(draw, index) in fefoPreview"
+                                            :key="index"
+                                        >
+                                            {{ draw.quantity }}
+                                            {{ selectedItem?.unit }} from
+                                            <span class="font-mono">{{
+                                                draw.batch_number ??
+                                                'unlabeled batch'
+                                            }}</span>
+                                            <template v-if="draw.expiry_date">
+                                                (exp.
+                                                {{
+                                                    draw.expiry_date
+                                                }})</template
+                                            >
+                                        </li>
+                                    </ul>
+                                </div>
                             </div>
                             <div>
                                 <InputLabel value="Authorized By *" />

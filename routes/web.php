@@ -92,6 +92,8 @@ Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(functi
         ->name('items.update');
     Route::delete('/items/{item}', [InventoryController::class, 'itemsDestroy'])
         ->name('items.destroy');
+    Route::get('/items/{item}/batches', [InventoryController::class, 'itemBatches'])
+        ->name('items.batches');
 
     Route::get('/receive', [InventoryController::class, 'receiveIndex'])
         ->name('receive.index');

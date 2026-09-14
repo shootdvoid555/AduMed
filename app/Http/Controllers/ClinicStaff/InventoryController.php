@@ -5,6 +5,8 @@ namespace App\Http\Controllers\ClinicStaff;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
+use App\Services\InventoryStockService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +15,10 @@ use Inertia\Response;
 
 class InventoryController extends Controller
 {
+    public function __construct(private readonly InventoryStockService $stock)
+    {
+    }
+
     public function dashboard(): Response
     {
         $items = InventoryItem::all();
@@ -103,7 +109,7 @@ class InventoryController extends Controller
 
         InventoryItem::create([
             ...$validated,
-            'quantity' => $validated['beginning_balance'],
+            'quantity' => 0,
         ]);
 
         return back()->with('success', 'Item added to the masterlist.');
@@ -116,9 +122,7 @@ class InventoryController extends Controller
             'category' => 'required|string|max:50',
             'name' => 'required|string|max:255',
             'unit' => 'nullable|string|max:50',
-            'expiry_date' => 'nullable|date',
             'beginning_balance' => 'required|integer|min:0',
-            'quantity' => 'required|integer|min:0',
             'critical_threshold' => 'required|integer|min:0',
         ]);
 
@@ -132,6 +136,33 @@ class InventoryController extends Controller
         $item->delete();
 
         return back()->with('success', 'Item removed from the masterlist.');
+    }
+
+    public function itemBatches(InventoryItem $item): JsonResponse
+    {
+        return response()->json(
+            $item->batches()
+                ->orderByRaw('expiry_date IS NULL, expiry_date ASC')
+                ->orderBy('received_on')
+                ->get([
+                    'id',
+                    'batch_number',
+                    'expiry_date',
+                    'quantity_received',
+                    'quantity_remaining',
+                    'supplier_name',
+                    'received_on',
+                ])
+                ->map(fn ($batch) => [
+                    'id' => $batch->id,
+                    'batch_number' => $batch->batch_number,
+                    'expiry_date' => $batch->expiry_date?->toDateString(),
+                    'quantity_received' => $batch->quantity_received,
+                    'quantity_remaining' => $batch->quantity_remaining,
+                    'supplier_name' => $batch->supplier_name,
+                    'received_on' => $batch->received_on?->toDateString(),
+                ]),
+        );
     }
 
     public function receiveIndex(): Response
@@ -156,13 +187,7 @@ class InventoryController extends Controller
         DB::transaction(function () use ($validated) {
             $item = InventoryItem::lockForUpdate()->findOrFail($validated['inventory_item_id']);
 
-            $item->increment('quantity', $validated['quantity']);
-
-            if (!empty($validated['expiry_date'])) {
-                $item->update(['expiry_date' => $validated['expiry_date']]);
-            }
-
-            InventoryTransaction::create([
+            $transaction = InventoryTransaction::create([
                 'inventory_item_id' => $item->id,
                 'type' => 'receive',
                 'quantity' => $validated['quantity'],
@@ -171,9 +196,14 @@ class InventoryController extends Controller
                 'supplier_name' => $validated['supplier_name'],
                 'occurred_on' => $validated['occurred_on'],
             ]);
+
+            $this->stock->receive($item, [
+                ...$validated,
+                'inventory_transaction_id' => $transaction->id,
+            ]);
         });
 
-        return back()->with('success', 'Stock received and logged.');
+        return back()->with('success', 'Stock received and logged as a new batch.');
     }
 
     public function distributeIndex(): Response
@@ -195,13 +225,9 @@ class InventoryController extends Controller
         ]);
 
         DB::transaction(function () use ($validated) {
-            $item = InventoryItem::lockForUpdate()->findOrFail($validated['inventory_item_id']);
+            $item = InventoryItem::findOrFail($validated['inventory_item_id']);
 
-            if ($item->quantity < $validated['quantity']) {
-                abort(422, "Not enough stock on hand for {$item->name}.");
-            }
-
-            $item->decrement('quantity', $validated['quantity']);
+            $this->stock->distribute($item, $validated['quantity']);
 
             InventoryTransaction::create([
                 'inventory_item_id' => $item->id,
@@ -223,7 +249,6 @@ class InventoryController extends Controller
             'category' => 'required|string|max:50',
             'name' => 'required|string|max:255',
             'unit' => 'nullable|string|max:50',
-            'expiry_date' => 'nullable|date',
             'beginning_balance' => 'required|integer|min:0',
             'critical_threshold' => 'required|integer|min:0',
         ]);
@@ -231,18 +256,34 @@ class InventoryController extends Controller
 
     private function serializedItems()
     {
-        return InventoryItem::orderBy('item_code')->get()->map(fn (InventoryItem $item) => [
-            'id' => $item->id,
-            'item_code' => $item->item_code,
-            'name' => $item->name,
-            'category' => $item->category,
-            'unit' => $item->unit,
-            'beginning_balance' => $item->beginning_balance,
-            'quantity' => $item->quantity,
-            'critical_threshold' => $item->critical_threshold,
-            'expiry_date' => $item->expiry_date?->toDateString(),
-            'status' => $item->statusLabel(),
-        ])->values();
+        return InventoryItem::with(['batches' => fn ($query) => $query->where('quantity_remaining', '>', 0)])
+            ->orderBy('item_code')
+            ->get()
+            ->map(function (InventoryItem $item) {
+                $nearestBatch = $item->batches
+                    ->sortBy(fn ($batch) => $batch->expiry_date ?? '9999-12-31')
+                    ->first();
+
+                return [
+                    'id' => $item->id,
+                    'item_code' => $item->item_code,
+                    'name' => $item->name,
+                    'category' => $item->category,
+                    'unit' => $item->unit,
+                    'beginning_balance' => $item->beginning_balance,
+                    'quantity' => $item->quantity,
+                    'critical_threshold' => $item->critical_threshold,
+                    'expiry_date' => $item->expiry_date?->toDateString(),
+                    'status' => $item->statusLabel(),
+                    'batch_count' => $item->batches->count(),
+                    'nearest_batch' => $nearestBatch ? [
+                        'batch_number' => $nearestBatch->batch_number,
+                        'expiry_date' => $nearestBatch->expiry_date?->toDateString(),
+                        'quantity_remaining' => $nearestBatch->quantity_remaining,
+                    ] : null,
+                ];
+            })
+            ->values();
     }
 
     private function transactionHistory(string $type)

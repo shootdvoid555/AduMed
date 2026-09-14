@@ -30,6 +30,19 @@ class InventoryItem extends Model
         return $this->hasMany(InventoryTransaction::class);
     }
 
+    public function batches()
+    {
+        return $this->hasMany(InventoryBatch::class);
+    }
+
+    public function nearestExpiringBatch(): ?InventoryBatch
+    {
+        return $this->batches()
+            ->where('quantity_remaining', '>', 0)
+            ->orderByRaw('expiry_date IS NULL, expiry_date ASC')
+            ->first();
+    }
+
     public function statusLabel(): string
     {
         if ($this->quantity <= 0) {
