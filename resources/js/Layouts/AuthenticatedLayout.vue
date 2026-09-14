@@ -34,7 +34,7 @@ const roleLabel = computed(() => page.props.auth.staff?.position ?? 'Account');
 
 <template>
     <ClinicPortalLayout
-        brand-title="ADU Dental Clinic"
+        brand-title="AdU CMS"
         brand-tagline="Clinic Staff"
         :home-href="route('dashboard')"
         :navigation-items="navigationItems"

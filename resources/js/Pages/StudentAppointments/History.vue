@@ -108,7 +108,7 @@ const confirmCancelAppointment = async () => {
     <Head title="Appointment History" />
 
     <ClinicPortalLayout
-        brand-title="ADU Dental Clinic"
+        brand-title="AdU CMS"
         brand-tagline="Patient Portal"
         :home-href="homeHref"
         :profile-href="profileHref"

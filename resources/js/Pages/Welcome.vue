@@ -5,7 +5,7 @@ defineProps<{
     canLogin?: boolean;
 }>();
 
-const appName = 'ADU Dental Clinic';
+const appName = 'AdU Clinic Management System';
 const subtitle = 'Secure appointment and record access for authorized users.';
 </script>
 

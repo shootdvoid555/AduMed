@@ -120,7 +120,7 @@ const navigationItems = computed<NavigationItem[]>(() => {
 
 <template>
     <ClinicPortalLayout
-        brand-title="ADU Dental Clinic"
+        brand-title="AdU CMS"
         brand-tagline="Medical Personnel"
         :home-href="route('dashboard')"
         :navigation-items="navigationItems"
