@@ -54,15 +54,24 @@ class SemaphoreSmsProvider implements SmsProvider
             // No ->retry() here: this runs inside a single-threaded `artisan
             // serve` during the cron queue drain, so an in-process retry stalls
             // the whole site. The queue's $tries spreads retries across ticks.
+            $payload = [
+                'apikey' => config('services.sms.api_key'),
+                'number' => $number,
+                'message' => $body,
+            ];
+
+            // Only sent when a sender name is actually registered on the
+            // account. Supplying an unregistered one — 'SEMAPHORE' included —
+            // is rejected outright, so an absent config must mean "omit the
+            // parameter" rather than "fall back to a plausible-looking name".
+            if (filled($senderName = config('services.sms.sender_id'))) {
+                $payload['sendername'] = $senderName;
+            }
+
             $response = Http::asForm()
                 ->timeout((int) config('services.sms.timeout', 10))
                 ->connectTimeout(5)
-                ->post(self::ENDPOINT, [
-                    'apikey' => config('services.sms.api_key'),
-                    'number' => $number,
-                    'message' => $body,
-                    'sendername' => config('services.sms.sender_id', 'SEMAPHORE'),
-                ]);
+                ->post(self::ENDPOINT, $payload);
         } catch (ConnectionException $e) {
             throw new SmsDeliveryException('Semaphore: connection failed: '.$e->getMessage(), previous: $e);
         }

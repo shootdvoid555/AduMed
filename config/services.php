@@ -36,9 +36,14 @@ return [
     'sms' => [
         'provider' => env('SMS_PROVIDER', 'log'),
         'api_key' => env('SMS_API_KEY'),
-        // 'SEMAPHORE' is Semaphore's shared sender name, valid before a custom
-        // sender ID has been approved for the account.
-        'sender_id' => env('SMS_SENDER_ID', 'SEMAPHORE'),
+        // Semaphore sends nothing until a sender name has been applied for and
+        // approved on the account — there is no usable default, and the shared
+        // 'SEMAPHORE' name is not one. With none approved the gateway answers
+        // "No active sender name found"; with an unapproved one supplied, "The
+        // senderName supplied is not valid". Blank omits the parameter, which
+        // is correct once exactly one name is approved. List what is approved:
+        //   GET https://api.semaphore.co/api/v4/account/sendernames?apikey=...
+        'sender_id' => env('SMS_SENDER_ID'),
         'timeout' => (int) env('SMS_TIMEOUT', 10),
         // Comma-separated numbers. When non-empty, only these are ever texted —
         // the guard that keeps a staging deploy off real patients' phones.

@@ -231,18 +231,29 @@ Do not commit `.env` or share credentials in public channels. The file contains 
 
 The app sends a day-before email + SMS reminder to students for approved appointments (see `app/Notifications/AppointmentReminderNotification.php`, scheduled daily in `routes/console.php`).
 
-**Current status: placeholders only** — nothing external is actually contacted yet:
+**Current status:**
 
-- `MAIL_MAILER=log` — emails are written to `storage/logs/laravel.log` instead of being sent. Set it to a real driver (`smtp`, `resend`, `ses`, `postmark` — see `config/mail.php`) with real credentials to send for real.
-- SMS uses a log-only stub (`App\Services\Sms\LogSmsProvider`) — messages are logged, not sent. To wire up a real provider, implement `App\Services\Sms\SmsProvider` and update the binding in `App\Providers\AppServiceProvider`.
+- **Email — live.** `MAIL_MAILER=resend` on Render, verified end to end. Locally the default stays `log`, writing to `storage/logs/laravel.log`.
+- **SMS — blocked on Semaphore, not on code.** `App\Services\Sms\SemaphoreSmsProvider` is implemented and wired up, but Semaphore refuses to deliver anything until a **sender name is applied for and approved** on the account. There is no usable default and `SEMAPHORE` is not one: with none approved the gateway answers `No active sender name found`, and with an unapproved one supplied, `The senderName supplied is not valid`. Until that approval lands, leave `SMS_PROVIDER=log`.
+
+Two Semaphore behaviours worth knowing before debugging a failure:
+
+- It answers **HTTP 200 for errors** as well as successes, so the status code alone proves nothing — `SemaphoreSmsProvider` parses the body to tell them apart.
+- It **rate-limits per source IP**, not per key, and stays tripped for minutes. Roughly four requests in quick succession is enough. Never poll it on a per-request path; the credit-balance lookup on the staff Notification Test page is cached for this reason.
 
 Relevant `.env` variables:
 
 ```env
 SMS_PROVIDER=log
 SMS_API_KEY=
+# Blank until a sender name is approved; then set it to the approved name.
 SMS_SENDER_ID=
 ```
+
+Staff can send a sample of any patient notification to a chosen address or number from
+**Notification Test** in the clinic staff portal, or with
+`php artisan notifications:test --to="you@example.com,09171234567" --only=account-created`.
+Both render against an unsaved in-memory patient, so neither writes clinic data.
 
 The daily reminder job requires the Laravel scheduler (`php artisan schedule:run`) to be running via cron/supervisor in production. Since Render's free plan has no Cron Job service, a GitHub Actions workflow (`.github/workflows/scheduler.yml`) pings `GET /internal/run-scheduled-tasks` every 10 minutes to trigger it — see `CRON_SECRET` below.
 
