@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
 
 function quickRegisterAs(): User
 {
-    return User::factory()->create();
+    return staffUser();
 }
 
 it('registers a walk-in student with nothing but a number and a name', function () {

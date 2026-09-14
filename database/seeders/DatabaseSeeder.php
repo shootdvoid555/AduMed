@@ -16,6 +16,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(DevTestUsersSeeder::class);
+        $this->call(ClinicStaffSeeder::class);
+        $this->call(SettingsSeeder::class);
         $this->call(InventoryItemSeeder::class);
     }
 }

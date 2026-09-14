@@ -6,8 +6,11 @@ use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
 use App\Http\Controllers\ClinicStaff\NotificationTestController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
+use App\Http\Controllers\ClinicStaff\PatientManagementController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
+use App\Http\Controllers\ClinicStaff\StaffManagementController;
+use App\Http\Controllers\ClinicStaff\SystemSettingsController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
 use App\Http\Controllers\Patient\PatientAccountController;
@@ -29,76 +32,91 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', ClinicStaffDashboardController::class)
-    ->middleware(['auth'])
+    ->middleware(['auth', 'permission:overview'])
     ->name('dashboard');
 
 Route::get('/clinic-master-schedule', ClinicStaffClinicMasterScheduleController::class)
-    ->middleware(['auth'])
+    ->middleware(['auth', 'permission:clinic_master_schedule'])
     ->name('clinic.master.schedule');
 
 // Clinical Triage Routes
 Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function () {
+    // Nurse loads this page for intake, physician loads it for consultation —
+    // either permission is enough to reach the page; the page itself renders
+    // the intake vs. consultation/dispense sections based on the viewer's
+    // actual permission set.
     Route::get('/triage', [ClinicalTriageController::class, 'index'])
+        ->middleware('permission:clinical_triage,consultation_dispensing')
         ->name('triage.index');
 
-    Route::get('/patient/search', [ClinicalTriageController::class, 'searchPatient'])
-        ->name('patient.search');
+    Route::middleware('permission:clinical_triage')->group(function () {
+        Route::get('/patient/search', [ClinicalTriageController::class, 'searchPatient'])
+            ->name('patient.search');
 
-    Route::get('/patient/suggest', [ClinicalTriageController::class, 'suggestPatients'])
-        ->name('patient.suggest');
+        Route::get('/patient/suggest', [ClinicalTriageController::class, 'suggestPatients'])
+            ->name('patient.suggest');
 
+        Route::patch('/appointment/{id}/resolve', [ClinicalTriageController::class, 'resolveFollowUp'])
+            ->name('appointment.resolve');
+    });
+
+    // Medical history is read by both the intake and consultation sections of
+    // the triage page, so either permission grants it.
     Route::get('/patient/{patientId}/history', [ClinicalTriageController::class, 'getMedicalHistory'])
+        ->middleware('permission:clinical_triage,consultation_dispensing')
         ->name('patient.history');
 
-    Route::post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
-        ->name('consultation.store');
+    Route::middleware('permission:consultation_dispensing')->group(function () {
+        Route::post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
+            ->name('consultation.store');
 
-    Route::get('/inventory/search', [ClinicalTriageController::class, 'searchInventory'])
-        ->name('inventory.search');
+        Route::get('/inventory/search', [ClinicalTriageController::class, 'searchInventory'])
+            ->name('inventory.search');
 
-    Route::post('/dispense', [ClinicalTriageController::class, 'dispense'])
-        ->name('dispense');
+        Route::post('/dispense', [ClinicalTriageController::class, 'dispense'])
+            ->name('dispense');
+    });
 
-    Route::patch('/appointment/{id}/resolve', [ClinicalTriageController::class, 'resolveFollowUp'])
-        ->name('appointment.resolve');
+    Route::middleware('permission:register_patient')->group(function () {
+        Route::get('/patients/register', [PatientRegistrationController::class, 'create'])
+            ->name('patients.register');
 
-    Route::get('/patients/register', [PatientRegistrationController::class, 'create'])
-        ->name('patients.register');
+        Route::post('/patients', [PatientRegistrationController::class, 'store'])
+            ->name('patients.store');
 
-    Route::post('/patients', [PatientRegistrationController::class, 'store'])
-        ->name('patients.store');
+        Route::post('/patients/quick', [PatientRegistrationController::class, 'quickRegister'])
+            ->name('patients.quick');
 
-    Route::post('/patients/quick', [PatientRegistrationController::class, 'quickRegister'])
-        ->name('patients.quick');
+        Route::get('/patients/import', [PatientRegistrationController::class, 'showImport'])
+            ->name('patients.import');
 
-    Route::get('/patients/import', [PatientRegistrationController::class, 'showImport'])
-        ->name('patients.import');
+        Route::post('/patients/import/students', [PatientRegistrationController::class, 'importStudents'])
+            ->name('patients.import.students');
 
-    Route::post('/patients/import/students', [PatientRegistrationController::class, 'importStudents'])
-        ->name('patients.import.students');
+        Route::post('/patients/import/employees', [PatientRegistrationController::class, 'importEmployees'])
+            ->name('patients.import.employees');
 
-    Route::post('/patients/import/employees', [PatientRegistrationController::class, 'importEmployees'])
-        ->name('patients.import.employees');
+        Route::get('/patients/import/students/template', [CsvTemplateController::class, 'students'])
+            ->name('patients.import.students.template');
 
-    Route::get('/patients/import/students/template', [CsvTemplateController::class, 'students'])
-        ->name('patients.import.students.template');
-
-    Route::get('/patients/import/employees/template', [CsvTemplateController::class, 'employees'])
-        ->name('patients.import.employees.template');
+        Route::get('/patients/import/employees/template', [CsvTemplateController::class, 'employees'])
+            ->name('patients.import.employees.template');
+    });
 
     // Staff utility: send a sample notification to a chosen address or number
-    // to prove email and SMS delivery. Only 'auth' for now, but it exposes the
-    // delivery config and spends SMS credits, so it belongs behind the
-    // super-admin role once one exists.
-    Route::get('/notifications/test', [NotificationTestController::class, 'index'])
-        ->name('notifications.test');
+    // to prove email and SMS delivery. It exposes the delivery config and
+    // spends SMS credits, so it's gated behind the super-admin permission.
+    Route::middleware('permission:api_testing')->group(function () {
+        Route::get('/notifications/test', [NotificationTestController::class, 'index'])
+            ->name('notifications.test');
 
-    Route::post('/notifications/test', [NotificationTestController::class, 'send'])
-        ->name('notifications.test.send');
+        Route::post('/notifications/test', [NotificationTestController::class, 'send'])
+            ->name('notifications.test.send');
+    });
 });
 
 // Odontogram Routes
-Route::middleware('auth')->prefix('odontogram')->name('odontogram.')->group(function () {
+Route::middleware(['auth', 'permission:odontogram'])->prefix('odontogram')->name('odontogram.')->group(function () {
     Route::get('/patient/{studentNumber}/record', [OdontogramController::class, 'show'])
         ->name('patient.record');
 
@@ -107,7 +125,7 @@ Route::middleware('auth')->prefix('odontogram')->name('odontogram.')->group(func
 });
 
 // Inventory Routes
-Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(function () {
+Route::middleware(['auth', 'permission:inventory'])->prefix('inventory')->name('inventory.')->group(function () {
     Route::get('/dashboard', [InventoryController::class, 'dashboard'])
         ->name('dashboard');
 
@@ -138,7 +156,7 @@ Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(functi
 });
 
 Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::class, 'scheduleSnapshot'])
-    ->middleware(['auth'])
+    ->middleware(['auth', 'permission:clinic_master_schedule'])
     ->name('clinic.schedule.snapshot');
 
 // Read-only availability lookup: students and employees need this to see open slots when booking.
@@ -147,7 +165,7 @@ Route::get('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 
     ->name('clinic.availabilities.index');
 
 // Clinic staff API for schedule management (mutating actions only — staff guard required)
-Route::middleware('auth:web')->group(function () {
+Route::middleware(['auth:web', 'permission:clinic_master_schedule'])->group(function () {
     Route::patch('/clinic/appointments/{studentAppointment}/approve', [ClinicMasterScheduleApiController::class, 'approve'])
         ->name('clinic.appointments.approve');
 
@@ -168,24 +186,22 @@ Route::middleware('auth:web')->group(function () {
 });
 
 // Physician & Dentist schedule views
-Route::middleware('auth')->group(function () {
-    Route::prefix('physician')->name('physician.')->group(function () {
-        Route::get('/schedule', [ProviderScheduleController::class, 'index'])
-            ->defaults('specialty', 'physician')
-            ->name('schedule');
-        Route::get('/schedule/appointments', [ProviderScheduleController::class, 'appointments'])
-            ->defaults('specialty', 'physician')
-            ->name('schedule.appointments');
-    });
+Route::middleware(['auth', 'permission:physician_schedule'])->prefix('physician')->name('physician.')->group(function () {
+    Route::get('/schedule', [ProviderScheduleController::class, 'index'])
+        ->defaults('specialty', 'physician')
+        ->name('schedule');
+    Route::get('/schedule/appointments', [ProviderScheduleController::class, 'appointments'])
+        ->defaults('specialty', 'physician')
+        ->name('schedule.appointments');
+});
 
-    Route::prefix('dentist')->name('dentist.')->group(function () {
-        Route::get('/schedule', [ProviderScheduleController::class, 'index'])
-            ->defaults('specialty', 'dentist')
-            ->name('schedule');
-        Route::get('/schedule/appointments', [ProviderScheduleController::class, 'appointments'])
-            ->defaults('specialty', 'dentist')
-            ->name('schedule.appointments');
-    });
+Route::middleware(['auth', 'permission:dentist_schedule'])->prefix('dentist')->name('dentist.')->group(function () {
+    Route::get('/schedule', [ProviderScheduleController::class, 'index'])
+        ->defaults('specialty', 'dentist')
+        ->name('schedule');
+    Route::get('/schedule/appointments', [ProviderScheduleController::class, 'appointments'])
+        ->defaults('specialty', 'dentist')
+        ->name('schedule.appointments');
 });
 
 Route::middleware('auth')->group(function () {
@@ -195,8 +211,27 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::get('/clinic-staff/odontogram', [OdontogramController::class, 'index'])
-    ->middleware(['auth'])
+    ->middleware(['auth', 'permission:odontogram'])
     ->name('clinic-staff.odontogram');
+
+Route::middleware(['auth', 'permission:staff_management'])->prefix('staff')->name('staff.management.')->group(function () {
+    Route::get('/', [StaffManagementController::class, 'index'])->name('index');
+    Route::get('/create', [StaffManagementController::class, 'create'])->name('create');
+    Route::post('/', [StaffManagementController::class, 'store'])->name('store');
+    Route::get('/{clinicStaff}/edit', [StaffManagementController::class, 'edit'])->name('edit');
+    Route::patch('/{clinicStaff}', [StaffManagementController::class, 'update'])->name('update');
+    Route::patch('/{clinicStaff}/permissions', [StaffManagementController::class, 'updatePermissions'])->name('permissions.update');
+});
+
+Route::middleware(['auth', 'permission:patient_management'])->prefix('patients')->name('patient.management.')->group(function () {
+    Route::get('/', [PatientManagementController::class, 'index'])->name('index');
+    Route::patch('/{type}/{id}', [PatientManagementController::class, 'update'])->name('update');
+});
+
+Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settings')->name('system.settings.')->group(function () {
+    Route::get('/', [SystemSettingsController::class, 'edit'])->name('edit');
+    Route::patch('/', [SystemSettingsController::class, 'update'])->name('update');
+});
 
 // Unified patient login: one form for both students (9-digit number) and
 // employees (10-digit number), routed to the right guard by digit length.

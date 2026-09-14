@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Rbac\PermissionResolver;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -38,11 +39,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 return route('employee.appointments.index');
             }
 
-            return route('dashboard');
+            // Not every staff role has the "overview" permission /dashboard
+            // requires (physicians and dentists don't) — land each role on
+            // the first page its actual permissions grant.
+            $staff = Auth::guard('web')->user()?->clinicStaff;
+            $landingRoute = app(PermissionResolver::class)->landingRouteName($staff);
+
+            return route($landingRoute);
         });
 
         $middleware->alias([
             'profile.complete' => \App\Http\Middleware\EnsureProfileIsComplete::class,
+            'permission' => \App\Http\Middleware\EnsurePermission::class,
         ]);
 
         //

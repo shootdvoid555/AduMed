@@ -8,6 +8,7 @@ export interface User {
 export interface ClinicStaffSummary {
     name: string | null;
     position: string | null;
+    role: string | null;
     employee_id: string | null;
 }
 
@@ -17,6 +18,9 @@ export type PageProps<
     auth: {
         user: User;
         staff?: ClinicStaffSummary | null;
+        permissions: string[];
+        /** Route name to send this user to as "home" — null for guests. */
+        landingRoute: string | null;
     };
     /** Appointments awaiting a staff decision; 0 for patients. */
     staffPendingAppointments: number;

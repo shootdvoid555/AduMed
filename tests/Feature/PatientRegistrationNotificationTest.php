@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\URL;
 
 function registerPatientAs(): User
 {
-    return User::factory()->create();
+    return staffUser();
 }
 
 /**

@@ -5,6 +5,7 @@ use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Rbac\Role;
 use Illuminate\Support\Facades\DB;
 
 function triageStaff(): User
@@ -18,6 +19,7 @@ function triageStaff(): User
     ClinicStaff::create([
         'user_id' => $user->id,
         'position' => 'nurse',
+        'role' => Role::NURSE,
         'is_active' => true,
     ]);
 

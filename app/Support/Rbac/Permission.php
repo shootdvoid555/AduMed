@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Support\Rbac;
+
+final class Permission
+{
+    public const INVENTORY = 'inventory';
+
+    public const CLINICAL_TRIAGE = 'clinical_triage';
+
+    public const CONSULTATION_DISPENSING = 'consultation_dispensing';
+
+    public const OVERVIEW = 'overview';
+
+    public const REGISTER_PATIENT = 'register_patient';
+
+    public const CLINIC_MASTER_SCHEDULE = 'clinic_master_schedule';
+
+    public const PHYSICIAN_SCHEDULE = 'physician_schedule';
+
+    public const DENTIST_SCHEDULE = 'dentist_schedule';
+
+    public const ODONTOGRAM = 'odontogram';
+
+    public const STAFF_MANAGEMENT = 'staff_management';
+
+    public const PATIENT_MANAGEMENT = 'patient_management';
+
+    public const SYSTEM_SETTINGS = 'system_settings';
+
+    public const API_TESTING = 'api_testing';
+
+    public const ALL = [
+        self::INVENTORY,
+        self::CLINICAL_TRIAGE,
+        self::CONSULTATION_DISPENSING,
+        self::OVERVIEW,
+        self::REGISTER_PATIENT,
+        self::CLINIC_MASTER_SCHEDULE,
+        self::PHYSICIAN_SCHEDULE,
+        self::DENTIST_SCHEDULE,
+        self::ODONTOGRAM,
+        self::STAFF_MANAGEMENT,
+        self::PATIENT_MANAGEMENT,
+        self::SYSTEM_SETTINGS,
+        self::API_TESTING,
+    ];
+
+    /**
+     * Where a staff member should land — after login, and via the navbar
+     * logo — if they hold the given permission. Checked in this order, so
+     * put the most "home page"-like permission first; the first key the
+     * viewer actually has wins. Centralised here instead of hardcoding a
+     * route in the login controller / navbar, since not every role has
+     * "overview" (physicians and dentists don't).
+     */
+    public const LANDING_ROUTES = [
+        self::OVERVIEW => 'dashboard',
+        self::CONSULTATION_DISPENSING => 'clinical.triage.index',
+        self::CLINICAL_TRIAGE => 'clinical.triage.index',
+        self::ODONTOGRAM => 'clinic-staff.odontogram',
+        self::CLINIC_MASTER_SCHEDULE => 'clinic.master.schedule',
+        self::PHYSICIAN_SCHEDULE => 'physician.schedule',
+        self::DENTIST_SCHEDULE => 'dentist.schedule',
+        self::INVENTORY => 'inventory.dashboard',
+        self::REGISTER_PATIENT => 'clinical.patients.register',
+        self::STAFF_MANAGEMENT => 'staff.management.index',
+        self::PATIENT_MANAGEMENT => 'patient.management.index',
+        self::SYSTEM_SETTINGS => 'system.settings.edit',
+        self::API_TESTING => 'clinical.notifications.test',
+    ];
+
+    /** Fallback when a staff member holds none of the above — always reachable. */
+    public const FALLBACK_ROUTE = 'profile.edit';
+
+    /** Human-readable label per key, for the staff management override UI. */
+    public const LABELS = [
+        self::INVENTORY => 'Inventory',
+        self::CLINICAL_TRIAGE => 'Clinical Triage',
+        self::CONSULTATION_DISPENSING => 'Consultation / Dispensing',
+        self::OVERVIEW => 'Overview',
+        self::REGISTER_PATIENT => 'Register Patient',
+        self::CLINIC_MASTER_SCHEDULE => 'Clinic Master Schedule',
+        self::PHYSICIAN_SCHEDULE => 'Physician Schedule',
+        self::DENTIST_SCHEDULE => 'Dentist Schedule',
+        self::ODONTOGRAM => 'Odontogram',
+        self::STAFF_MANAGEMENT => 'Staff Management',
+        self::PATIENT_MANAGEMENT => 'Patient Management',
+        self::SYSTEM_SETTINGS => 'System Settings',
+        self::API_TESTING => 'API Testing Tools',
+    ];
+}

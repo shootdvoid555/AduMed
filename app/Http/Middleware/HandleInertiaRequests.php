@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\StudentAppointment;
+use App\Services\Rbac\PermissionResolver;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -14,6 +15,10 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    public function __construct(private readonly PermissionResolver $permissionResolver)
+    {
+    }
 
     /**
      * Determine the current asset version.
@@ -36,7 +41,11 @@ class HandleInertiaRequests extends Middleware
         if ($user && method_exists($user, 'clinicStaff')) {
             $staff = $user->relationLoaded('clinicStaff')
                 ? $user->clinicStaff
-                : $user->load('clinicStaff')->clinicStaff;
+                : $user->load('clinicStaff.permissionOverrides')->clinicStaff;
+
+            if ($staff && ! $staff->relationLoaded('permissionOverrides')) {
+                $staff->load('permissionOverrides');
+            }
         }
 
         return [
@@ -46,8 +55,16 @@ class HandleInertiaRequests extends Middleware
                 'staff' => $staff ? [
                     'name' => $user?->name,
                     'position' => $staff->position,
+                    'role' => $staff->role,
                     'employee_id' => $staff->employee_id,
                 ] : null,
+                'permissions' => $this->permissionResolver->resolve($staff),
+                // Not every role has the "overview" permission /dashboard
+                // requires (physicians and dentists don't) — the navbar logo
+                // and post-login redirect both use this instead of a
+                // hardcoded route so they never send a role to a page it
+                // can't see. See PermissionResolver::landingRouteName().
+                'landingRoute' => $user ? $this->permissionResolver->landingRouteName($staff) : null,
             ],
             // Drives the unread dot on the staff sidebar. Shared rather than
             // returned per-page because the sidebar renders on every staff

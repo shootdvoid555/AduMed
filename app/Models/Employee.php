@@ -53,6 +53,7 @@ class Employee extends Authenticatable
         'password',
         'department',
         'birthdate',
+        'is_active',
     ];
 
     /**
@@ -78,6 +79,7 @@ class Employee extends Authenticatable
             'sms_opt_out' => 'boolean',
             'email_opt_out' => 'boolean',
             'birthdate' => 'date',
+            'is_active' => 'boolean',
         ];
     }
 

@@ -91,7 +91,7 @@ function seedOpenSlotsWithBookings(int $count): array
  */
 function closeNineAmSlot(array $dates, ?string $remark = null): TestResponse
 {
-    return test()->actingAs(User::factory()->create())->postJson('/clinic/availabilities/bulk', array_filter([
+    return test()->actingAs(staffUser())->postJson('/clinic/availabilities/bulk', array_filter([
         'updates' => array_map(fn (string $date): array => [
             'date' => $date,
             'is_open' => true,

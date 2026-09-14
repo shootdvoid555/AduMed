@@ -42,7 +42,7 @@ it('notifies the patient when staff approve an appointment', function () {
     $student = statusTestStudent();
     $appointment = pendingAppointmentFor($student);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/approve")
         ->assertOk();
 
@@ -63,7 +63,7 @@ it('does not notify twice when staff approve twice', function () {
 
     $student = statusTestStudent(202600201);
     $appointment = pendingAppointmentFor($student);
-    $staff = User::factory()->create();
+    $staff = staffUser();
 
     $this->actingAs($staff)->patchJson("/clinic/appointments/{$appointment->id}/approve")->assertOk();
     $this->actingAs($staff)->patchJson("/clinic/appointments/{$appointment->id}/approve")->assertOk();
@@ -76,7 +76,7 @@ it('does not notify twice when staff reject twice', function () {
 
     $student = statusTestStudent(202600202);
     $appointment = pendingAppointmentFor($student);
-    $staff = User::factory()->create();
+    $staff = staffUser();
 
     $payload = ['remark' => 'The clinic is closed that afternoon.'];
 
@@ -91,7 +91,7 @@ it('does not notify twice when staff reschedule twice', function () {
 
     $student = statusTestStudent(202600203);
     $appointment = pendingAppointmentFor($student);
-    $staff = User::factory()->create();
+    $staff = staffUser();
 
     $slot = openSlotAt(now()->addWeek()->setTime(11, 0));
 
@@ -124,7 +124,7 @@ it('notifies an employee patient, not just students', function () {
 
     $appointment = pendingAppointmentFor($employee);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/approve")
         ->assertOk();
 
@@ -137,7 +137,7 @@ it('carries the staff remark through to the patient', function () {
     $student = statusTestStudent(202600204);
     $appointment = pendingAppointmentFor($student);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(staffUser())
         ->patchJson("/clinic/appointments/{$appointment->id}/reject", [
             'remark' => 'The dentist is on leave that week.',
         ])->assertOk();

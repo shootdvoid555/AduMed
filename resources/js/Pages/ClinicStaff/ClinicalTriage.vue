@@ -65,8 +65,20 @@ const {
     resetFollowUpForm,
 } = useClinicalTriage();
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import type { PageProps } from '@/types';
 import type { MedicalHistoryRecord } from '@/types/clinical';
+
+const page = usePage<PageProps>();
+
+// Consultation recording and dispensing (New Consultation / Dispense Medicine
+// tabs, and everything they submit) is physician territory; nurses can still
+// search patients and read history via the clinical_triage permission, but
+// don't get the data-entry forms.
+const canConsult = computed(() =>
+    (page.props.auth.permissions ?? []).includes('consultation_dispensing'),
+);
 
 const activeTab = ref<'consultation' | 'dispense' | 'history'>('consultation');
 const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
@@ -245,7 +257,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 <!-- LEFT COLUMN: Actions & History -->
                 <div class="space-y-4 lg:col-span-1">
                     <!-- Action Buttons -->
-                    <div class="rounded-lg bg-white p-6 shadow-sm">
+                    <div v-if="canConsult" class="rounded-lg bg-white p-6 shadow-sm">
                         <h4 class="mb-4 font-semibold text-gray-900">Actions</h4>
 
                         <div class="space-y-3">
@@ -303,7 +315,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 </div>
 
                 <!-- RIGHT COLUMN: Consultation Form OR Dispense Form -->
-                <div class="lg:col-span-2 lg:sticky lg:top-6 lg:self-start">
+                <div v-if="canConsult" class="lg:col-span-2 lg:sticky lg:top-6 lg:self-start">
                     <div ref="dataEntryCard" class="flex flex-col rounded-lg bg-white p-6 shadow-sm lg:max-h-[calc(100vh-8rem)]">
                         <!-- Consultation Tab -->
                         <ConsultationForm
@@ -363,6 +375,16 @@ const handleUpdateDispenseNotes = (val: string): void => {
                             @submit="handleSubmitDispense"
                         />
                     </div>
+                </div>
+
+                <!-- Triage-only viewers (e.g. nurses) can search and review history, but
+                     recording a consultation or dispensing medicine is physician-only. -->
+                <div v-else class="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-12 text-center lg:col-span-2">
+                    <p class="mb-2 text-lg font-medium text-gray-600">Consultation & dispensing not available</p>
+                    <p class="text-sm text-gray-500">
+                        Recording a consultation and dispensing medicine requires physician access.
+                        Use the patient history on the left to review past visits.
+                    </p>
                 </div>
             </div>
 
