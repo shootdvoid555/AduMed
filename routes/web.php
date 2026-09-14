@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
+use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
 use App\Http\Controllers\ClinicStaff\NotificationTestController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
@@ -79,6 +80,12 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
     Route::post('/patients/import/employees', [PatientRegistrationController::class, 'importEmployees'])
         ->name('patients.import.employees');
 
+    Route::get('/patients/import/students/template', [CsvTemplateController::class, 'students'])
+        ->name('patients.import.students.template');
+
+    Route::get('/patients/import/employees/template', [CsvTemplateController::class, 'employees'])
+        ->name('patients.import.employees.template');
+
     // Staff utility: send a sample notification to a chosen address or number
     // to prove email and SMS delivery. Only 'auth' for now, but it exposes the
     // delivery config and spends SMS credits, so it belongs behind the
@@ -116,6 +123,8 @@ Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(functi
         ->name('items.batches');
     Route::post('/items/import', [InventoryController::class, 'itemsImport'])
         ->name('items.import');
+    Route::get('/items/import/template', [CsvTemplateController::class, 'inventoryItems'])
+        ->name('items.import.template');
 
     Route::get('/receive', [InventoryController::class, 'receiveIndex'])
         ->name('receive.index');

@@ -256,6 +256,7 @@ async function openView(item: Item) {
             </p>
             <CsvImportPanel
                 submit-route="inventory.items.import"
+                :template-url="route('inventory.items.import.template')"
                 :result="importResult"
             />
         </div>
