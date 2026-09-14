@@ -150,7 +150,7 @@ under Settings → Environment on the Render service, or the container will not 
 | Variable | Value |
 | --- | --- |
 | `APP_KEY` | Output of `php artisan key:generate --show` (the full `base64:...` string). Do **not** use Render's "Generate" button — it produces a random string, not a valid 32-byte AES-256-CBC cipher key. |
-| `APP_URL` | The real service URL, e.g. `https://adumed-mybx.onrender.com`. Activation links are *signed* URLs whose signature covers scheme and host, so a wrong value silently breaks new-patient activation. |
+| `APP_URL` | The real service URL, e.g. `https://adumed-mybx-gq21.onrender.com`. Activation links are *signed* URLs whose signature covers scheme and host, so a wrong value silently breaks new-patient activation. |
 | `DATABASE_URL` | The Supabase Session pooler string from [Supabase Database Setup](#2-supabase-database-setup) above. |
 
 The mail and SMS secrets (`RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_REPLY_TO_ADDRESS`,
