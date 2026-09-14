@@ -70,6 +70,15 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
     Route::post('/patients/quick', [PatientRegistrationController::class, 'quickRegister'])
         ->name('patients.quick');
 
+    Route::get('/patients/import', [PatientRegistrationController::class, 'showImport'])
+        ->name('patients.import');
+
+    Route::post('/patients/import/students', [PatientRegistrationController::class, 'importStudents'])
+        ->name('patients.import.students');
+
+    Route::post('/patients/import/employees', [PatientRegistrationController::class, 'importEmployees'])
+        ->name('patients.import.employees');
+
     // Staff utility: send a sample notification to a chosen address or number
     // to prove email and SMS delivery. Only 'auth' for now, but it exposes the
     // delivery config and spends SMS credits, so it belongs behind the
@@ -105,6 +114,8 @@ Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(functi
         ->name('items.destroy');
     Route::get('/items/{item}/batches', [InventoryController::class, 'itemBatches'])
         ->name('items.batches');
+    Route::post('/items/import', [InventoryController::class, 'itemsImport'])
+        ->name('items.import');
 
     Route::get('/receive', [InventoryController::class, 'receiveIndex'])
         ->name('receive.index');

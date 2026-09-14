@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
 use App\Http\Requests\ClinicStaff\QuickRegisterPatientRequest;
 use App\Http\Requests\ClinicStaff\StorePatientRegistrationRequest;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Notifications\PatientAccountCreatedNotification;
+use App\Services\CsvImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -19,12 +21,93 @@ use Inertia\Response;
 
 class PatientRegistrationController extends Controller
 {
+    public function __construct(private readonly CsvImportService $csvImport)
+    {
+    }
+
     public function create(): Response
     {
         return Inertia::render('ClinicStaff/PatientRegistration', [
             'prefillStudentNumber' => request()->query('student_number'),
             'registeredPatient' => session('registeredPatient'),
         ]);
+    }
+
+    public function showImport(): Response
+    {
+        return Inertia::render('ClinicStaff/PatientImport', [
+            'importResult' => session('importResult'),
+        ]);
+    }
+
+    public function importStudents(ImportCsvFileRequest $request): RedirectResponse
+    {
+        $seen = [];
+
+        $result = $this->csvImport->import(
+            $request->file('file'),
+            [
+                'student_number' => ['required', 'integer', 'digits:9'],
+                'first_name' => ['required', 'string', 'max:255'],
+                'last_name' => ['required', 'string', 'max:255'],
+                'middle_initial' => ['nullable', 'string', 'max:1'],
+                'suffix' => ['nullable', 'string', 'max:20'],
+                'email' => ['required', 'email', 'max:255'],
+                'phone' => ['required', 'string', 'max:32'],
+                'college' => ['nullable', 'string', 'max:255'],
+                'department' => ['nullable', 'string', 'max:255'],
+                'program' => ['nullable', 'string', 'max:255'],
+            ],
+            function (array $row) use (&$seen) {
+                $number = $row['student_number'];
+
+                if (isset($seen[$number]) || Student::whereKey($number)->exists()) {
+                    return "Student number {$number} already exists — skipped.";
+                }
+
+                $seen[$number] = true;
+
+                $this->registerStudent($row);
+
+                return null;
+            },
+        );
+
+        return back()->with('importResult', $result);
+    }
+
+    public function importEmployees(ImportCsvFileRequest $request): RedirectResponse
+    {
+        $seen = [];
+
+        $result = $this->csvImport->import(
+            $request->file('file'),
+            [
+                'employee_number' => ['required', 'integer', 'digits:10'],
+                'first_name' => ['required', 'string', 'max:255'],
+                'last_name' => ['required', 'string', 'max:255'],
+                'middle_initial' => ['nullable', 'string', 'max:1'],
+                'suffix' => ['nullable', 'string', 'max:20'],
+                'email' => ['required', 'email', 'max:255'],
+                'phone' => ['required', 'string', 'max:32'],
+                'department' => ['nullable', 'string', 'max:255'],
+            ],
+            function (array $row) use (&$seen) {
+                $number = $row['employee_number'];
+
+                if (isset($seen[$number]) || Employee::whereKey($number)->exists()) {
+                    return "Employee number {$number} already exists — skipped.";
+                }
+
+                $seen[$number] = true;
+
+                $this->registerEmployee($row);
+
+                return null;
+            },
+        );
+
+        return back()->with('importResult', $result);
     }
 
     public function store(StorePatientRegistrationRequest $request): RedirectResponse

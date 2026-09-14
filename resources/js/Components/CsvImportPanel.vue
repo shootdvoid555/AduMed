@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import { useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+type ImportResult = {
+    created: number;
+    skipped: number;
+    errors: { row: number; errors: string[] }[];
+};
+
+const props = defineProps<{
+    /** Route name to POST the file to, e.g. "inventory.items.import" */
+    submitRoute: string;
+    /** Optional link to download a starter CSV template */
+    templateUrl?: string;
+    result?: ImportResult | null;
+}>();
+
+const fileInput = ref<HTMLInputElement | null>(null);
+
+const form = useForm<{ file: File | null }>({ file: null });
+
+const submit = () => {
+    form.post(route(props.submitRoute), {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            form.reset();
+            if (fileInput.value) fileInput.value.value = '';
+        },
+    });
+};
+
+const onFileChange = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    form.file = target.files?.[0] ?? null;
+};
+</script>
+
+<template>
+    <div class="space-y-4">
+        <a
+            v-if="templateUrl"
+            :href="templateUrl"
+            class="text-sm font-medium text-blue-600 hover:underline"
+        >
+            Download CSV template
+        </a>
+
+        <form class="flex items-center gap-3" @submit.prevent="submit">
+            <input
+                ref="fileInput"
+                type="file"
+                accept=".csv,text/csv"
+                class="block w-full text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-gray-200"
+                @change="onFileChange"
+            />
+            <PrimaryButton :disabled="!form.file || form.processing">
+                Import
+            </PrimaryButton>
+        </form>
+        <p v-if="form.errors.file" class="text-sm text-red-600">
+            {{ form.errors.file }}
+        </p>
+
+        <div
+            v-if="result"
+            class="rounded-md border border-gray-200 bg-gray-50 p-4 text-sm"
+        >
+            <p class="font-medium text-gray-800">
+                Imported {{ result.created }} row(s), skipped
+                {{ result.skipped }}.
+            </p>
+            <ul
+                v-if="result.errors.length"
+                class="mt-2 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-gray-600"
+            >
+                <li v-for="err in result.errors" :key="err.row">
+                    Row {{ err.row }}: {{ err.errors.join(', ') }}
+                </li>
+            </ul>
+        </div>
+    </div>
+</template>

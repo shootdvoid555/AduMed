@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
+import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
@@ -7,7 +8,7 @@ import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -116,7 +117,20 @@ function percentage(item: Item) {
 
 const showAddModal = ref(false);
 const showEditModal = ref(false);
+const showImportModal = ref(false);
 const editingItem = ref<Item | null>(null);
+
+type ImportResult = {
+    created: number;
+    skipped: number;
+    errors: { row: number; errors: string[] }[];
+};
+
+const page = usePage();
+const importResult = computed(
+    () =>
+        (page.props as { importResult?: ImportResult }).importResult ?? null,
+);
 
 const addForm = useForm({
     item_code: '',
@@ -214,11 +228,38 @@ async function openView(item: Item) {
     </LayoutTeleport>
 
     <LayoutTeleport to="#layout-topbar-extra">
-        <PrimaryButton @click="openAdd">
-            <AppIcon name="box" class="mr-1.5 h-4 w-4" />
-            Add New Item
-        </PrimaryButton>
+        <div class="flex items-center gap-2">
+            <PrimaryButton @click="showImportModal = true">
+                <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
+                Import CSV
+            </PrimaryButton>
+            <PrimaryButton @click="openAdd">
+                <AppIcon name="box" class="mr-1.5 h-4 w-4" />
+                Add New Item
+            </PrimaryButton>
+        </div>
     </LayoutTeleport>
+
+    <Modal
+        :show="showImportModal"
+        max-width="lg"
+        @close="showImportModal = false"
+    >
+        <div class="p-6">
+            <h2 class="mb-1 text-lg font-medium text-gray-900">
+                Import Items from CSV
+            </h2>
+            <p class="mb-4 text-sm text-gray-500">
+                Required columns: item_code, category, name,
+                beginning_balance, critical_threshold. Optional: unit,
+                description. Duplicate item codes are skipped and reported.
+            </p>
+            <CsvImportPanel
+                submit-route="inventory.items.import"
+                :result="importResult"
+            />
+        </div>
+    </Modal>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
