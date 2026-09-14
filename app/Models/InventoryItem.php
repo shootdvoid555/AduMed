@@ -7,10 +7,43 @@ use Illuminate\Database\Eloquent\Model;
 class InventoryItem extends Model
 {
     protected $fillable = [
+        'item_code',
         'name',
         'category',
         'unit',
         'quantity',
+        'beginning_balance',
+        'critical_threshold',
+        'expiry_date',
         'description',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'expiry_date' => 'date',
+        ];
+    }
+
+    public function transactions()
+    {
+        return $this->hasMany(InventoryTransaction::class);
+    }
+
+    public function statusLabel(): string
+    {
+        if ($this->quantity <= 0) {
+            return 'out_of_stock';
+        }
+
+        if ($this->quantity <= $this->critical_threshold) {
+            return 'critical';
+        }
+
+        if ($this->quantity <= $this->critical_threshold * 2) {
+            return 'low_stock';
+        }
+
+        return 'in_stock';
+    }
 }

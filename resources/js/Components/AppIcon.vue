@@ -22,7 +22,10 @@ export type IconName =
     | 'pill'
     | 'home'
     | 'user-circle'
-    | 'bell';
+    | 'bell'
+    | 'box'
+    | 'inbox-arrow-down'
+    | 'truck';
 
 defineProps<{
     name: IconName;
@@ -39,7 +42,10 @@ defineProps<{
         stroke-linejoin="round"
         aria-hidden="true"
     >
-        <path v-if="name === 'sparkles'" d="M9.5 3.5 11 8l4.5 1.5L11 11l-1.5 4.5L8 11l-4.5-1.5L8 8l1.5-4.5ZM18 14l.8 2.2L21 17l-2.2.8-.8 2.2-.8-2.2L15 17l2.2-.8.8-2.2Z" />
+        <path
+            v-if="name === 'sparkles'"
+            d="M9.5 3.5 11 8l4.5 1.5L11 11l-1.5 4.5L8 11l-4.5-1.5L8 8l1.5-4.5ZM18 14l.8 2.2L21 17l-2.2.8-.8 2.2-.8-2.2L15 17l2.2-.8.8-2.2Z"
+        />
         <template v-else-if="name === 'calendar'">
             <rect x="3.5" y="5" width="17" height="16" rx="2" />
             <path d="M3.5 9.5h17M8 3v3.5M16 3v3.5" />
@@ -48,8 +54,14 @@ defineProps<{
             <circle cx="12" cy="12" r="8.5" />
             <path d="m6.2 6.2 11.6 11.6" />
         </template>
-        <path v-else-if="name === 'users'" d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1.5a3.5 3.5 0 0 0-2.5-3.36M14.5 5.13a3 3 0 0 1 0 5.74" />
-        <path v-else-if="name === 'hourglass'" d="M6 3h12M6 21h12M7 3c0 4 4 6 5 8-1 2-5 4-5 8M17 3c0 4-4 6-5 8 1 2 5 4 5 8" />
+        <path
+            v-else-if="name === 'users'"
+            d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1.5a3.5 3.5 0 0 0-2.5-3.36M14.5 5.13a3 3 0 0 1 0 5.74"
+        />
+        <path
+            v-else-if="name === 'hourglass'"
+            d="M6 3h12M6 21h12M7 3c0 4 4 6 5 8-1 2-5 4-5 8M17 3c0 4-4 6-5 8 1 2 5 4 5 8"
+        />
         <path v-else-if="name === 'x-mark'" d="M6 6l12 12M18 6 6 18" />
         <template v-else-if="name === 'check-circle'">
             <circle cx="12" cy="12" r="8.5" />
@@ -59,29 +71,67 @@ defineProps<{
             <circle cx="12" cy="12" r="8.5" />
             <path d="m9 9 6 6M15 9l-6 6" />
         </template>
-        <path v-else-if="name === 'exclamation-triangle'" d="M12 4 3 20h18L12 4ZM12 10.5v4M12 17h.01" />
+        <path
+            v-else-if="name === 'exclamation-triangle'"
+            d="M12 4 3 20h18L12 4ZM12 10.5v4M12 17h.01"
+        />
         <path v-else-if="name === 'chevron-left'" d="m14.5 5.5-7 6.5 7 6.5" />
         <path v-else-if="name === 'chevron-right'" d="m9.5 5.5 7 6.5-7 6.5" />
-        <path v-else-if="name === 'corner-down-right'" d="M6 4v6a3 3 0 0 0 3 3h9M14 9.5l4 3.5-4 3.5" />
+        <path
+            v-else-if="name === 'corner-down-right'"
+            d="M6 4v6a3 3 0 0 0 3 3h9M14 9.5l4 3.5-4 3.5"
+        />
         <path v-else-if="name === 'arrow-left'" d="M19 12H5M11 6l-6 6 6 6" />
-        <path v-else-if="name === 'stethoscope'" d="M6 4v6a4 4 0 0 0 8 0V4M6 4H4.5M14 4h1.5M8 14v1a5 5 0 0 0 10 0v-2M18 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
-        <path v-else-if="name === 'tooth'" d="M8 3c-2.5 0-4 2-4 4.5 0 3 1.3 4 1.7 8 .2 2 .7 4.5 2.3 4.5s1.7-3 2-5c.2-1.4.7-2 1-2s.8.6 1 2c.3 2 .4 5 2 5s2.1-2.5 2.3-4.5c.4-4 1.7-5 1.7-8C18 5 16.5 3 14 3c-1.4 0-2 .8-2 .8S11.4 3 10 3Z" />
+        <path
+            v-else-if="name === 'stethoscope'"
+            d="M6 4v6a4 4 0 0 0 8 0V4M6 4H4.5M14 4h1.5M8 14v1a5 5 0 0 0 10 0v-2M18 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
+        />
+        <path
+            v-else-if="name === 'tooth'"
+            d="M8 3c-2.5 0-4 2-4 4.5 0 3 1.3 4 1.7 8 .2 2 .7 4.5 2.3 4.5s1.7-3 2-5c.2-1.4.7-2 1-2s.8.6 1 2c.3 2 .4 5 2 5s2.1-2.5 2.3-4.5c.4-4 1.7-5 1.7-8C18 5 16.5 3 14 3c-1.4 0-2 .8-2 .8S11.4 3 10 3Z"
+        />
         <template v-else-if="name === 'magnifying-glass'">
             <circle cx="10.5" cy="10.5" r="6.5" />
             <path d="m20 20-4.35-4.35" />
         </template>
-        <path v-else-if="name === 'trending-up'" d="m4 16 5.5-5.5 4 4L20 7M20 7h-4.5M20 7v4.5" />
+        <path
+            v-else-if="name === 'trending-up'"
+            d="m4 16 5.5-5.5 4 4L20 7M20 7h-4.5M20 7v4.5"
+        />
         <template v-else-if="name === 'information-circle'">
             <circle cx="12" cy="12" r="8.5" />
             <path d="M12 11v5.5M12 7.5h.01" />
         </template>
         <path v-else-if="name === 'activity'" d="M3 12h4l2.5-7 4 14 2.5-7H21" />
-        <path v-else-if="name === 'pill'" d="M10.5 3.5a4.95 4.95 0 0 1 7 7l-7 7a4.95 4.95 0 0 1-7-7l7-7ZM7 7l7 7" />
-        <path v-else-if="name === 'home'" d="m3.5 10.5 8.5-7 8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1v-9.5Z" />
+        <path
+            v-else-if="name === 'pill'"
+            d="M10.5 3.5a4.95 4.95 0 0 1 7 7l-7 7a4.95 4.95 0 0 1-7-7l7-7ZM7 7l7 7"
+        />
+        <path
+            v-else-if="name === 'home'"
+            d="m3.5 10.5 8.5-7 8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1v-9.5Z"
+        />
         <template v-else-if="name === 'user-circle'">
             <circle cx="12" cy="12" r="8.5" />
-            <path d="M12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5ZM6.5 18.6a6 6 0 0 1 11 0" />
+            <path
+                d="M12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5ZM6.5 18.6a6 6 0 0 1 11 0"
+            />
         </template>
-        <path v-else-if="name === 'bell'" d="M6 9a6 6 0 0 1 12 0c0 3.5 1 5 1.5 6H4.5C5 14 6 12.5 6 9ZM10 19a2 2 0 0 0 4 0" />
+        <path
+            v-else-if="name === 'bell'"
+            d="M6 9a6 6 0 0 1 12 0c0 3.5 1 5 1.5 6H4.5C5 14 6 12.5 6 9ZM10 19a2 2 0 0 0 4 0"
+        />
+        <template v-else-if="name === 'box'">
+            <path d="M3.5 8.5 12 4l8.5 4.5V16L12 20.5 3.5 16Z" />
+            <path d="M3.5 8.5 12 13l8.5-4.5M12 13v7.5" />
+        </template>
+        <path
+            v-else-if="name === 'inbox-arrow-down'"
+            d="M4 13V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7M4 13l2.5 5h11L20 13M4 13h4.5l1 2h5l1-2H20M12 3v6.5M9 7l3 3 3-3"
+        />
+        <path
+            v-else-if="name === 'truck'"
+            d="M3 6.5h9v9H3zM12 10h4l3 3v2.5h-7zM6.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM16.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"
+        />
     </svg>
 </template>

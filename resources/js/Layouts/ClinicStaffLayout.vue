@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import ClinicPortalLayout, {
+    type NavigationItem,
+} from '@/Layouts/ClinicPortalLayout.vue';
 import { usePage } from '@inertiajs/vue3';
-import ClinicPortalLayout, { type NavigationItem } from '@/Layouts/ClinicPortalLayout.vue';
+import { computed } from 'vue';
 
 const page = usePage();
 
 const userName = computed(() => {
-    return page.props.auth.staff?.name
-        ?? page.props.auth.user?.name
-        ?? 'Clinic Staff';
+    return (
+        page.props.auth.staff?.name ??
+        page.props.auth.user?.name ??
+        'Clinic Staff'
+    );
 });
 
 const userMeta = computed(() => {
@@ -17,7 +21,9 @@ const userMeta = computed(() => {
     return page.props.auth.user?.email ?? null;
 });
 
-const roleLabel = computed(() => page.props.auth.staff?.position ?? 'Clinic Staff');
+const roleLabel = computed(
+    () => page.props.auth.staff?.position ?? 'Clinic Staff',
+);
 
 /**
  * Appointments waiting on a staff decision. This is the staff equivalent of the
@@ -75,6 +81,38 @@ const navigationItems = computed<NavigationItem[]>(() => {
             href: route('clinic-staff.odontogram'),
             active: route().current('clinic-staff.odontogram'),
             icon: 'tooth',
+        },
+        {
+            label: 'Inventory',
+            href: route('inventory.dashboard'),
+            active: route().current('inventory.*'),
+            icon: 'box',
+            children: [
+                {
+                    label: 'Dashboard',
+                    href: route('inventory.dashboard'),
+                    active: route().current('inventory.dashboard'),
+                    icon: 'activity',
+                },
+                {
+                    label: 'Items Record',
+                    href: route('inventory.items.index'),
+                    active: route().current('inventory.items.*'),
+                    icon: 'information-circle',
+                },
+                {
+                    label: 'Receive Stocks',
+                    href: route('inventory.receive.index'),
+                    active: route().current('inventory.receive.*'),
+                    icon: 'inbox-arrow-down',
+                },
+                {
+                    label: 'Distribute Items',
+                    href: route('inventory.distribute.index'),
+                    active: route().current('inventory.distribute.*'),
+                    icon: 'truck',
+                },
+            ],
         },
     ];
 });
