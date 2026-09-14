@@ -189,7 +189,7 @@ class PatientRegistrationController extends Controller
      */
     private function registerStudent(array $validated): array
     {
-        $initialPassword = Str::lower($validated['last_name']).$validated['student_number'];
+        $initialPassword = preg_replace('/\s+/', '', Str::lower($validated['last_name'])).$validated['student_number'];
 
         $isAthlete = (bool) ($validated['is_athlete'] ?? false);
         $isStudentAssistant = (bool) ($validated['is_student_assistant'] ?? false);
@@ -239,7 +239,7 @@ class PatientRegistrationController extends Controller
      */
     private function registerEmployee(array $validated): array
     {
-        $initialPassword = Str::lower($validated['last_name']).$validated['employee_number'];
+        $initialPassword = preg_replace('/\s+/', '', Str::lower($validated['last_name'])).$validated['employee_number'];
 
         $employee = DB::transaction(function () use ($validated, $initialPassword) {
             $employee = Employee::create([

@@ -22,7 +22,7 @@ class CsvImportService
         $handle = fopen($file->getRealPath(), 'r');
 
         $header = fgetcsv($handle);
-        $header = array_map(fn ($column) => trim((string) $column), $header ?: []);
+        $header = array_map(fn ($column) => $this->normalizeCell((string) $column), $header ?: []);
 
         $created = 0;
         $skipped = 0;
@@ -40,7 +40,11 @@ class CsvImportService
                 $header,
                 array_pad($row, count($header), null),
             );
-            $data = array_map(fn ($value) => $value === '' ? null : trim((string) $value), $data);
+            $data = array_map(function ($value) {
+                $value = $this->normalizeCell((string) $value);
+
+                return $value === '' ? null : $value;
+            }, $data);
 
             $validator = Validator::make($data, $rules);
 
@@ -76,5 +80,42 @@ class CsvImportService
             'skipped' => $skipped,
             'errors' => $errors,
         ];
+    }
+
+    /**
+     * Excel-exported CSVs routinely carry a leading UTF-8 BOM, non-breaking
+     * spaces (U+00A0) in place of regular ones, and Windows-1252 bytes for
+     * accented characters. None of that is visible to whoever opens the
+     * sheet, but it survives a plain trim() — and since initial patient
+     * passwords are derived from the raw last_name text, a single hidden
+     * character silently makes the password nobody can type it back.
+     */
+    private function normalizeCell(string $value): string
+    {
+        // Byte-order mark, wherever it lands (start of file, or reused as a
+        // literal character if a prior save round-tripped through it).
+        $value = str_replace("\xEF\xBB\xBF", '', $value);
+
+        if (! mb_check_encoding($value, 'UTF-8')) {
+            $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+        }
+
+        // Unicode whitespace variants Excel likes to insert (non-breaking
+        // space, thin space, etc.) collapsed down to a plain ASCII space.
+        $value = preg_replace('/[\x{00A0}\x{2000}-\x{200B}\x{202F}\x{FEFF}]/u', ' ', $value) ?? $value;
+
+        // Smart quotes/dashes Excel autocorrects to, normalized to their
+        // plain ASCII equivalents so names round-trip predictably.
+        $value = strtr($value, [
+            '’' => "'", '‘' => "'",
+            '“' => '"', '”' => '"',
+            '–' => '-', '—' => '-',
+        ]);
+
+        // Collapse any run of whitespace (now all plain spaces) to one, and
+        // trim the ends.
+        $value = preg_replace('/\s+/', ' ', $value) ?? $value;
+
+        return trim($value);
     }
 }
