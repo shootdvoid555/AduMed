@@ -76,13 +76,6 @@ const navigationItems = computed<NavigationItem[]>(() => {
             active: route().current('clinic-staff.odontogram'),
             icon: 'tooth',
         },
-        // TEMPORARY: manual email/SMS delivery check for the demo.
-        {
-            label: 'Notification Test',
-            href: route('clinical.notifications.test'),
-            active: route().current('clinical.notifications.test'),
-            icon: 'bell',
-        },
     ];
 });
 </script>

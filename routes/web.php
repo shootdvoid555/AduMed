@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
-use App\Http\Controllers\ClinicStaff\NotificationTestController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
@@ -68,15 +67,6 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
     Route::post('/patients/quick', [PatientRegistrationController::class, 'quickRegister'])
         ->name('patients.quick');
-
-    // TEMPORARY: manual delivery check for the Resend/Semaphore demo. Safe to
-    // delete along with NotificationTestController, SendTestNotificationRequest
-    // and Pages/ClinicStaff/NotificationTest.vue.
-    Route::get('/notifications/test', [NotificationTestController::class, 'index'])
-        ->name('notifications.test');
-
-    Route::post('/notifications/test', [NotificationTestController::class, 'send'])
-        ->name('notifications.test.send');
 });
 
 // Odontogram Routes
