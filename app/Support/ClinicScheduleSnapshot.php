@@ -68,15 +68,15 @@ class ClinicScheduleSnapshot
         $counts = DB::selectOne(
             'select
                 (select count(*) from student_appointments where scheduled_at between ? and ? and status != ?) as upcoming_appointments,
-                (select count(*) from clinic_staff where is_active is true) as active_staff',
-            [$today, $weekEnd, 'cancelled']
+                (select count(*) from student_appointments where status = ?) as approved_requests',
+            [$today, $weekEnd, 'cancelled', 'approved']
         );
 
         $summary = [
             'pendingRequests' => $pendingRequests->count(),
             'upcomingAppointments' => (int) $counts->upcoming_appointments,
             'rejectedRequests' => $rejectedRequests->count(),
-            'activeStaff' => (int) $counts->active_staff,
+            'approvedRequests' => (int) $counts->approved_requests,
         ];
 
         return [
