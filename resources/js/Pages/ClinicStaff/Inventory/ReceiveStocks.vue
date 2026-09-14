@@ -1,0 +1,276 @@
+<script setup lang="ts">
+import AppIcon from '@/Components/AppIcon.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+defineOptions({ layout: ClinicStaffLayout });
+
+type Item = {
+    id: number;
+    item_code: string | null;
+    name: string;
+    unit: string | null;
+    quantity: number;
+    critical_threshold: number;
+};
+
+type HistoryRow = {
+    id: number;
+    item_name: string;
+    quantity: number;
+    batch_number: string | null;
+    expiry_date: string | null;
+    supplier_name: string | null;
+    occurred_on: string | null;
+};
+
+const props = defineProps<{ items: Item[]; history: HistoryRow[] }>();
+
+const form = useForm({
+    inventory_item_id: '' as number | '',
+    supplier_name: '',
+    occurred_on: new Date().toISOString().slice(0, 10),
+    quantity: '' as number | '',
+    batch_number: '',
+    expiry_date: '',
+});
+
+const selectedItem = computed(
+    () =>
+        props.items.find((item) => item.id === form.inventory_item_id) ?? null,
+);
+
+const newBalance = computed(() => {
+    if (!selectedItem.value || !form.quantity) return null;
+    return selectedItem.value.quantity + Number(form.quantity);
+});
+
+function submit() {
+    form.post(route('inventory.receive.store'), {
+        onSuccess: () =>
+            form.reset(
+                'quantity',
+                'batch_number',
+                'expiry_date',
+                'supplier_name',
+            ),
+    });
+}
+</script>
+
+<template>
+    <Head title="Receive Stocks" />
+
+    <LayoutTeleport to="#layout-topbar-title">
+        <h1
+            class="truncate text-[28px] font-black tracking-tight text-[#18181B]"
+        >
+            Receive Stocks
+        </h1>
+    </LayoutTeleport>
+
+    <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
+        <p class="mb-4 text-sm text-slate-500">
+            Record incoming supplies from external suppliers
+        </p>
+
+        <div class="grid gap-4 lg:grid-cols-3">
+            <form
+                class="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
+                @submit.prevent="submit"
+            >
+                <div>
+                    <h2
+                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-500"
+                    >
+                        Supplier Information
+                    </h2>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <InputLabel value="Supplier Name *" />
+                            <TextInput
+                                v-model="form.supplier_name"
+                                class="mt-1 block w-full"
+                            />
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.supplier_name"
+                            />
+                        </div>
+                        <div>
+                            <InputLabel value="Date Received *" />
+                            <input
+                                v-model="form.occurred_on"
+                                type="date"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.occurred_on"
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h2
+                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-500"
+                    >
+                        Item Details
+                    </h2>
+                    <div class="space-y-4">
+                        <div>
+                            <InputLabel value="Select Item *" />
+                            <select
+                                v-model="form.inventory_item_id"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            >
+                                <option value="" disabled>
+                                    Choose an item
+                                </option>
+                                <option
+                                    v-for="item in items"
+                                    :key="item.id"
+                                    :value="item.id"
+                                >
+                                    [{{ item.item_code }}] {{ item.name }} ·
+                                    {{ item.quantity }} {{ item.unit }} on hand
+                                </option>
+                            </select>
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.inventory_item_id"
+                            />
+
+                            <div
+                                v-if="selectedItem"
+                                class="mt-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
+                            >
+                                <AppIcon
+                                    name="box"
+                                    class="mr-1 inline-block h-3.5 w-3.5 align-middle"
+                                />
+                                Current stock:
+                                <span class="font-semibold"
+                                    >{{ selectedItem.quantity }}
+                                    {{ selectedItem.unit }}</span
+                                >
+                                · Critical threshold:
+                                <span class="font-semibold">{{
+                                    selectedItem.critical_threshold
+                                }}</span>
+                            </div>
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <InputLabel value="Quantity Received *" />
+                                <input
+                                    v-model.number="form.quantity"
+                                    type="number"
+                                    min="1"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                />
+                                <InputError
+                                    class="mt-1"
+                                    :message="form.errors.quantity"
+                                />
+                                <p
+                                    v-if="newBalance !== null"
+                                    class="mt-1 text-xs font-medium text-emerald-600"
+                                >
+                                    New balance: {{ newBalance }}
+                                    {{ selectedItem?.unit }}
+                                </p>
+                            </div>
+                            <div>
+                                <InputLabel value="Batch / Lot Number" />
+                                <TextInput
+                                    v-model="form.batch_number"
+                                    class="mt-1 block w-full"
+                                    placeholder="e.g. B2024-0401"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <InputLabel value="Expiry Date" />
+                            <input
+                                v-model="form.expiry_date"
+                                type="date"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <PrimaryButton
+                    class="w-full justify-center py-3"
+                    :disabled="form.processing"
+                >
+                    <AppIcon name="box" class="mr-1.5 h-4 w-4" />
+                    Log Received Stock
+                </PrimaryButton>
+            </form>
+
+            <aside
+                class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-slate-900">
+                        Receipt History
+                    </h2>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500"
+                        >{{ history.length }} entries</span
+                    >
+                </div>
+                <div class="space-y-4">
+                    <div
+                        v-for="row in history"
+                        :key="row.id"
+                        class="border-b border-slate-50 pb-3 last:border-0"
+                    >
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-800">
+                                    {{ row.item_name }}
+                                </p>
+                                <p class="text-xs text-slate-500">
+                                    {{ row.supplier_name }}
+                                </p>
+                            </div>
+                            <span class="text-sm font-semibold text-emerald-600"
+                                >+{{ row.quantity }}</span
+                            >
+                        </div>
+                        <div
+                            class="mt-1 flex items-center gap-2 text-xs text-slate-400"
+                        >
+                            <span
+                                v-if="row.batch_number"
+                                class="rounded bg-slate-100 px-1.5 py-0.5 font-mono"
+                                >{{ row.batch_number }}</span
+                            >
+                            <span v-if="row.expiry_date"
+                                >Exp: {{ row.expiry_date }}</span
+                            >
+                        </div>
+                        <p class="mt-1 text-xs text-slate-400">
+                            {{ row.occurred_on }}
+                        </p>
+                    </div>
+                    <p v-if="!history.length" class="text-sm text-slate-500">
+                        No receipts logged yet.
+                    </p>
+                </div>
+            </aside>
+        </div>
+    </div>
+</template>

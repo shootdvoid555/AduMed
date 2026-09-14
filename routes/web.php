@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
+use App\Http\Controllers\ClinicStaff\InventoryController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
@@ -76,6 +77,31 @@ Route::middleware('auth')->prefix('odontogram')->name('odontogram.')->group(func
 
     Route::post('/record', [OdontogramController::class, 'store'])
         ->name('record.store');
+});
+
+// Inventory Routes
+Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(function () {
+    Route::get('/dashboard', [InventoryController::class, 'dashboard'])
+        ->name('dashboard');
+
+    Route::get('/items', [InventoryController::class, 'itemsIndex'])
+        ->name('items.index');
+    Route::post('/items', [InventoryController::class, 'itemsStore'])
+        ->name('items.store');
+    Route::patch('/items/{item}', [InventoryController::class, 'itemsUpdate'])
+        ->name('items.update');
+    Route::delete('/items/{item}', [InventoryController::class, 'itemsDestroy'])
+        ->name('items.destroy');
+
+    Route::get('/receive', [InventoryController::class, 'receiveIndex'])
+        ->name('receive.index');
+    Route::post('/receive', [InventoryController::class, 'receiveStore'])
+        ->name('receive.store');
+
+    Route::get('/distribute', [InventoryController::class, 'distributeIndex'])
+        ->name('distribute.index');
+    Route::post('/distribute', [InventoryController::class, 'distributeStore'])
+        ->name('distribute.store');
 });
 
 Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::class, 'scheduleSnapshot'])

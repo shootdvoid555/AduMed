@@ -1,0 +1,555 @@
+<script setup lang="ts">
+import AppIcon from '@/Components/AppIcon.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import Modal from '@/Components/Modal.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+
+defineOptions({ layout: ClinicStaffLayout });
+
+type Item = {
+    id: number;
+    item_code: string | null;
+    name: string;
+    category: string;
+    unit: string | null;
+    beginning_balance: number;
+    quantity: number;
+    critical_threshold: number;
+    expiry_date: string | null;
+    status: 'in_stock' | 'low_stock' | 'critical' | 'out_of_stock';
+};
+
+const props = defineProps<{ items: Item[] }>();
+
+const categories = [
+    'All',
+    'Medicine',
+    'Dental Supply',
+    'First Aid',
+    'Equipment',
+    'PPE',
+];
+const statuses = ['All', 'In Stock', 'Critical', 'Out of Stock'];
+
+const search = ref('');
+const categoryFilter = ref('All');
+const statusFilter = ref('All');
+
+const filteredItems = computed(() => {
+    return props.items.filter((item) => {
+        const matchesSearch =
+            !search.value ||
+            item.name.toLowerCase().includes(search.value.toLowerCase()) ||
+            (item.item_code ?? '')
+                .toLowerCase()
+                .includes(search.value.toLowerCase());
+
+        const matchesCategory =
+            categoryFilter.value === 'All' ||
+            item.category === categoryFilter.value;
+
+        const matchesStatus =
+            statusFilter.value === 'All' ||
+            (statusFilter.value === 'In Stock' &&
+                (item.status === 'in_stock' || item.status === 'low_stock')) ||
+            (statusFilter.value === 'Critical' && item.status === 'critical') ||
+            (statusFilter.value === 'Out of Stock' &&
+                item.status === 'out_of_stock');
+
+        return matchesSearch && matchesCategory && matchesStatus;
+    });
+});
+
+function statusBadge(status: string) {
+    return (
+        {
+            in_stock: 'bg-emerald-50 text-emerald-700',
+            low_stock: 'bg-amber-50 text-amber-700',
+            critical: 'bg-red-50 text-red-700',
+            out_of_stock: 'bg-red-100 text-red-800',
+        }[status] ?? 'bg-slate-50 text-slate-700'
+    );
+}
+
+function statusLabel(status: string) {
+    return (
+        {
+            in_stock: 'In Stock',
+            low_stock: 'Low Stock',
+            critical: 'Critical',
+            out_of_stock: 'Out of Stock',
+        }[status] ?? status
+    );
+}
+
+function percentage(item: Item) {
+    if (!item.beginning_balance) return 0;
+    return Math.min(
+        100,
+        Math.round((item.quantity / item.beginning_balance) * 100),
+    );
+}
+
+const showAddModal = ref(false);
+const showEditModal = ref(false);
+const editingItem = ref<Item | null>(null);
+
+const addForm = useForm({
+    item_code: '',
+    category: 'Medicine',
+    name: '',
+    unit: '',
+    expiry_date: '',
+    beginning_balance: 0,
+    critical_threshold: 0,
+});
+
+const editForm = useForm({
+    item_code: '',
+    category: '',
+    name: '',
+    unit: '',
+    expiry_date: '',
+    beginning_balance: 0,
+    quantity: 0,
+    critical_threshold: 0,
+});
+
+function openAdd() {
+    addForm.reset();
+    showAddModal.value = true;
+}
+
+function submitAdd() {
+    addForm.post(route('inventory.items.store'), {
+        onSuccess: () => {
+            showAddModal.value = false;
+            addForm.reset();
+        },
+    });
+}
+
+function openEdit(item: Item) {
+    editingItem.value = item;
+    editForm.item_code = item.item_code ?? '';
+    editForm.category = item.category;
+    editForm.name = item.name;
+    editForm.unit = item.unit ?? '';
+    editForm.expiry_date = item.expiry_date ?? '';
+    editForm.beginning_balance = item.beginning_balance;
+    editForm.quantity = item.quantity;
+    editForm.critical_threshold = item.critical_threshold;
+    showEditModal.value = true;
+}
+
+function submitEdit() {
+    if (!editingItem.value) return;
+    editForm.patch(route('inventory.items.update', editingItem.value.id), {
+        onSuccess: () => {
+            showEditModal.value = false;
+            editingItem.value = null;
+        },
+    });
+}
+
+function destroyItem(item: Item) {
+    if (!confirm(`Remove "${item.name}" from the masterlist?`)) return;
+    router.delete(route('inventory.items.destroy', item.id), {
+        preserveScroll: true,
+    });
+}
+</script>
+
+<template>
+    <Head title="Items Record" />
+
+    <LayoutTeleport to="#layout-topbar-title">
+        <h1
+            class="truncate text-[28px] font-black tracking-tight text-[#18181B]"
+        >
+            Items Record
+        </h1>
+    </LayoutTeleport>
+
+    <LayoutTeleport to="#layout-topbar-extra">
+        <PrimaryButton @click="openAdd">
+            <AppIcon name="box" class="mr-1.5 h-4 w-4" />
+            Add New Item
+        </PrimaryButton>
+    </LayoutTeleport>
+
+    <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="mb-4 text-sm text-slate-500">
+                Masterlist of all clinic supplies
+            </p>
+
+            <div
+                class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+            >
+                <div class="relative w-full lg:max-w-sm">
+                    <AppIcon
+                        name="magnifying-glass"
+                        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                        v-model="search"
+                        type="text"
+                        placeholder="Search by item name or code..."
+                        class="w-full rounded-lg border-slate-200 pl-9 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <select
+                        v-model="categoryFilter"
+                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    >
+                        <option v-for="c in categories" :key="c" :value="c">
+                            {{ c }}
+                        </option>
+                    </select>
+                    <select
+                        v-model="statusFilter"
+                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    >
+                        <option v-for="s in statuses" :key="s" :value="s">
+                            {{ s }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr
+                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
+                        >
+                            <th class="py-2 pr-4">Item Code</th>
+                            <th class="py-2 pr-4">Item Name</th>
+                            <th class="py-2 pr-4">Category</th>
+                            <th class="py-2 pr-4">Beginning Balance</th>
+                            <th class="py-2 pr-4">Current Balance</th>
+                            <th class="py-2 pr-4">Status</th>
+                            <th class="py-2 pr-4">Expiry Date</th>
+                            <th class="py-2">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="item in filteredItems"
+                            :key="item.id"
+                            class="border-b border-slate-50"
+                        >
+                            <td
+                                class="py-3 pr-4 font-mono text-xs text-slate-600"
+                            >
+                                {{ item.item_code }}
+                            </td>
+                            <td class="py-3 pr-4">
+                                <p class="font-medium text-slate-800">
+                                    {{ item.name }}
+                                </p>
+                                <p class="text-xs text-slate-400">
+                                    {{ item.unit }}
+                                </p>
+                            </td>
+                            <td class="py-3 pr-4">
+                                <span
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                                    >{{ item.category }}</span
+                                >
+                            </td>
+                            <td class="py-3 pr-4 text-slate-600">
+                                {{ item.beginning_balance }}
+                            </td>
+                            <td class="py-3 pr-4">
+                                <p
+                                    class="font-semibold"
+                                    :class="
+                                        item.status === 'in_stock'
+                                            ? 'text-slate-800'
+                                            : 'text-red-600'
+                                    "
+                                >
+                                    {{ item.quantity }}
+                                </p>
+                                <div
+                                    class="mt-1 h-1.5 w-24 rounded-full bg-slate-100"
+                                >
+                                    <div
+                                        class="h-1.5 rounded-full"
+                                        :class="
+                                            item.status === 'in_stock'
+                                                ? 'bg-emerald-500'
+                                                : item.status === 'low_stock'
+                                                  ? 'bg-amber-500'
+                                                  : 'bg-red-500'
+                                        "
+                                        :style="{
+                                            width: `${percentage(item)}%`,
+                                        }"
+                                    />
+                                </div>
+                            </td>
+                            <td class="py-3 pr-4">
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                    :class="statusBadge(item.status)"
+                                >
+                                    {{ statusLabel(item.status) }}
+                                </span>
+                            </td>
+                            <td class="py-3 pr-4 text-slate-500">
+                                {{ item.expiry_date ?? 'N/A' }}
+                            </td>
+                            <td class="py-3">
+                                <div class="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        class="text-slate-400 hover:text-brand-700"
+                                        @click="openEdit(item)"
+                                    >
+                                        <AppIcon
+                                            name="information-circle"
+                                            class="h-4 w-4"
+                                        />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="text-slate-400 hover:text-red-600"
+                                        @click="destroyItem(item)"
+                                    >
+                                        <AppIcon
+                                            name="x-circle"
+                                            class="h-4 w-4"
+                                        />
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="!filteredItems.length">
+                            <td
+                                colspan="8"
+                                class="py-6 text-center text-sm text-slate-500"
+                            >
+                                No items match your filters.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="mt-4 text-xs text-slate-400">
+                Showing {{ filteredItems.length }} of {{ items.length }} items
+            </p>
+        </div>
+    </div>
+
+    <Modal :show="showAddModal" max-width="lg" @close="showAddModal = false">
+        <div class="bg-brand-700 px-6 py-4 text-white">
+            <h2 class="text-lg font-semibold">Add New Item</h2>
+        </div>
+        <form class="space-y-4 p-6" @submit.prevent="submitAdd">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <InputLabel value="Item Code *" />
+                    <TextInput
+                        v-model="addForm.item_code"
+                        class="mt-1 block w-full"
+                    />
+                    <InputError
+                        class="mt-1"
+                        :message="addForm.errors.item_code"
+                    />
+                </div>
+                <div>
+                    <InputLabel value="Category *" />
+                    <select
+                        v-model="addForm.category"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    >
+                        <option>Medicine</option>
+                        <option>Dental Supply</option>
+                        <option>First Aid</option>
+                        <option>Equipment</option>
+                        <option>PPE</option>
+                    </select>
+                    <InputError
+                        class="mt-1"
+                        :message="addForm.errors.category"
+                    />
+                </div>
+            </div>
+            <div>
+                <InputLabel value="Item Name *" />
+                <TextInput v-model="addForm.name" class="mt-1 block w-full" />
+                <InputError class="mt-1" :message="addForm.errors.name" />
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <InputLabel value="Unit" />
+                    <TextInput
+                        v-model="addForm.unit"
+                        class="mt-1 block w-full"
+                    />
+                </div>
+                <div>
+                    <InputLabel value="Expiry Date" />
+                    <input
+                        v-model="addForm.expiry_date"
+                        type="date"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                </div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <InputLabel value="Beginning Balance" />
+                    <input
+                        v-model.number="addForm.beginning_balance"
+                        type="number"
+                        min="0"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                    <InputError
+                        class="mt-1"
+                        :message="addForm.errors.beginning_balance"
+                    />
+                </div>
+                <div>
+                    <InputLabel value="Critical Threshold" />
+                    <input
+                        v-model.number="addForm.critical_threshold"
+                        type="number"
+                        min="0"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                    <InputError
+                        class="mt-1"
+                        :message="addForm.errors.critical_threshold"
+                    />
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button
+                    type="button"
+                    class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    @click="showAddModal = false"
+                >
+                    Cancel
+                </button>
+                <PrimaryButton :disabled="addForm.processing"
+                    >Save Item</PrimaryButton
+                >
+            </div>
+        </form>
+    </Modal>
+
+    <Modal :show="showEditModal" max-width="lg" @close="showEditModal = false">
+        <div class="bg-brand-700 px-6 py-4 text-white">
+            <h2 class="text-lg font-semibold">Edit Item</h2>
+        </div>
+        <form class="space-y-4 p-6" @submit.prevent="submitEdit">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <InputLabel value="Item Code *" />
+                    <TextInput
+                        v-model="editForm.item_code"
+                        class="mt-1 block w-full"
+                    />
+                    <InputError
+                        class="mt-1"
+                        :message="editForm.errors.item_code"
+                    />
+                </div>
+                <div>
+                    <InputLabel value="Category *" />
+                    <select
+                        v-model="editForm.category"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    >
+                        <option>Medicine</option>
+                        <option>Dental Supply</option>
+                        <option>First Aid</option>
+                        <option>Equipment</option>
+                        <option>PPE</option>
+                    </select>
+                    <InputError
+                        class="mt-1"
+                        :message="editForm.errors.category"
+                    />
+                </div>
+            </div>
+            <div>
+                <InputLabel value="Item Name *" />
+                <TextInput v-model="editForm.name" class="mt-1 block w-full" />
+                <InputError class="mt-1" :message="editForm.errors.name" />
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <InputLabel value="Unit" />
+                    <TextInput
+                        v-model="editForm.unit"
+                        class="mt-1 block w-full"
+                    />
+                </div>
+                <div>
+                    <InputLabel value="Expiry Date" />
+                    <input
+                        v-model="editForm.expiry_date"
+                        type="date"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                </div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div>
+                    <InputLabel value="Beginning Balance" />
+                    <input
+                        v-model.number="editForm.beginning_balance"
+                        type="number"
+                        min="0"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                </div>
+                <div>
+                    <InputLabel value="Current Balance" />
+                    <input
+                        v-model.number="editForm.quantity"
+                        type="number"
+                        min="0"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                </div>
+                <div>
+                    <InputLabel value="Critical Threshold" />
+                    <input
+                        v-model.number="editForm.critical_threshold"
+                        type="number"
+                        min="0"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    />
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button
+                    type="button"
+                    class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    @click="showEditModal = false"
+                >
+                    Cancel
+                </button>
+                <PrimaryButton :disabled="editForm.processing"
+                    >Save Changes</PrimaryButton
+                >
+            </div>
+        </form>
+    </Modal>
+</template>
