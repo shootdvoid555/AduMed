@@ -178,17 +178,15 @@ function destroyItem(item: Item) {
     });
 }
 
-const expandedItemId = ref<number | null>(null);
 const batchesByItemId = ref<Record<number, Batch[]>>({});
 const loadingBatches = ref(false);
 
-async function toggleBatches(item: Item) {
-    if (expandedItemId.value === item.id) {
-        expandedItemId.value = null;
-        return;
-    }
+const showViewModal = ref(false);
+const viewingItem = ref<Item | null>(null);
 
-    expandedItemId.value = item.id;
+async function openView(item: Item) {
+    viewingItem.value = item;
+    showViewModal.value = true;
 
     if (!batchesByItemId.value[item.id]) {
         loadingBatches.value = true;
@@ -281,7 +279,10 @@ async function toggleBatches(item: Item) {
                     </thead>
                     <tbody>
                         <template v-for="item in filteredItems" :key="item.id">
-                            <tr class="border-b border-slate-50">
+                            <tr
+                                class="cursor-pointer border-b border-slate-50 hover:bg-slate-50"
+                                @click="openView(item)"
+                            >
                                 <td
                                     class="py-3 pr-4 font-mono text-xs text-slate-600"
                                 >
@@ -343,144 +344,39 @@ async function toggleBatches(item: Item) {
                                     </span>
                                 </td>
                                 <td class="py-3 pr-4 text-slate-500">
-                                    <button
-                                        v-if="
-                                            item.nearest_batch ||
-                                            item.batch_count > 0
-                                        "
-                                        type="button"
-                                        class="flex items-center gap-1 hover:text-brand-700"
-                                        @click="toggleBatches(item)"
+                                    <span>{{
+                                        item.nearest_batch?.expiry_date ?? 'N/A'
+                                    }}</span>
+                                    <span
+                                        v-if="item.batch_count > 1"
+                                        class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
                                     >
-                                        <span>{{
-                                            item.nearest_batch?.expiry_date ??
-                                            'N/A'
-                                        }}</span>
-                                        <span
-                                            v-if="item.batch_count > 1"
-                                            class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
-                                        >
-                                            +{{ item.batch_count - 1 }} more
-                                        </span>
-                                    </button>
-                                    <span v-else>N/A</span>
+                                        +{{ item.batch_count - 1 }} more
+                                    </span>
                                 </td>
                                 <td class="py-3">
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex items-center gap-1">
                                         <button
                                             type="button"
-                                            class="text-slate-400 hover:text-brand-700"
-                                            @click="openEdit(item)"
+                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
+                                            @click.stop="openEdit(item)"
                                         >
                                             <AppIcon
-                                                name="information-circle"
-                                                class="h-4 w-4"
+                                                name="pencil"
+                                                class="h-5 w-5"
                                             />
                                         </button>
                                         <button
                                             type="button"
-                                            class="text-slate-400 hover:text-red-600"
-                                            @click="destroyItem(item)"
+                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                                            @click.stop="destroyItem(item)"
                                         >
                                             <AppIcon
                                                 name="x-circle"
-                                                class="h-4 w-4"
+                                                class="h-5 w-5"
                                             />
                                         </button>
                                     </div>
-                                </td>
-                            </tr>
-                            <tr
-                                v-if="expandedItemId === item.id"
-                                class="border-b border-slate-50 bg-slate-50/60"
-                            >
-                                <td colspan="8" class="px-4 py-3">
-                                    <p
-                                        v-if="
-                                            loadingBatches &&
-                                            !batchesByItemId[item.id]
-                                        "
-                                        class="text-xs text-slate-500"
-                                    >
-                                        Loading batches...
-                                    </p>
-                                    <table
-                                        v-else-if="
-                                            batchesByItemId[item.id]?.length
-                                        "
-                                        class="w-full text-left text-xs"
-                                    >
-                                        <thead>
-                                            <tr
-                                                class="text-[10px] uppercase tracking-wide text-slate-400"
-                                            >
-                                                <th class="pb-1 pr-4">
-                                                    Batch #
-                                                </th>
-                                                <th class="pb-1 pr-4">
-                                                    Expiry Date
-                                                </th>
-                                                <th class="pb-1 pr-4">
-                                                    Qty Remaining
-                                                </th>
-                                                <th class="pb-1 pr-4">
-                                                    Qty Received
-                                                </th>
-                                                <th class="pb-1 pr-4">
-                                                    Supplier
-                                                </th>
-                                                <th class="pb-1">
-                                                    Received On
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr
-                                                v-for="batch in batchesByItemId[
-                                                    item.id
-                                                ]"
-                                                :key="batch.id"
-                                                class="text-slate-600"
-                                            >
-                                                <td class="py-1 pr-4 font-mono">
-                                                    {{
-                                                        batch.batch_number ??
-                                                        '—'
-                                                    }}
-                                                </td>
-                                                <td class="py-1 pr-4">
-                                                    {{
-                                                        batch.expiry_date ??
-                                                        'N/A'
-                                                    }}
-                                                </td>
-                                                <td
-                                                    class="py-1 pr-4 font-semibold"
-                                                >
-                                                    {{
-                                                        batch.quantity_remaining
-                                                    }}
-                                                </td>
-                                                <td class="py-1 pr-4">
-                                                    {{
-                                                        batch.quantity_received
-                                                    }}
-                                                </td>
-                                                <td class="py-1 pr-4">
-                                                    {{
-                                                        batch.supplier_name ??
-                                                        '—'
-                                                    }}
-                                                </td>
-                                                <td class="py-1">
-                                                    {{ batch.received_on }}
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                    <p v-else class="text-xs text-slate-500">
-                                        No active batches for this item.
-                                    </p>
                                 </td>
                             </tr>
                         </template>
@@ -675,5 +571,175 @@ async function toggleBatches(item: Item) {
                 >
             </div>
         </form>
+    </Modal>
+
+    <Modal :show="showViewModal" max-width="lg" @close="showViewModal = false">
+        <div class="bg-brand-700 px-6 py-4 text-white">
+            <h2 class="text-lg font-semibold">Item Details</h2>
+        </div>
+        <div v-if="viewingItem" class="space-y-4 p-6">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <p
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    >
+                        Item Code
+                    </p>
+                    <p class="mt-1 font-mono text-sm text-slate-800">
+                        {{ viewingItem.item_code }}
+                    </p>
+                </div>
+                <div>
+                    <p
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    >
+                        Category
+                    </p>
+                    <p class="mt-1">
+                        <span
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                            >{{ viewingItem.category }}</span
+                        >
+                    </p>
+                </div>
+            </div>
+            <div>
+                <p
+                    class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                >
+                    Item Name
+                </p>
+                <p class="mt-1 text-sm font-medium text-slate-800">
+                    {{ viewingItem.name }}
+                </p>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <p
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    >
+                        Unit
+                    </p>
+                    <p class="mt-1 text-sm text-slate-800">
+                        {{ viewingItem.unit ?? '—' }}
+                    </p>
+                </div>
+                <div>
+                    <p
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    >
+                        Status
+                    </p>
+                    <p class="mt-1">
+                        <span
+                            class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                            :class="statusBadge(viewingItem.status)"
+                        >
+                            {{ statusLabel(viewingItem.status) }}
+                        </span>
+                    </p>
+                </div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div>
+                    <p
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    >
+                        Beginning Balance
+                    </p>
+                    <p class="mt-1 text-sm text-slate-800">
+                        {{ viewingItem.beginning_balance }}
+                    </p>
+                </div>
+                <div>
+                    <p
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    >
+                        Current Balance
+                    </p>
+                    <p class="mt-1 text-sm font-semibold text-slate-800">
+                        {{ viewingItem.quantity }}
+                    </p>
+                </div>
+                <div>
+                    <p
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    >
+                        Critical Threshold
+                    </p>
+                    <p class="mt-1 text-sm text-slate-800">
+                        {{ viewingItem.critical_threshold }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-4">
+                <p
+                    class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400"
+                >
+                    Batches
+                </p>
+                <p
+                    v-if="loadingBatches && !batchesByItemId[viewingItem.id]"
+                    class="text-xs text-slate-500"
+                >
+                    Loading batches...
+                </p>
+                <table
+                    v-else-if="batchesByItemId[viewingItem.id]?.length"
+                    class="w-full text-left text-xs"
+                >
+                    <thead>
+                        <tr
+                            class="text-[10px] uppercase tracking-wide text-slate-400"
+                        >
+                            <th class="pb-1 pr-4">Batch #</th>
+                            <th class="pb-1 pr-4">Expiry Date</th>
+                            <th class="pb-1 pr-4">Qty Remaining</th>
+                            <th class="pb-1 pr-4">Qty Received</th>
+                            <th class="pb-1 pr-4">Supplier</th>
+                            <th class="pb-1">Received On</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="batch in batchesByItemId[viewingItem.id]"
+                            :key="batch.id"
+                            class="text-slate-600"
+                        >
+                            <td class="py-1 pr-4 font-mono">
+                                {{ batch.batch_number ?? '—' }}
+                            </td>
+                            <td class="py-1 pr-4">
+                                {{ batch.expiry_date ?? 'N/A' }}
+                            </td>
+                            <td class="py-1 pr-4 font-semibold">
+                                {{ batch.quantity_remaining }}
+                            </td>
+                            <td class="py-1 pr-4">
+                                {{ batch.quantity_received }}
+                            </td>
+                            <td class="py-1 pr-4">
+                                {{ batch.supplier_name ?? '—' }}
+                            </td>
+                            <td class="py-1">{{ batch.received_on }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p v-else class="text-xs text-slate-500">
+                    No active batches for this item.
+                </p>
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button
+                    type="button"
+                    class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    @click="showViewModal = false"
+                >
+                    Close
+                </button>
+            </div>
+        </div>
     </Modal>
 </template>
