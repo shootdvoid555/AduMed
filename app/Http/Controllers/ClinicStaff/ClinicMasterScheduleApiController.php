@@ -144,10 +144,16 @@ class ClinicMasterScheduleApiController extends Controller
      * Called only on the branches that actually transition the appointment —
      * never on the idempotent early returns above, so a staff double-click
      * cannot send the same patient two texts.
+     *
+     * Sent now rather than queued: the queue only drains when the GitHub
+     * Actions cron pinger hits /internal/run-scheduled-tasks (every ~10
+     * minutes, plus GitHub's own scheduling jitter), so a queued email could
+     * otherwise sit for 10-20+ minutes before going out. Mirrors the same
+     * notifyNow() choice already made in NotifySlotClosureCancellationsJob.
      */
     private function notifyPatient(StudentAppointment $appointment, string $status, ?string $remark = null): void
     {
-        $appointment->patient()?->notify(
+        $appointment->patient()?->notifyNow(
             new AppointmentStatusChangedNotification($appointment, $status, $remark)
         );
     }
