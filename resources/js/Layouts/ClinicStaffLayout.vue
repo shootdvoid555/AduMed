@@ -62,20 +62,6 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             permission: 'overview',
         },
         {
-            label: 'Clinical Triage',
-            href: route('clinical.triage.index'),
-            active: route().current('clinical.triage.index'),
-            icon: 'stethoscope',
-            permission: ['clinical_triage', 'consultation_dispensing'],
-        },
-        {
-            label: 'Register Patient',
-            href: route('clinical.patients.register'),
-            active: route().current('clinical.patients.register'),
-            icon: 'users',
-            permission: 'register_patient',
-        },
-        {
             label: 'Clinic Master Schedule',
             href: route('clinic.master.schedule'),
             active: route().current('clinic.master.schedule'),
@@ -98,6 +84,20 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
                     permission: 'dentist_schedule',
                 },
             ],
+        },
+        {
+            label: 'Clinical Triage',
+            href: route('clinical.triage.index'),
+            active: route().current('clinical.triage.index'),
+            icon: 'stethoscope',
+            permission: ['clinical_triage', 'consultation_dispensing'],
+        },
+        {
+            label: 'Register Patient',
+            href: route('clinical.patients.register'),
+            active: route().current('clinical.patients.register'),
+            icon: 'users',
+            permission: 'register_patient',
         },
         {
             label: 'Odontogram',
