@@ -27,6 +27,7 @@ const props = defineProps<{
     studentNumber: string | number;
     appointments: Appointment[];
     allBookedTimes: string[];
+    clinicBranches: string[];
     status?: string;
     notificationCount: number;
 }>();
@@ -40,11 +41,10 @@ const navigationItems = usePatientNavigation(
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
 const appointmentTypes = ['Cleaning', 'Pasta', 'General'] as const;
-const clinicBranches = ['ST Clinic', 'SV Clinic', 'CS Clinic'] as const;
 const timeSlots = ['09:00', '11:00', '13:00', '15:00'] as const;
 
 const selectedType = ref<(typeof appointmentTypes)[number]>('Cleaning');
-const selectedBranch = ref<(typeof clinicBranches)[number]>('ST Clinic');
+const selectedBranch = ref<string>(props.clinicBranches[0] ?? '');
 const selectedTime = ref<(typeof timeSlots)[number]>('11:00');
 const selectedDate = ref<string>('');
 const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -658,7 +658,7 @@ const confirmCancelAppointment = () => {
                                 <p class="mb-2 text-sm font-semibold text-slate-700">Clinic Branch</p>
                                 <div class="grid grid-cols-3 gap-2">
                                     <button
-                                        v-for="branch in clinicBranches"
+                                        v-for="branch in props.clinicBranches"
                                         :key="branch"
                                         type="button"
                                         class="rounded-lg border px-2 py-2 text-sm font-semibold transition"

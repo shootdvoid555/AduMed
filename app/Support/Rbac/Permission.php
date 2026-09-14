@@ -30,6 +30,8 @@ final class Permission
 
     public const API_TESTING = 'api_testing';
 
+    public const CLINIC_MANAGEMENT = 'clinic_management';
+
     public const ALL = [
         self::INVENTORY,
         self::CLINICAL_TRIAGE,
@@ -44,6 +46,7 @@ final class Permission
         self::PATIENT_MANAGEMENT,
         self::SYSTEM_SETTINGS,
         self::API_TESTING,
+        self::CLINIC_MANAGEMENT,
     ];
 
     /**
@@ -68,6 +71,7 @@ final class Permission
         self::PATIENT_MANAGEMENT => 'patient.management.index',
         self::SYSTEM_SETTINGS => 'system.settings.edit',
         self::API_TESTING => 'clinical.notifications.test',
+        self::CLINIC_MANAGEMENT => 'clinic.management.index',
     ];
 
     /** Fallback when a staff member holds none of the above — always reachable. */
@@ -88,5 +92,6 @@ final class Permission
         self::PATIENT_MANAGEMENT => 'Patient Management',
         self::SYSTEM_SETTINGS => 'System Settings',
         self::API_TESTING => 'API Testing Tools',
+        self::CLINIC_MANAGEMENT => 'Clinic Branches',
     ];
 }

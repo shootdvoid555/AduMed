@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
+use App\Http\Controllers\ClinicStaff\ClinicManagementController;
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
@@ -221,6 +222,14 @@ Route::middleware(['auth', 'permission:staff_management'])->prefix('staff')->nam
     Route::get('/{clinicStaff}/edit', [StaffManagementController::class, 'edit'])->name('edit');
     Route::patch('/{clinicStaff}', [StaffManagementController::class, 'update'])->name('update');
     Route::patch('/{clinicStaff}/permissions', [StaffManagementController::class, 'updatePermissions'])->name('permissions.update');
+});
+
+Route::middleware(['auth', 'permission:clinic_management'])->prefix('clinics')->name('clinic.management.')->group(function () {
+    Route::get('/', [ClinicManagementController::class, 'index'])->name('index');
+    Route::post('/', [ClinicManagementController::class, 'store'])->name('store');
+    Route::get('/{clinic}/edit', [ClinicManagementController::class, 'edit'])->name('edit');
+    Route::patch('/{clinic}', [ClinicManagementController::class, 'update'])->name('update');
+    Route::delete('/{clinic}', [ClinicManagementController::class, 'destroy'])->name('destroy');
 });
 
 Route::middleware(['auth', 'permission:patient_management'])->prefix('patients')->name('patient.management.')->group(function () {

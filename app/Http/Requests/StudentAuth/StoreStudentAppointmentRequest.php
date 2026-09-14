@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests\StudentAuth;
 
+use App\Models\Clinic;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreStudentAppointmentRequest extends FormRequest
 {
@@ -36,7 +38,9 @@ class StoreStudentAppointmentRequest extends FormRequest
                 }
             }],
             'appointment_type' => ['required', 'string', 'in:Cleaning,Pasta,General'],
-            'clinic_branch' => ['required', 'string', 'in:ST Clinic,SV Clinic,CS Clinic'],
+            'clinic_branch' => ['required', 'string', Rule::in(
+                Clinic::query()->where('is_active', true)->where('accepts_appointments', true)->pluck('name')
+            )],
             'reason' => ['nullable', 'string', 'max:500'],
         ];
     }

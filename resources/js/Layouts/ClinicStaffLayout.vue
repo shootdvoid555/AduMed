@@ -158,6 +158,13 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             permission: 'patient_management',
         },
         {
+            label: 'Clinic Branches',
+            href: route('clinic.management.index'),
+            active: route().current('clinic.management.*'),
+            icon: 'home',
+            permission: 'clinic_management',
+        },
+        {
             label: 'System Settings',
             href: route('system.settings.edit'),
             active: route().current('system.settings.*'),
