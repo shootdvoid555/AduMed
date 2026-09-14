@@ -5,10 +5,10 @@ namespace App\Support;
 /**
  * The SMS_ALLOWLIST staging safety net, in one place.
  *
- * With SMS_ALLOWLIST set, a deploy pointed at a copy of the production database
- * cannot text five hundred real students. Note that a suppressed message is
- * logged and returned from as a success, so anything reporting on delivery has
- * to consult this separately — the send itself will not look like a failure.
+ * Shared by SemaphoreSmsProvider, which enforces it, and the staff Notification
+ * Test page, which has to warn about it — a suppressed message is logged and
+ * returned from as a success, so without the warning the page reports a green
+ * send for a text that was never handed to the gateway.
  */
 final class SmsAllowlist
 {
