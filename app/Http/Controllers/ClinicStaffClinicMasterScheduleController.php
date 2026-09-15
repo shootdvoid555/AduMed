@@ -26,13 +26,19 @@ class ClinicStaffClinicMasterScheduleController extends Controller
 
         $ownBranch = $staff?->clinic_branch;
 
-        $canToggleBranch = $ownBranch === null
-            && $this->permissions->has($staff, Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER);
+        // The branch-filter permission is independent of whether the staff
+        // member is branch-scoped or global-access: it can be granted to a
+        // branch-scoped staff member (via the per-staff override) to let them
+        // toggle to other branches too, not just staff with clinic_branch = null.
+        $canToggleBranch = $this->permissions->has($staff, Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER);
 
-        // Global-access staff with the branch-filter permission may toggle the
-        // view to any branch via ?branch=; everyone else (scoped staff, or
-        // global staff without the permission) sees their own/the aggregate view.
-        $branch = $ownBranch ?? ($canToggleBranch ? ($request->query('branch') ?: null) : null);
+        // With the permission: honor ?branch= if given, otherwise default to
+        // the staff member's own branch (null = all branches, for global
+        // staff who haven't picked one yet). Without the permission: always
+        // locked to their own branch, ignoring any ?branch= query param.
+        $branch = $canToggleBranch
+            ? ($request->has('branch') ? ($request->query('branch') ?: null) : $ownBranch)
+            : $ownBranch;
 
         $snapshot = ClinicScheduleSnapshot::build($branch);
 
