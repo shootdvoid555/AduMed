@@ -19,6 +19,7 @@ export type PatientType = 'student' | 'employee';
 export function usePatientNavigation(
     patientType: MaybeRefOrGetter<PatientType>,
     notificationCount: MaybeRefOrGetter<number>,
+    apeEligible: MaybeRefOrGetter<boolean> = false,
 ): ComputedRef<NavigationItem[]> {
     return computed<NavigationItem[]>(() => {
         const routeName = (name: string) => `${toValue(patientType)}.${name}`;
@@ -45,6 +46,11 @@ export function usePatientNavigation(
                 'bell',
                 toValue(notificationCount),
             ),
+            // Regular students have no APE requirement — only employees and
+            // student assistants do — so this entry hides itself for them.
+            ...(toValue(apeEligible)
+                ? [item('APE Compliance', 'ape.compliance.index', 'check-circle')]
+                : []),
             item('Account', 'account.edit', 'user-circle'),
         ];
     });

@@ -107,6 +107,13 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             permission: 'odontogram',
         },
         {
+            label: 'APE Compliance',
+            href: route('ape.compliance.index'),
+            active: route().current('ape.compliance.*'),
+            icon: 'check-circle',
+            permission: 'ape_compliance',
+        },
+        {
             label: 'Inventory',
             href: route('inventory.dashboard'),
             active: route().current('inventory.*'),

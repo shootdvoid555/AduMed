@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ClinicStaff\ApeComplianceController;
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ClinicManagementController;
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\ClinicStaff\StaffManagementController;
 use App\Http\Controllers\ClinicStaff\SystemSettingsController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
+use App\Http\Controllers\Patient\ApeComplianceController as PatientApeComplianceController;
 use App\Http\Controllers\Patient\PatientAccountController;
 use App\Http\Controllers\Patient\PatientHomeController;
 use App\Http\Controllers\PatientAuth\ActivateAccountController;
@@ -127,6 +129,18 @@ Route::middleware(['auth', 'permission:odontogram'])->prefix('odontogram')->name
 
     Route::post('/record', [OdontogramController::class, 'store'])
         ->name('record.store');
+});
+
+// APE Compliance Routes (clinic staff)
+Route::middleware(['auth', 'permission:ape_compliance'])->prefix('ape-compliance')->name('ape.compliance.')->group(function () {
+    Route::get('/', [ApeComplianceController::class, 'index'])->name('index');
+    Route::get('/{patientType}/{patientNumber}', [ApeComplianceController::class, 'show'])->name('show');
+    Route::post('/{apeRecord}/required-tests', [ApeComplianceController::class, 'storeRequiredTest'])->name('required-tests.store');
+    Route::post('/required-tests/{apeRequiredTest}/document', [ApeComplianceController::class, 'uploadDocument'])->name('required-tests.document.store');
+    Route::post('/required-tests/{apeRequiredTest}/review', [ApeComplianceController::class, 'markReviewed'])->name('required-tests.review');
+    Route::patch('/{apeRecord}/remarks', [ApeComplianceController::class, 'updateRemarks'])->name('remarks.update');
+    Route::post('/{apeRecord}/clear', [ApeComplianceController::class, 'clear'])->name('clear');
+    Route::get('/documents/{apeDocument}/download', [ApeComplianceController::class, 'downloadDocument'])->name('documents.download');
 });
 
 // Inventory Routes
@@ -308,6 +322,13 @@ Route::prefix('student')->group(function () {
             ->name('student.appointments.notifications');
         Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
             ->name('student.appointments.dismiss-notification');
+
+        Route::get('/ape-compliance', [PatientApeComplianceController::class, 'index'])
+            ->name('student.ape.compliance.index');
+        Route::post('/ape-compliance/required-tests/{apeRequiredTest}/document', [PatientApeComplianceController::class, 'uploadDocument'])
+            ->name('student.ape.compliance.document.store');
+        Route::get('/ape-compliance/documents/{apeDocument}/download', [PatientApeComplianceController::class, 'downloadDocument'])
+            ->name('student.ape.compliance.document.download');
     });
 });
 
@@ -348,6 +369,13 @@ Route::prefix('employee')->group(function () {
             ->name('employee.appointments.notifications');
         Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
             ->name('employee.appointments.dismiss-notification');
+
+        Route::get('/ape-compliance', [PatientApeComplianceController::class, 'index'])
+            ->name('employee.ape.compliance.index');
+        Route::post('/ape-compliance/required-tests/{apeRequiredTest}/document', [PatientApeComplianceController::class, 'uploadDocument'])
+            ->name('employee.ape.compliance.document.store');
+        Route::get('/ape-compliance/documents/{apeDocument}/download', [PatientApeComplianceController::class, 'downloadDocument'])
+            ->name('employee.ape.compliance.document.download');
     });
 });
 

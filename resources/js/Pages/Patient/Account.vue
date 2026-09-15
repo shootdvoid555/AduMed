@@ -25,6 +25,7 @@ const props = defineProps<{
     preferences: { sms_opt_out: boolean; email_opt_out: boolean };
     details: Detail[];
     status?: string;
+    apeEligible?: boolean;
 }>();
 
 const routeName = (name: string) => `${props.patientType}.${name}`;
@@ -32,6 +33,7 @@ const routeName = (name: string) => `${props.patientType}.${name}`;
 const navigationItems = usePatientNavigation(
     () => props.patientType,
     () => props.notificationCount,
+    () => props.apeEligible ?? false,
 );
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
