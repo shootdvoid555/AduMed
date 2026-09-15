@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Clinic;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\ClinicScheduleSnapshot;
 use App\Support\Rbac\Permission;
@@ -11,8 +12,6 @@ use Inertia\Response;
 
 class ClinicStaffClinicMasterScheduleController extends Controller
 {
-    private const BRANCHES = ['SV', 'ST', 'CS'];
-
     public function __construct(private readonly PermissionResolver $permissions)
     {
     }
@@ -57,7 +56,11 @@ class ClinicStaffClinicMasterScheduleController extends Controller
             ],
             'clinicBranch' => $branch,
             'canToggleBranch' => $canToggleBranch,
-            'availableBranches' => self::BRANCHES,
+            // Branch assignment (Staff Management) stores the clinic's full name
+            // (e.g. "CS Clinic") in clinic_branch, not a short code — availableBranches
+            // must speak the same vocabulary or a staff member's own branch never
+            // matches any button. Same source StaffManagementController::index() uses.
+            'availableBranches' => Clinic::query()->where('is_active', true)->orderBy('name')->pluck('name'),
         ]);
     }
 }
