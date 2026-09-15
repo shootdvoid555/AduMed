@@ -30,6 +30,8 @@ final class Permission
 
     public const API_TESTING = 'api_testing';
 
+    public const APE_COMPLIANCE = 'ape_compliance';
+
     public const CLINIC_MANAGEMENT = 'clinic_management';
 
     public const ALL = [
@@ -47,6 +49,7 @@ final class Permission
         self::SYSTEM_SETTINGS,
         self::API_TESTING,
         self::CLINIC_MANAGEMENT,
+        self::APE_COMPLIANCE,
     ];
 
     /**
@@ -93,5 +96,6 @@ final class Permission
         self::SYSTEM_SETTINGS => 'System Settings',
         self::API_TESTING => 'API Testing Tools',
         self::CLINIC_MANAGEMENT => 'Clinic Branches',
+        self::APE_COMPLIANCE => 'APE Compliance',
     ];
 }

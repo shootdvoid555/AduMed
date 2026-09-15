@@ -65,6 +65,7 @@ const props = defineProps<{
     rescheduleOffer: RescheduleOffer | null;
     recentActivity: ActivityItem[];
     status?: string;
+    apeEligible?: boolean;
 }>();
 
 const routeName = (name: string) => `${props.patientType}.${name}`;
@@ -72,6 +73,7 @@ const routeName = (name: string) => `${props.patientType}.${name}`;
 const navigationItems = usePatientNavigation(
     () => props.patientType,
     () => props.notificationCount,
+    () => props.apeEligible ?? false,
 );
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 

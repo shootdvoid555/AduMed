@@ -30,6 +30,7 @@ const props = defineProps<{
     clinicBranches: string[];
     status?: string;
     notificationCount: number;
+    apeEligible?: boolean;
 }>();
 
 const routeName = (name: string) => `${props.patientType}.${name}`;
@@ -37,6 +38,7 @@ const routeName = (name: string) => `${props.patientType}.${name}`;
 const navigationItems = usePatientNavigation(
     () => props.patientType,
     () => props.notificationCount,
+    () => props.apeEligible ?? false,
 );
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 

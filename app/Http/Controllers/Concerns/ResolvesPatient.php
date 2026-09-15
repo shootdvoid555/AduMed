@@ -47,6 +47,9 @@ trait ResolvesPatient
             'studentName' => $patient->name,
             'studentNumber' => $patient->getKey(),
             'notificationCount' => $this->notificationCount($patient),
+            // Regular students have no APE requirement — only employees and
+            // student assistants do — so the nav item hides itself for them.
+            'apeEligible' => $patient instanceof Employee || (bool) $patient->is_student_assistant,
         ];
     }
 
