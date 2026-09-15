@@ -27,6 +27,15 @@ class ClinicalTriageController extends Controller
         return Inertia::render('ClinicStaff/ClinicalTriage');
     }
 
+    /**
+     * The clinic branch of the currently logged-in staff member, to auto-tag records
+     * created during this request. Null for global-access staff (SuperAdmin, Director).
+     */
+    private function currentClinicBranch(): ?string
+    {
+        return auth()->user()?->clinicStaff?->clinic_branch;
+    }
+
     public function searchPatient(Request $request): JsonResponse
     {
         $request->validate([
@@ -156,6 +165,10 @@ class ClinicalTriageController extends Controller
         return response()->json($suggestions);
     }
 
+    /**
+     * Deliberately not scoped by clinic_branch: staff need full patient history
+     * regardless of which branch a past visit was recorded under.
+     */
     public function getMedicalHistory(string $patientId): JsonResponse
     {
         try {
@@ -290,6 +303,7 @@ class ClinicalTriageController extends Controller
                     'student_number' => $isEmployee ? null : $patientNumber,
                     'employee_number' => $isEmployee ? $patientNumber : null,
                     'appointment_id' => null,
+                    'clinic_branch' => $this->currentClinicBranch(),
                     'dispensed_by' => $staffName,
                     'dispensed_items' => $dispensedItems,
                     'notes' => $request->input('notes'),
@@ -336,7 +350,9 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'Patient record not found.'], 404);
             }
 
-            $appointment = DB::transaction(function () use ($request, $student, $employee) {
+            $clinicBranch = $this->currentClinicBranch();
+
+            $appointment = DB::transaction(function () use ($request, $student, $employee, $clinicBranch) {
                 $symptoms = $request->input('symptom_assessments', []);
                 $appointment = StudentAppointment::create([
                     'student_number' => $student?->student_number,
@@ -351,6 +367,7 @@ class ClinicalTriageController extends Controller
                     ],
                     'consultation_symptoms' => $symptoms ?: null,
                     'follow_up_plan' => $request->input('follow_up_plan'),
+                    'clinic_branch' => $clinicBranch,
                     'status' => 'completed',
                 ]);
 
@@ -381,6 +398,7 @@ class ClinicalTriageController extends Controller
                         'student_number' => $student?->student_number,
                         'employee_number' => $employee?->employee_number,
                         'appointment_id' => $appointment->id,
+                        'clinic_branch' => $clinicBranch,
                         'dispensed_by' => $staffName,
                         'dispensed_items' => $dispensedItems,
                         'notes' => null,

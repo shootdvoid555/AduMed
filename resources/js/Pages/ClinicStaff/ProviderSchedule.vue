@@ -13,6 +13,7 @@ defineOptions({ layout: ClinicStaffLayout });
 const props = defineProps<{
     specialty: Specialty;
     summary: ProviderSummary;
+    clinicBranch: string | null;
 }>();
 
 const {
@@ -78,6 +79,7 @@ function closeModal(): void {
                     <div>
                         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Adamson University Health Services</p>
                         <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">{{ specialtyLabel }}</h1>
+                        <p v-if="props.clinicBranch" class="mt-1 text-xs font-semibold text-slate-500">Viewing: {{ props.clinicBranch }} Clinic</p>
                     </div>
                 </div>
 

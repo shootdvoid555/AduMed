@@ -10,6 +10,7 @@ class DispensingRecord extends Model
         'student_number',
         'employee_number',
         'appointment_id',
+        'clinic_branch',
         'dispensed_by',
         'dispensed_items',
         'notes',

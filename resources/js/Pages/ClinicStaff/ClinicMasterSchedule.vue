@@ -6,7 +6,7 @@ import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
 import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
 import WeeklyCalendarGrid from '@/Components/WeeklyCalendarGrid.vue';
 import ToastContainer from '@/Components/ToastContainer.vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
@@ -40,7 +40,14 @@ const props = defineProps<{
         position: string | null;
         employee_id: string | null;
     };
+    clinicBranch: string | null;
+    canToggleBranch: boolean;
+    availableBranches: string[];
 }>();
+
+/** The branch currently in view. Scoped staff are always pinned to their own; only
+ *  global-access staff (canToggleBranch) can move this via selectBranch(). */
+const selectedBranch = ref<string>(props.clinicBranch ?? props.availableBranches[0] ?? '');
 
 /** Live copy of Inertia props — updated via snapshot API (poll + after approve/reject). */
 const summaryLive = ref<ScheduleSummary>({ ...props.summary });
@@ -77,7 +84,7 @@ const SCHEDULE_SNAPSHOT_POLL_MS = 20000;
 
 async function refreshScheduleSnapshot() {
     try {
-        const res = await fetch(route('clinic.schedule.snapshot'), {
+        const res = await fetch(route('clinic.schedule.snapshot', selectedBranch.value ? { branch: selectedBranch.value } : {}), {
             credentials: 'same-origin',
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         });
@@ -113,7 +120,7 @@ function onScheduleWindowFocus() {
 }
 
 // Composable for API calls
-const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, rescheduleAppointment, approveAppointment, saveManageSelections } = useClinicApi();
+const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, rescheduleAppointment, approveAppointment, saveManageSelections } = useClinicApi(() => selectedBranch.value);
 
 // Toast ref
 const toastContainer = ref<InstanceType<typeof ToastContainer>>();
@@ -143,6 +150,23 @@ const reloadAvailabilityWindow = async () => {
     const ok = await loadAvailabilities(toYmd(startLoad), toYmd(endLoad));
     if (!ok) toastContainer.value?.error('Could not load clinic availability.');
 };
+
+/** Global-access staff switch branches; reflected in the URL via an Inertia visit so
+ *  the server stays the single source of truth for what "current branch" means. */
+function selectBranch(branch: string) {
+    if (!props.canToggleBranch || branch === selectedBranch.value) return;
+    router.get(route('clinic.master.schedule'), { branch }, { preserveState: true, preserveScroll: true, replace: true });
+}
+
+// availabilities are fetched client-side (not an Inertia prop), so a branch switch
+// needs an explicit reload once the server round-trip lands and clinicBranch changes.
+watch(
+    () => props.clinicBranch,
+    (b) => {
+        selectedBranch.value = b ?? props.availableBranches[0] ?? '';
+        void reloadAvailabilityWindow();
+    },
+);
 
 onMounted(() => {
     // Always reset week start on mount (Inertia can keep component state between navigations).
@@ -469,11 +493,15 @@ const handleSubmitCloseRemark = async () => {
                         :manage-mode="manageMode"
                         :selected-slots="selectedSlots"
                         :is-saving="isSaving"
+                        :can-toggle-branch="props.canToggleBranch"
+                        :available-branches="props.availableBranches"
+                        :selected-branch="selectedBranch"
                         @toggle-slot="toggleSlot"
                         @save-manage-selections="saveManageSelectionsHandler"
                         @cancel-manage="cancelManage"
                         @change-week="changeWeek"
                         @toggle-manage-mode="toggleManageMode"
+                        @select-branch="selectBranch"
                     />
                 </div>
 

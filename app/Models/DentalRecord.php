@@ -10,6 +10,7 @@ class DentalRecord extends Model
     protected $fillable = [
         'student_number',
         'employee_number',
+        'clinic_branch',
         'chart',
         'submitted_by',
     ];

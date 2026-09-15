@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\StudentAppointment;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Shared query logic for the clinic master schedule initial page load and its
@@ -24,9 +23,11 @@ class ClinicScheduleSnapshot
     ];
 
     /**
+     * @param  string|null  $branch  Clinic branch to scope the snapshot to. Null (global-access
+     *                                staff, or no toggle chosen) returns every branch.
      * @return array{summary: array<string, int>, pendingRequests: \Illuminate\Support\Collection, rejectedRequests: \Illuminate\Support\Collection, rescheduledRequests: \Illuminate\Support\Collection}
      */
-    public static function build(): array
+    public static function build(?string $branch = null): array
     {
         $today = Carbon::today();
         $weekEnd = (clone $today)->addDays(7)->endOfDay();
@@ -42,8 +43,11 @@ class ClinicScheduleSnapshot
             'rejection_note' => $appointment->rejection_note,
         ];
 
+        $scopeToBranch = fn ($query) => $query->when($branch !== null, fn ($q) => $q->where('clinic_branch', $branch));
+
         $pendingRequests = StudentAppointment::query()
             ->where('status', 'pending')
+            ->tap($scopeToBranch)
             ->orderBy('scheduled_at')
             ->get(self::APPOINTMENT_FIELDS)
             ->map($mapAppointment)
@@ -51,6 +55,7 @@ class ClinicScheduleSnapshot
 
         $rejectedRequests = StudentAppointment::query()
             ->where('status', 'rejected')
+            ->tap($scopeToBranch)
             ->orderByDesc('updated_at')
             ->get(self::APPOINTMENT_FIELDS)
             ->map($mapAppointment)
@@ -58,25 +63,28 @@ class ClinicScheduleSnapshot
 
         $rescheduledRequests = StudentAppointment::query()
             ->where('status', 'rescheduled')
+            ->tap($scopeToBranch)
             ->orderByDesc('updated_at')
             ->get(self::APPOINTMENT_FIELDS)
             ->map($mapAppointment)
             ->values();
 
-        // Single round trip for both counts instead of two separate queries against
-        // different tables.
-        $counts = DB::selectOne(
-            'select
-                (select count(*) from student_appointments where scheduled_at between ? and ? and status != ?) as upcoming_appointments,
-                (select count(*) from student_appointments where status = ?) as approved_requests',
-            [$today, $weekEnd, 'cancelled', 'approved']
-        );
+        $upcomingAppointments = StudentAppointment::query()
+            ->whereBetween('scheduled_at', [$today, $weekEnd])
+            ->where('status', '!=', 'cancelled')
+            ->tap($scopeToBranch)
+            ->count();
+
+        $approvedRequests = StudentAppointment::query()
+            ->where('status', 'approved')
+            ->tap($scopeToBranch)
+            ->count();
 
         $summary = [
             'pendingRequests' => $pendingRequests->count(),
-            'upcomingAppointments' => (int) $counts->upcoming_appointments,
+            'upcomingAppointments' => $upcomingAppointments,
             'rejectedRequests' => $rejectedRequests->count(),
-            'approvedRequests' => (int) $counts->approved_requests,
+            'approvedRequests' => $approvedRequests,
         ];
 
         return [

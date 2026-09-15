@@ -2,7 +2,8 @@ import { ref } from 'vue';
 
 type Availability = { is_open: boolean; id?: number; reason?: string; slots?: Record<string, { open: boolean; booked: number }> };
 
-export function useClinicApi() {
+export function useClinicApi(branchSource?: () => string | null) {
+    const currentBranch = () => branchSource?.() ?? null;
     const availabilities = ref<Record<string, Availability>>({});
 
     const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
@@ -18,6 +19,8 @@ export function useClinicApi() {
         const params: Record<string, string> = {};
         if (start) params.start = start;
         if (end) params.end = end;
+        const branch = currentBranch();
+        if (branch) params.branch = branch;
 
         try {
             const res = await fetch(route('clinic.availabilities.index', params), {
@@ -52,7 +55,8 @@ export function useClinicApi() {
 
     const saveAvailabilityForDate = async (dateKey: string, slots: string[], reason: string | null = null) => {
         try {
-            const payload = { date: dateKey, is_open: slots.length > 0, slots, reason };
+            const branch = currentBranch();
+            const payload = { date: dateKey, is_open: slots.length > 0, slots, reason, ...(branch ? { clinic_branch: branch } : {}) };
             const res = await fetch(route('clinic.availabilities.store'), {
                 method: 'POST',
                 headers: jsonHeaders(),
@@ -110,11 +114,13 @@ export function useClinicApi() {
     const toggleAvailability = async (date: Date, currentMonth: Date) => {
         const dateKey = date.toISOString().slice(0, 10);
         const existing = availabilities.value[dateKey];
+        const branch = currentBranch();
         const payload = {
             date: dateKey,
             is_open: existing ? !existing.is_open : false,
             reason: existing?.reason ?? null,
             slots: existing && existing.slots ? Object.keys(existing.slots) : [],
+            ...(branch ? { clinic_branch: branch } : {}),
         };
 
         try {
@@ -227,7 +233,8 @@ export function useClinicApi() {
     };
 
     const saveSlots = async (dateKey: string, selected: string[]) => {
-        const payload = { date: dateKey, is_open: selected.length > 0, slots: selected, reason: '' };
+        const branch = currentBranch();
+        const payload = { date: dateKey, is_open: selected.length > 0, slots: selected, reason: '', ...(branch ? { clinic_branch: branch } : {}) };
 
         try {
             const res = await fetch(route('clinic.availabilities.store'), {
@@ -270,11 +277,12 @@ export function useClinicApi() {
             return { date, is_open: slots.length > 0, slots, reason: null as string | null };
         });
 
+        const branch = currentBranch();
         const res = await fetch(route('clinic.availabilities.bulk'), {
             method: 'POST',
             headers: jsonHeaders(),
             credentials: 'same-origin',
-            body: JSON.stringify({ updates, remark: remark ?? null }),
+            body: JSON.stringify({ updates, remark: remark ?? null, ...(branch ? { clinic_branch: branch } : {}) }),
         });
 
         if (!res.ok) {

@@ -22,7 +22,7 @@ it('registers a walk-in student with nothing but a number and a name', function 
         'last_name' => 'Dela Cruz',
     ])->assertCreated()
         ->assertJsonPath('id', 202311125)
-        ->assertJsonPath('initial_password', 'dela cruz202311125');
+        ->assertJsonPath('initial_password', 'delacruz202311125');
 
     expect(Student::query()->find(202311125))->not->toBeNull()
         ->and(PatientMedicalInfo::query()->where('student_number', 202311125)->exists())->toBeTrue();

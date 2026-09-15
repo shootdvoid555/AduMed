@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -50,5 +51,28 @@ class ClinicStaff extends Model
     public function permissionOverrides(): HasMany
     {
         return $this->hasMany(ClinicStaffPermission::class);
+    }
+
+    /**
+     * Determine whether this staff member has global (all-branch) access.
+     */
+    public function isGlobal(): bool
+    {
+        return $this->clinic_branch === null;
+    }
+
+    /**
+     * Scope staff to a given branch, always including global (branch-less) staff.
+     */
+    public function scopeForBranch(Builder $query, ?string $branch): Builder
+    {
+        if ($branch === null) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($branch) {
+            $query->where('clinic_branch', $branch)
+                ->orWhereNull('clinic_branch');
+        });
     }
 }
