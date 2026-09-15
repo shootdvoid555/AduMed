@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Rbac\PermissionResolver;
 use App\Support\ClinicScheduleSnapshot;
+use App\Support\Rbac\Permission;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -10,6 +12,10 @@ use Inertia\Response;
 class ClinicStaffClinicMasterScheduleController extends Controller
 {
     private const BRANCHES = ['SV', 'ST', 'CS'];
+
+    public function __construct(private readonly PermissionResolver $permissions)
+    {
+    }
 
     public function __invoke(Request $request): Response
     {
@@ -20,9 +26,13 @@ class ClinicStaffClinicMasterScheduleController extends Controller
 
         $ownBranch = $staff?->clinic_branch;
 
-        // Global-access staff (clinic_branch = null) may toggle the view to any
-        // branch via ?branch=; scoped staff always see their own branch's data.
-        $branch = $ownBranch ?? ($request->query('branch') ?: null);
+        $canToggleBranch = $ownBranch === null
+            && $this->permissions->has($staff, Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER);
+
+        // Global-access staff with the branch-filter permission may toggle the
+        // view to any branch via ?branch=; everyone else (scoped staff, or
+        // global staff without the permission) sees their own/the aggregate view.
+        $branch = $ownBranch ?? ($canToggleBranch ? ($request->query('branch') ?: null) : null);
 
         $snapshot = ClinicScheduleSnapshot::build($branch);
 
@@ -40,8 +50,7 @@ class ClinicStaffClinicMasterScheduleController extends Controller
                 'employee_id' => $staff?->employee_id,
             ],
             'clinicBranch' => $branch,
-            // Only global-access staff get the branch toggle; scoped staff are locked to theirs.
-            'canToggleBranch' => $ownBranch === null,
+            'canToggleBranch' => $canToggleBranch,
             'availableBranches' => self::BRANCHES,
         ]);
     }
