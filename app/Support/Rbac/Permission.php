@@ -16,6 +16,14 @@ final class Permission
 
     public const CLINIC_MASTER_SCHEDULE = 'clinic_master_schedule';
 
+    /**
+     * Lets global-access staff (clinic_branch = null) switch the Master
+     * Schedule view between clinic branches. Meaningless without
+     * CLINIC_MASTER_SCHEDULE itself, and irrelevant to branch-scoped staff,
+     * who are always locked to their own branch regardless of this permission.
+     */
+    public const CLINIC_MASTER_SCHEDULE_BRANCH_FILTER = 'clinic_master_schedule_branch_filter';
+
     public const PHYSICIAN_SCHEDULE = 'physician_schedule';
 
     public const DENTIST_SCHEDULE = 'dentist_schedule';
@@ -41,6 +49,7 @@ final class Permission
         self::OVERVIEW,
         self::REGISTER_PATIENT,
         self::CLINIC_MASTER_SCHEDULE,
+        self::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER,
         self::PHYSICIAN_SCHEDULE,
         self::DENTIST_SCHEDULE,
         self::ODONTOGRAM,
@@ -88,6 +97,7 @@ final class Permission
         self::OVERVIEW => 'Overview',
         self::REGISTER_PATIENT => 'Register Patient',
         self::CLINIC_MASTER_SCHEDULE => 'Clinic Master Schedule',
+        self::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER => 'Clinic Master Schedule — Branch Filter',
         self::PHYSICIAN_SCHEDULE => 'Physician Schedule',
         self::DENTIST_SCHEDULE => 'Dentist Schedule',
         self::ODONTOGRAM => 'Odontogram',

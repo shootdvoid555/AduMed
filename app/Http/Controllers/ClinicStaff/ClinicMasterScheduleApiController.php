@@ -7,7 +7,9 @@ use App\Jobs\NotifySlotClosureCancellationsJob;
 use App\Models\ClinicAvailability;
 use App\Models\StudentAppointment;
 use App\Notifications\AppointmentStatusChangedNotification;
+use App\Services\Rbac\PermissionResolver;
 use App\Support\ClinicScheduleSnapshot;
+use App\Support\Rbac\Permission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -17,18 +19,30 @@ use Illuminate\Support\Facades\Schema;
 
 class ClinicMasterScheduleApiController extends Controller
 {
+    public function __construct(private readonly PermissionResolver $permissions)
+    {
+    }
+
     /**
      * The branch this request should act on. Branch-scoped staff are locked to
-     * their own branch; global-access staff (clinic_branch = null) may toggle
-     * to any branch via `?branch=` (or the `clinic_branch` payload field), and
-     * default to null (all branches) if they don't specify one.
+     * their own branch; global-access staff (clinic_branch = null) who also
+     * hold CLINIC_MASTER_SCHEDULE_BRANCH_FILTER may toggle to any branch via
+     * `?branch=` (or the `clinic_branch` payload field). Global-access staff
+     * without that permission are treated the same as if they hadn't
+     * specified one — the `branch`/`clinic_branch` input is ignored so the
+     * filter can't be driven by a hand-crafted request either.
      */
     private function resolveBranchContext(Request $request): ?string
     {
-        $ownBranch = $request->user()?->clinicStaff?->clinic_branch;
+        $staff = $request->user()?->clinicStaff;
+        $ownBranch = $staff?->clinic_branch;
 
         if ($ownBranch !== null) {
             return $ownBranch;
+        }
+
+        if (! $this->permissions->has($staff, Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER)) {
+            return null;
         }
 
         return $request->query('branch') ?: $request->input('clinic_branch') ?: null;
