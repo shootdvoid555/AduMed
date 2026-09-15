@@ -47,7 +47,7 @@ const props = defineProps<{
 
 /** The branch currently in view. Scoped staff are always pinned to their own; only
  *  global-access staff (canToggleBranch) can move this via selectBranch(). */
-const selectedBranch = ref<string>(props.clinicBranch ?? props.availableBranches[0] ?? '');
+const selectedBranch = ref<string>(props.clinicBranch ?? '');
 
 /** Live copy of Inertia props — updated via snapshot API (poll + after approve/reject). */
 const summaryLive = ref<ScheduleSummary>({ ...props.summary });
@@ -160,10 +160,15 @@ function selectBranch(branch: string) {
 
 // availabilities are fetched client-side (not an Inertia prop), so a branch switch
 // needs an explicit reload once the server round-trip lands and clinicBranch changes.
+// Cleared here first — Inertia can keep this component instance alive across
+// navigations (preserveState), so without this, the grid would briefly (or, if the
+// reload fails, indefinitely) keep rendering the previous branch's slots under the
+// new branch's header.
 watch(
     () => props.clinicBranch,
     (b) => {
-        selectedBranch.value = b ?? props.availableBranches[0] ?? '';
+        selectedBranch.value = b ?? '';
+        availabilities.value = {};
         void reloadAvailabilityWindow();
     },
 );
@@ -171,6 +176,7 @@ watch(
 onMounted(() => {
     // Always reset week start on mount (Inertia can keep component state between navigations).
     currentWeekStart.value = getBusinessWeekStart(new Date());
+    availabilities.value = {};
 
     void reloadAvailabilityWindow();
 
