@@ -12,13 +12,17 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('inventory_items', function (Blueprint $table) {
-            // Nullable = shared/global stock visible to every branch; a tagged
-            // item is only visible to staff in that branch (or global-access staff).
-            $table->string('clinic_branch', 32)->nullable()->after('category');
+            if (! Schema::hasColumn('inventory_items', 'clinic_branch')) {
+                // Nullable = shared/global stock visible to every branch; a tagged
+                // item is only visible to staff in that branch (or global-access staff).
+                $table->string('clinic_branch', 32)->nullable()->after('category');
+            }
         });
 
         Schema::table('inventory_transactions', function (Blueprint $table) {
-            $table->string('clinic_branch', 32)->nullable()->after('inventory_item_id');
+            if (! Schema::hasColumn('inventory_transactions', 'clinic_branch')) {
+                $table->string('clinic_branch', 32)->nullable()->after('inventory_item_id');
+            }
         });
     }
 
@@ -28,11 +32,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('inventory_items', function (Blueprint $table) {
-            $table->dropColumn('clinic_branch');
+            if (Schema::hasColumn('inventory_items', 'clinic_branch')) {
+                $table->dropColumn('clinic_branch');
+            }
         });
 
         Schema::table('inventory_transactions', function (Blueprint $table) {
-            $table->dropColumn('clinic_branch');
+            if (Schema::hasColumn('inventory_transactions', 'clinic_branch')) {
+                $table->dropColumn('clinic_branch');
+            }
         });
     }
 };
