@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\Clinic;
 use App\Models\ClinicStaff;
 use App\Models\ClinicStaffPermission;
 use App\Models\User;
@@ -31,12 +32,14 @@ class StaffManagementController extends Controller
                 'position' => $staff->position,
                 'role' => $staff->role,
                 'is_active' => $staff->is_active,
+                'clinic_branch' => $staff->clinic_branch,
             ]);
 
         return Inertia::render('ClinicStaff/StaffManagement/Index', [
             'staff' => $staff,
             'roles' => Role::ALL,
             'roleLabels' => Role::LABELS,
+            'branches' => Clinic::query()->where('is_active', true)->orderBy('name')->pluck('name'),
         ]);
     }
 
@@ -105,10 +108,19 @@ class StaffManagementController extends Controller
 
     public function update(Request $request, ClinicStaff $clinicStaff): RedirectResponse
     {
+        // Each control on the Index table (role select, active toggle, branch
+        // select) PATCHes only its own field, so every field here must be
+        // "sometimes" — otherwise, e.g., changing just the branch would fail
+        // validation for the missing position/role/is_active fields, or worse,
+        // a "required" field silently missing from $data would leave that
+        // column untouched anyway, masking the bug.
         $data = $request->validate([
-            'position' => ['required', 'string', 'max:255'],
-            'role' => ['required', Rule::in(Role::ALL)],
-            'is_active' => ['required', 'boolean'],
+            'position' => ['sometimes', 'required', 'string', 'max:255'],
+            'role' => ['sometimes', 'required', Rule::in(Role::ALL)],
+            'is_active' => ['sometimes', 'required', 'boolean'],
+            'clinic_branch' => ['sometimes', 'nullable', 'string', Rule::in(
+                Clinic::query()->where('is_active', true)->pluck('name')
+            )],
         ]);
 
         $clinicStaff->update($data);
