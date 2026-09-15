@@ -22,6 +22,7 @@ class ClinicStaffSeeder extends Seeder
                 'position' => 'Administrator',
                 'employee_id' => 'SUP001',
                 'role' => Role::SUPER_ADMIN,
+                'clinic_branch' => null,
             ],
             [
                 'name' => 'Dr. Robert Williams',
@@ -29,6 +30,7 @@ class ClinicStaffSeeder extends Seeder
                 'position' => 'Director',
                 'employee_id' => 'DIR001',
                 'role' => Role::DIRECTOR,
+                'clinic_branch' => null,
             ],
             [
                 'name' => 'Sarah Johnson',
@@ -36,6 +38,7 @@ class ClinicStaffSeeder extends Seeder
                 'position' => 'Nurse',
                 'employee_id' => 'NUR001',
                 'role' => Role::NURSE,
+                'clinic_branch' => 'ST',
             ],
             [
                 'name' => 'Dr. Michael Chen',
@@ -43,6 +46,7 @@ class ClinicStaffSeeder extends Seeder
                 'position' => 'Physician',
                 'employee_id' => 'PHY001',
                 'role' => Role::PHYSICIAN,
+                'clinic_branch' => 'SV',
             ],
             [
                 'name' => 'Dr. Emily Rodriguez',
@@ -50,6 +54,7 @@ class ClinicStaffSeeder extends Seeder
                 'position' => 'Dentist',
                 'employee_id' => 'DEN001',
                 'role' => Role::DENTIST,
+                'clinic_branch' => 'CS',
             ],
         ];
 
@@ -57,7 +62,8 @@ class ClinicStaffSeeder extends Seeder
             $position = $staff['position'];
             $employeeId = $staff['employee_id'];
             $role = $staff['role'];
-            unset($staff['position'], $staff['employee_id'], $staff['role']);
+            $clinicBranch = $staff['clinic_branch'];
+            unset($staff['position'], $staff['employee_id'], $staff['role'], $staff['clinic_branch']);
 
             // Create or update the user account
             $user = User::updateOrCreate(
@@ -75,6 +81,7 @@ class ClinicStaffSeeder extends Seeder
                     'employee_id' => $employeeId,
                     'position' => $position,
                     'role' => $role,
+                    'clinic_branch' => $clinicBranch,
                     'is_active' => true,
                 ]
             );

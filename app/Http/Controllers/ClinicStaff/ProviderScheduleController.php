@@ -20,28 +20,33 @@ class ProviderScheduleController extends Controller
 
         $today = Carbon::today();
         $types = $this->typesForSpecialty($specialty);
+        $branch = $this->currentClinicBranch($request);
 
         $summary = [
             'thisMonth' => StudentAppointment::query()
                 ->where('status', 'approved')
                 ->whereIn('appointment_type', $types)
+                ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
                 ->whereMonth('scheduled_at', $today->month)
                 ->whereYear('scheduled_at', $today->year)
                 ->count(),
             'today' => StudentAppointment::query()
                 ->where('status', 'approved')
                 ->whereIn('appointment_type', $types)
+                ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
                 ->whereDate('scheduled_at', $today)
                 ->count(),
             'pending' => StudentAppointment::query()
                 ->where('status', 'pending')
                 ->whereIn('appointment_type', $types)
+                ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
                 ->count(),
         ];
 
         return Inertia::render('ClinicStaff/ProviderSchedule', [
             'specialty' => $specialty,
             'summary'   => $summary,
+            'clinicBranch' => $branch,
         ]);
     }
 
@@ -57,10 +62,14 @@ class ProviderScheduleController extends Controller
         $types = $this->typesForSpecialty($specialty);
         $start = Carbon::parse($validated['start'])->startOfDay();
         $end   = Carbon::parse($validated['end'])->endOfDay();
+        $branch = $this->currentClinicBranch($request);
 
+        // Strictly scoped to the logged-in physician/dentist's own branch — an SV
+        // dentist only ever sees SV slots/appointments here, never ST or CS.
         $appointments = StudentAppointment::query()
             ->where('status', 'approved')
             ->whereIn('appointment_type', $types)
+            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->whereBetween('scheduled_at', [$start, $end])
             ->orderBy('scheduled_at')
             ->get([
@@ -87,6 +96,11 @@ class ProviderScheduleController extends Controller
             ]);
 
         return response()->json($appointments);
+    }
+
+    private function currentClinicBranch(Request $request): ?string
+    {
+        return $request->user()?->clinicStaff?->clinic_branch;
     }
 
     private function validateSpecialty(string $specialty): void

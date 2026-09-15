@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class InventoryItem extends Model
@@ -10,6 +11,7 @@ class InventoryItem extends Model
         'item_code',
         'name',
         'category',
+        'clinic_branch',
         'unit',
         'quantity',
         'beginning_balance',
@@ -33,6 +35,22 @@ class InventoryItem extends Model
     public function batches()
     {
         return $this->hasMany(InventoryBatch::class);
+    }
+
+    /**
+     * Scope items to a branch, always including shared/global stock
+     * (clinic_branch = null). Passing null is a no-op (global-access staff).
+     */
+    public function scopeForBranch(Builder $query, ?string $branch): Builder
+    {
+        if ($branch === null) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($branch) {
+            $query->where('clinic_branch', $branch)
+                ->orWhereNull('clinic_branch');
+        });
     }
 
     public function nearestExpiringBatch(): ?InventoryBatch

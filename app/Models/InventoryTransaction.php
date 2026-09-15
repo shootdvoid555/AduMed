@@ -8,6 +8,7 @@ class InventoryTransaction extends Model
 {
     protected $fillable = [
         'inventory_item_id',
+        'clinic_branch',
         'type',
         'quantity',
         'batch_number',

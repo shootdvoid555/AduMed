@@ -11,6 +11,9 @@ const props = defineProps<{
     manageMode: boolean;
     selectedSlots: Record<string, Record<string, 'open' | 'close'>>;
     isSaving?: boolean;
+    canToggleBranch?: boolean;
+    availableBranches?: string[];
+    selectedBranch?: string;
 }>();
 
 const emit = defineEmits<{
@@ -19,6 +22,7 @@ const emit = defineEmits<{
     'cancel-manage': [];
     'change-week': [delta: number];
     'toggle-manage-mode': [];
+    'select-branch': [branch: string];
 }>();
 
 const slotKeys = ['09:00', '11:00', '13:00', '15:00'];
@@ -101,6 +105,21 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                     {{ manageMode ? 'Exit Manage' : 'Manage Availability' }}
                 </button>
             </div>
+        </div>
+
+        <div v-if="canToggleBranch" class="flex items-center gap-2 mb-4">
+            <span class="text-xs font-bold uppercase tracking-widest text-slate-400">Clinic Satellite:</span>
+            <button
+                v-for="branch in availableBranches"
+                :key="branch"
+                type="button"
+                :disabled="manageMode"
+                class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                :class="selectedBranch === branch ? 'border-[#2463EB] bg-[#2463EB] text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
+                @click="emit('select-branch', branch)"
+            >
+                {{ branch }}
+            </button>
         </div>
 
         <div class="mt-3 rounded-lg border border-slate-100 bg-slate-50 px-4 py-2.5">

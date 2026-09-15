@@ -23,9 +23,19 @@ class InventoryController extends Controller
     ) {
     }
 
+    /**
+     * The branch this request should act on. Null for global-access staff
+     * (SuperAdmin, Director) — they see/manage the shared, all-branch pool.
+     */
+    private function currentClinicBranch(): ?string
+    {
+        return auth()->user()?->clinicStaff?->clinic_branch;
+    }
+
     public function dashboard(): Response
     {
-        $items = InventoryItem::all();
+        $branch = $this->currentClinicBranch();
+        $items = InventoryItem::forBranch($branch)->get();
 
         $criticalItems = $items->filter(
             fn (InventoryItem $item) => in_array($item->statusLabel(), ['critical', 'out_of_stock'], true),
@@ -34,11 +44,13 @@ class InventoryController extends Controller
         $since = now()->subDays(30);
 
         $receivedThisMonth = (int) InventoryTransaction::where('type', 'receive')
+            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->whereMonth('occurred_on', now()->month)
             ->whereYear('occurred_on', now()->year)
             ->sum('quantity');
 
         $distributedThisMonth = (int) InventoryTransaction::where('type', 'distribute')
+            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->whereMonth('occurred_on', now()->month)
             ->whereYear('occurred_on', now()->year)
             ->sum('quantity');
@@ -46,6 +58,7 @@ class InventoryController extends Controller
         $usedSuppliesTrend = InventoryTransaction::query()
             ->select('inventory_item_id', DB::raw('SUM(quantity) as total'))
             ->where('type', 'distribute')
+            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->where('occurred_on', '>=', $since)
             ->groupBy('inventory_item_id')
             ->orderByDesc('total')
@@ -60,6 +73,7 @@ class InventoryController extends Controller
             ->values();
 
         $recentTransactions = InventoryTransaction::with('item')
+            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
             ->limit(6)
@@ -114,6 +128,7 @@ class InventoryController extends Controller
 
         InventoryItem::create([
             ...$validated,
+            'clinic_branch' => $this->currentClinicBranch(),
             'quantity' => 0,
         ]);
 
@@ -146,6 +161,7 @@ class InventoryController extends Controller
     public function itemsImport(ImportCsvFileRequest $request): RedirectResponse
     {
         $seen = [];
+        $branch = $this->currentClinicBranch();
 
         $result = $this->csvImport->import(
             $request->file('file'),
@@ -158,7 +174,7 @@ class InventoryController extends Controller
                 'critical_threshold' => ['required', 'integer', 'min:0'],
                 'description' => ['nullable', 'string'],
             ],
-            function (array $row) use (&$seen) {
+            function (array $row) use (&$seen, $branch) {
                 $code = $row['item_code'];
 
                 if (isset($seen[$code]) || InventoryItem::where('item_code', $code)->exists()) {
@@ -169,6 +185,7 @@ class InventoryController extends Controller
 
                 InventoryItem::create([
                     ...$row,
+                    'clinic_branch' => $branch,
                     'quantity' => 0,
                 ]);
 
@@ -225,11 +242,14 @@ class InventoryController extends Controller
             'expiry_date' => 'nullable|date',
         ]);
 
-        DB::transaction(function () use ($validated) {
+        $branch = $this->currentClinicBranch();
+
+        DB::transaction(function () use ($validated, $branch) {
             $item = InventoryItem::lockForUpdate()->findOrFail($validated['inventory_item_id']);
 
             $transaction = InventoryTransaction::create([
                 'inventory_item_id' => $item->id,
+                'clinic_branch' => $branch,
                 'type' => 'receive',
                 'quantity' => $validated['quantity'],
                 'batch_number' => $validated['batch_number'] ?? null,
@@ -265,13 +285,16 @@ class InventoryController extends Controller
             'quantity' => 'required|integer|min:1',
         ]);
 
-        DB::transaction(function () use ($validated) {
+        $branch = $this->currentClinicBranch();
+
+        DB::transaction(function () use ($validated, $branch) {
             $item = InventoryItem::findOrFail($validated['inventory_item_id']);
 
             $this->stock->distribute($item, $validated['quantity']);
 
             InventoryTransaction::create([
                 'inventory_item_id' => $item->id,
+                'clinic_branch' => $branch,
                 'type' => 'distribute',
                 'quantity' => $validated['quantity'],
                 'destination_clinic' => $validated['destination_clinic'],
@@ -297,7 +320,8 @@ class InventoryController extends Controller
 
     private function serializedItems()
     {
-        return InventoryItem::with(['batches' => fn ($query) => $query->where('quantity_remaining', '>', 0)])
+        return InventoryItem::forBranch($this->currentClinicBranch())
+            ->with(['batches' => fn ($query) => $query->where('quantity_remaining', '>', 0)])
             ->orderBy('item_code')
             ->get()
             ->map(function (InventoryItem $item) {
@@ -329,8 +353,11 @@ class InventoryController extends Controller
 
     private function transactionHistory(string $type)
     {
+        $branch = $this->currentClinicBranch();
+
         return InventoryTransaction::with('item')
             ->where('type', $type)
+            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
             ->limit(10)

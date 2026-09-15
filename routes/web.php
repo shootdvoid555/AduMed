@@ -36,6 +36,10 @@ Route::get('/dashboard', ClinicStaffDashboardController::class)
     ->middleware(['auth', 'permission:overview'])
     ->name('dashboard');
 
+Route::get('/dashboard/epidemic-curve', [ClinicStaffDashboardController::class, 'epidemicCurve'])
+    ->middleware(['auth', 'permission:overview'])
+    ->name('dashboard.epidemic-curve');
+
 Route::get('/clinic-master-schedule', ClinicStaffClinicMasterScheduleController::class)
     ->middleware(['auth', 'permission:clinic_master_schedule'])
     ->name('clinic.master.schedule');

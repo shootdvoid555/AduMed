@@ -39,8 +39,11 @@ class OutbreakAnalyticsService
     /**
      * Calculate attack rate per college/department.
      * Formula: Attack Rate (%) = (Number of New Cases / Total Population at Risk) * 100
+     *
+     * @param  string|null  $branch  Clinic branch to scope cases to (e.g. "SV", "ST", "CS").
+     *                                Null means global — no branch filter (used for global-access staff).
      */
-    public function calculateAttackRates(): Collection
+    public function calculateAttackRates(?string $branch = null): Collection
     {
         $threshold = $this->attackRateThreshold();
 
@@ -61,6 +64,7 @@ class OutbreakAnalyticsService
         $caseCounts = StudentAppointment::query()
             ->join('students', 'students.student_number', '=', 'student_appointments.student_number')
             ->where('student_appointments.status', 'completed')
+            ->when($branch !== null, fn ($query) => $query->where('student_appointments.clinic_branch', $branch))
             ->whereRaw(
                 'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
                 [$sevenDaysAgo, $now]
@@ -93,10 +97,11 @@ class OutbreakAnalyticsService
      * Get outbreak summary statistics.
      *
      * @param  Collection<int, array<string, mixed>>|null  $attackRates  Pre-computed rates to avoid recomputation
+     * @param  string|null  $branch  Clinic branch to scope cases to; ignored if $attackRates is already provided.
      */
-    public function getOutbreakSummary(?Collection $attackRates = null): array
+    public function getOutbreakSummary(?Collection $attackRates = null, ?string $branch = null): array
     {
-        $attackRates ??= $this->calculateAttackRates();
+        $attackRates ??= $this->calculateAttackRates($branch);
 
         $activeOutbreaks = $attackRates->where('is_outbreak', true)->count();
         $totalCases = $attackRates->sum('new_cases');
@@ -120,9 +125,10 @@ class OutbreakAnalyticsService
      * calculateAttackRates(), this covers employees too and isn't capped to
      * top 5 — the "Cases by Affiliation" card scrolls through the full list.
      *
+     * @param  string|null  $branch  Clinic branch to scope cases to. Null returns all branches.
      * @return Collection<int, array<string, mixed>>
      */
-    public function getCasesByAffiliation(int $days = 7): Collection
+    public function getCasesByAffiliation(int $days = 7, ?string $branch = null): Collection
     {
         $since = now()->subDays($days)->startOfDay();
         $now = now();
@@ -130,6 +136,7 @@ class OutbreakAnalyticsService
         $studentCases = StudentAppointment::query()
             ->join('students', 'students.student_number', '=', 'student_appointments.student_number')
             ->where('student_appointments.status', 'completed')
+            ->when($branch !== null, fn ($query) => $query->where('student_appointments.clinic_branch', $branch))
             ->whereRaw(
                 'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
                 [$since, $now]
@@ -147,6 +154,7 @@ class OutbreakAnalyticsService
         $employeeCases = StudentAppointment::query()
             ->join('employees', 'employees.employee_number', '=', 'student_appointments.employee_number')
             ->where('student_appointments.status', 'completed')
+            ->when($branch !== null, fn ($query) => $query->where('student_appointments.clinic_branch', $branch))
             ->whereRaw(
                 'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
                 [$since, $now]
@@ -173,15 +181,18 @@ class OutbreakAnalyticsService
      * Visits with no symptoms recorded contribute nothing — a symptom curve has
      * nothing to say about them.
      *
+     * @param  string|null  $branch  Clinic branch to scope the curve to. Null (the default) keeps
+     *                                the curve global — callers toggle branches via the $branch arg.
      * @return array{conditions: array<int, string>, series: array<int, array{date: string, counts: array<string, int>}>}
      */
-    public function getConditionTrend(int $days = 90, int $topConditions = 5): array
+    public function getConditionTrend(int $days = 90, int $topConditions = 5, ?string $branch = null): array
     {
         $since = now()->subDays($days - 1)->startOfDay();
         $now = now();
 
         $cases = StudentAppointment::query()
             ->where('status', 'completed')
+            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->whereRaw(
                 'COALESCE(appointment_date, scheduled_at, created_at) BETWEEN ? AND ?',
                 [$since, $now]

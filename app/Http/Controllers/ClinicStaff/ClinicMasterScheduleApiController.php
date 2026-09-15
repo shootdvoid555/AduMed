@@ -17,6 +17,23 @@ use Illuminate\Support\Facades\Schema;
 
 class ClinicMasterScheduleApiController extends Controller
 {
+    /**
+     * The branch this request should act on. Branch-scoped staff are locked to
+     * their own branch; global-access staff (clinic_branch = null) may toggle
+     * to any branch via `?branch=` (or the `clinic_branch` payload field), and
+     * default to null (all branches) if they don't specify one.
+     */
+    private function resolveBranchContext(Request $request): ?string
+    {
+        $ownBranch = $request->user()?->clinicStaff?->clinic_branch;
+
+        if ($ownBranch !== null) {
+            return $ownBranch;
+        }
+
+        return $request->query('branch') ?: $request->input('clinic_branch') ?: null;
+    }
+
     public function approve(Request $request, StudentAppointment $studentAppointment)
     {
         Gate::forUser($request->user())->authorize('manage', $studentAppointment);
@@ -90,7 +107,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $proposed = Carbon::parse($data['proposed_scheduled_at']);
 
-        if (! $this->slotIsOpen($proposed)) {
+        if (! $this->slotIsOpen($proposed, $studentAppointment->clinic_branch)) {
             abort(422, 'That slot is not open on the clinic calendar.');
         }
 
@@ -123,13 +140,14 @@ class ClinicMasterScheduleApiController extends Controller
      * Staff may only offer slots they have opened; without this the reschedule
      * picker could propose a day the clinic is closed.
      */
-    private function slotIsOpen(Carbon $when): bool
+    private function slotIsOpen(Carbon $when, ?string $branch = null): bool
     {
         if (! Schema::hasTable('clinic_availabilities')) {
             return true;
         }
 
         $availability = ClinicAvailability::query()
+            ->forBranch($branch)
             ->whereDate('date', $when->toDateString())
             ->first();
 
@@ -166,8 +184,9 @@ class ClinicMasterScheduleApiController extends Controller
 
         $start = $request->query('start');
         $end = $request->query('end');
+        $branch = $this->resolveBranchContext($request);
 
-        $query = ClinicAvailability::query();
+        $query = ClinicAvailability::query()->forBranch($branch);
         if ($start) {
             $query->where('date', '>=', Carbon::parse($start)->toDateString());
         }
@@ -307,6 +326,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $date = Carbon::parse($data['date'])->toDateString();
         $isOpen = (bool) $data['is_open'];
+        $branch = $this->resolveBranchContext($request);
 
         $slotsPayload = $request->input('slots');
         // Normalize slots: expect array of times like ['09:00','11:00']
@@ -315,7 +335,7 @@ class ClinicMasterScheduleApiController extends Controller
             $slotsMap = array_fill_keys($slotsPayload, true);
         }
 
-        $availability = ClinicAvailability::firstOrNew(['date' => $date]);
+        $availability = ClinicAvailability::firstOrNew(['date' => $date, 'clinic_branch' => $branch]);
         $availability->is_open = $isOpen;
         $availability->slots = $slotsMap;
         $availability->reason = $data['reason'] ?? null;
@@ -346,28 +366,31 @@ class ClinicMasterScheduleApiController extends Controller
 
         $remark = $data['remark'] ?? null;
         $closureNote = $remark ?? 'Appointment slot was closed by clinic staff.';
+        $branch = $this->resolveBranchContext($request);
 
         $cancelledIds = [];
 
-        DB::transaction(function () use ($request, $data, $closureNote, &$cancelledIds) {
+        DB::transaction(function () use ($request, $data, $closureNote, $branch, &$cancelledIds) {
             foreach ($data['updates'] as $row) {
                 $date = Carbon::parse($row['date'])->toDateString();
                 $isOpen = (bool) $row['is_open'];
                 $newSlots = $row['slots'] ?? [];
                 $slotsMap = is_array($newSlots) ? array_fill_keys($newSlots, true) : null;
 
-                $availability = ClinicAvailability::firstOrNew(['date' => $date]);
+                $availability = ClinicAvailability::firstOrNew(['date' => $date, 'clinic_branch' => $branch]);
 
                 // Determine which slots are being closed (were open, now absent).
                 $previousSlots = is_array($availability->slots) ? array_keys($availability->slots) : [];
                 $closedSlots = array_diff($previousSlots, $newSlots);
 
-                // Reject any pending appointments that fall in the closed slots.
+                // Reject any pending appointments that fall in the closed slots, scoped
+                // to this branch's own bookings (branch-less/global edits reach everyone).
                 foreach ($closedSlots as $slotTime) {
                     [$hour, $minute] = explode(':', $slotTime);
 
                     $affected = StudentAppointment::query()
                         ->where('status', 'pending')
+                        ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
                         ->whereDate('scheduled_at', $date)
                         ->whereTime('scheduled_at', Carbon::createFromTime((int) $hour, (int) $minute)->toTimeString());
 
@@ -402,7 +425,7 @@ class ClinicMasterScheduleApiController extends Controller
      */
     public function scheduleSnapshot(Request $request)
     {
-        return response()->json(ClinicScheduleSnapshot::build());
+        return response()->json(ClinicScheduleSnapshot::build($this->resolveBranchContext($request)));
     }
 
     public function destroyAvailability(Request $request, ClinicAvailability $clinicAvailability)
