@@ -24,28 +24,28 @@ class ClinicMasterScheduleApiController extends Controller
     }
 
     /**
-     * The branch this request should act on. Branch-scoped staff are locked to
-     * their own branch; global-access staff (clinic_branch = null) who also
-     * hold CLINIC_MASTER_SCHEDULE_BRANCH_FILTER may toggle to any branch via
-     * `?branch=` (or the `clinic_branch` payload field). Global-access staff
-     * without that permission are treated the same as if they hadn't
-     * specified one — the `branch`/`clinic_branch` input is ignored so the
-     * filter can't be driven by a hand-crafted request either.
+     * The branch this request should act on. Any staff member — branch-scoped
+     * or global-access — who holds CLINIC_MASTER_SCHEDULE_BRANCH_FILTER (via
+     * their role default or a per-staff override) may toggle to any branch
+     * via `?branch=` (or the `clinic_branch` payload field); without it, they
+     * are always locked to their own branch (null = all branches, for
+     * global-access staff), and the branch/clinic_branch input is ignored so
+     * the filter can't be driven by a hand-crafted request either.
      */
     private function resolveBranchContext(Request $request): ?string
     {
         $staff = $request->user()?->clinicStaff;
         $ownBranch = $staff?->clinic_branch;
 
-        if ($ownBranch !== null) {
+        if (! $this->permissions->has($staff, Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER)) {
             return $ownBranch;
         }
 
-        if (! $this->permissions->has($staff, Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER)) {
-            return null;
+        if ($request->has('branch') || $request->has('clinic_branch')) {
+            return $request->query('branch') ?: $request->input('clinic_branch') ?: null;
         }
 
-        return $request->query('branch') ?: $request->input('clinic_branch') ?: null;
+        return $ownBranch;
     }
 
     public function approve(Request $request, StudentAppointment $studentAppointment)
