@@ -15,9 +15,11 @@ const props = defineProps<{
         position: string;
         role: string | null;
         is_active: boolean;
+        clinic_branch: string | null;
     }[];
     roles: string[];
     roleLabels: Record<string, string>;
+    branches: string[];
 }>();
 
 const changeRole = (staffId: number, role: string): void => {
@@ -32,6 +34,14 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
     router.patch(
         route('staff.management.update', staffId),
         { is_active: !isActive },
+        { preserveScroll: true, only: ['staff'] },
+    );
+};
+
+const changeBranch = (staffId: number, branch: string): void => {
+    router.patch(
+        route('staff.management.update', staffId),
+        { clinic_branch: branch === '' ? null : branch },
         { preserveScroll: true, only: ['staff'] },
     );
 };
@@ -61,6 +71,7 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">Employee ID</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">Position</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">Role</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Branch</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">Active</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">Permissions</th>
                         </tr>
@@ -80,6 +91,18 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
                                     <option value="" disabled>No role assigned</option>
                                     <option v-for="role in props.roles" :key="role" :value="role">
                                         {{ props.roleLabels[role] }}
+                                    </option>
+                                </select>
+                            </td>
+                            <td class="px-4 py-3">
+                                <select
+                                    :value="member.clinic_branch ?? ''"
+                                    @change="changeBranch(member.id, ($event.target as HTMLSelectElement).value)"
+                                    class="rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                >
+                                    <option value="">All Branches (Global)</option>
+                                    <option v-for="branch in props.branches" :key="branch" :value="branch">
+                                        {{ branch }}
                                     </option>
                                 </select>
                             </td>
