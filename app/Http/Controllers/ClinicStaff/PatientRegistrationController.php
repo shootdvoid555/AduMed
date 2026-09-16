@@ -60,12 +60,18 @@ class PatientRegistrationController extends Controller
             ],
             function (array $row) use (&$seen) {
                 $number = $row['student_number'];
+                $email = $row['email'];
 
                 if (isset($seen[$number]) || Student::whereKey($number)->exists()) {
                     return "Student number {$number} already exists — skipped.";
                 }
 
+                if (isset($seen[$email]) || Student::where('email', $email)->exists() || Employee::where('email', $email)->exists()) {
+                    return "Email {$email} is already registered — skipped.";
+                }
+
                 $seen[$number] = true;
+                $seen[$email] = true;
 
                 $this->registerStudent($row);
 
@@ -94,12 +100,18 @@ class PatientRegistrationController extends Controller
             ],
             function (array $row) use (&$seen) {
                 $number = $row['employee_number'];
+                $email = $row['email'];
 
                 if (isset($seen[$number]) || Employee::whereKey($number)->exists()) {
                     return "Employee number {$number} already exists — skipped.";
                 }
 
+                if (isset($seen[$email]) || Student::where('email', $email)->exists() || Employee::where('email', $email)->exists()) {
+                    return "Email {$email} is already registered — skipped.";
+                }
+
                 $seen[$number] = true;
+                $seen[$email] = true;
 
                 $this->registerEmployee($row);
 

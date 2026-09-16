@@ -30,7 +30,7 @@ class QuickRegisterPatientRequest extends StorePatientRegistrationRequest
             // Supplied by prepareForValidation(), but still checked in case a
             // caller sends one explicitly.
             'patient_type' => ['nullable', 'string', 'in:student,employee'],
-            'email' => ['nullable', 'email', 'max:255'],
+            'email' => array_merge(['nullable'], array_slice(parent::rules()['email'], 1)),
             'phone' => ['nullable', 'string', 'max:32', new PhilippineMobileNumber],
         ]);
     }

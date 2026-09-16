@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\ClinicStaff;
 
+use App\Models\Employee;
+use App\Models\Student;
 use App\Rules\PhilippineMobileNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,7 +38,11 @@ class StorePatientRegistrationRequest extends FormRequest
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],
             'suffix' => ['nullable', 'string', 'max:20'],
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email', 'max:255', function ($attribute, $value, $fail) {
+                if (Student::where('email', $value)->exists() || Employee::where('email', $value)->exists()) {
+                    $fail('A patient with this email is already registered.');
+                }
+            }],
             'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
             // A student's affiliation is college > department > program;
             // an employee has a department (their workplace) and no program.
