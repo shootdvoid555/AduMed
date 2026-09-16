@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\InventoryItem;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class InventoryItemSeeder extends Seeder
 {
@@ -37,7 +38,24 @@ class InventoryItemSeeder extends Seeder
         ];
 
         foreach ($items as $item) {
-            InventoryItem::create($item);
+            $created = InventoryItem::create($item);
+
+            // Stock is only ever dispensable from batches (see InventoryStockService),
+            // so seeding `quantity` alone leaves the item permanently undispensable.
+            if ($created->quantity > 0) {
+                DB::table('inventory_batches')->insert([
+                    'inventory_item_id' => $created->id,
+                    'batch_number' => null,
+                    'expiry_date' => $created->expiry_date,
+                    'quantity_received' => $created->quantity,
+                    'quantity_remaining' => $created->quantity,
+                    'supplier_name' => null,
+                    'received_on' => now()->toDateString(),
+                    'inventory_transaction_id' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
         }
     }
 }

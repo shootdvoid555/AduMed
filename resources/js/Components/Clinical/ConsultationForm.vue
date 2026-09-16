@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import type { ConsultationFormData, InventoryItem } from '@/types/clinical';
 import AppIcon from '@/Components/AppIcon.vue';
 
@@ -112,6 +112,18 @@ const handleSelectDispenseItem = (item: InventoryItem) => {
 const handleDispenseBlur = () => {
     setTimeout(() => { showDispenseDropdown.value = false; }, 150);
 };
+
+// Scroll the panel into view when the dispense section opens, so toggling it
+// on doesn't leave the newly revealed fields hidden below the fold.
+const scrollContainer = ref<HTMLElement | null>(null);
+watch(
+    () => props.formData.dispense.enabled,
+    async (enabled) => {
+        if (!enabled) return;
+        await nextTick();
+        scrollContainer.value?.scrollTo({ top: scrollContainer.value.scrollHeight, behavior: 'smooth' });
+    },
+);
 </script>
 
 <template>
@@ -124,7 +136,7 @@ const handleDispenseBlur = () => {
         </div>
 
         <!-- Scrolling field area -->
-        <div data-triage-scroll class="min-h-0 flex-1 space-y-8 overflow-y-auto py-6">
+        <div ref="scrollContainer" data-triage-scroll class="min-h-0 flex-1 space-y-8 overflow-y-auto py-6">
             <!-- Vitals Sub-section -->
             <div class="space-y-4">
                 <h4 class="font-semibold text-gray-800">Vitals</h4>
@@ -506,6 +518,19 @@ const handleDispenseBlur = () => {
                         <p class="text-xs text-indigo-600">
                             Note: Dispensing will automatically deduct from current stock and log a distribution record.
                         </p>
+
+                        <!-- Optional Notes -->
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                Notes <span class="text-gray-400">(Optional)</span>
+                            </label>
+                            <textarea
+                                v-model="formData.dispense.notes"
+                                rows="2"
+                                placeholder="e.g., Take 1 tablet every 8 hours after meals..."
+                                class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                            />
+                        </div>
                     </div>
                 </transition>
             </div>

@@ -50,6 +50,14 @@ class ClinicalTriageController extends Controller
                 return response()->json(['message' => 'No patient identifier provided.'], 422);
             }
 
+            // student_number/employee_number are bigint columns — Postgres throws
+            // a type-cast error (surfacing as a 500) rather than just no match
+            // when compared against a non-numeric value, so anything that isn't
+            // a plain number can never be a valid id and is reported as not found.
+            if (!ctype_digit((string) $query)) {
+                return response()->json(['message' => 'Patient not found.'], 404);
+            }
+
             $medicalInfo = PatientMedicalInfo::where('student_number', $query)
                 ->orWhere('employee_number', $query)
                 ->first();
@@ -347,6 +355,7 @@ class ClinicalTriageController extends Controller
             'dispensed_items' => 'nullable|array',
             'dispensed_items.*.id' => 'required_with:dispensed_items|integer|exists:inventory_items,id',
             'dispensed_items.*.quantity' => 'required_with:dispensed_items|integer|min:1',
+            'dispensed_notes' => 'nullable|string|max:500',
         ]);
 
         try {
@@ -408,7 +417,7 @@ class ClinicalTriageController extends Controller
                         'clinic_branch' => $clinicBranch,
                         'dispensed_by' => $staffName,
                         'dispensed_items' => $dispensedItems,
-                        'notes' => null,
+                        'notes' => $request->input('dispensed_notes'),
                     ]);
                 }
 

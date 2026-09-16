@@ -313,6 +313,7 @@ export function useClinicalTriage() {
             const dispenseEnabled = isFollowUp ? dispenseList.length > 0 : formData.dispense.enabled && dispenseList.length > 0;
             if (dispenseEnabled) {
                 payload.dispensed_items = dispenseList.map((item) => ({ id: item.id, quantity: item.quantity }));
+                payload.dispensed_notes = isFollowUp ? undefined : formData.dispense.notes || undefined;
             }
 
             const response = await fetch(route('clinical.consultation.store'), {
