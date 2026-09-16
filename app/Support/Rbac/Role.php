@@ -79,10 +79,12 @@ final class Role
             Permission::CONSULTATION_DISPENSING,
             Permission::PHYSICIAN_SCHEDULE,
             Permission::APE_COMPLIANCE,
+            Permission::PATIENT_MANAGEMENT,
         ],
         self::DENTIST => [
             Permission::ODONTOGRAM,
             Permission::DENTIST_SCHEDULE,
+            Permission::PATIENT_MANAGEMENT,
         ],
     ];
 }

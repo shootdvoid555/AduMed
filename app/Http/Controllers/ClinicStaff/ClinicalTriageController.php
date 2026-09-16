@@ -251,10 +251,11 @@ class ClinicalTriageController extends Controller
         $q = $request->input('q', '');
 
         $items = InventoryItem::query()
+            ->forBranch($this->currentClinicBranch())
             ->when($q, fn($query) => $query->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($q) . '%']))
             ->orderBy('name')
             ->limit(10)
-            ->get(['id', 'name', 'category', 'unit', 'quantity']);
+            ->get(['id', 'name', 'category', 'unit', 'quantity', 'clinic_branch']);
 
         return response()->json($items);
     }
@@ -285,6 +286,12 @@ class ClinicalTriageController extends Controller
 
                     if (!$inventoryItem) {
                         abort(422, 'Insufficient stock for item #' . $item['id'] . '.');
+                    }
+
+                    $staffBranch = $this->currentClinicBranch();
+
+                    if ($staffBranch !== null && $inventoryItem->clinic_branch !== null && $inventoryItem->clinic_branch !== $staffBranch) {
+                        abort(422, 'This item belongs to a different clinic branch. Please search again.');
                     }
 
                     $this->stock->distribute($inventoryItem, $item['quantity']);
