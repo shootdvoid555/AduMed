@@ -56,13 +56,17 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
         ->middleware('permission:clinical_triage,consultation_dispensing')
         ->name('triage.index');
 
-    Route::middleware('permission:clinical_triage')->group(function () {
+    // Physicians search for a patient to consult/dispense to just as nurses
+    // search to intake, so either permission should reach these lookups.
+    Route::middleware('permission:clinical_triage,consultation_dispensing')->group(function () {
         Route::get('/patient/search', [ClinicalTriageController::class, 'searchPatient'])
             ->name('patient.search');
 
         Route::get('/patient/suggest', [ClinicalTriageController::class, 'suggestPatients'])
             ->name('patient.suggest');
+    });
 
+    Route::middleware('permission:clinical_triage')->group(function () {
         Route::patch('/appointment/{id}/resolve', [ClinicalTriageController::class, 'resolveFollowUp'])
             ->name('appointment.resolve');
     });
