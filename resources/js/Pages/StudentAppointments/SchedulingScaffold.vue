@@ -163,6 +163,9 @@ function reconcileSelectionAfterAvailabilityChange() {
     }
 }
 
+/** Bumped on every call so a superseded request's own resolution can't clobber UI state set by a newer one. */
+let availabilityRequestToken = 0;
+
 async function refreshAvailability(showFullSpinner: boolean) {
     if (!selectedBranch.value) return;
     const days = calendarDays.value;
@@ -171,6 +174,8 @@ async function refreshAvailability(showFullSpinner: boolean) {
     const startKey = formatDateInput(days[0]);
     const endKey = formatDateInput(days[days.length - 1]);
 
+    const requestToken = ++availabilityRequestToken;
+
     if (showFullSpinner) {
         availabilityLoadPending.value = true;
         availabilitiesReady.value = false;
@@ -178,6 +183,10 @@ async function refreshAvailability(showFullSpinner: boolean) {
     }
 
     const ok = await loadAvailabilities(startKey, endKey);
+
+    // A newer refreshAvailability call has started (e.g. the branch changed again
+    // mid-flight) — its own resolution owns the UI state from here, not this one.
+    if (requestToken !== availabilityRequestToken) return;
 
     if (showFullSpinner) {
         availabilitiesReady.value = ok;

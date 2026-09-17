@@ -5,6 +5,7 @@ type Availability = { is_open: boolean; id?: number; reason?: string; slots?: Re
 export function useClinicApi(branchSource?: () => string | null) {
     const currentBranch = () => branchSource?.() ?? null;
     const availabilities = ref<Record<string, Availability>>({});
+    let availabilitiesAbortController: AbortController | null = null;
 
     const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
@@ -22,10 +23,18 @@ export function useClinicApi(branchSource?: () => string | null) {
         const branch = currentBranch();
         if (branch) params.branch = branch;
 
+        // Cancel any in-flight request for a previous branch/range so its response
+        // can never land after this one and overwrite fresher data (see bug: stale
+        // slots from a previously selected satellite reappearing after switching back).
+        availabilitiesAbortController?.abort();
+        const controller = new AbortController();
+        availabilitiesAbortController = controller;
+
         try {
             const res = await fetch(route('clinic.availabilities.index', params), {
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal,
             });
 
             if (!res.ok) {
@@ -41,6 +50,12 @@ export function useClinicApi(branchSource?: () => string | null) {
                 slots: Record<string, { open: boolean; booked: number }>;
             }>;
 
+            // Guard against the (unabortable) case where the branch changed again
+            // between the fetch resolving and this line running.
+            if (currentBranch() !== branch) {
+                return false;
+            }
+
             const next = { ...availabilities.value };
             json.forEach((a) => {
                 next[a.date] = { is_open: !!a.is_open, id: a.id, reason: a.reason, slots: a.slots };
@@ -48,6 +63,9 @@ export function useClinicApi(branchSource?: () => string | null) {
             availabilities.value = next;
             return true;
         } catch (e) {
+            if (e instanceof DOMException && e.name === 'AbortError') {
+                return false;
+            }
             console.error('Failed to load availabilities:', e);
             return false;
         }
