@@ -15,14 +15,14 @@ class ClinicManagementController extends Controller
     public function index(): Response
     {
         return Inertia::render('ClinicStaff/ClinicManagement/Index', [
-            'clinics' => Clinic::query()->orderBy('name')->get(['id', 'name', 'is_active', 'accepts_appointments']),
+            'clinics' => Clinic::query()->orderBy('name')->get(['id', 'name', 'is_active', 'accepts_appointments', 'services']),
         ]);
     }
 
     public function edit(Clinic $clinic): Response
     {
         return Inertia::render('ClinicStaff/ClinicManagement/Edit', [
-            'clinic' => $clinic->only(['id', 'name', 'is_active', 'accepts_appointments']),
+            'clinic' => $clinic->only(['id', 'name', 'is_active', 'accepts_appointments', 'services']),
         ]);
     }
 
@@ -35,6 +35,7 @@ class ClinicManagementController extends Controller
         Clinic::create([
             'name' => $data['name'],
             'is_active' => true,
+            'services' => ['Cleaning', 'Pasta', 'General'],
         ]);
 
         return redirect()->route('clinic.management.index');
@@ -46,6 +47,8 @@ class ClinicManagementController extends Controller
             'name' => ['sometimes', 'string', 'max:255', Rule::unique('clinics', 'name')->ignore($clinic->id)],
             'is_active' => ['sometimes', 'boolean'],
             'accepts_appointments' => ['sometimes', 'boolean'],
+            'services' => ['sometimes', 'array'],
+            'services.*' => ['string', 'in:Cleaning,Pasta,General'],
         ]);
 
         $clinic->update($data);
