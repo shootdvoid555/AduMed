@@ -9,12 +9,15 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
+const availableServices = ['Cleaning', 'Pasta', 'General'] as const;
+
 const props = defineProps<{
     clinic: {
         id: number;
         name: string;
         is_active: boolean;
         accepts_appointments: boolean;
+        services: string[] | null;
     };
 }>();
 
@@ -22,7 +25,17 @@ const form = useForm({
     name: props.clinic.name,
     is_active: props.clinic.is_active,
     accepts_appointments: props.clinic.accepts_appointments,
+    services: props.clinic.services ?? [...availableServices],
 });
+
+const toggleService = (service: string): void => {
+    const index = form.services.indexOf(service);
+    if (index === -1) {
+        form.services.push(service);
+    } else {
+        form.services.splice(index, 1);
+    }
+};
 
 const submit = (): void => {
     form.patch(route('clinic.management.update', props.clinic.id));
@@ -72,6 +85,29 @@ const submit = (): void => {
                         type="checkbox"
                         class="mt-1 h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                     />
+                </div>
+
+                <div class="rounded-md border border-gray-200 p-4">
+                    <p class="text-sm font-medium text-gray-900">Services offered</p>
+                    <p class="text-xs text-gray-500">
+                        Patients booking a service this branch doesn't offer won't be able to select it here.
+                    </p>
+                    <div class="mt-3 flex flex-wrap gap-3">
+                        <label
+                            v-for="service in availableServices"
+                            :key="service"
+                            class="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-700"
+                        >
+                            <input
+                                type="checkbox"
+                                :checked="form.services.includes(service)"
+                                class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                @change="toggleService(service)"
+                            />
+                            {{ service }}
+                        </label>
+                    </div>
+                    <InputError :message="form.errors.services" class="mt-2" />
                 </div>
 
                 <InputError :message="form.errors.is_active" class="mt-1" />

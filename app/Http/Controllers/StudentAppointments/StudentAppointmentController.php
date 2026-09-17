@@ -70,7 +70,12 @@ class StudentAppointmentController extends Controller
                 ->where('is_active', true)
                 ->where('accepts_appointments', true)
                 ->orderBy('name')
-                ->pluck('name'),
+                ->get(['name', 'services'])
+                ->map(fn (Clinic $clinic): array => [
+                    'name' => $clinic->name,
+                    'services' => $clinic->services ?? [],
+                ])
+                ->values(),
             'status' => session('status'),
         ]);
     }

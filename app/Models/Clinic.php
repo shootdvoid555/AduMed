@@ -15,6 +15,7 @@ class Clinic extends Model
         'name',
         'is_active',
         'accepts_appointments',
+        'services',
     ];
 
     /**
@@ -27,6 +28,7 @@ class Clinic extends Model
         return [
             'is_active' => 'boolean',
             'accepts_appointments' => 'boolean',
+            'services' => 'array',
         ];
     }
 }
