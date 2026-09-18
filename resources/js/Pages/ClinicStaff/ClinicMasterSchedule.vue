@@ -477,10 +477,10 @@ const handleSubmitCloseRemark = async () => {
 </script>
 
 <template>
-    <Head title="Clinic Master Schedule" />
+    <Head title="Master Schedule" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Clinic Master Schedule</h1>
+        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Master Schedule</h1>
     </LayoutTeleport>
 
     <div class="py-6">

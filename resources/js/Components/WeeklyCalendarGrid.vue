@@ -35,10 +35,10 @@ const dateKeyFromDate = (d: Date) => {
 };
 
 const formatTime = (time: string) => {
-    if (time === '13:00') return '01:00 PM';
-    if (time === '15:00') return '03:00 PM';
-    if (time === '09:00') return '09:00 AM';
-    return time;
+    const [hours, minutes] = time.split(':').map(Number);
+    const period = hours >= 12 ? 'PM' : 'AM';
+    const hour12 = hours % 12 || 12;
+    return `${hour12.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')} ${period}`;
 };
 
 const getSlotStatus = (dateKey: string, time: string) => {
@@ -69,45 +69,22 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
 </script>
 
 <template>
-    <div class="mt-4">
-        <div class="flex items-center justify-between rounded-xl border border-slate-100 bg-white px-1">
+    <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between">
             <div>
                 <p class="text-sm font-bold text-slate-900">Master Schedule: Week View</p>
                 <p class="text-xs text-slate-400">Closed by default. Open slots first before bookings can be accepted.</p>
             </div>
-            <div class="flex items-center gap-2">
-                <button
-                    type="button"
-                    class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-                    @click="emit('change-week', -1)"
-                >
-                    Prev
-                </button>
-                <button
-                    type="button"
-                    class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
-                    @click="emit('change-week', 0)"
-                >
-                    This Week
-                </button>
-                <button
-                    type="button"
-                    class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-                    @click="emit('change-week', 1)"
-                >
-                    Next
-                </button>
-                <button
-                    type="button"
-                    class="ml-3 rounded-lg bg-[#2463EB] px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
-                    @click="emit('toggle-manage-mode')"
-                >
-                    {{ manageMode ? 'Exit Manage' : 'Manage Availability' }}
-                </button>
-            </div>
+            <button
+                type="button"
+                class="rounded-lg bg-[#2463EB] px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
+                @click="emit('toggle-manage-mode')"
+            >
+                {{ manageMode ? 'Exit Manage' : 'Manage Availability' }}
+            </button>
         </div>
 
-        <div v-if="canToggleBranch" class="flex items-center gap-2 mb-4">
+        <div v-if="canToggleBranch" class="mt-3 flex items-center gap-2">
             <span class="text-xs font-bold uppercase tracking-widest text-slate-400">Clinic Satellite:</span>
             <button
                 v-for="branch in availableBranches"
@@ -122,31 +99,11 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
             </button>
         </div>
 
-        <div class="mt-3 rounded-lg border border-slate-100 bg-slate-50 px-4 py-2.5">
-            <div class="flex flex-wrap items-center gap-4">
-                <span class="text-xs font-bold uppercase tracking-widest text-slate-400">Legend</span>
-                <div class="flex items-center gap-1.5">
-                    <div class="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-dashed border-slate-300 bg-white">
-                        +
-                    </div>
-                    <span class="text-xs font-medium text-slate-600">Open Slot (Closed)</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <div class="h-3.5 w-3.5 rounded-sm border-2 border-dashed border-[#2463EB] bg-[#2463EB]/30"></div>
-                    <span class="text-xs font-medium text-slate-600">Opened (Pending Booking)</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <div class="h-3.5 w-3.5 rounded-sm bg-[#2463EB]"></div>
-                    <span class="text-xs font-medium text-slate-600">Booked</span>
-                </div>
-            </div>
-        </div>
-
         <div class="mt-3 overflow-x-auto overflow-y-hidden rounded-xl border border-slate-200 bg-white">
             <table class="w-full min-w-[880px] table-fixed border-collapse">
                 <thead>
                     <tr>
-                        <th class="w-[90px] border-b border-r border-slate-200 bg-slate-50 px-3 py-3 text-left text-xs font-bold uppercase tracking-widest text-slate-400">
+                        <th class="w-[90px] border-b border-r border-slate-200 bg-slate-50 px-3 py-3 text-center text-xs font-bold uppercase tracking-widest text-slate-400">
                             Time
                         </th>
                         <th
@@ -180,11 +137,11 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                                 :class="[
                                     'group relative flex min-h-[66px] items-center justify-center rounded-md border-2 border-dashed p-2.5 transition',
                                     getSlotClasses(dateKeyFromDate(day), time, day),
-                                    isPastDate(day) ? 'cursor-not-allowed' : 'cursor-pointer',
+                                    isPastDate(day) || !manageMode ? 'cursor-not-allowed' : 'cursor-pointer',
                                 ]"
-                                @click="!isPastDate(day) && emit('toggle-slot', dateKeyFromDate(day), time)"
-                                @mouseover="$event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.add('shadow-sm')"
-                                @mouseleave="$event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.remove('shadow-sm')"
+                                @click="!isPastDate(day) && manageMode && emit('toggle-slot', dateKeyFromDate(day), time)"
+                                @mouseover="!isPastDate(day) && manageMode && $event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.add('shadow-sm')"
+                                @mouseleave="!isPastDate(day) && manageMode && $event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.remove('shadow-sm')"
                             >
                                 <div class="pointer-events-none text-sm">
                                     <template v-if="isPastDate(day)">
@@ -212,7 +169,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                                 ></div>
 
                                 <button
-                                    v-if="!isPastDate(day) && !manageMode && availabilities[dateKeyFromDate(day)]?.slots?.[time]?.open"
+                                    v-if="!isPastDate(day) && manageMode && availabilities[dateKeyFromDate(day)]?.slots?.[time]?.open"
                                     @click.stop="emit('toggle-slot', dateKeyFromDate(day), time)"
                                     class="absolute -right-1 -top-1 hidden rounded-full border bg-white p-0.5 text-xs group-hover:block"
                                     type="button"
@@ -248,6 +205,49 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                     @click="emit('cancel-manage')"
                 >
                     Cancel
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-100 bg-slate-50 px-4 py-2.5">
+            <div class="flex flex-wrap items-center gap-4">
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400">Legend</span>
+                <div class="flex items-center gap-1.5">
+                    <div class="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-dashed border-slate-300 bg-white">
+                        +
+                    </div>
+                    <span class="text-xs font-medium text-slate-600">Open Slot (Closed)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <div class="h-3.5 w-3.5 rounded-sm border-2 border-dashed border-[#2463EB] bg-[#2463EB]/30"></div>
+                    <span class="text-xs font-medium text-slate-600">Opened (Pending Booking)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <div class="h-3.5 w-3.5 rounded-sm bg-[#2463EB]"></div>
+                    <span class="text-xs font-medium text-slate-600">Booked</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button
+                    type="button"
+                    class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                    @click="emit('change-week', -1)"
+                >
+                    Prev
+                </button>
+                <button
+                    type="button"
+                    class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
+                    @click="emit('change-week', 0)"
+                >
+                    This Week
+                </button>
+                <button
+                    type="button"
+                    class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                    @click="emit('change-week', 1)"
+                >
+                    Next
                 </button>
             </div>
         </div>

@@ -62,7 +62,7 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             permission: 'overview',
         },
         {
-            label: 'Clinic Master Schedule',
+            label: 'Master Schedule',
             href: route('clinic.master.schedule'),
             active: route().current('clinic.master.schedule'),
             icon: 'calendar',

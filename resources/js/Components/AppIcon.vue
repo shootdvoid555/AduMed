@@ -26,7 +26,9 @@ export type IconName =
     | 'box'
     | 'inbox-arrow-down'
     | 'truck'
-    | 'pencil';
+    | 'pencil'
+    | 'eye'
+    | 'eye-slash';
 
 defineProps<{
     name: IconName;
@@ -138,5 +140,14 @@ defineProps<{
             v-else-if="name === 'pencil'"
             d="M4 20l.9-4.2L15.6 5.1a1.5 1.5 0 0 1 2.1 0l1.2 1.2a1.5 1.5 0 0 1 0 2.1L8.2 19.1 4 20ZM14 7l3 3"
         />
+        <template v-else-if="name === 'eye'">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+        </template>
+        <template v-else-if="name === 'eye-slash'">
+            <path d="M3 3l18 18" />
+            <path d="M10.6 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a15.6 15.6 0 0 1-3.2 4.2M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 4.2-.9" />
+            <path d="M9.9 10.1a3 3 0 0 0 4.2 4.2" />
+        </template>
     </svg>
 </template>
