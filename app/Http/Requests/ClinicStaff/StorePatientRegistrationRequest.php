@@ -38,6 +38,7 @@ class StorePatientRegistrationRequest extends FormRequest
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],
             'suffix' => ['nullable', 'string', 'max:20'],
+            'birthdate' => ['required', 'date', 'before:today'],
             'email' => ['required', 'email', 'max:255', function ($attribute, $value, $fail) {
                 if (Student::where('email', $value)->exists() || Employee::where('email', $value)->exists()) {
                     $fail('A patient with this email is already registered.');

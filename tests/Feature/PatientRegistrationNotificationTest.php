@@ -27,6 +27,7 @@ it('never puts the initial password in the activation email', function () {
         'student_number' => 202600123,
         'first_name' => 'Maria',
         'last_name' => 'Santos',
+        'birthdate' => '2000-01-01',
         'email' => 'maria.santos@example.com',
         'phone' => '09171234567',
     ])->assertRedirect();
@@ -71,6 +72,7 @@ it('emails a new patient a signed activation link', function () {
         'student_number' => 202600125,
         'first_name' => 'Jose',
         'last_name' => 'Rizal',
+        'birthdate' => '2000-01-01',
         'email' => 'jose.rizal@example.com',
         'phone' => '09171234567',
     ])->assertRedirect();
@@ -108,6 +110,7 @@ it('never sends the initial password to the registration screen', function () {
         'student_number' => 202600127,
         'first_name' => 'Gabriela',
         'last_name' => 'Silang',
+        'birthdate' => '2000-01-01',
         'email' => 'gabriela.silang@example.com',
         'phone' => '09171234567',
     ]);

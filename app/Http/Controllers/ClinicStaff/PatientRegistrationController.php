@@ -215,6 +215,7 @@ class PatientRegistrationController extends Controller
                 'suffix' => $validated['suffix'] ?? null,
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
+                'birthdate' => $validated['birthdate'] ?? null,
                 'password' => Hash::make($initialPassword),
                 'college' => $validated['college'] ?? null,
                 'department' => $validated['department'] ?? null,
@@ -262,6 +263,7 @@ class PatientRegistrationController extends Controller
                 'suffix' => $validated['suffix'] ?? null,
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
+                'birthdate' => $validated['birthdate'] ?? null,
                 'password' => Hash::make($initialPassword),
                 'department' => $validated['department'] ?? null,
             ]);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -26,6 +27,7 @@ const form = useForm({
     last_name: '',
     middle_initial: '',
     suffix: '',
+    birthdate: '',
     email: '',
     phone: '',
     college: '',
@@ -56,12 +58,12 @@ const submit = () => {
                     patient can log in to their portal.
                 </p>
             </div>
-            <a
-                :href="route('clinical.patients.import')"
-                class="shrink-0 whitespace-nowrap text-sm font-medium text-blue-600 hover:underline"
-            >
-                Import multiple via CSV &rarr;
-            </a>
+            <Link :href="route('clinical.patients.import')" class="shrink-0">
+                <PrimaryButton>
+                    <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
+                    Import via CSV
+                </PrimaryButton>
+            </Link>
         </div>
 
         <div v-if="registeredPatient" class="rounded-lg bg-green-50 p-4 text-green-800">
@@ -195,6 +197,18 @@ const submit = () => {
                     />
                     <InputError class="mt-2" :message="form.errors.suffix" />
                 </div>
+            </div>
+
+            <div>
+                <InputLabel for="birthdate" value="Birthdate" />
+                <TextInput
+                    id="birthdate"
+                    type="date"
+                    class="mt-1 block w-full"
+                    v-model="form.birthdate"
+                    required
+                />
+                <InputError class="mt-2" :message="form.errors.birthdate" />
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">

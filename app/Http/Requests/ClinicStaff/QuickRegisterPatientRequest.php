@@ -32,6 +32,7 @@ class QuickRegisterPatientRequest extends StorePatientRegistrationRequest
             'patient_type' => ['nullable', 'string', 'in:student,employee'],
             'email' => array_merge(['nullable'], array_slice(parent::rules()['email'], 1)),
             'phone' => ['nullable', 'string', 'max:32', new PhilippineMobileNumber],
+            'birthdate' => ['nullable', 'date', 'before:today'],
         ]);
     }
 
