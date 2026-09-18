@@ -308,7 +308,7 @@ function toggleGroup(item: NavigationItem) {
                     </div>
                 </nav>
 
-                <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-4 sm:px-6 lg:px-8">
+                <div class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-4 sm:px-6 lg:px-8">
                     <div id="layout-topbar-title" class="flex min-w-0 items-center"></div>
 
                     <div class="flex shrink-0 items-center gap-3">

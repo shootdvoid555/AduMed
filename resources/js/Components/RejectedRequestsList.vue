@@ -36,11 +36,11 @@ const formatDateTime = (value: string | null) => {
         <h3 class="text-sm font-semibold text-slate-900">Rejected Requests</h3>
         <p class="mt-1 text-sm text-slate-500">These patients were notified with the staff remark.</p>
 
-        <div class="mt-4 space-y-3">
-            <div v-if="rejectedRequests.length === 0" class="text-sm text-slate-600">
-                No rejected requests yet.
-            </div>
+        <div v-if="rejectedRequests.length === 0" class="mt-4 text-sm text-slate-600">
+            No rejected requests yet.
+        </div>
 
+        <div v-else class="mt-4 max-h-[420px] space-y-3 overflow-y-auto pr-1">
             <div
                 v-for="request in rejectedRequests"
                 :key="request.id"

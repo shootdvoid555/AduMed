@@ -99,13 +99,6 @@ const outbreakCards = computed<{ label: string; value: number; suffix?: string; 
         <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Outbreak Analytics</h1>
     </LayoutTeleport>
 
-    <LayoutTeleport to="#layout-topbar-extra">
-        <div class="rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 shadow-sm">
-            <AppIcon name="exclamation-triangle" class="mr-1 inline-block h-3.5 w-3.5 align-middle" />
-            {{ props.summary.activeOutbreaks }} active outbreaks
-        </div>
-    </LayoutTeleport>
-
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <div class="flex flex-col gap-4">
             <section class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

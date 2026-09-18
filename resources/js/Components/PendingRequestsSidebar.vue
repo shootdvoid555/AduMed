@@ -60,7 +60,7 @@ const requestStatusClasses = (status: string) => {
 </script>
 
 <template>
-    <div class="mt-5 flex flex-col xl:col-span-0">
+    <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
         <div class="flex items-center justify-between">
             <div>
                 <h2 class="text-sm font-bold text-[#18181B]">Pending Online Requests</h2>
@@ -71,11 +71,11 @@ const requestStatusClasses = (status: string) => {
             </span>
         </div>
 
-        <div class="mt-5 space-y-4">
-            <div v-if="pendingRequests.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                There are no pending online requests at the moment.
-            </div>
+        <div v-if="pendingRequests.length === 0" class="mt-4 text-sm text-slate-600">
+            There are no pending online requests at the moment.
+        </div>
 
+        <div v-else class="mt-4 max-h-[420px] space-y-4 overflow-y-auto pr-1">
             <div
                 v-for="request in pendingRequests"
                 :key="request.id"

@@ -48,13 +48,20 @@ class ClinicScheduleSnapshot
         $pendingRequests = StudentAppointment::query()
             ->where('status', 'pending')
             ->tap($scopeToBranch)
-            ->orderBy('scheduled_at')
+            // First-come, first-served: the patient who joined the queue first
+            // (created_at) must stay first, regardless of which slot time
+            // (scheduled_at) they picked.
+            ->orderBy('created_at')
             ->get(self::APPOINTMENT_FIELDS)
             ->map($mapAppointment)
             ->values();
 
         $rejectedRequests = StudentAppointment::query()
             ->where('status', 'rejected')
+            // Rejected requests only stay visible for the day they were
+            // rejected on; older ones remain in the database for history and
+            // reporting but drop off this list once the date rolls over.
+            ->whereDate('updated_at', $today)
             ->tap($scopeToBranch)
             ->orderByDesc('updated_at')
             ->get(self::APPOINTMENT_FIELDS)

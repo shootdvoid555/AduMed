@@ -54,7 +54,7 @@ class PatientLoginRequest extends FormRequest
         $guard = $this->guardName();
         $credentialKey = $guard === 'student' ? 'student_number' : 'employee_number';
 
-        if (! Auth::guard($guard)->attempt([$credentialKey => $this->input('id_number'), 'password' => $this->input('password')], $this->boolean('remember'))) {
+        if (! Auth::guard($guard)->attempt([$credentialKey => $this->input('id_number'), 'password' => $this->input('password')])) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
