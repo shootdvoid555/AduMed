@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -22,11 +23,18 @@ const props = defineProps<{
     branches: string[];
 }>();
 
+const { success, error } = useToast();
+
 const changeRole = (staffId: number, role: string): void => {
     router.patch(
         route('staff.management.update', staffId),
         { role },
-        { preserveScroll: true, only: ['staff'] },
+        {
+            preserveScroll: true,
+            only: ['staff'],
+            onSuccess: () => success('Role updated successfully.'),
+            onError: () => error('Failed to update role. Please try again.'),
+        },
     );
 };
 
@@ -34,7 +42,12 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
     router.patch(
         route('staff.management.update', staffId),
         { is_active: !isActive },
-        { preserveScroll: true, only: ['staff'] },
+        {
+            preserveScroll: true,
+            only: ['staff'],
+            onSuccess: () => success('Status updated successfully.'),
+            onError: () => error('Failed to update status. Please try again.'),
+        },
     );
 };
 
@@ -42,7 +55,12 @@ const changeBranch = (staffId: number, branch: string): void => {
     router.patch(
         route('staff.management.update', staffId),
         { clinic_branch: branch === '' ? null : branch },
-        { preserveScroll: true, only: ['staff'] },
+        {
+            preserveScroll: true,
+            only: ['staff'],
+            onSuccess: () => success('Branch updated successfully.'),
+            onError: () => error('Failed to update branch. Please try again.'),
+        },
     );
 };
 </script>

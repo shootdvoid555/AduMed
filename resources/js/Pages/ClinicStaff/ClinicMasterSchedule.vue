@@ -5,11 +5,11 @@ import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
 import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
 import WeeklyCalendarGrid from '@/Components/WeeklyCalendarGrid.vue';
-import ToastContainer from '@/Components/ToastContainer.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
+import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -122,8 +122,8 @@ function onScheduleWindowFocus() {
 // Composable for API calls
 const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, rescheduleAppointment, approveAppointment, saveManageSelections } = useClinicApi(() => selectedBranch.value);
 
-// Toast ref
-const toastContainer = ref<InstanceType<typeof ToastContainer>>();
+// Toast feedback
+const { success: toastSuccess, error: toastError } = useToast();
 
 // Calendar state for master schedule availability
 const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -148,7 +148,7 @@ const reloadAvailabilityWindow = async () => {
     const endLoad = endWeek > endMonth ? endWeek : endMonth;
 
     const ok = await loadAvailabilities(toYmd(startLoad), toYmd(endLoad));
-    if (!ok) toastContainer.value?.error('Could not load clinic availability.');
+    if (!ok) toastError('Could not load clinic availability.');
 };
 
 /** Global-access staff switch branches; reflected in the URL via an Inertia visit so
@@ -317,7 +317,7 @@ const executeBulkSave = async (remark: string | null) => {
     isSaving.value = true;
     try {
         await saveManageSelections(selectedSlots.value, remark ?? undefined);
-        toastContainer.value?.success('Bulk availability updated successfully.');
+        toastSuccess('Bulk availability updated successfully.');
         selectedSlots.value = {};
         manageMode.value = false;
         activeCloseRemark.value = false;
@@ -329,7 +329,7 @@ const executeBulkSave = async (remark: string | null) => {
         await loadAvailabilities(toYmd(start), toYmd(end));
         await refreshScheduleSnapshot();
     } catch (e: any) {
-        toastContainer.value?.error(e?.message || 'Failed to save bulk availability.');
+        toastError(e?.message || 'Failed to save bulk availability.');
     } finally {
         isSaving.value = false;
         isClosingSlots.value = false;
@@ -339,10 +339,10 @@ const executeBulkSave = async (remark: string | null) => {
 const handleSingleApprove = async (id: number) => {
     const ok = await approveAppointment(id);
     if (ok) {
-        toastContainer.value?.success('Appointment approved successfully.');
+        toastSuccess('Appointment approved successfully.');
         await refreshScheduleSnapshot();
     } else {
-        toastContainer.value?.error('Failed to approve appointment.');
+        toastError('Failed to approve appointment.');
     }
 };
 
@@ -360,7 +360,7 @@ const handleReject = (id: number) => {
 const handleSubmitRejection = async () => {
     if (!activeRejecting.value) return;
     if (!rejectForm.remark.trim()) {
-        toastContainer.value?.error('Rejection reason is required.');
+        toastError('Rejection reason is required.');
         return;
     }
 
@@ -369,12 +369,12 @@ const handleSubmitRejection = async () => {
     isRejecting.value = false;
 
     if (ok) {
-        toastContainer.value?.success('Appointment rejected and student notified.');
+        toastSuccess('Appointment rejected and student notified.');
         activeRejecting.value = null;
         rejectForm.reset();
         await refreshScheduleSnapshot();
     } else {
-        toastContainer.value?.error('Failed to reject appointment.');
+        toastError('Failed to reject appointment.');
     }
 };
 
@@ -423,7 +423,7 @@ const hasOfferableSlot = computed(() => offerableSlots.value.length > 0);
 
 const handleReschedule = (id: number) => {
     if (!hasOfferableSlot.value) {
-        toastContainer.value?.error('No open slots available to offer. Open a slot on the calendar first.');
+        toastError('No open slots available to offer. Open a slot on the calendar first.');
         return;
     }
 
@@ -435,11 +435,11 @@ const handleReschedule = (id: number) => {
 const handleSubmitReschedule = async () => {
     if (!activeRescheduling.value) return;
     if (!rescheduleForm.remark.trim()) {
-        toastContainer.value?.error('Reschedule reason is required.');
+        toastError('Reschedule reason is required.');
         return;
     }
     if (!rescheduleForm.proposed_scheduled_at) {
-        toastContainer.value?.error('Pick the slot you are offering the patient.');
+        toastError('Pick the slot you are offering the patient.');
         return;
     }
 
@@ -452,13 +452,13 @@ const handleSubmitReschedule = async () => {
     isRescheduling.value = false;
 
     if (result.ok) {
-        toastContainer.value?.success('Slot offered — the patient has been asked to accept or decline.');
+        toastSuccess('Slot offered — the patient has been asked to accept or decline.');
         activeRescheduling.value = null;
         rescheduleForm.reset();
         await refreshScheduleSnapshot();
         await reloadAvailabilityWindow();
     } else {
-        toastContainer.value?.error(result.message ?? 'Failed to offer a new slot.');
+        toastError(result.message ?? 'Failed to offer a new slot.');
     }
 };
 
@@ -485,8 +485,6 @@ const handleSubmitCloseRemark = async () => {
 
     <div class="py-6">
         <div class="px-4 sm:px-6 lg:px-8">
-            <ToastContainer ref="toastContainer" />
-
             <!-- 01 SCHEDULE METRICS / OVERVIEW -->
             <ScheduleMetrics :summary="summaryLive" />
 

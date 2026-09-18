@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
 import ApeFilePreviewModal from '@/Components/Ape/ApeFilePreviewModal.vue';
-import ToastContainer from '@/Components/ToastContainer.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
 import { useApeCompliance } from '@/composables/useApeCompliance';
+import { useToast } from '@/composables/useToast';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -47,7 +47,7 @@ const { isSubmitting, error, uploadFile } = useApeCompliance();
 const requiredTests = ref<RequiredTest[]>(props.requiredTests);
 const showPastRecords = ref(false);
 const uploadingTestId = ref<number | null>(null);
-const toastContainer = ref<InstanceType<typeof ToastContainer> | null>(null);
+const { success: toastSuccess, error: toastError } = useToast();
 
 const cleared = computed(() => props.record.status === 'cleared');
 const clearedCount = computed(() => requiredTests.value.filter((t) => t.document !== null).length);
@@ -75,9 +75,9 @@ const onFileChange = async (test: RequiredTest, event: Event) => {
             uploaded_at: result.uploaded_at,
             reviewed_at: null,
         };
-        toastContainer.value?.success(`${test.label} uploaded successfully.`);
+        toastSuccess(`${test.label} uploaded successfully.`);
     } else {
-        toastContainer.value?.error(error.value ?? 'Upload failed. Please try again.');
+        toastError(error.value ?? 'Upload failed. Please try again.');
     }
 };
 
@@ -218,6 +218,4 @@ const previewUrl = computed(() =>
         :mime-type="previewTest?.document?.mime_type ?? null"
         @close="showPreview = false"
     />
-
-    <ToastContainer ref="toastContainer" />
 </template>

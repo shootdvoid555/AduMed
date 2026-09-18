@@ -6,6 +6,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import TextInput from '@/Components/TextInput.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -37,8 +38,13 @@ const toggleService = (service: string): void => {
     }
 };
 
+const { success, error } = useToast();
+
 const submit = (): void => {
-    form.patch(route('clinic.management.update', props.clinic.id));
+    form.patch(route('clinic.management.update', props.clinic.id), {
+        onSuccess: () => success('Clinic branch updated successfully.'),
+        onError: () => error('Failed to update clinic branch. Please try again.'),
+    });
 };
 </script>
 

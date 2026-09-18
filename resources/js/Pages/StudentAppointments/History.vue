@@ -4,6 +4,7 @@ import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { useToast } from '@/composables/useToast';
 
 type Appointment = {
     id: number;
@@ -80,6 +81,7 @@ const formatTime = (dateTime: string) => {
 
 const cancelForm = useForm({});
 const confirmingCancelId = ref<number | null>(null);
+const { success, error: toastError } = useToast();
 
 const requestCancelAppointment = (appointmentId: number) => {
     confirmingCancelId.value = appointmentId;
@@ -93,14 +95,17 @@ const confirmCancelAppointment = async () => {
     try {
         await cancelForm.patch(route(routeName('appointments.cancel'), id), {
             onSuccess: () => {
+                success('Appointment cancelled successfully.');
                 router.reload();
             },
             onError: () => {
+                toastError('Failed to cancel appointment. Please try again.');
                 confirmingCancelId.value = id;
             },
         });
-    } catch (error) {
-        console.error('Cancel failed:', error);
+    } catch (err) {
+        console.error('Cancel failed:', err);
+        toastError('Failed to cancel appointment. Please try again.');
         confirmingCancelId.value = id;
     }
 };

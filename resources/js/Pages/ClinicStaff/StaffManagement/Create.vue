@@ -6,6 +6,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import TextInput from '@/Components/TextInput.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -22,8 +23,13 @@ const form = useForm({
     role: '',
 });
 
+const { success, error } = useToast();
+
 const submit = (): void => {
-    form.post(route('staff.management.store'));
+    form.post(route('staff.management.store'), {
+        onSuccess: () => success('Staff member created successfully.'),
+        onError: () => error('Failed to create staff member. Please try again.'),
+    });
 };
 </script>
 

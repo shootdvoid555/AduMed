@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import TextInput from '@/Components/TextInput.vue';
+import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -31,11 +32,18 @@ const filtered = () =>
         );
     });
 
+const { success, error } = useToast();
+
 const toggleActive = (patient: { type: string; id: string | number; is_active: boolean }): void => {
     router.patch(
         route('patient.management.update', { type: patient.type, id: patient.id }),
         { is_active: !patient.is_active },
-        { preserveScroll: true, only: ['patients'] },
+        {
+            preserveScroll: true,
+            only: ['patients'],
+            onSuccess: () => success('Patient status updated successfully.'),
+            onError: () => error('Failed to update patient status. Please try again.'),
+        },
     );
 };
 </script>
