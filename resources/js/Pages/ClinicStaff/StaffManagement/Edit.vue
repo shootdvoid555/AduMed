@@ -4,6 +4,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -49,10 +50,14 @@ const form = useForm({
     overrides: overrideState as Record<string, OverrideState>,
 });
 
+const { success, error } = useToast();
+
 const submit = (): void => {
     form.overrides = { ...overrideState };
     form.patch(route('staff.management.permissions.update', props.staff.id), {
         preserveScroll: true,
+        onSuccess: () => success('Permissions updated successfully.'),
+        onError: () => error('Failed to update permissions. Please try again.'),
     });
 };
 

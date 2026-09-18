@@ -4,9 +4,9 @@ import InputError from '@/Components/InputError.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
-import ToastContainer from '@/Components/ToastContainer.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
+import { useToast } from '@/composables/useToast';
 
 type Appointment = {
     id: number;
@@ -391,7 +391,7 @@ const changeMonth = (delta: number) => {
 };
 
 const confirmingCancelId = ref<number | null>(null);
-const toastContainer = ref<InstanceType<typeof ToastContainer> | null>(null);
+const { success: toastSuccess, error: toastError } = useToast();
 
 const submit = () => {
     form.post(route(routeName('appointments.store')), {
@@ -399,11 +399,11 @@ const submit = () => {
         onSuccess: () => {
             form.reset('scheduled_at', 'reason');
             selectedDate.value = '';
-            toastContainer.value?.success('Appointment booked successfully!');
+            toastSuccess('Appointment booked successfully!');
         },
         onError: (errors) => {
             const first = Object.values(errors)[0];
-            toastContainer.value?.error(first ?? 'Failed to book appointment. Please try again.');
+            toastError(first ?? 'Failed to book appointment. Please try again.');
         },
     });
 };
@@ -418,11 +418,11 @@ const confirmCancelAppointment = () => {
     confirmingCancelId.value = null;
     form.patch(route(routeName('appointments.cancel'), id), {
         onSuccess: () => {
-            toastContainer.value?.success('Appointment cancelled.');
+            toastSuccess('Appointment cancelled.');
             router.reload();
         },
         onError: () => {
-            toastContainer.value?.error('Failed to cancel appointment.');
+            toastError('Failed to cancel appointment.');
         },
     });
 };
@@ -760,6 +760,5 @@ const confirmCancelAppointment = () => {
             @confirm="confirmCancelAppointment"
             @cancel="confirmingCancelId = null"
         />
-        <ToastContainer ref="toastContainer" />
     </ClinicPortalLayout>
 </template>

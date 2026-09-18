@@ -8,6 +8,7 @@ import TextInput from '@/Components/TextInput.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -20,13 +21,19 @@ const props = defineProps<{
     }[];
 }>();
 
+const { success, error } = useToast();
+
 const form = useForm({
     name: '',
 });
 
 const submit = (): void => {
     form.post(route('clinic.management.store'), {
-        onSuccess: () => form.reset(),
+        onSuccess: () => {
+            form.reset();
+            success('Clinic branch created successfully.');
+        },
+        onError: () => error('Failed to create clinic branch. Please try again.'),
     });
 };
 
@@ -34,7 +41,12 @@ const toggleActive = (clinicId: number, isActive: boolean): void => {
     router.patch(
         route('clinic.management.update', clinicId),
         { is_active: !isActive },
-        { preserveScroll: true, only: ['clinics'] },
+        {
+            preserveScroll: true,
+            only: ['clinics'],
+            onSuccess: () => success('Clinic branch status updated successfully.'),
+            onError: () => error('Failed to update clinic branch status. Please try again.'),
+        },
     );
 };
 
@@ -47,6 +59,8 @@ const deleteClinic = (): void => {
 
     router.delete(route('clinic.management.destroy', confirmingDeleteId.value), {
         preserveScroll: true,
+        onSuccess: () => success('Clinic branch deleted successfully.'),
+        onError: () => error('Failed to delete clinic branch. Please try again.'),
         onFinish: () => (confirmingDeleteId.value = null),
     });
 };

@@ -3,8 +3,8 @@ import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import ApeDetailModal from '@/Components/Ape/ApeDetailModal.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import TextInput from '@/Components/TextInput.vue';
-import ToastContainer from '@/Components/ToastContainer.vue';
 import { useApeCompliance } from '@/composables/useApeCompliance';
+import { useToast } from '@/composables/useToast';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -107,7 +107,7 @@ const showModal = ref(false);
 const detail = ref<DetailPayload | null>(null);
 const modalRef = ref<InstanceType<typeof ApeDetailModal>>();
 const uploadingTestId = ref<number | null>(null);
-const toastContainer = ref<InstanceType<typeof ToastContainer> | null>(null);
+const { success: toastSuccess, error: toastError } = useToast();
 
 const openRow = async (row: PatientRow) => {
     showModal.value = true;
@@ -144,9 +144,9 @@ const onUpload = async (requiredTestId: number, file: File) => {
     uploadingTestId.value = null;
 
     if (result) {
-        toastContainer.value?.success(`${label} uploaded successfully.`);
+        toastSuccess(`${label} uploaded successfully.`);
     } else {
-        toastContainer.value?.error(error.value ?? 'Upload failed. Please try again.');
+        toastError(error.value ?? 'Upload failed. Please try again.');
     }
 
     await refreshDetail();
@@ -284,6 +284,4 @@ const onClear = async () => {
         @update-remarks="onUpdateRemarks"
         @clear="onClear"
     />
-
-    <ToastContainer ref="toastContainer" />
 </template>
