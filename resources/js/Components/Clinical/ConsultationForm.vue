@@ -128,10 +128,10 @@ watch(
 
 <template>
     <form @submit.prevent="$emit('submit')" class="flex min-h-0 flex-col lg:h-full">
-        <!-- 02 CLINICAL DATA ENTRY Header (pinned) -->
+        <!-- CLINICAL DATA ENTRY Header (pinned) -->
         <div class="border-b border-gray-200 pb-4">
             <h3 class="text-sm font-bold uppercase tracking-wide text-gray-900">
-                <span class="text-blue-600">02</span> Clinical Data Entry
+                Clinical Data Entry
             </h3>
         </div>
 
