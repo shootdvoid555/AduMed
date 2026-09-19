@@ -71,7 +71,7 @@ class PatientAccountController extends Controller
             ]);
         }
 
-        $patient->update(['password' => $validated['password']]);
+        $patient->update(['password' => $validated['password'], 'must_change_password' => false]);
 
         $request->session()->regenerate();
 

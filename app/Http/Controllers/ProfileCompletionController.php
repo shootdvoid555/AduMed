@@ -24,6 +24,7 @@ class ProfileCompletionController extends Controller
         return Inertia::render('Auth/CompleteProfile', [
             'patientName' => $patient->name,
             'patientPhone' => $patient->phone,
+            'patientBirthdate' => $patient->birthdate?->toDateString(),
         ]);
     }
 
@@ -52,6 +53,7 @@ class ProfileCompletionController extends Controller
             'birthdate' => $validated['birthdate'],
             'password' => Hash::make($validated['password']),
             'phone' => $validated['phone'],
+            'must_change_password' => false,
         ]);
 
         $routeName = $patient instanceof Student ? 'student.home' : 'employee.home';
