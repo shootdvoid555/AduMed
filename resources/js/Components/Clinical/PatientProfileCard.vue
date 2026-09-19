@@ -9,7 +9,7 @@ defineProps<{
 <template>
     <div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <!-- Header with Avatar and Name -->
-        <div class="mb-4 flex items-start gap-4">
+        <div class="flex items-start gap-4">
             <!-- Avatar -->
             <div v-if="patient.user.avatar_url" class="flex-shrink-0">
                 <img
@@ -71,19 +71,11 @@ defineProps<{
 
             <!-- Summary Stats -->
             <div class="flex-shrink-0 text-right">
-                <div class="flex flex-col gap-3">
-                    <div>
-                        <p class="text-2xl font-bold text-gray-900">
-                            {{ patient.total_visits ?? 0 }}
-                        </p>
-                        <p class="text-xs text-gray-500">Total Visits</p>
-                    </div>
-                    <div>
-                        <p class="text-2xl font-bold text-orange-600">
-                            {{ patient.active_cases ?? 0 }}
-                        </p>
-                        <p class="text-xs text-gray-500">Active Cases</p>
-                    </div>
+                <div>
+                    <p class="text-2xl font-bold text-gray-900">
+                        {{ patient.total_visits ?? 0 }}
+                    </p>
+                    <p class="text-xs text-gray-500">Total Visits</p>
                 </div>
             </div>
         </div>
