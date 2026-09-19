@@ -11,9 +11,9 @@ class CsvTemplateController extends Controller
     {
         return $this->csv('students_template.csv', [
             'student_number', 'first_name', 'last_name', 'middle_initial',
-            'suffix', 'email', 'phone', 'college', 'department', 'program',
+            'suffix', 'birthdate', 'email', 'phone', 'college', 'department', 'program',
         ], [
-            '202312345', 'Juan', 'Dela Cruz', 'M', '', 'juan.delacruz@adamson.edu.ph',
+            '202312345', 'Juan', 'Dela Cruz', 'M', '', '2001-05-14', 'juan.delacruz@adamson.edu.ph',
             '09171234567', 'College of Engineering', 'Computer Engineering', 'BS Computer Engineering',
         ]);
     }
@@ -22,9 +22,9 @@ class CsvTemplateController extends Controller
     {
         return $this->csv('employees_template.csv', [
             'employee_number', 'first_name', 'last_name', 'middle_initial',
-            'suffix', 'email', 'phone', 'department',
+            'suffix', 'birthdate', 'email', 'phone', 'department',
         ], [
-            '2024001234', 'Maria', 'Santos', 'L', '', 'maria.santos@adamson.edu.ph',
+            '2024001234', 'Maria', 'Santos', 'L', '', '1985-11-02', 'maria.santos@adamson.edu.ph',
             '09179876543', 'Registrar\'s Office',
         ]);
     }

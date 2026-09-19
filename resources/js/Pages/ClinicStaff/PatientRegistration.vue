@@ -363,7 +363,7 @@ const submit = () => {
             <h3 class="mb-3 font-medium text-gray-900">Students</h3>
             <p class="mb-3 text-sm text-gray-500">
                 Required columns: student_number, first_name, last_name, email, phone.
-                Optional: middle_initial, suffix, college, department, program.
+                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college, department, program.
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.students"
@@ -376,7 +376,7 @@ const submit = () => {
             <h3 class="mb-3 font-medium text-gray-900">Employees</h3>
             <p class="mb-3 text-sm text-gray-500">
                 Required columns: employee_number, first_name, last_name, email, phone.
-                Optional: middle_initial, suffix, department.
+                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), department.
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.employees"

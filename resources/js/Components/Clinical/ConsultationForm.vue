@@ -300,7 +300,7 @@ watch(
             <!-- 03 DISPOSITION & FOLLOW-UP PLAN -->
             <div class="space-y-4 border-t border-gray-200 pt-6">
                 <h3 class="text-sm font-bold uppercase tracking-wide text-gray-900">
-                    <span class="text-blue-600">03</span> Disposition & Follow-up Plan
+                    Disposition & Follow-up Plan
                 </h3>
 
                 <!-- Follow-up Toggle -->
@@ -382,7 +382,7 @@ watch(
             <div class="space-y-4 border-t border-gray-200 pt-6">
                 <div>
                     <h3 class="text-sm font-bold uppercase tracking-wide text-gray-900">
-                        <span class="text-blue-600">04</span> Medicines / Supplies Dispensed
+                        Medicines / Supplies Dispensed
                     </h3>
                     <p class="mt-1 text-xs text-gray-500">
                         (Optional) Record medicines or supplies given during this consultation.

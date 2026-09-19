@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Notifications\PatientAccountCreatedNotification;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\CsvImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -46,8 +47,9 @@ class PatientRegistrationController extends Controller
                 'last_name' => ['required', 'string', 'max:255'],
                 'middle_initial' => ['nullable', 'string', 'max:1'],
                 'suffix' => ['nullable', 'string', 'max:20'],
+                'birthdate' => ['nullable', 'date', 'before:today'],
                 'email' => ['required', 'email', 'max:255'],
-                'phone' => ['required', 'string', 'max:32'],
+                'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
                 'college' => ['nullable', 'string', 'max:255'],
                 'department' => ['nullable', 'string', 'max:255'],
                 'program' => ['nullable', 'string', 'max:255'],
@@ -88,8 +90,9 @@ class PatientRegistrationController extends Controller
                 'last_name' => ['required', 'string', 'max:255'],
                 'middle_initial' => ['nullable', 'string', 'max:1'],
                 'suffix' => ['nullable', 'string', 'max:20'],
+                'birthdate' => ['nullable', 'date', 'before:today'],
                 'email' => ['required', 'email', 'max:255'],
-                'phone' => ['required', 'string', 'max:32'],
+                'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
                 'department' => ['nullable', 'string', 'max:255'],
             ],
             function (array $row) use (&$seen) {

@@ -357,8 +357,8 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 </div>
 
                 <!-- RIGHT COLUMN: Consultation Form OR Dispense Form -->
-                <div v-if="canConsult" class="lg:col-span-2 lg:sticky lg:top-6 lg:self-start">
-                    <div ref="dataEntryCard" class="flex flex-col rounded-lg bg-white p-6 shadow-sm lg:max-h-[calc(100vh-8rem)]">
+                <div v-if="canConsult" :class="['lg:col-span-2', currentPatient && 'lg:sticky lg:top-6 lg:self-start']">
+                    <div ref="dataEntryCard" :class="['flex flex-col rounded-lg bg-white p-6 shadow-sm', currentPatient && 'lg:max-h-[calc(100vh-8rem)]']">
                         <!-- No patient: read-only preview of the form so staff can see what triage
                              captures. A disabled fieldset blocks every input and button (submit
                              included) while the card can still scroll; it is never populated. -->
