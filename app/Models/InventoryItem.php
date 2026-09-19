@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\ClinicScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryItem extends Model
 {
@@ -12,6 +14,7 @@ class InventoryItem extends Model
         'name',
         'category',
         'clinic_branch',
+        'clinic_id',
         'unit',
         'quantity',
         'beginning_balance',
@@ -35,6 +38,16 @@ class InventoryItem extends Model
     public function batches()
     {
         return $this->hasMany(InventoryBatch::class);
+    }
+
+    public function clinic(): BelongsTo
+    {
+        return $this->belongsTo(Clinic::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new ClinicScope);
     }
 
     /**

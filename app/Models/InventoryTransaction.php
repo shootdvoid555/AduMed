@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\ClinicScope;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryTransaction extends Model
 {
     protected $fillable = [
         'inventory_item_id',
         'clinic_branch',
+        'clinic_id',
         'type',
         'quantity',
         'batch_number',
@@ -35,5 +38,15 @@ class InventoryTransaction extends Model
     public function batch()
     {
         return $this->hasOne(InventoryBatch::class);
+    }
+
+    public function clinic(): BelongsTo
+    {
+        return $this->belongsTo(Clinic::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new ClinicScope);
     }
 }
