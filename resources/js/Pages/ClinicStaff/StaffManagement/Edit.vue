@@ -3,7 +3,10 @@ import { computed, reactive } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
 import { useToast } from '@/composables/useToast';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -24,6 +27,7 @@ const props = defineProps<{
     permissionLabels: Record<string, string>;
     roleDefaults: string[];
     overrides: Record<string, boolean>;
+    canResetPassword: boolean;
 }>();
 
 type OverrideState = 'default' | 'grant' | 'revoke';
@@ -58,6 +62,22 @@ const submit = (): void => {
         preserveScroll: true,
         onSuccess: () => success('Permissions updated successfully.'),
         onError: () => error('Failed to update permissions. Please try again.'),
+    });
+};
+
+const passwordForm = useForm({
+    password: '',
+    password_confirmation: '',
+});
+
+const resetPassword = (): void => {
+    passwordForm.patch(route('staff.management.password.reset', props.staff.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            passwordForm.reset();
+            success('Password reset successfully.');
+        },
+        onError: () => error('Failed to reset password. Please try again.'),
     });
 };
 
@@ -109,6 +129,40 @@ const roleDefaultLabel = computed(() => props.roleLabels[props.staff.role ?? '']
                 <div class="pt-4">
                     <PrimaryButton :disabled="form.processing">Save permissions</PrimaryButton>
                 </div>
+            </form>
+
+            <form v-if="canResetPassword" @submit.prevent="resetPassword" class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
+                <div>
+                    <h2 class="text-sm font-medium text-gray-900">Reset password</h2>
+                    <p class="mt-1 text-xs text-gray-500">
+                        Set a new password for this staff member. Staff cannot reset their own password from the login page.
+                    </p>
+                </div>
+
+                <div>
+                    <InputLabel for="new_password" value="New password" />
+                    <TextInput
+                        id="new_password"
+                        v-model="passwordForm.password"
+                        type="password"
+                        class="mt-1 block w-full"
+                        autocomplete="new-password"
+                    />
+                    <InputError class="mt-2" :message="passwordForm.errors.password" />
+                </div>
+
+                <div>
+                    <InputLabel for="new_password_confirmation" value="Confirm new password" />
+                    <TextInput
+                        id="new_password_confirmation"
+                        v-model="passwordForm.password_confirmation"
+                        type="password"
+                        class="mt-1 block w-full"
+                        autocomplete="new-password"
+                    />
+                </div>
+
+                <PrimaryButton :disabled="passwordForm.processing">Reset password</PrimaryButton>
             </form>
         </div>
     </div>

@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -103,6 +104,7 @@ class StaffManagementController extends Controller
             'permissionLabels' => Permission::LABELS,
             'roleDefaults' => Role::DEFAULT_PERMISSIONS[$clinicStaff->role] ?? [],
             'overrides' => $overrides,
+            'canResetPassword' => $this->canResetPasswordOf($clinicStaff),
         ]);
     }
 
@@ -155,5 +157,37 @@ class StaffManagementController extends Controller
         }
 
         return redirect()->route('staff.management.edit', $clinicStaff);
+    }
+
+    /**
+     * Clinic staff have no self-service "forgot password" — a Super Admin or
+     * Director sets a new one from Manage Access. Gated on the actor's *role*,
+     * not the staff_management permission, since that permission can be
+     * granted to any role through an override.
+     */
+    public function resetPassword(Request $request, ClinicStaff $clinicStaff): RedirectResponse
+    {
+        abort_unless($this->canResetPasswordOf($clinicStaff), 403);
+
+        $data = $request->validate([
+            'password' => ['required', Password::defaults(), 'confirmed'],
+        ]);
+
+        $clinicStaff->user->forceFill(['password' => Hash::make($data['password'])])->save();
+
+        return redirect()->route('staff.management.edit', $clinicStaff)
+            ->with('status', 'password-reset');
+    }
+
+    private function canResetPasswordOf(ClinicStaff $target): bool
+    {
+        $actorRole = auth()->user()?->clinicStaff?->role;
+
+        if ($actorRole === Role::SUPER_ADMIN) {
+            return true;
+        }
+
+        // A Director may not reset a Super Admin's password (privilege escalation).
+        return $actorRole === Role::DIRECTOR && $target->role !== Role::SUPER_ADMIN;
     }
 }

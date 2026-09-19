@@ -325,3 +325,12 @@ it('allows employee password reset', function () {
 
     expect(Hash::check('new-employee-password', $employee->password))->toBeTrue();
 });
+
+it('keeps signed-in clinic staff out of the patient forgot password flow', function () {
+    $this->actingAs(\App\Models\User::factory()->create());
+
+    $this->get(route('patient.password.request'))->assertRedirect();
+    $this->post(route('patient.password.email'), ['email' => 'anyone@example.com'])->assertRedirect();
+    $this->get(route('patient.password.verify'))->assertRedirect();
+    $this->get(route('patient.password.reset'))->assertRedirect();
+});
