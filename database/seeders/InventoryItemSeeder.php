@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\InventoryItem;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -10,52 +9,168 @@ class InventoryItemSeeder extends Seeder
 {
     public function run(): void
     {
-        $items = [
-            ['item_code' => 'MED-001', 'name' => 'Paracetamol 500mg', 'category' => 'Medicine', 'unit' => 'tablet', 'beginning_balance' => 312, 'quantity' => 312, 'critical_threshold' => 60, 'expiry_date' => '2026-11-30', 'description' => 'Analgesic and antipyretic'],
-            ['item_code' => 'MED-002', 'name' => 'Amoxicillin 500mg', 'category' => 'Medicine', 'unit' => 'capsule', 'beginning_balance' => 300, 'quantity' => 54, 'critical_threshold' => 60, 'expiry_date' => '2026-09-15', 'description' => 'Broad-spectrum antibiotic'],
-            ['item_code' => 'MED-003', 'name' => 'Ibuprofen 200mg', 'category' => 'Medicine', 'unit' => 'tablet', 'beginning_balance' => 250, 'quantity' => 250, 'critical_threshold' => 50, 'expiry_date' => '2026-12-31', 'description' => 'Anti-inflammatory and analgesic'],
-            ['item_code' => 'MED-004', 'name' => 'Cetirizine 10mg', 'category' => 'Medicine', 'unit' => 'tablets', 'beginning_balance' => 200, 'quantity' => 28, 'critical_threshold' => 40, 'expiry_date' => '2026-08-20', 'description' => 'Antihistamine for allergies'],
-            ['item_code' => 'MED-005', 'name' => 'Mefenamic Acid 500mg', 'category' => 'Medicine', 'unit' => 'capsule', 'beginning_balance' => 150, 'quantity' => 150, 'critical_threshold' => 30, 'expiry_date' => null, 'description' => 'NSAID for pain relief'],
-            ['item_code' => 'MED-006', 'name' => 'Antacid (Maalox) Tablet', 'category' => 'Medicine', 'unit' => 'tablets', 'beginning_balance' => 200, 'quantity' => 5, 'critical_threshold' => 40, 'expiry_date' => '2026-07-01', 'description' => 'For heartburn and indigestion'],
-            ['item_code' => 'MED-007', 'name' => 'Vitamin C 500mg', 'category' => 'Medicine', 'unit' => 'tablet', 'beginning_balance' => 400, 'quantity' => 400, 'critical_threshold' => 80, 'expiry_date' => null, 'description' => 'Immune system support'],
-            ['item_code' => 'MED-008', 'name' => 'Oral Rehydration Salts', 'category' => 'Medicine', 'unit' => 'sachets', 'beginning_balance' => 100, 'quantity' => 12, 'critical_threshold' => 20, 'expiry_date' => '2026-06-30', 'description' => 'For dehydration and diarrhea'],
+        DB::table('inventory_items')->insert([
+            // Clinic 1: General Medical & Basic Supplies
+            [
+                'clinic_id' => 1,
+                'name' => 'Paracetamol 500mg',
+                'category' => 'Medicine',
+                'unit' => 'box',
+                'quantity' => 150,
+                'item_code' => 'PARA-001',
+                'beginning_balance' => 100,
+                'critical_threshold' => 20,
+                'expiry_date' => now()->addMonths(12),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 1,
+                'name' => 'Elastic Bandages 5cm',
+                'category' => 'Supply',
+                'unit' => 'box',
+                'quantity' => 80,
+                'item_code' => 'BAN-005',
+                'beginning_balance' => 50,
+                'critical_threshold' => 10,
+                'expiry_date' => now()->addMonths(24),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 1,
+                'name' => 'Cotton Swabs (Box of 100)',
+                'category' => 'Supply',
+                'unit' => 'box',
+                'quantity' => 45,
+                'item_code' => 'SWAB-001',
+                'beginning_balance' => 30,
+                'critical_threshold' => 5,
+                'expiry_date' => now()->addMonths(18),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 1,
+                'name' => 'Ibuprofen 200mg',
+                'category' => 'Medicine',
+                'unit' => 'bottle',
+                'quantity' => 120,
+                'item_code' => 'IBU-200',
+                'beginning_balance' => 80,
+                'critical_threshold' => 15,
+                'expiry_date' => now()->addMonths(10),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
 
-            ['item_code' => 'DS-001', 'name' => 'Temporary Filling Material', 'category' => 'Dental Supply', 'unit' => 'pcs', 'beginning_balance' => 100, 'quantity' => 68, 'critical_threshold' => 20, 'expiry_date' => '2026-12-01', 'description' => 'For temporary dental fillings'],
-            ['item_code' => 'DS-002', 'name' => 'Dental Impression Material', 'category' => 'Dental Supply', 'unit' => 'packs', 'beginning_balance' => 40, 'quantity' => 40, 'critical_threshold' => 8, 'expiry_date' => null, 'description' => 'For taking dental impressions'],
-            ['item_code' => 'DS-003', 'name' => 'Prophylaxis Paste', 'category' => 'Dental Supply', 'unit' => 'jars', 'beginning_balance' => 20, 'quantity' => 5, 'critical_threshold' => 4, 'expiry_date' => '2026-09-01', 'description' => 'For teeth cleaning and polishing'],
-            ['item_code' => 'DS-004', 'name' => 'Dental Anesthetic (Lidocaine)', 'category' => 'Dental Supply', 'unit' => 'carpules', 'beginning_balance' => 50, 'quantity' => 14, 'critical_threshold' => 10, 'expiry_date' => '2026-11-15', 'description' => 'Local anesthetic for dental procedures'],
+            // Clinic 2: Antibiotics & Injectable Supplies
+            [
+                'clinic_id' => 2,
+                'name' => 'Amoxicillin 500mg',
+                'category' => 'Medicine',
+                'unit' => 'box',
+                'quantity' => 200,
+                'item_code' => 'AMOX-500',
+                'beginning_balance' => 150,
+                'critical_threshold' => 30,
+                'expiry_date' => now()->addMonths(14),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 2,
+                'name' => 'Sterile Syringes 5ml',
+                'category' => 'Supply',
+                'unit' => 'box',
+                'quantity' => 250,
+                'item_code' => 'SYR-5ML',
+                'beginning_balance' => 200,
+                'critical_threshold' => 40,
+                'expiry_date' => now()->addMonths(20),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 2,
+                'name' => 'Medical Gloves (Box of 100)',
+                'category' => 'Supply',
+                'unit' => 'box',
+                'quantity' => 320,
+                'item_code' => 'GLOVE-M',
+                'beginning_balance' => 250,
+                'critical_threshold' => 50,
+                'expiry_date' => now()->addMonths(22),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 2,
+                'name' => 'Cephalexin 250mg',
+                'category' => 'Medicine',
+                'unit' => 'box',
+                'quantity' => 100,
+                'item_code' => 'CEPH-250',
+                'beginning_balance' => 75,
+                'critical_threshold' => 15,
+                'expiry_date' => now()->addMonths(12),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 2,
+                'name' => 'Alcohol Prep Pads (100 ct)',
+                'category' => 'Supply',
+                'unit' => 'box',
+                'quantity' => 180,
+                'item_code' => 'ALC-PAD',
+                'beginning_balance' => 120,
+                'critical_threshold' => 25,
+                'expiry_date' => now()->addMonths(16),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
 
-            ['item_code' => 'FA-001', 'name' => 'Gauze Pad 4x4', 'category' => 'First Aid', 'unit' => 'pieces', 'beginning_balance' => 500, 'quantity' => 500, 'critical_threshold' => 100, 'expiry_date' => null, 'description' => 'Sterile wound dressing'],
-            ['item_code' => 'FA-002', 'name' => 'Isopropyl Alcohol 70%', 'category' => 'First Aid', 'unit' => 'bottles', 'beginning_balance' => 60, 'quantity' => 18, 'critical_threshold' => 12, 'expiry_date' => '2027-06-30', 'description' => 'Disinfectant and antiseptic'],
-            ['item_code' => 'FA-003', 'name' => 'Povidone Iodine (Betadine)', 'category' => 'First Aid', 'unit' => 'bottles', 'beginning_balance' => 30, 'quantity' => 8, 'critical_threshold' => 6, 'expiry_date' => '2026-10-15', 'description' => 'Antiseptic for wound care'],
-            ['item_code' => 'FA-004', 'name' => 'Adhesive Bandage', 'category' => 'First Aid', 'unit' => 'pieces', 'beginning_balance' => 350, 'quantity' => 350, 'critical_threshold' => 70, 'expiry_date' => null, 'description' => 'For minor cuts and wounds'],
-            ['item_code' => 'FA-005', 'name' => 'Medical Tape (1-inch)', 'category' => 'First Aid', 'unit' => 'rolls', 'beginning_balance' => 50, 'quantity' => 32, 'critical_threshold' => 10, 'expiry_date' => null, 'description' => 'Adhesive tape for dressings'],
-            ['item_code' => 'FA-006', 'name' => 'Cotton Balls', 'category' => 'First Aid', 'unit' => 'bags', 'beginning_balance' => 80, 'quantity' => 61, 'critical_threshold' => 16, 'expiry_date' => null, 'description' => 'For cleaning and applying medication'],
-            ['item_code' => 'FA-007', 'name' => 'Elastic Bandage (3-inch)', 'category' => 'First Aid', 'unit' => 'rolls', 'beginning_balance' => 40, 'quantity' => 0, 'critical_threshold' => 8, 'expiry_date' => null, 'description' => 'For sprains and support wraps'],
-
-            ['item_code' => 'PPE-001', 'name' => 'Surgical Mask (3-ply)', 'category' => 'PPE', 'unit' => 'pieces', 'beginning_balance' => 1000, 'quantity' => 1000, 'critical_threshold' => 200, 'expiry_date' => null, 'description' => 'Disposable protective mask'],
-            ['item_code' => 'PPE-002', 'name' => 'Nitrile Examination Gloves (M)', 'category' => 'PPE', 'unit' => 'pairs', 'beginning_balance' => 500, 'quantity' => 82, 'critical_threshold' => 100, 'expiry_date' => '2027-01-31', 'description' => 'Disposable examination gloves'],
-        ];
-
-        foreach ($items as $item) {
-            $created = InventoryItem::create($item);
-
-            // Stock is only ever dispensable from batches (see InventoryStockService),
-            // so seeding `quantity` alone leaves the item permanently undispensable.
-            if ($created->quantity > 0) {
-                DB::table('inventory_batches')->insert([
-                    'inventory_item_id' => $created->id,
-                    'batch_number' => null,
-                    'expiry_date' => $created->expiry_date,
-                    'quantity_received' => $created->quantity,
-                    'quantity_remaining' => $created->quantity,
-                    'supplier_name' => null,
-                    'received_on' => now()->toDateString(),
-                    'inventory_transaction_id' => null,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-        }
-    }
-}
+            // Clinic 3: Dental Supplies & Medications
+            [
+                'clinic_id' => 3,
+                'name' => 'Dental Floss (50m)',
+                'category' => 'Supply',
+                'unit' => 'pcs',
+                'quantity' => 60,
+                'item_code' => 'FLOSS-50M',
+                'beginning_balance' => 40,
+                'critical_threshold' => 8,
+                'expiry_date' => now()->addMonths(24),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 3,
+                'name' => 'Lidocaine 2% Cartridge',
+                'category' => 'Medicine',
+                'unit' => 'box',
+                'quantity' => 75,
+                'item_code' => 'LIDO-2',
+                'beginning_balance' => 50,
+                'critical_threshold' => 10,
+                'expiry_date' => now()->addMonths(18),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 3,
+                'name' => 'Dental Burs Set (10pcs)',
+                'category' => 'Supply',
+                'unit' => 'box',
+                'quantity' => 25,
+                'item_code' => 'BURS-10',
+                'beginning_balance' => 20,
+                'critical_threshold' => 4,
+                'expiry_date' => now()->addMonths(36),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 3,
+                'name' => 
