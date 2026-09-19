@@ -30,12 +30,6 @@ class PatientRegistrationController extends Controller
         return Inertia::render('ClinicStaff/PatientRegistration', [
             'prefillStudentNumber' => request()->query('student_number'),
             'registeredPatient' => session('registeredPatient'),
-        ]);
-    }
-
-    public function showImport(): Response
-    {
-        return Inertia::render('ClinicStaff/PatientImport', [
             'importResult' => session('importResult'),
         ]);
     }
