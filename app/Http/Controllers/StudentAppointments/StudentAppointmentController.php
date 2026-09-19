@@ -60,17 +60,23 @@ class StudentAppointmentController extends Controller
         $bookedWindowStart = Carbon::now()->startOfMonth()->startOfDay();
         $bookedWindowEnd = Carbon::now()->addMonths(2)->endOfMonth()->endOfDay();
 
-        $allBookedTimes = StudentAppointment::occupiedTimesBetween($bookedWindowStart, $bookedWindowEnd);
+        $clinicBranches = Clinic::query()
+            ->where('is_active', true)
+            ->where('accepts_appointments', true)
+            ->orderBy('name')
+            ->get(['name', 'services']);
+
+        // Slots are exclusive per branch, so the booked times are keyed by branch.
+        $allBookedTimes = $clinicBranches
+            ->mapWithKeys(fn (Clinic $clinic): array => [
+                $clinic->name => StudentAppointment::occupiedTimesBetween($bookedWindowStart, $bookedWindowEnd, $clinic->name),
+            ]);
 
         return Inertia::render('StudentAppointments/SchedulingScaffold', [
             ...$this->patientProps($patient),
             'appointments' => $appointments,
             'allBookedTimes' => $allBookedTimes,
-            'clinicBranches' => Clinic::query()
-                ->where('is_active', true)
-                ->where('accepts_appointments', true)
-                ->orderBy('name')
-                ->get(['name', 'services'])
+            'clinicBranches' => $clinicBranches
                 ->map(fn (Clinic $clinic): array => [
                     'name' => $clinic->name,
                     'services' => $clinic->services ?? [],
@@ -201,7 +207,7 @@ class StudentAppointmentController extends Controller
 
         try {
             DB::transaction(function () use ($studentAppointment, $proposed): void {
-                if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->id)) {
+                if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->clinic_branch, $studentAppointment->id)) {
                     throw new SlotUnavailableException;
                 }
 

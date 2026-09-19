@@ -138,16 +138,19 @@ class StudentAppointment extends Model
      * Every appointment currently occupying $when, whether by being booked
      * into it or by holding it as an open reschedule offer.
      *
-     * Slots are exclusive, so this is the single definition of "taken" that
-     * booking validation, the staff capacity counts and the accept endpoint
-     * all have to agree on — they disagreed before, which is how a slot could
-     * read as free in one place and booked in another.
+     * Slots are exclusive per branch: each branch serves its own patients, so
+     * 11:00 taken at ST Clinic says nothing about 11:00 elsewhere. A null
+     * $branch means "any branch".
+     *
+     * This is the single definition of "taken" that booking validation, the
+     * staff capacity counts and the accept endpoint all have to agree on.
      */
-    public static function occupying(Carbon|string $when, ?int $ignoreId = null): Builder
+    public static function occupying(Carbon|string $when, ?string $branch = null, ?int $ignoreId = null): Builder
     {
         $at = $when instanceof Carbon ? $when : Carbon::parse($when);
 
         return static::query()
+            ->when($branch !== null, fn (Builder $q) => $q->where('clinic_branch', $branch))
             ->when($ignoreId !== null, fn (Builder $q) => $q->whereKeyNot($ignoreId))
             ->where(fn (Builder $q) => $q
                 ->where(fn (Builder $booked) => $booked
@@ -158,9 +161,9 @@ class StudentAppointment extends Model
                     ->withOutstandingOffer()));
     }
 
-    public static function slotIsTaken(Carbon|string $when, ?int $ignoreId = null): bool
+    public static function slotIsTaken(Carbon|string $when, ?string $branch = null, ?int $ignoreId = null): bool
     {
-        return static::occupying($when, $ignoreId)->exists();
+        return static::occupying($when, $branch, $ignoreId)->exists();
     }
 
     /**
@@ -198,6 +201,8 @@ class StudentAppointment extends Model
     /**
      * Every moment inside the window that is spoken for, as 'Y-m-d H:i:s'.
      *
+     * Scoped to $branch, since a slot is only spoken for within its own branch.
+     *
      * The list the patient's booking calendar greys out, and it has to mean
      * the same thing as occupying(): a rejected or rescheduled slot is free
      * and must not be greyed out, while a slot held by a live reschedule
@@ -205,14 +210,16 @@ class StudentAppointment extends Model
      *
      * @return Collection<int, string>
      */
-    public static function occupiedTimesBetween(Carbon $start, Carbon $end): Collection
+    public static function occupiedTimesBetween(Carbon $start, Carbon $end, ?string $branch = null): Collection
     {
         $booked = static::query()
+            ->when($branch !== null, fn (Builder $q) => $q->where('clinic_branch', $branch))
             ->whereNotIn('status', self::SLOT_RELEASING_STATUSES)
             ->whereBetween('scheduled_at', [$start, $end])
             ->pluck('scheduled_at');
 
         $held = static::query()
+            ->when($branch !== null, fn (Builder $q) => $q->where('clinic_branch', $branch))
             ->withOutstandingOffer()
             ->whereBetween('proposed_scheduled_at', [$start, $end])
             ->pluck('proposed_scheduled_at');

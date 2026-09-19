@@ -29,7 +29,7 @@ const props = defineProps<{
     studentName: string | null;
     studentNumber: string | number;
     appointments: Appointment[];
-    allBookedTimes: string[];
+    allBookedTimes: Record<string, string[]>;
     clinicBranches: ClinicBranch[];
     status?: string;
     notificationCount: number;
@@ -98,9 +98,11 @@ const isDayOpenFromApi = (date: Date) => {
     return timeSlots.some((slot) => isTimeOpenFromApi(dateKey, slot));
 };
 
+const bookedTimesForBranch = computed<string[]>(() => props.allBookedTimes[selectedBranch.value] ?? []);
+
 const bookedTimesForDate = (dateKey: string): Set<string> => {
     const times = new Set<string>();
-    props.allBookedTimes.forEach((dateTime: string) => {
+    bookedTimesForBranch.value.forEach((dateTime: string) => {
         const d = parseAppointmentDate(dateTime);
         if (formatDateInput(d) === dateKey) {
             times.add(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
@@ -252,7 +254,7 @@ const upcomingAppointments = computed(() => {
 
 const bookedCountByDate = computed(() => {
     const counts = new Map<string, number>();
-    props.allBookedTimes.forEach((dateTime: string) => {
+    bookedTimesForBranch.value.forEach((dateTime: string) => {
         const date = parseAppointmentDate(dateTime);
         const formatted = formatDateInput(date);
         const current = counts.get(formatted) ?? 0;

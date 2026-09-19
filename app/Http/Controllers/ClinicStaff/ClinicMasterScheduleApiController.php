@@ -143,7 +143,7 @@ class ClinicMasterScheduleApiController extends Controller
         // Taken-check and write in one transaction: two operators working the
         // same pending queue could otherwise offer one slot to two patients.
         DB::transaction(function () use ($studentAppointment, $proposed, $data) {
-            if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->id)) {
+            if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->clinic_branch, $studentAppointment->id)) {
                 abort(422, 'That slot has just been taken. Pick another one.');
             }
 
@@ -226,7 +226,7 @@ class ClinicMasterScheduleApiController extends Controller
         $availabilities = $query->orderBy('date')->get()->keyBy(fn ($a) => $a->date->toDateString());
 
         // Aggregate booking counts in SQL (avoids loading every row into PHP — major perf win).
-        $bookings = $this->bookingCountsByDateAndSlot($start, $end);
+        $bookings = $this->bookingCountsByDateAndSlot($start, $end, $branch);
 
         $result = [];
         $slotKeys = ['09:00', '11:00', '13:00', '15:00'];
@@ -270,12 +270,15 @@ class ClinicMasterScheduleApiController extends Controller
      *
      * @return array<string, array<string, int>> [ 'Y-m-d' => [ 'H:i' => count ] ]
      */
-    private function bookingCountsByDateAndSlot(?string $start, ?string $end): array
+    private function bookingCountsByDateAndSlot(?string $start, ?string $end, ?string $branch = null): array
     {
         $booked = StudentAppointment::query()
+            ->when($branch !== null, fn (Builder $q) => $q->where('clinic_branch', $branch))
             ->whereNotIn('status', StudentAppointment::SLOT_RELEASING_STATUSES);
 
-        $held = StudentAppointment::query()->withOutstandingOffer();
+        $held = StudentAppointment::query()
+            ->when($branch !== null, fn (Builder $q) => $q->where('clinic_branch', $branch))
+            ->withOutstandingOffer();
 
         $counts = [];
 
