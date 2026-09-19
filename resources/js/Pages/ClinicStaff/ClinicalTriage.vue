@@ -66,12 +66,32 @@ const {
     resetFollowUpForm,
 } = useClinicalTriage();
 
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import type { PageProps } from '@/types';
 import type { MedicalHistoryRecord } from '@/types/clinical';
 
 const page = usePage<PageProps>();
+
+// When arriving from an Approved appointment card on the Provider Schedule
+// page, auto-load the patient and remember the appointment id so it can be
+// attached to the consultation on submit.
+const incomingAppointmentId = ref<number | null>(null);
+
+onMounted(() => {
+    const params = new URLSearchParams(window.location.search);
+    const studentNumber = params.get('student_number');
+    const appointmentId = params.get('appointment_id');
+
+    if (appointmentId) {
+        incomingAppointmentId.value = Number(appointmentId);
+    }
+
+    if (studentNumber) {
+        searchQuery.value = studentNumber;
+        fetchPatientRecord(studentNumber);
+    }
+});
 
 // Consultation recording and dispensing (New Consultation / Dispense Medicine
 // tabs, and everything they submit) is physician territory; nurses can still
@@ -162,7 +182,7 @@ const scrollDataEntryToTop = (): void => {
 };
 
 const handleSubmitConsultation = async (): Promise<void> => {
-    const success = await submitConsultation();
+    const success = await submitConsultation(undefined, incomingAppointmentId.value ?? undefined);
     if (success) {
         scrollDataEntryToTop();
     }

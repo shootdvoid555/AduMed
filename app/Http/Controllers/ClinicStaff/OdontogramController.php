@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DentalRecord;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Models\StudentAppointment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -63,6 +64,7 @@ class OdontogramController extends Controller
                 }
             }],
             'chart' => 'required|array',
+            'appointment_id' => 'nullable|integer|exists:student_appointments,id',
         ]);
 
         $isEmployee = Employee::where('employee_number', $validated['student_number'])->exists();
@@ -82,6 +84,12 @@ class OdontogramController extends Controller
                 'submitted_by' => auth()->user()?->name ?? 'Staff',
             ],
         );
+
+        if (!empty($validated['appointment_id'])) {
+            // Dental consultation is fulfilling an existing Approved appointment
+            // (routed here from the Provider Schedule card) — mark it completed.
+            StudentAppointment::whereKey($validated['appointment_id'])->update(['status' => 'completed']);
+        }
 
         return response()->json([
             'message' => 'Odontogram saved successfully.',

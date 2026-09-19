@@ -274,8 +274,10 @@ export function useClinicalTriage() {
         inventorySearchQuery.value = '';
     };
 
-    // Submit consultation record (also handles follow-up visits when parentAppointmentId is provided)
-    const submitConsultation = async (parentAppointmentId?: number): Promise<boolean> => {
+    // Submit consultation record (also handles follow-up visits when parentAppointmentId is provided).
+    // appointmentId, when provided, is the Approved appointment being fulfilled by this
+    // consultation (came from the Provider Schedule card) — the backend marks it completed.
+    const submitConsultation = async (parentAppointmentId?: number, appointmentId?: number): Promise<boolean> => {
         if (!hasValidPatient.value) {
             submitError.value = 'No patient selected.';
             return false;
@@ -307,6 +309,10 @@ export function useClinicalTriage() {
 
             if (parentAppointmentId !== undefined) {
                 payload.parent_appointment_id = parentAppointmentId;
+            }
+
+            if (appointmentId !== undefined) {
+                payload.appointment_id = appointmentId;
             }
 
             const dispenseList = isFollowUp ? followUpDispenseItems.value : formData.dispense.dispensed_items;
