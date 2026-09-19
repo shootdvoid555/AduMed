@@ -244,6 +244,7 @@ Route::middleware(['auth', 'permission:staff_management'])->prefix('staff')->nam
     Route::get('/{clinicStaff}/edit', [StaffManagementController::class, 'edit'])->name('edit');
     Route::patch('/{clinicStaff}', [StaffManagementController::class, 'update'])->name('update');
     Route::patch('/{clinicStaff}/permissions', [StaffManagementController::class, 'updatePermissions'])->name('permissions.update');
+    Route::patch('/{clinicStaff}/password', [StaffManagementController::class, 'resetPassword'])->name('password.reset');
 });
 
 Route::middleware(['auth', 'permission:clinic_management'])->prefix('clinics')->name('clinic.management.')->group(function () {
@@ -289,8 +290,9 @@ Route::post('/patient/logout', [PatientAuthenticatedSessionController::class, 'd
     ->middleware('auth:student,employee')
     ->name('patient.logout');
 
-// Patient password recovery/reset flow (logged out)
-Route::middleware('guest:student,employee')->group(function () {
+// Patient password recovery/reset flow (logged out). `web` is included so a
+// signed-in clinic staff user is bounced away — this flow is for patients only.
+Route::middleware('guest:student,employee,web')->group(function () {
     Route::get('/patient/forgot-password', [PatientForgotPasswordController::class, 'create'])
         ->name('patient.password.request');
     Route::post('/patient/forgot-password', [PatientForgotPasswordController::class, 'store'])
