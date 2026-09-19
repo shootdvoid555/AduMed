@@ -2,6 +2,7 @@
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
@@ -64,21 +65,11 @@ const submit = () => {
 <template>
     <Head title="Register Patient" />
 
-    <div class="mx-auto max-w-2xl space-y-6">
-        <div class="flex items-start justify-between gap-4">
-            <div>
-                <h1 class="text-lg font-bold text-gray-900">Register Walk-in Patient</h1>
-                <p class="mt-1 text-sm text-gray-600">
-                    Create a patient record on their first clinic visit. This is required before the
-                    patient can log in to their portal.
-                </p>
-            </div>
-            <PrimaryButton type="button" class="shrink-0" @click="showImport = true">
-                <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
-                Import via CSV
-            </PrimaryButton>
-        </div>
+    <LayoutTeleport to="#layout-topbar-title">
+        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Register Patient</h1>
+    </LayoutTeleport>
 
+    <div class="mx-auto max-w-4xl space-y-6">
         <div v-if="registeredPatient" class="rounded-lg bg-green-50 p-4 text-green-800">
             <p class="font-medium">{{ registeredPatient.name }} was registered successfully.</p>
             <p class="mt-1 text-sm">
@@ -96,7 +87,22 @@ const submit = () => {
             </p>
         </div>
 
-        <form @submit.prevent="submit" class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
+        <div class="mt-4 space-y-6 rounded-lg bg-white p-6 pb-4 shadow-sm">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-gray-900">Register Walk-in Patient</h2>
+                    <p class="mt-1 text-sm text-gray-600">
+                        Create a patient record on their first clinic visit. This is required before the
+                        patient can log in to their portal.
+                    </p>
+                </div>
+                <PrimaryButton type="button" class="shrink-0" @click="showImport = true">
+                    <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
+                    BULK IMPORT VIA CSV
+                </PrimaryButton>
+            </div>
+
+            <form @submit.prevent="submit" class="space-y-4">
             <!--
                 A field belonging to the branch that is not rendered still gets
                 validated, and its InputError has nowhere to appear. Without this
@@ -136,6 +142,7 @@ const submit = () => {
                     inputmode="numeric"
                     pattern="\d{9}"
                     maxlength="9"
+                    placeholder="e.g., 202601234"
                     class="mt-1 block w-full"
                     v-model="form.student_number"
                     required
@@ -152,6 +159,7 @@ const submit = () => {
                     inputmode="numeric"
                     pattern="\d{10}"
                     maxlength="10"
+                    placeholder="e.g., 2026001234"
                     class="mt-1 block w-full"
                     v-model="form.employee_number"
                     required
@@ -159,7 +167,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.employee_number" />
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                     <InputLabel for="first_name" value="First Name" />
                     <TextInput
@@ -183,21 +191,22 @@ const submit = () => {
                     />
                     <InputError class="mt-2" :message="form.errors.last_name" />
                 </div>
-            </div>
 
-            <div class="flex gap-4">
                 <div>
                     <InputLabel for="middle_initial" value="Middle Initial (optional)" />
                     <TextInput
                         id="middle_initial"
                         type="text"
                         maxlength="1"
-                        class="mt-1 block w-24"
+                        placeholder="M.I."
+                        class="mt-1 block w-full"
                         v-model="form.middle_initial"
                     />
                     <InputError class="mt-2" :message="form.errors.middle_initial" />
                 </div>
+            </div>
 
+            <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <InputLabel for="suffix" value="Suffix (optional)" />
                     <TextInput
@@ -205,23 +214,23 @@ const submit = () => {
                         type="text"
                         maxlength="20"
                         placeholder="Jr, III"
-                        class="mt-1 block w-32"
+                        class="mt-1 block w-full"
                         v-model="form.suffix"
                     />
                     <InputError class="mt-2" :message="form.errors.suffix" />
                 </div>
-            </div>
 
-            <div>
-                <InputLabel for="birthdate" value="Birthdate" />
-                <TextInput
-                    id="birthdate"
-                    type="date"
-                    class="mt-1 block w-full"
-                    v-model="form.birthdate"
-                    required
-                />
-                <InputError class="mt-2" :message="form.errors.birthdate" />
+                <div>
+                    <InputLabel for="birthdate" value="Birthdate" />
+                    <TextInput
+                        id="birthdate"
+                        type="date"
+                        class="mt-1 block w-full"
+                        v-model="form.birthdate"
+                        required
+                    />
+                    <InputError class="mt-2" :message="form.errors.birthdate" />
+                </div>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -230,6 +239,7 @@ const submit = () => {
                     <TextInput
                         id="email"
                         type="email"
+                        placeholder="you@example.com"
                         class="mt-1 block w-full"
                         v-model="form.email"
                         required
@@ -242,11 +252,13 @@ const submit = () => {
                     <TextInput
                         id="phone"
                         type="text"
+                        placeholder="09171234567"
                         class="mt-1 block w-full"
                         v-model="form.phone"
                         required
                     />
                     <InputError class="mt-2" :message="form.errors.phone" />
+                    <p class="text-xs text-gray-500 mt-2">Used for appointment reminders and status updates by SMS.</p>
                 </div>
             </div>
 
@@ -256,6 +268,7 @@ const submit = () => {
                     <TextInput
                         id="college"
                         type="text"
+                        placeholder="e.g., College of Engineering"
                         class="mt-1 block w-full"
                         v-model="form.college"
                     />
@@ -267,6 +280,7 @@ const submit = () => {
                     <TextInput
                         id="program"
                         type="text"
+                        placeholder="e.g., BS Computer Science"
                         class="mt-1 block w-full"
                         v-model="form.program"
                     />
@@ -336,6 +350,7 @@ const submit = () => {
                 </PrimaryButton>
             </div>
         </form>
+        </div>
     </div>
 
     <CsvImportModal
