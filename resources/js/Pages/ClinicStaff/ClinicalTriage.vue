@@ -47,6 +47,7 @@ const {
     addSymptomRegion,
     removeSymptomRegion,
     submitConsultation,
+    resetForm,
     clearSearch,
     searchInventory,
     addInventoryItem,
@@ -65,7 +66,7 @@ const {
     resetFollowUpForm,
 } = useClinicalTriage();
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import type { PageProps } from '@/types';
 import type { MedicalHistoryRecord } from '@/types/clinical';
@@ -99,6 +100,12 @@ onMounted(() => {
 const canConsult = computed(() =>
     (page.props.auth.permissions ?? []).includes('consultation_dispensing'),
 );
+
+// The disabled preview shown with no patient must never carry over data typed
+// for a previous patient (a failed search clears the patient without clearing the form).
+watch(currentPatient, (patient) => {
+    if (!patient) resetForm();
+});
 
 const activeTab = ref<'consultation' | 'dispense' | 'history'>('consultation');
 const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
@@ -272,21 +279,31 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 <PatientProfileCard :patient="currentPatient" />
             </div>
 
-            <!-- MAIN CONTENT: Two Column Layout -->
-            <div v-if="currentPatient" class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            <!-- EMPTY STATE -->
+            <div v-else class="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center">
+                <p class="mb-2 text-lg font-medium text-gray-600">No patient selected</p>
+                <p class="text-sm text-gray-500">
+                    Search by name, student number, or employee number to begin clinical triage.
+                </p>
+            </div>
+
+            <!-- MAIN CONTENT: Two Column Layout (same layout with or without a patient; the
+                 patient-dependent cards are greyed out and inert until one is selected) -->
+            <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
                 <!-- LEFT COLUMN: Actions & History -->
                 <div class="space-y-4 lg:col-span-1">
                     <!-- Action Buttons -->
-                    <div v-if="canConsult" class="rounded-lg bg-white p-6 shadow-sm">
+                    <div v-if="canConsult" :class="['rounded-lg bg-white p-6 shadow-sm', !currentPatient && 'opacity-60']">
                         <h4 class="mb-4 font-semibold text-gray-900">Actions</h4>
 
                         <div class="space-y-3">
                             <button
                                 type="button"
+                                :disabled="!currentPatient"
                                 @click="activeTab = 'consultation'"
                                 :class="[
-                                    'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition',
-                                    activeTab === 'consultation'
+                                    'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition disabled:cursor-not-allowed',
+                                    currentPatient && activeTab === 'consultation'
                                         ? 'bg-blue-600 text-white shadow-md'
                                         : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
                                 ]"
@@ -297,10 +314,11 @@ const handleUpdateDispenseNotes = (val: string): void => {
 
                             <button
                                 type="button"
+                                :disabled="!currentPatient"
                                 @click="activeTab = 'dispense'"
                                 :class="[
-                                    'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition',
-                                    activeTab === 'dispense'
+                                    'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition disabled:cursor-not-allowed',
+                                    currentPatient && activeTab === 'dispense'
                                         ? 'bg-green-600 text-white shadow-md'
                                         : 'border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
                                 ]"
@@ -312,10 +330,14 @@ const handleUpdateDispenseNotes = (val: string): void => {
                     </div>
 
                     <!-- Past Medical Records -->
-                    <div class="rounded-lg bg-white p-6 shadow-sm">
+                    <div :class="['rounded-lg bg-white p-6 shadow-sm', !currentPatient && 'opacity-60']">
                         <h4 class="mb-4 font-semibold text-gray-900">Patient History</h4>
 
-                        <div v-if="isLoadingHistory" class="text-center text-gray-500">
+                        <div v-if="!currentPatient" class="text-center text-gray-500">
+                            <p class="text-sm">Select a patient to view their history.</p>
+                        </div>
+
+                        <div v-else-if="isLoadingHistory" class="text-center text-gray-500">
                             <p>Loading history...</p>
                         </div>
 
@@ -337,9 +359,21 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 <!-- RIGHT COLUMN: Consultation Form OR Dispense Form -->
                 <div v-if="canConsult" class="lg:col-span-2 lg:sticky lg:top-6 lg:self-start">
                     <div ref="dataEntryCard" class="flex flex-col rounded-lg bg-white p-6 shadow-sm lg:max-h-[calc(100vh-8rem)]">
+                        <!-- No patient: read-only preview of the form so staff can see what triage
+                             captures. A disabled fieldset blocks every input and button (submit
+                             included) while the card can still scroll; it is never populated. -->
+                        <fieldset
+                            v-if="!currentPatient"
+                            disabled
+                            aria-disabled="true"
+                            class="flex min-h-0 min-w-0 flex-1 select-none flex-col border-0 p-0 opacity-60"
+                        >
+                            <ConsultationForm :form-data="formData" />
+                        </fieldset>
+
                         <!-- Consultation Tab -->
                         <ConsultationForm
-                            v-if="activeTab === 'consultation'"
+                            v-else-if="activeTab === 'consultation'"
                             :form-data="formData"
                             :is-submitting="isSubmitting"
                             :error="submitError"
@@ -406,14 +440,6 @@ const handleUpdateDispenseNotes = (val: string): void => {
                         Use the patient history on the left to review past visits.
                     </p>
                 </div>
-            </div>
-
-            <!-- EMPTY STATE -->
-            <div v-if="!currentPatient" class="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-12 text-center">
-                <p class="mb-2 text-lg font-medium text-gray-600">No patient selected</p>
-                <p class="text-sm text-gray-500">
-                    Search by name, student number, or employee number to begin clinical triage.
-                </p>
             </div>
         </div>
     </div>
