@@ -342,6 +342,7 @@ class ClinicalTriageController extends Controller
                 }
             }],
             'parent_appointment_id' => 'nullable|integer|exists:student_appointments,id',
+            'appointment_id' => 'nullable|integer|exists:student_appointments,id',
             'vitals.blood_pressure' => 'nullable|string',
             'vitals.temperature' => 'nullable|numeric',
             'symptom_assessments' => 'nullable|array',
@@ -370,11 +371,7 @@ class ClinicalTriageController extends Controller
 
             $appointment = DB::transaction(function () use ($request, $student, $employee, $clinicBranch) {
                 $symptoms = $request->input('symptom_assessments', []);
-                $appointment = StudentAppointment::create([
-                    'student_number' => $student?->student_number,
-                    'employee_number' => $employee?->employee_number,
-                    'parent_appointment_id' => $request->input('parent_appointment_id'),
-                    'appointment_date' => now(),
+                $consultationData = [
                     'chief_complaint' => collect($symptoms)->pluck('body_region')->filter()->join(', ') ?: 'Follow-up Visit',
                     'additional_notes' => $request->input('nurse_remarks'),
                     'consultation_vitals' => [
@@ -383,9 +380,28 @@ class ClinicalTriageController extends Controller
                     ],
                     'consultation_symptoms' => $symptoms ?: null,
                     'follow_up_plan' => $request->input('follow_up_plan'),
-                    'clinic_branch' => $clinicBranch,
                     'status' => 'completed',
-                ]);
+                ];
+
+                $appointmentId = $request->input('appointment_id');
+
+                if ($appointmentId) {
+                    // The consultation is fulfilling an existing Approved appointment
+                    // (routed here from the Provider Schedule card) — update it in place
+                    // rather than creating a duplicate record.
+                    $appointment = StudentAppointment::findOrFail($appointmentId);
+                    $appointment->fill($consultationData);
+                    $appointment->save();
+                } else {
+                    $appointment = StudentAppointment::create([
+                        ...$consultationData,
+                        'student_number' => $student?->student_number,
+                        'employee_number' => $employee?->employee_number,
+                        'parent_appointment_id' => $request->input('parent_appointment_id'),
+                        'appointment_date' => now(),
+                        'clinic_branch' => $clinicBranch,
+                    ]);
+                }
 
                 $dispensedItemsInput = $request->input('dispensed_items', []);
                 if (!empty($dispensedItemsInput)) {

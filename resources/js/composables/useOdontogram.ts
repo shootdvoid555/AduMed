@@ -85,6 +85,10 @@ export function useOdontogram() {
     const submitError = ref<string>('');
     const submitSuccess = ref<boolean>(false);
 
+    // Approved appointment (if any) being fulfilled by this chart — set when arriving
+    // from the Provider Schedule page, sent along on submit so the backend can mark it completed.
+    const incomingAppointmentId = ref<number | null>(null);
+
     const hasValidPatient = computed(() => currentPatient.value !== null);
 
     /** With no patient loaded the chart is a read-only preview, not an editable record. */
@@ -265,6 +269,7 @@ export function useOdontogram() {
                 body: JSON.stringify({
                     student_number: currentPatient.value!.id,
                     chart: odontogram,
+                    appointment_id: incomingAppointmentId.value ?? undefined,
                 }),
             });
 
@@ -314,6 +319,7 @@ export function useOdontogram() {
         isSubmitting,
         submitError,
         submitSuccess,
+        incomingAppointmentId,
 
         // Methods
         fetchPatientRecord,

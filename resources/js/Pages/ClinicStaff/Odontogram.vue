@@ -4,7 +4,7 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
 import PatientSearchBar from '@/Components/Clinical/PatientSearchBar.vue';
 import { Head } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import {
     useOdontogram,
     categories,
@@ -43,6 +43,7 @@ const {
     assignSurface,
     resetChart,
     submitChart,
+    incomingAppointmentId,
 } = useOdontogram();
 
 function handleFetchRecord() {
@@ -50,6 +51,21 @@ function handleFetchRecord() {
         fetchPatientRecord(searchQuery.value.trim());
     }
 }
+
+onMounted(() => {
+    const params = new URLSearchParams(window.location.search);
+    const studentNumber = params.get('student_number');
+    const appointmentId = params.get('appointment_id');
+
+    if (appointmentId) {
+        incomingAppointmentId.value = Number(appointmentId);
+    }
+
+    if (studentNumber) {
+        searchQuery.value = studentNumber;
+        fetchPatientRecord(studentNumber);
+    }
+});
 
 const upperTeeth = computed(() => teeth.slice(0, 16));
 const lowerTeeth = computed(() => teeth.slice(16));

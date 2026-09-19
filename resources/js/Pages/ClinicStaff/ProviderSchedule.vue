@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, router } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import MonthCalendar from '@/Components/MonthCalendar.vue';
-import AppointmentDetailModal from '@/Components/AppointmentDetailModal.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { useProviderSchedule } from '@/composables/useProviderSchedule';
 import type { ProviderSummary, ScheduledAppointment, Specialty } from '@/types/schedule';
@@ -26,9 +25,6 @@ const {
     slotTimes,
     parseScheduledAt,
 } = useProviderSchedule(props.specialty);
-
-const selectedAppointment = ref<ScheduledAppointment | null>(null);
-const isModalOpen = ref(false);
 
 const specialtyLabel = computed(() =>
     props.specialty === 'physician' ? 'Physician Schedule' : 'Dentist Schedule',
@@ -54,14 +50,16 @@ function formatSlotTime(slot: string): string {
     return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
-function openModal(appointment: ScheduledAppointment): void {
-    selectedAppointment.value = appointment;
-    isModalOpen.value = true;
-}
+const DENTAL_APPOINTMENT_TYPES = ['Cleaning', 'Pasta'];
 
-function closeModal(): void {
-    isModalOpen.value = false;
-    selectedAppointment.value = null;
+function goToConsultation(appointment: ScheduledAppointment): void {
+    const isDental = DENTAL_APPOINTMENT_TYPES.includes(appointment.appointment_type ?? '');
+    const routeName = isDental ? 'clinic-staff.odontogram' : 'triage.index';
+
+    router.visit(route(routeName, {
+        student_number: appointment.student_number,
+        appointment_id: appointment.id,
+    }));
 }
 </script>
 
@@ -143,7 +141,7 @@ function closeModal(): void {
                             v-if="appointmentAtSlot(slot)"
                             type="button"
                             class="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                            @click="openModal(appointmentAtSlot(slot)!)"
+                            @click="goToConsultation(appointmentAtSlot(slot)!)"
                         >
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
@@ -194,12 +192,4 @@ function closeModal(): void {
             </section>
         </div>
     </div>
-
-    <!-- Appointment Detail Modal -->
-    <AppointmentDetailModal
-        :is-open="isModalOpen"
-        :appointment="selectedAppointment"
-        :specialty="props.specialty"
-        @close="closeModal"
-    />
 </template>
