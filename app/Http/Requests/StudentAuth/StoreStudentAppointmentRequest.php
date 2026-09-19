@@ -29,11 +29,11 @@ class StoreStudentAppointmentRequest extends FormRequest
         return [
             'full_name' => ['required', 'string', 'max:255'],
             'id_number' => ['required', 'integer', 'digits_between:9,10'],
-            // Slot exclusivity lives in StudentAppointment::slotIsTaken(), which
-            // also accounts for slots held by an outstanding reschedule offer —
+            // Slot exclusivity is per branch and lives in StudentAppointment::slotIsTaken(),
+            // which also accounts for slots held by an outstanding reschedule offer —
             // a plain unique rule on scheduled_at cannot see those.
             'scheduled_at' => ['required', 'date', 'after:now', function ($attribute, $value, $fail): void {
-                if (StudentAppointment::slotIsTaken($value)) {
+                if (StudentAppointment::slotIsTaken($value, $this->input('clinic_branch'))) {
                     $fail('This time slot is already booked.');
                 }
             }],

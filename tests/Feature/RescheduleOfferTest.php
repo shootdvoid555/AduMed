@@ -101,6 +101,7 @@ it('refuses a slot that is already booked', function () {
         'full_name' => 'Someone Else',
         'id_number' => '202607001',
         'scheduled_at' => $slot,
+        'clinic_branch' => 'ST Clinic',
         'status' => 'approved',
     ]);
 
@@ -162,7 +163,7 @@ it('frees the original slot once an offer replaces it', function () {
 
     offerSlot($appointment, $student);
 
-    expect(StudentAppointment::slotIsTaken($original))->toBeFalse();
+    expect(StudentAppointment::slotIsTaken($original, 'ST Clinic'))->toBeFalse();
 });
 
 it('moves the appointment onto the offered slot when the patient accepts', function () {
@@ -291,7 +292,7 @@ it('cancels the request and releases the slot when the patient declines', functi
 
     expect($appointment->status)->toBe('cancelled')
         ->and($appointment->proposed_scheduled_at)->toBeNull()
-        ->and(StudentAppointment::slotIsTaken($slot))->toBeFalse();
+        ->and(StudentAppointment::slotIsTaken($slot, 'ST Clinic'))->toBeFalse();
 });
 
 it('does not let one patient answer another patient\'s offer', function () {
@@ -336,7 +337,7 @@ it('cancels and notifies when an offer lapses unanswered', function () {
 
     expect($appointment->status)->toBe('cancelled')
         ->and($appointment->proposed_scheduled_at)->toBeNull()
-        ->and(StudentAppointment::slotIsTaken($slot))->toBeFalse();
+        ->and(StudentAppointment::slotIsTaken($slot, 'ST Clinic'))->toBeFalse();
 
     Notification::assertSentTo($student, RescheduleOfferExpiredNotification::class);
 });
@@ -400,9 +401,9 @@ it('does not grey out a slot whose only appointment was rejected', function () {
     $this->actingAs($student, 'student')
         ->get('/student/appointments')
         ->assertInertia(fn ($page) => $page
-            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times['ST Clinic'] ?? [], true)));
 
-    expect(StudentAppointment::slotIsTaken($slot))->toBeFalse();
+    expect(StudentAppointment::slotIsTaken($slot, 'ST Clinic'))->toBeFalse();
 });
 
 it('does not grey out a cancelled slot either', function () {
@@ -422,7 +423,7 @@ it('does not grey out a cancelled slot either', function () {
     $this->actingAs($student, 'student')
         ->get('/student/appointments')
         ->assertInertia(fn ($page) => $page
-            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times['ST Clinic'] ?? [], true)));
 });
 
 it('still greys out a genuinely booked slot', function () {
@@ -442,7 +443,7 @@ it('still greys out a genuinely booked slot', function () {
     $this->actingAs($student, 'student')
         ->get('/student/appointments')
         ->assertInertia(fn ($page) => $page
-            ->where('allBookedTimes', fn ($times) => in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+            ->where('allBookedTimes', fn ($times) => in_array($slot->format('Y-m-d H:i:s'), $times['ST Clinic'] ?? [], true)));
 });
 
 it('greys out a slot held by a live reschedule offer', function () {
@@ -454,7 +455,7 @@ it('greys out a slot held by a live reschedule offer', function () {
     $this->actingAs(offerStudent(202607005), 'student')
         ->get('/student/appointments')
         ->assertInertia(fn ($page) => $page
-            ->where('allBookedTimes', fn ($times) => in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+            ->where('allBookedTimes', fn ($times) => in_array($slot->format('Y-m-d H:i:s'), $times['ST Clinic'] ?? [], true)));
 });
 
 it('stops greying out the held slot once the offer is declined', function () {
@@ -468,5 +469,5 @@ it('stops greying out the held slot once the offer is declined', function () {
     $this->actingAs(offerStudent(202607006), 'student')
         ->get('/student/appointments')
         ->assertInertia(fn ($page) => $page
-            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times->toArray(), true)));
+            ->where('allBookedTimes', fn ($times) => ! in_array($slot->format('Y-m-d H:i:s'), $times['ST Clinic'] ?? [], true)));
 });

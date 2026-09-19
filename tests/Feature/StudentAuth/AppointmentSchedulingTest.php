@@ -87,7 +87,47 @@ test('authenticated student can schedule an appointment', function () {
     ]);
 });
 
-test('student cannot book an already reserved time slot', function () {
+test('student cannot book a time slot already reserved at the same branch', function () {
+    $firstStudent = Student::query()->create([
+        'student_number' => 202602106,
+        'first_name' => 'First',
+        'last_name' => 'Student',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    $secondStudent = Student::query()->create([
+        'student_number' => 202602107,
+        'first_name' => 'Second',
+        'last_name' => 'Student',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+
+    $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
+        'full_name' => 'Reserved Student',
+        'id_number' => '202602106',
+        'scheduled_at' => $scheduledAt,
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'Original booking',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($secondStudent, 'student')->post('/student/appointments', [
+        'full_name' => 'Blocked Student',
+        'id_number' => '202602107',
+        'scheduled_at' => $scheduledAt,
+        'appointment_type' => 'General',
+        'clinic_branch' => 'ST Clinic',
+        'reason' => 'Conflicting booking',
+    ])->assertInvalid(['scheduled_at']);
+
+    $this->assertDatabaseCount('student_appointments', 1);
+});
+
+test('student can book a time slot reserved at a different branch', function () {
     $firstStudent = Student::query()->create([
         'student_number' => 202602106,
         'first_name' => 'First',
@@ -122,9 +162,9 @@ test('student cannot book an already reserved time slot', function () {
         'appointment_type' => 'General',
         'clinic_branch' => 'SV Clinic',
         'reason' => 'Conflicting booking',
-    ])->assertInvalid(['scheduled_at']);
+    ])->assertSessionHasNoErrors();
 
-    $this->assertDatabaseCount('student_appointments', 1);
+    $this->assertDatabaseCount('student_appointments', 2);
 });
 
 test('student can only book cleaning once per semester', function () {
