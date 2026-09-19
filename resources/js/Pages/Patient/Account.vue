@@ -46,10 +46,15 @@ const passwordInput = ref<HTMLInputElement | null>(null);
 const currentPasswordInput = ref<HTMLInputElement | null>(null);
 
 const passwordForm = useForm({
-    current_password: '',
     password: '',
     password_confirmation: '',
 });
+
+const passwordCodeForm = useForm({
+    code: '',
+});
+
+const passwordResetState = ref<'idle' | 'requesting' | 'verifying' | 'resetting'>('idle');
 
 const preferencesForm = useForm({
     sms_opt_out: props.preferences.sms_opt_out,
@@ -62,21 +67,60 @@ function submitContact() {
     });
 }
 
+function sendPasswordResetCode() {
+    passwordCodeForm.post(route(routeName('account.password.code')), {
+        preserveScroll: true,
+        onSuccess: () => {
+            passwordResetState.value = 'verifying';
+            passwordCodeForm.reset();
+        },
+    });
+}
+
+function resendPasswordResetCode() {
+    passwordCodeForm.post(route(routeName('account.password.code.resend')), {
+        preserveScroll: true,
+        onSuccess: () => {
+            passwordCodeForm.reset();
+        },
+    });
+}
+
+function verifyPasswordCode() {
+    passwordCodeForm.post(route(routeName('account.password.verify')), {
+        preserveScroll: true,
+        onSuccess: () => {
+            passwordResetState.value = 'resetting';
+            passwordCodeForm.reset();
+            passwordForm.reset();
+        },
+        onError: () => {
+            passwordCodeForm.reset('code');
+        },
+    });
+}
+
 function submitPassword() {
     passwordForm.put(route(routeName('account.password')), {
         preserveScroll: true,
-        onSuccess: () => passwordForm.reset(),
+        onSuccess: () => {
+            passwordForm.reset();
+            passwordResetState.value = 'idle';
+            passwordInput.value?.focus();
+        },
         onError: () => {
             if (passwordForm.errors.password) {
                 passwordForm.reset('password', 'password_confirmation');
                 passwordInput.value?.focus();
             }
-            if (passwordForm.errors.current_password) {
-                passwordForm.reset('current_password');
-                currentPasswordInput.value?.focus();
-            }
         },
     });
+}
+
+function cancelPasswordReset() {
+    passwordResetState.value = 'idle';
+    passwordForm.reset();
+    passwordCodeForm.reset();
 }
 
 function submitPreferences() {
@@ -235,84 +279,151 @@ function submitPreferences() {
                         Use a long password you do not use anywhere else.
                     </p>
 
-                    <form
-                        class="mt-6 max-w-lg space-y-4"
-                        @submit.prevent="submitPassword"
-                    >
-                        <div>
-                            <InputLabel
-                                for="current_password"
-                                value="Current password"
-                            />
-                            <TextInput
-                                id="current_password"
-                                ref="currentPasswordInput"
-                                v-model="passwordForm.current_password"
-                                type="password"
-                                class="mt-1 block w-full"
-                                autocomplete="current-password"
-                            />
-                            <InputError
-                                class="mt-2"
-                                :message="passwordForm.errors.current_password"
-                            />
-                        </div>
-
-                        <div>
-                            <InputLabel for="password" value="New password" />
-                            <TextInput
-                                id="password"
-                                ref="passwordInput"
-                                v-model="passwordForm.password"
-                                type="password"
-                                class="mt-1 block w-full"
-                                autocomplete="new-password"
-                            />
-                            <InputError
-                                class="mt-2"
-                                :message="passwordForm.errors.password"
-                            />
-                        </div>
-
-                        <div>
-                            <InputLabel
-                                for="password_confirmation"
-                                value="Confirm new password"
-                            />
-                            <TextInput
-                                id="password_confirmation"
-                                v-model="passwordForm.password_confirmation"
-                                type="password"
-                                class="mt-1 block w-full"
-                                autocomplete="new-password"
-                            />
-                            <InputError
-                                class="mt-2"
-                                :message="
-                                    passwordForm.errors.password_confirmation
-                                "
-                            />
-                        </div>
-
-                        <div class="flex items-center gap-4">
-                            <PrimaryButton :disabled="passwordForm.processing"
-                                >Change password</PrimaryButton
-                            >
-                            <Transition
-                                enter-active-class="transition ease-in-out"
-                                enter-from-class="opacity-0"
-                                leave-active-class="transition ease-in-out"
-                                leave-to-class="opacity-0"
-                            >
-                                <p
-                                    v-if="passwordForm.recentlySuccessful"
-                                    class="text-sm text-slate-600"
+                    <div class="mt-6 max-w-lg">
+                        <!-- Step 1: Request code -->
+                        <template v-if="passwordResetState === 'idle'">
+                            <div class="flex items-center gap-4">
+                                <PrimaryButton
+                                    :disabled="passwordCodeForm.processing"
+                                    @click="sendPasswordResetCode"
                                 >
-                                    Saved.
+                                    Request password reset
+                                </PrimaryButton>
+                                <p class="text-sm text-slate-600">
+                                    We'll send a verification code to your email.
                                 </p>
-                            </Transition>
-                        </div>
-                    </form>
+                            </div>
+                        </template>
+
+                        <!-- Step 2: Verify code -->
+                        <template v-else-if="passwordResetState === 'verifying'">
+                            <form
+                                class="space-y-4"
+                                @submit.prevent="verifyPasswordCode"
+                            >
+                                <div>
+                                    <InputLabel for="code" value="Verification Code" />
+                                    <TextInput
+                                        id="code"
+                                        v-model="passwordCodeForm.code"
+                                        type="text"
+                                        inputmode="numeric"
+                                        maxlength="6"
+                                        class="mt-1 block w-full text-center text-xl tracking-widest"
+                                        @input="(e) => {
+                                            const input = e.target as HTMLInputElement;
+                                            input.value = input.value.toUpperCase().slice(0, 6);
+                                        }"
+                                        required
+                                        autofocus
+                                    />
+                                    <p class="mt-1 text-xs text-slate-600">
+                                        Check your email for the 6-character code.
+                                    </p>
+                                    <InputError
+                                        class="mt-2"
+                                        :message="passwordCodeForm.errors.code"
+                                    />
+                                </div>
+
+                                <div class="flex items-center gap-4">
+                                    <PrimaryButton :disabled="passwordCodeForm.processing"
+                                        >Verify Code</PrimaryButton
+                                    >
+                                    <button
+                                        type="button"
+                                        @click="resendPasswordResetCode"
+                                        :disabled="passwordCodeForm.processing"
+                                        class="text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50"
+                                    >
+                                        Resend code
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="cancelPasswordReset"
+                                        class="text-sm text-slate-600 hover:text-slate-800"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </template>
+
+                        <!-- Step 3: Set new password -->
+                        <template v-else-if="passwordResetState === 'resetting'">
+                            <form
+                                class="space-y-4"
+                                @submit.prevent="submitPassword"
+                            >
+                                <div>
+                                    <InputLabel for="password" value="New password" />
+                                    <TextInput
+                                        id="password"
+                                        ref="passwordInput"
+                                        v-model="passwordForm.password"
+                                        type="password"
+                                        class="mt-1 block w-full"
+                                        autocomplete="new-password"
+                                        required
+                                    />
+                                    <p class="mt-1 text-xs text-slate-600">
+                                        Minimum 8 characters.
+                                    </p>
+                                    <InputError
+                                        class="mt-2"
+                                        :message="passwordForm.errors.password"
+                                    />
+                                </div>
+
+                                <div>
+                                    <InputLabel
+                                        for="password_confirmation"
+                                        value="Confirm new password"
+                                    />
+                                    <TextInput
+                                        id="password_confirmation"
+                                        v-model="passwordForm.password_confirmation"
+                                        type="password"
+                                        class="mt-1 block w-full"
+                                        autocomplete="new-password"
+                                        required
+                                    />
+                                    <InputError
+                                        class="mt-2"
+                                        :message="
+                                            passwordForm.errors.password_confirmation
+                                        "
+                                    />
+                                </div>
+
+                                <div class="flex items-center gap-4">
+                                    <PrimaryButton :disabled="passwordForm.processing"
+                                        >Update password</PrimaryButton
+                                    >
+                                    <button
+                                        type="button"
+                                        @click="cancelPasswordReset"
+                                        class="text-sm text-slate-600 hover:text-slate-800"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <Transition
+                                        enter-active-class="transition ease-in-out"
+                                        enter-from-class="opacity-0"
+                                        leave-active-class="transition ease-in-out"
+                                        leave-to-class="opacity-0"
+                                    >
+                                        <p
+                                            v-if="passwordForm.recentlySuccessful"
+                                            class="text-sm text-slate-600"
+                                        >
+                                            Saved.
+                                        </p>
+                                    </Transition>
+                                </div>
+                            </form>
+                        </template>
+                    </div>
                 </section>
 
                 <!-- Delivery preferences -->
