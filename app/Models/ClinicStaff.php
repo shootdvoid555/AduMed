@@ -23,6 +23,7 @@ class ClinicStaff extends Model
         'position',
         'role',
         'clinic_branch',
+        'clinic_id',
         'is_active',
         'last_seen_at',
     ];
@@ -51,6 +52,11 @@ class ClinicStaff extends Model
     public function permissionOverrides(): HasMany
     {
         return $this->hasMany(ClinicStaffPermission::class);
+    }
+
+    public function clinic(): BelongsTo
+    {
+        return $this->belongsTo(Clinic::class);
     }
 
     /**

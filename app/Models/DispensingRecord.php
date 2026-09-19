@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\ClinicScope;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DispensingRecord extends Model
 {
@@ -11,6 +13,7 @@ class DispensingRecord extends Model
         'employee_number',
         'appointment_id',
         'clinic_branch',
+        'clinic_id',
         'dispensed_by',
         'dispensed_items',
         'notes',
@@ -36,5 +39,15 @@ class DispensingRecord extends Model
     public function appointment()
     {
         return $this->belongsTo(StudentAppointment::class, 'appointment_id');
+    }
+
+    public function clinic(): BelongsTo
+    {
+        return $this->belongsTo(Clinic::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new ClinicScope);
     }
 }

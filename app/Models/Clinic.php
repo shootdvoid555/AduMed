@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Clinic extends Model
 {
@@ -30,5 +31,15 @@ class Clinic extends Model
             'accepts_appointments' => 'boolean',
             'services' => 'array',
         ];
+    }
+
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(InventoryItem::class);
+    }
+
+    public function clinicStaff(): HasMany
+    {
+        return $this->hasMany(ClinicStaff::class);
     }
 }
