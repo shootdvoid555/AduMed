@@ -310,7 +310,7 @@ function submitPreferences() {
                                         inputmode="numeric"
                                         maxlength="6"
                                         class="mt-1 block w-full text-center text-xl tracking-widest"
-                                        @input="(e) => {
+                                        @input="(e: Event) => {
                                             const input = e.target as HTMLInputElement;
                                             input.value = input.value.toUpperCase().slice(0, 6);
                                         }"
