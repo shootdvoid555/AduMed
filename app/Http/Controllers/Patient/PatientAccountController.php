@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Patient\UpdatePatientContactRequest;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Services\PatientPasswordReset\PatientPasswordResetCodeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -23,6 +24,10 @@ use Inertia\Response;
 class PatientAccountController extends Controller
 {
     use ResolvesPatient;
+
+    public function __construct(
+        private PatientPasswordResetCodeService $service
+    ) {}
 
     public function edit(Request $request): Response
     {
@@ -54,25 +59,61 @@ class PatientAccountController extends Controller
         return $this->backToAccount($patient, 'Contact details updated.');
     }
 
-    public function updatePassword(Request $request): RedirectResponse
+    public function sendPasswordResetCode(Request $request): RedirectResponse
+    {
+        $patient = $this->resolvePatient($request);
+
+        $this->service->issue($patient);
+
+        return $this->backToAccount($patient, 'A verification code has been sent to your email.');
+    }
+
+    public function resendPasswordResetCode(Request $request): RedirectResponse
+    {
+        $patient = $this->resolvePatient($request);
+
+        $this->service->issue($patient);
+
+        return $this->backToAccount($patient, 'A new verification code has been sent to your email.');
+    }
+
+    public function verifyPasswordResetCode(Request $request): RedirectResponse
     {
         $patient = $this->resolvePatient($request);
 
         $validated = $request->validate([
-            'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'code' => ['required', 'string', 'size:6'],
         ]);
 
-        // Not the `current_password` rule: it resolves the default guard, and
-        // these patients are authenticated on the student/employee guards.
-        if (! Hash::check($validated['current_password'], $patient->password)) {
+        if (! $this->service->verify($patient, $validated['code'])) {
             throw ValidationException::withMessages([
-                'current_password' => 'The provided password is incorrect.',
+                'code' => 'The verification code is invalid or has expired.',
             ]);
         }
 
-        $patient->update(['password' => $validated['password'], 'must_change_password' => false]);
+        $request->session()->put('patient_password_reset.logged_in_verified_at', now());
 
+        return $this->backToAccount($patient, 'Code verified. You may now set a new password.');
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $patient = $this->resolvePatient($request);
+
+        $verifiedAt = $request->session()->get('patient_password_reset.logged_in_verified_at');
+        if (! $verifiedAt || now()->diffInMinutes($verifiedAt) > 15) {
+            throw ValidationException::withMessages([
+                'password' => 'Your verification has expired. Please request a new code.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $patient->update(['password' => Hash::make($validated['password']), 'must_change_password' => false]);
+
+        $request->session()->forget('patient_password_reset.*');
         $request->session()->regenerate();
 
         return $this->backToAccount($patient, 'Password updated.');

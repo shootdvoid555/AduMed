@@ -20,6 +20,9 @@ use App\Http\Controllers\Patient\PatientAccountController;
 use App\Http\Controllers\Patient\PatientHomeController;
 use App\Http\Controllers\PatientAuth\ActivateAccountController;
 use App\Http\Controllers\PatientAuth\PatientAuthenticatedSessionController;
+use App\Http\Controllers\PatientAuth\PatientForgotPasswordController;
+use App\Http\Controllers\PatientAuth\PatientPasswordResetVerificationController;
+use App\Http\Controllers\PatientAuth\PatientNewPasswordController;
 use App\Http\Controllers\ProfileCompletionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
@@ -286,6 +289,31 @@ Route::post('/patient/logout', [PatientAuthenticatedSessionController::class, 'd
     ->middleware('auth:student,employee')
     ->name('patient.logout');
 
+// Patient password recovery/reset flow (logged out)
+Route::middleware('guest:student,employee')->group(function () {
+    Route::get('/patient/forgot-password', [PatientForgotPasswordController::class, 'create'])
+        ->name('patient.password.request');
+    Route::post('/patient/forgot-password', [PatientForgotPasswordController::class, 'store'])
+        ->name('patient.password.email');
+
+    Route::get('/patient/forgot-password/verify', [PatientPasswordResetVerificationController::class, 'create'])
+        ->middleware('throttle:6,1')
+        ->name('patient.password.verify');
+    Route::post('/patient/forgot-password/verify', [PatientPasswordResetVerificationController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('patient.password.verify.store');
+    Route::post('/patient/forgot-password/resend', [PatientPasswordResetVerificationController::class, 'resend'])
+        ->middleware('throttle:6,1')
+        ->name('patient.password.resend');
+
+    Route::get('/patient/forgot-password/reset', [PatientNewPasswordController::class, 'create'])
+        ->middleware('throttle:6,1')
+        ->name('patient.password.reset');
+    Route::post('/patient/forgot-password/reset', [PatientNewPasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('patient.password.reset.store');
+});
+
 Route::prefix('student')->group(function () {
     Route::middleware('auth:student')->group(function () {
         Route::get('/profile/complete', [ProfileCompletionController::class, 'edit'])
@@ -302,6 +330,12 @@ Route::prefix('student')->group(function () {
             ->name('student.account.edit');
         Route::patch('/account', [PatientAccountController::class, 'update'])
             ->name('student.account.update');
+        Route::post('/account/password/code', [PatientAccountController::class, 'sendPasswordResetCode'])
+            ->name('student.account.password.code');
+        Route::post('/account/password/code/resend', [PatientAccountController::class, 'resendPasswordResetCode'])
+            ->name('student.account.password.code.resend');
+        Route::post('/account/password/verify', [PatientAccountController::class, 'verifyPasswordResetCode'])
+            ->name('student.account.password.verify');
         Route::put('/account/password', [PatientAccountController::class, 'updatePassword'])
             ->name('student.account.password');
         Route::patch('/account/preferences', [PatientAccountController::class, 'updatePreferences'])
@@ -349,6 +383,12 @@ Route::prefix('employee')->group(function () {
             ->name('employee.account.edit');
         Route::patch('/account', [PatientAccountController::class, 'update'])
             ->name('employee.account.update');
+        Route::post('/account/password/code', [PatientAccountController::class, 'sendPasswordResetCode'])
+            ->name('employee.account.password.code');
+        Route::post('/account/password/code/resend', [PatientAccountController::class, 'resendPasswordResetCode'])
+            ->name('employee.account.password.code.resend');
+        Route::post('/account/password/verify', [PatientAccountController::class, 'verifyPasswordResetCode'])
+            ->name('employee.account.password.verify');
         Route::put('/account/password', [PatientAccountController::class, 'updatePassword'])
             ->name('employee.account.password');
         Route::patch('/account/preferences', [PatientAccountController::class, 'updatePreferences'])

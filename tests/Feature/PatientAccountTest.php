@@ -3,6 +3,7 @@
 use App\Models\Employee;
 use App\Models\Student;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function accountStudent(int $number = 202601000): Student
@@ -99,31 +100,53 @@ it('rejects a phone number that is not a Philippine mobile', function () {
         ->assertSessionHasErrors('phone');
 });
 
-it('changes the password when the current one is correct', function () {
+it('changes the password through the code verification flow', function () {
+    Notification::fake();
+
     $student = accountStudent();
 
+    // Step 1: Send code
     $this->actingAs($student, 'student')
-        ->put('/student/account/password', [
-            'current_password' => 'password',
+        ->post(route('student.account.password.code'))
+        ->assertRedirect(route('student.account.edit'))
+        ->assertSessionHas('status', 'A verification code has been sent to your email.');
+
+    $code = null;
+    Notification::assertSentTo($student, \App\Notifications\PatientPasswordResetCodeNotification::class, function ($notification) use (&$code) {
+        $code = $notification->code;
+        return true;
+    });
+
+    // Step 2: Verify code
+    $this->actingAs($student, 'student')
+        ->post(route('student.account.password.verify'), [
+            'code' => $code,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('patient_password_reset.logged_in_verified_at');
+
+    // Step 3: Update password
+    $this->actingAs($student, 'student')
+        ->put(route('student.account.password'), [
             'password' => 'a-much-longer-password',
             'password_confirmation' => 'a-much-longer-password',
         ])
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('student.account.edit'));
+        ->assertRedirect(route('student.account.edit'))
+        ->assertSessionHas('status', 'Password updated.');
 
     expect(Hash::check('a-much-longer-password', $student->refresh()->password))->toBeTrue();
 });
 
-it('refuses a password change when the current password is wrong', function () {
+it('refuses password update without code verification', function () {
     $student = accountStudent();
 
     $this->actingAs($student, 'student')
-        ->put('/student/account/password', [
-            'current_password' => 'not-the-password',
+        ->put(route('student.account.password'), [
             'password' => 'a-much-longer-password',
             'password_confirmation' => 'a-much-longer-password',
         ])
-        ->assertSessionHasErrors('current_password');
+        ->assertSessionHasErrors('password');
 
     expect(Hash::check('password', $student->refresh()->password))->toBeTrue();
 });

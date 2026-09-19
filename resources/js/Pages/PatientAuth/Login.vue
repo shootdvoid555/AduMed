@@ -88,7 +88,13 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4 flex items-center justify-end">
+            <div class="mt-4 flex items-center justify-between">
+                <a
+                    href="/patient/forgot-password"
+                    class="text-sm text-blue-600 hover:text-blue-800"
+                >
+                    Forgot your password?
+                </a>
                 <PrimaryButton
                     :class="{ 'opacity-25': form.processing }"
                     :disabled="form.processing"
