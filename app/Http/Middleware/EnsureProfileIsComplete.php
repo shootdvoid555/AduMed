@@ -21,13 +21,14 @@ class EnsureProfileIsComplete
 
     /**
      * Force a patient (student or employee) to supply their birthdate and
-     * change their initial staff-assigned password before using the portal.
+     * change their initial staff-assigned password (flagged by
+     * must_change_password; a missing birthdate also sends them here) before using the portal.
      */
     public function handle(Request $request, Closure $next): Response
     {
         $patient = $request->user('student') ?? $request->user('employee');
 
-        if ($patient && $patient->birthdate === null && ! $request->routeIs(...self::ALLOWED_ROUTES)) {
+        if ($patient && ($patient->must_change_password || $patient->birthdate === null) && ! $request->routeIs(...self::ALLOWED_ROUTES)) {
             $routeName = $patient instanceof Student ? 'student.profile.complete' : 'employee.profile.complete';
 
             return redirect()->route($routeName);

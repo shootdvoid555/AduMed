@@ -62,6 +62,7 @@ class ActivateAccountController extends Controller
             'birthdate' => $validated['birthdate'],
             'password' => Hash::make($validated['password']),
             'phone' => $validated['phone'],
+            'must_change_password' => false,
         ]);
 
         $guard = $patient instanceof Student ? 'student' : 'employee';

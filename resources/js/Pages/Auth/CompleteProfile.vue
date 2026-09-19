@@ -10,6 +10,7 @@ import { computed } from 'vue';
 const props = defineProps<{
     patientName: string;
     patientPhone: string | null;
+    patientBirthdate: string | null;
 }>();
 
 const page = usePage();
@@ -19,7 +20,7 @@ const routeName = computed(() =>
 
 const form = useForm({
     current_password: '',
-    birthdate: '',
+    birthdate: props.patientBirthdate ?? '',
     password: '',
     password_confirmation: '',
     phone: props.patientPhone ?? '',
