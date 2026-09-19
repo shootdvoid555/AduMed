@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import CsvImportModal from '@/Components/CsvImportModal.vue';
+import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import Checkbox from '@/Components/Checkbox.vue';
 import TextInput from '@/Components/TextInput.vue';
 
@@ -39,6 +42,18 @@ const form = useForm({
     student_assistant_department: '',
 });
 
+type ImportResult = {
+    created: number;
+    skipped: number;
+    errors: { row: number; errors: string[] }[];
+};
+
+const page = usePage();
+const showImport = ref(false);
+const importResult = computed(
+    () => (page.props as { importResult?: ImportResult }).importResult ?? null,
+);
+
 const submit = () => {
     form.post(route('clinical.patients.store'), {
         onSuccess: () => form.reset(),
@@ -58,12 +73,10 @@ const submit = () => {
                     patient can log in to their portal.
                 </p>
             </div>
-            <Link :href="route('clinical.patients.import')" class="shrink-0">
-                <PrimaryButton>
-                    <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
-                    Import via CSV
-                </PrimaryButton>
-            </Link>
+            <PrimaryButton type="button" class="shrink-0" @click="showImport = true">
+                <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
+                Import via CSV
+            </PrimaryButton>
         </div>
 
         <div v-if="registeredPatient" class="rounded-lg bg-green-50 p-4 text-green-800">
@@ -324,4 +337,37 @@ const submit = () => {
             </div>
         </form>
     </div>
+
+    <CsvImportModal
+        :show="showImport"
+        title="Import Patients from CSV"
+        description="Use this to register many students or employees at once instead of the single-record form. Rows with a duplicate ID number or missing required fields are skipped and reported — the rest of the file still imports."
+        @close="showImport = false"
+    >
+        <section class="rounded-lg border border-gray-200 p-5">
+            <h3 class="mb-3 font-medium text-gray-900">Students</h3>
+            <p class="mb-3 text-sm text-gray-500">
+                Required columns: student_number, first_name, last_name, email, phone.
+                Optional: middle_initial, suffix, college, department, program.
+            </p>
+            <CsvImportPanel
+                submit-route="clinical.patients.import.students"
+                :template-url="route('clinical.patients.import.students.template')"
+                :result="importResult"
+            />
+        </section>
+
+        <section class="rounded-lg border border-gray-200 p-5">
+            <h3 class="mb-3 font-medium text-gray-900">Employees</h3>
+            <p class="mb-3 text-sm text-gray-500">
+                Required columns: employee_number, first_name, last_name, email, phone.
+                Optional: middle_initial, suffix, department.
+            </p>
+            <CsvImportPanel
+                submit-route="clinical.patients.import.employees"
+                :template-url="route('clinical.patients.import.employees.template')"
+                :result="importResult"
+            />
+        </section>
+    </CsvImportModal>
 </template>

@@ -98,9 +98,6 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
         Route::post('/patients/quick', [PatientRegistrationController::class, 'quickRegister'])
             ->name('patients.quick');
 
-        Route::get('/patients/import', [PatientRegistrationController::class, 'showImport'])
-            ->name('patients.import');
-
         Route::post('/patients/import/students', [PatientRegistrationController::class, 'importStudents'])
             ->name('patients.import.students');
 
