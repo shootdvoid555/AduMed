@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ClinicStaff;
 use App\Services\OutbreakAnalyticsService;
+use App\Services\OutbreakDetectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,7 +15,7 @@ class ClinicStaffDashboardController extends Controller
     /**
      * Display the clinic staff dashboard with outbreak analytics.
      */
-    public function __invoke(OutbreakAnalyticsService $outbreakService): Response
+    public function __invoke(OutbreakAnalyticsService $outbreakService, OutbreakDetectionService $detectionService): Response
     {
         // Global-access staff (SuperAdmin, Director) have clinic_branch = null and
         // see aggregated data across all branches; everyone else is scoped to theirs.
@@ -38,6 +39,11 @@ class ClinicStaffDashboardController extends Controller
             ->where('last_seen_at', '>=', now()->subMinutes(5))
             ->count();
 
+        // Statistical anomaly alerts (CDC EARS C1/C2), always university-wide
+        // across every branch so a Nurse and a Director see the same cluster
+        // alerts, regardless of which branch is logged in.
+        $anomalies = $detectionService->detectAnomalies();
+
         return Inertia::render('ClinicStaff/Dashboard', [
             'summary' => [
                 'totalCases7d' => $outbreakSummary['total_cases_7d'],
@@ -46,6 +52,7 @@ class ClinicStaffDashboardController extends Controller
                 'activeStaffCount' => $activeStaffCount,
             ],
             'casesByAffiliation' => $casesByAffiliation,
+            'anomalies' => $anomalies,
             'epidemicCurve' => $epidemicCurve,
             // Lets the frontend default the epidemic-curve branch toggle to the staff
             // member's own branch, while still offering "All Branches" (null) as an option.
