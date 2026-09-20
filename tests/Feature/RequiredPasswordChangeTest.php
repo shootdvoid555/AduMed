@@ -18,21 +18,6 @@ function flaggedStudent(bool $mustChange = true): Student
     ]);
 }
 
-function validProfileSubmission(array $overrides = []): array
-{
-    return array_merge([
-        'current_password' => 'initial-pass',
-        'first_name' => 'Flag',
-        'last_name' => 'Student',
-        'birthdate' => '2000-01-01',
-        'email' => 'flag@example.com',
-        'phone' => '09171234567',
-        'password' => 'brand-new-pass',
-        'password_confirmation' => 'brand-new-pass',
-        'verified' => true,
-    ], $overrides);
-}
-
 it('redirects a flagged patient with a birthdate to profile completion', function () {
     $this->actingAs(flaggedStudent(), 'student')
         ->get('/student/account')
@@ -49,8 +34,13 @@ it('clears the flag once the profile is completed', function () {
     $student = flaggedStudent();
 
     $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission())
-        
+        ->post('/student/profile/complete', [
+            'current_password' => 'initial-pass',
+            'birthdate' => '2000-01-01',
+            'password' => 'brand-new-pass',
+            'password_confirmation' => 'brand-new-pass',
+            'phone' => '09171234567',
+        ])
         ->assertRedirect(route('student.home'));
 
     expect($student->fresh()->must_change_password)->toBeFalse();
@@ -71,109 +61,4 @@ it('flags employees too', function () {
     $this->actingAs($employee, 'employee')
         ->get('/employee/account')
         ->assertRedirect(route('employee.profile.complete'));
-});
-
-it('shows a quick-registered patient the fields staff left blank, prefilled where known', function () {
-    $student = Student::query()->create([
-        'student_number' => 202699002,
-        'first_name' => 'Walk',
-        'last_name' => 'In',
-        'password' => Hash::make('in202699002'),
-        'must_change_password' => true,
-    ]);
-
-    $this->actingAs($student, 'student')
-        ->get('/student/profile/complete')
-        ->assertInertia(fn ($page) => $page
-            ->component('Auth/CompleteProfile')
-            ->where('profile.first_name', 'Walk')
-            ->where('profile.email', null)
-            ->where('profile.birthdate', null)
-            ->where('idNumber', '202699002'));
-});
-
-it('cannot skip the required fields or the confirmation', function (string $field) {
-    $student = flaggedStudent();
-
-    $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission([$field => null]))
-        ->assertSessionHasErrors($field);
-
-    expect($student->fresh()->must_change_password)->toBeTrue();
-})->with(['first_name', 'last_name', 'birthdate', 'email', 'phone', 'password', 'verified']);
-
-it('lets a patient correct details staff entered wrongly', function () {
-    $student = flaggedStudent();
-
-    $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission([
-            'first_name' => 'Fixed',
-            'middle_initial' => 'Q',
-            'email' => 'Fixed@Example.com',
-            'birthdate' => '2001-02-03',
-        ]))
-        ->assertRedirect(route('student.home'));
-
-    $student->refresh();
-
-    expect($student->first_name)->toBe('Fixed')
-        ->and($student->middle_initial)->toBe('Q')
-        ->and($student->email)->toBe('fixed@example.com')
-        ->and($student->birthdate->toDateString())->toBe('2001-02-03')
-        ->and($student->must_change_password)->toBeFalse();
-});
-
-it('rejects an email another patient already uses, but not the patient\'s own', function () {
-    Employee::query()->create([
-        'employee_number' => 2026990002,
-        'first_name' => 'Other',
-        'last_name' => 'Person',
-        'email' => 'taken@example.com',
-        'password' => Hash::make('x'),
-    ]);
-
-    $student = flaggedStudent();
-
-    $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission(['email' => 'taken@example.com']))
-        ->assertSessionHasErrors('email');
-
-    $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission())
-        ->assertSessionHasNoErrors();
-});
-
-it('rejects a malformed phone and a wrong current password', function () {
-    $student = flaggedStudent();
-
-    $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission(['phone' => '12345']))
-        ->assertSessionHasErrors('phone');
-
-    $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission(['current_password' => 'nope']))
-        ->assertSessionHasErrors('current_password');
-
-    expect($student->fresh()->must_change_password)->toBeTrue();
-});
-
-it('completes the same setup for an employee', function () {
-    $employee = Employee::query()->create([
-        'employee_number' => 2026990003,
-        'first_name' => 'Emp',
-        'last_name' => 'Loyee',
-        'password' => Hash::make('initial-pass'),
-        'must_change_password' => true,
-    ]);
-
-    $this->actingAs($employee, 'employee')
-        ->post('/employee/profile/complete', validProfileSubmission([
-            'first_name' => 'Emp',
-            'last_name' => 'Loyee',
-            'email' => 'emp@example.com',
-        ]))
-        ->assertRedirect(route('employee.home'));
-
-    expect($employee->fresh()->must_change_password)->toBeFalse()
-        ->and($employee->fresh()->email)->toBe('emp@example.com');
 });

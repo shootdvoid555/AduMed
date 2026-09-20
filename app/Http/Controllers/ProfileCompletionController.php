@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
-use App\Support\PatientProfileSetup;
+use App\Rules\PhilippineMobileNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -14,19 +14,23 @@ use Inertia\Response;
 class ProfileCompletionController extends Controller
 {
     /**
-     * Display the first-login form: review/correct the details the clinic
-     * entered, fill in any that are missing, and replace the initial password.
+     * Display the "complete your profile" form (birthdate + password change)
+     * a patient must fill in the first time they access their own account.
      */
     public function edit(Request $request): Response
     {
         $patient = $request->user('student') ?? $request->user('employee');
 
-        return Inertia::render('Auth/CompleteProfile', PatientProfileSetup::props($patient));
+        return Inertia::render('Auth/CompleteProfile', [
+            'patientName' => $patient->name,
+            'patientPhone' => $patient->phone,
+            'patientBirthdate' => $patient->birthdate?->toDateString(),
+        ]);
     }
 
     /**
-     * Verify the patient's initial (staff-assigned) password, then store their
-     * verified details and new password.
+     * Verify the patient's initial (staff-assigned) password, then store
+     * their birthdate and new password.
      */
     public function update(Request $request): RedirectResponse
     {
@@ -34,7 +38,9 @@ class ProfileCompletionController extends Controller
 
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
-            ...PatientProfileSetup::rules($patient),
+            'birthdate' => ['required', 'date', 'before:today'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
         ]);
 
         if (! Hash::check($validated['current_password'], $patient->password)) {
@@ -43,7 +49,12 @@ class ProfileCompletionController extends Controller
             ]);
         }
 
-        PatientProfileSetup::complete($patient, $validated);
+        $patient->update([
+            'birthdate' => $validated['birthdate'],
+            'password' => Hash::make($validated['password']),
+            'phone' => $validated['phone'],
+            'must_change_password' => false,
+        ]);
 
         $routeName = $patient instanceof Student ? 'student.home' : 'employee.home';
 

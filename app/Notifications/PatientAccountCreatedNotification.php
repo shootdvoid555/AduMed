@@ -17,9 +17,10 @@ use Illuminate\Support\Facades\URL;
  *
  * The staff-side registration derives an initial password from the patient's
  * own details, which makes it guessable from a student ID alone. It is
- * therefore never transmitted — not by email, not by SMS — and never displayed
- * to staff. The email carries a signed, expiring activation link instead; staff
- * can tell a walk-in how the initial password is built.
+ * therefore never transmitted — not by email, not by SMS. The email carries a
+ * signed, expiring activation link instead; staff can still read the initial
+ * password to a walk-in face to face, which is a channel an attacker with a
+ * student directory cannot reach.
  */
 class PatientAccountCreatedNotification extends Notification implements ShouldQueue
 {

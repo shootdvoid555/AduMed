@@ -14,9 +14,8 @@ use Illuminate\Support\Arr;
  * turn them away for want of an email address. Nothing downstream breaks —
  * both roster tables allow NULL contact columns, and
  * PatientAccountCreatedNotification::via() already returns no channels when
- * there is nowhere to send the invite. The patient signs in with the initial
- * password staff tell them how to build (it is never displayed) and fills in
- * the missing contact details on the first-login profile step.
+ * there is nowhere to send the invite. Staff read the initial password off
+ * screen instead, which is the channel that flow was designed around.
  */
 class QuickRegisterPatientRequest extends StorePatientRegistrationRequest
 {

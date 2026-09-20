@@ -23,7 +23,7 @@ export function useClinicalTriage() {
     // Inline Quick-Registration State (walk-in patients not yet on file)
     const isRegistering = ref<boolean>(false);
     const registerError = ref<string>('');
-    const justRegistered = ref<boolean>(false);
+    const registeredPassword = ref<string>('');
 
     // Medical History State
     const { medicalHistory, isLoadingHistory, fetchMedicalHistory } = usePatientHistory();
@@ -149,7 +149,7 @@ export function useClinicalTriage() {
     }): Promise<boolean> => {
         isRegistering.value = true;
         registerError.value = '';
-        justRegistered.value = false;
+        registeredPassword.value = '';
 
         try {
             const response = await fetch(route('clinical.patients.quick'), {
@@ -170,12 +170,13 @@ export function useClinicalTriage() {
                 return false;
             }
 
-            currentPatient.value = data as PatientSearchResult;
-            justRegistered.value = true;
+            const { initial_password, ...patient } = data;
+            currentPatient.value = patient as PatientSearchResult;
+            registeredPassword.value = initial_password;
             searchError.value = '';
-            searchQuery.value = String(data.id);
+            searchQuery.value = String(patient.id);
 
-            await fetchMedicalHistory(data.id);
+            await fetchMedicalHistory(patient.id);
 
             isRegistering.value = false;
             return true;
@@ -503,7 +504,7 @@ export function useClinicalTriage() {
         clearSuggestions();
         searchError.value = '';
         registerError.value = '';
-        justRegistered.value = false;
+        registeredPassword.value = '';
         resetForm();
         resetDispenseForm();
     };
@@ -525,7 +526,7 @@ export function useClinicalTriage() {
         // Inline Quick-Registration State
         isRegistering,
         registerError,
-        justRegistered,
+        registeredPassword,
         registerPatient,
 
         // History State
