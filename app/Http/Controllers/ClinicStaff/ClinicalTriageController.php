@@ -236,6 +236,8 @@ class ClinicalTriageController extends Controller
             'id' => $appointment->id,
             'parent_id' => $appointment->parent_appointment_id,
             'condition_name' => $appointment->chief_complaint ?? 'General Consultation',
+            'consultation_type' => $appointment->consultation_type,
+            'source' => $appointment->source,
             'status' => $this->getAppointmentStatus($appointment),
             'date' => ($appointment->appointment_date ?? $appointment->scheduled_at ?? $appointment->created_at)?->toIso8601String(),
             'doctor_name' => $staffName,
@@ -369,7 +371,9 @@ class ClinicalTriageController extends Controller
 
             $clinicBranch = $this->currentClinicBranch();
 
-            $appointment = DB::transaction(function () use ($request, $student, $employee, $clinicBranch) {
+            $alreadyCompleted = false;
+
+            $appointment = DB::transaction(function () use ($request, $student, $employee, $clinicBranch, &$alreadyCompleted) {
                 $symptoms = $request->input('symptom_assessments', []);
                 $consultationData = [
                     'chief_complaint' => collect($symptoms)->pluck('body_region')->filter()->join(', ') ?: 'Follow-up Visit',
@@ -381,6 +385,7 @@ class ClinicalTriageController extends Controller
                     'consultation_symptoms' => $symptoms ?: null,
                     'follow_up_plan' => $request->input('follow_up_plan'),
                     'status' => 'completed',
+                    'consultation_type' => 'General Consultation',
                 ];
 
                 $appointmentId = $request->input('appointment_id');
@@ -389,7 +394,20 @@ class ClinicalTriageController extends Controller
                     // The consultation is fulfilling an existing Approved appointment
                     // (routed here from the Provider Schedule card) — update it in place
                     // rather than creating a duplicate record.
-                    $appointment = StudentAppointment::findOrFail($appointmentId);
+                    $appointment = StudentAppointment::lockForCompletion(
+                        (int) $appointmentId,
+                        (string) $request->input('student_id'),
+                        $clinicBranch,
+                        ['General'],
+                    );
+
+                    // Retry / refresh of an already-completed consultation: return it untouched.
+                    if ($appointment->status === 'completed') {
+                        $alreadyCompleted = true;
+
+                        return $appointment;
+                    }
+
                     $appointment->fill($consultationData);
                     $appointment->save();
                 } else {
@@ -399,6 +417,7 @@ class ClinicalTriageController extends Controller
                         'employee_number' => $employee?->employee_number,
                         'parent_appointment_id' => $request->input('parent_appointment_id'),
                         'appointment_date' => now(),
+                        'source' => StudentAppointment::SOURCE_WALK_IN,
                         'clinic_branch' => $clinicBranch,
                     ]);
                 }
@@ -440,11 +459,18 @@ class ClinicalTriageController extends Controller
                 return $appointment;
             });
 
+            if ($alreadyCompleted) {
+                return response()->json([
+                    'message' => 'This consultation was already completed.',
+                    'data' => $appointment,
+                ], 200);
+            }
+
             return response()->json([
                 'message' => 'Consultation record submitted successfully.',
                 'data' => $appointment,
             ], 201);
-        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException | \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             throw $e;
         } catch (\Exception $e) {
             return response()->json(['message' => 'Error submitting consultation: ' . $e->getMessage()], 500);

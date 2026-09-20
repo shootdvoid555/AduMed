@@ -123,6 +123,7 @@ class StudentAppointmentController extends Controller
             'scheduled_at' => $validated['scheduled_at'],
             'reason' => $validated['reason'] ?? null,
             'appointment_type' => $validated['appointment_type'],
+            'source' => StudentAppointment::SOURCE_ONLINE,
             'clinic_branch' => $validated['clinic_branch'],
             'type_semester' => $request->semesterKey(),
             'status' => 'pending',
