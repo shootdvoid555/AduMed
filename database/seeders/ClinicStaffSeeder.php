@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Clinic;
 use App\Models\ClinicStaff;
 use App\Models\User;
 use App\Support\Rbac\Role;
@@ -74,13 +75,20 @@ class ClinicStaffSeeder extends Seeder
                 ]
             );
 
+            // Resolve clinic_id from branch code
+            $clinicId = null;
+            if ($clinicBranch) {
+                $clinic = Clinic::where('name', 'like', "%$clinicBranch%")->first();
+                $clinicId = $clinic?->id ?? Clinic::first()?->id;
+            }
+
             // Create or update the clinic staff record
             ClinicStaff::updateOrCreate(
                 ['user_id' => $user->id],
                 [
                     'employee_id' => $employeeId,
-                    'position' => $position,
                     'role' => $role,
+                    'clinic_id' => $clinicId,
                     'clinic_branch' => $clinicBranch,
                     'is_active' => true,
                 ]

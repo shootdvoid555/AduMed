@@ -11,6 +11,7 @@ use App\Http\Controllers\ClinicStaff\OdontogramController;
 use App\Http\Controllers\ClinicStaff\PatientManagementController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
+use App\Http\Controllers\ClinicStaff\ReportController;
 use App\Http\Controllers\ClinicStaff\StaffManagementController;
 use App\Http\Controllers\ClinicStaff\SystemSettingsController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
@@ -259,6 +260,23 @@ Route::middleware(['auth', 'permission:patient_management'])->prefix('patients')
 Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settings')->name('system.settings.')->group(function () {
     Route::get('/', [SystemSettingsController::class, 'edit'])->name('edit');
     Route::patch('/', [SystemSettingsController::class, 'update'])->name('update');
+    Route::post('/academic-terms', [SystemSettingsController::class, 'storeAcademicTerm'])->name('academic-terms.store');
+    Route::patch('/academic-terms/{academicTerm}', [SystemSettingsController::class, 'updateAcademicTerm'])->name('academic-terms.update');
+    Route::post('/academic-terms/{academicTerm}/periods', [SystemSettingsController::class, 'storeAcademicPeriod'])->name('academic-terms.periods.store');
+    Route::delete('/academic-periods/{academicPeriod}', [SystemSettingsController::class, 'destroyAcademicPeriod'])->name('academic-periods.destroy');
+});
+
+Route::middleware(['auth', 'permission:reports'])->prefix('reports')->name('reports.')->group(function () {
+    Route::get('/', [ReportController::class, 'index'])->name('index');
+    Route::get('/disease-trend', [ReportController::class, 'diseaseTrend'])->name('disease-trend');
+    Route::get('/outbreak-monitoring', [ReportController::class, 'outbreakMonitoring'])->name('outbreak-monitoring');
+    Route::get('/patient-demographics', [ReportController::class, 'patientDemographics'])->name('patient-demographics');
+    Route::get('/inventory-status', [ReportController::class, 'inventoryStatus'])->name('inventory-status');
+    Route::get('/dispensation-summary', [ReportController::class, 'dispensationSummary'])->name('dispensation-summary');
+    Route::get('/expiring-medicines', [ReportController::class, 'expiringMedicines'])->name('expiring-medicines');
+    Route::get('/foot-traffic', [ReportController::class, 'footTraffic'])->name('foot-traffic');
+    Route::get('/ape-compliance', [ReportController::class, 'apeCompliance'])->name('ape-compliance');
+    Route::get('/provider-utilization', [ReportController::class, 'providerUtilization'])->name('provider-utilization');
 });
 
 // Unified patient login: one form for both students (9-digit number) and

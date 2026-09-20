@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { Head, router } from '@inertiajs/vue3';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
+import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
+import DataTable from '@/Components/Reports/DataTable.vue';
+
+defineOptions({ layout: ClinicStaffLayout });
+
+interface DispensationRow {
+    item_name: string;
+    category: string;
+    total_quantity: number;
+    [key: string]: string | number;
+}
+
+const props = defineProps<{
+    academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
+    clinics: { id: number; name: string }[];
+    categories: string[];
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; category?: string };
+    rows: DispensationRow[];
+}>();
+
+const selectedCategory = ref<string>(props.filters.category || '');
+
+const columns = [
+    { key: 'item_name', label: 'Item Name' },
+    { key: 'category', label: 'Category' },
+    { key: 'total_quantity', label: 'Total Qty Dispensed', align: 'right' as const },
+];
+
+const timeframe = computed(() => {
+    if (!props.filters.start_date || !props.filters.end_date) {
+        return undefined;
+    }
+    return `${props.filters.start_date} to ${props.filters.end_date}`;
+});
+
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+    router.get(
+        route('reports.dispensation-summary'),
+        {
+            ...payload,
+            category: selectedCategory.value || undefined,
+        },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            only: ['rows', 'filters'],
+        },
+    );
+}
+</script>
+
+<template>
+    <Head title="Clinic Dispensation Summary" />
+
+    <LayoutTeleport to="#layout-topbar-title">
+        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Reports</h1>
+    </LayoutTeleport>
+
+    <div class="py-12">
+        <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
+            <ReportFilterBar
+                :academic-terms="academicTerms"
+                :clinics="clinics"
+                current-report-key="dispensation-summary"
+                @run="runReport"
+            >
+                <template #filters>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500">Category</label>
+                        <select
+                            v-model="selectedCategory"
+                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option value="">All Categories</option>
+                            <option v-for="cat in categories" :key="cat" :value="cat">
+                                {{ cat }}
+                            </option>
+                        </select>
+                    </div>
+                </template>
+            </ReportFilterBar>
+
+            <ReportCanvas title="Clinic Dispensation Summary" :timeframe="timeframe">
+                <DataTable :columns="columns" :rows="rows" />
+            </ReportCanvas>
+        </div>
+    </div>
+</template>

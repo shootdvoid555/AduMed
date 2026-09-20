@@ -28,7 +28,9 @@ export type IconName =
     | 'truck'
     | 'pencil'
     | 'eye'
-    | 'eye-slash';
+    | 'eye-slash'
+    | 'chart-bar'
+    | 'printer';
 
 defineProps<{
     name: IconName;
@@ -148,6 +150,14 @@ defineProps<{
             <path d="M3 3l18 18" />
             <path d="M10.6 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a15.6 15.6 0 0 1-3.2 4.2M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 4.2-.9" />
             <path d="M9.9 10.1a3 3 0 0 0 4.2 4.2" />
+        </template>
+        <path
+            v-else-if="name === 'chart-bar'"
+            d="M4 20V10M10 20V4M16 20v-7M4 20h16"
+        />
+        <template v-else-if="name === 'printer'">
+            <path d="M6 9V4h12v5M6 18H4.5A1.5 1.5 0 0 1 3 16.5v-5A1.5 1.5 0 0 1 4.5 10h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H18" />
+            <rect x="6" y="14" width="12" height="7" />
         </template>
     </svg>
 </template>

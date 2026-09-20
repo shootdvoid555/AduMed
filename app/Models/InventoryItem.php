@@ -6,9 +6,12 @@ use App\Models\Scopes\ClinicScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class InventoryItem extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'item_code',
         'name',

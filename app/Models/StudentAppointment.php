@@ -35,6 +35,7 @@ class StudentAppointment extends Model
         'additional_notes',
         'appointment_type',
         'clinic_branch',
+        'clinic_id',
         'type_semester',
         'status',
         'reminder_sent_at',

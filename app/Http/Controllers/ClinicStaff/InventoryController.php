@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ClinicStaff;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
 use App\Models\InventoryItem;
+use App\Enums\InventoryTransactionType;
 use App\Models\InventoryTransaction;
 use App\Services\CsvImportService;
 use App\Services\InventoryStockService;
@@ -81,13 +82,13 @@ class InventoryController extends Controller
             ->map(fn (InventoryTransaction $transaction) => [
                 'id' => $transaction->id,
                 'date' => $transaction->occurred_on?->toDateString(),
-                'type' => $transaction->type,
+                'type' => $transaction->type->value,
                 'item_name' => $transaction->item->name ?? 'Unknown item',
                 'quantity' => $transaction->quantity,
-                'source' => $transaction->type === 'receive'
+                'source' => $transaction->type === InventoryTransactionType::Receive
                     ? $transaction->supplier_name
                     : $transaction->destination_clinic,
-                'reference' => $transaction->type === 'receive'
+                'reference' => $transaction->type === InventoryTransactionType::Receive
                     ? $transaction->batch_number
                     : $transaction->authorized_by,
             ]);
