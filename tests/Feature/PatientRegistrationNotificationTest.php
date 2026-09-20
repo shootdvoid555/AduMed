@@ -139,10 +139,14 @@ it('lets a patient activate their account through the signed link', function () 
     $this->get($url)->assertOk();
 
     $this->post($url, [
+        'first_name' => 'Apolinario',
+        'last_name' => 'Mabini',
         'birthdate' => '1864-07-23',
+        'email' => 'apolinario.mabini@example.com',
         'password' => 'a-password-of-their-own',
         'password_confirmation' => 'a-password-of-their-own',
         'phone' => '0917 123 4567',
+        'verified' => true,
     ])->assertRedirect(route('student.home'));
 
     $student->refresh();
@@ -163,4 +167,31 @@ it('rejects an activation link with a tampered signature', function () {
 
     $this->get('/patient/activate/student/202600129?expires=9999999999&signature=deadbeef')
         ->assertForbidden();
+});
+
+it('will not activate through the link until the details are verified', function () {
+    $student = Student::query()->create([
+        'student_number' => 202600130,
+        'first_name' => 'Gregoria',
+        'last_name' => 'de Jesus',
+        'password' => bcrypt('dejesus202600130'),
+        'must_change_password' => true,
+    ]);
+
+    $url = URL::temporarySignedRoute(
+        'patient.activate',
+        now()->addDays(7),
+        ['type' => 'student', 'id' => $student->student_number],
+    );
+
+    $this->post($url, [
+        'first_name' => 'Gregoria',
+        'last_name' => 'de Jesus',
+        'birthdate' => '1875-05-09',
+        'password' => 'a-password-of-their-own',
+        'password_confirmation' => 'a-password-of-their-own',
+        'phone' => '09171234567',
+    ])->assertSessionHasErrors(['email', 'verified']);
+
+    expect($student->fresh()->must_change_password)->toBeTrue();
 });

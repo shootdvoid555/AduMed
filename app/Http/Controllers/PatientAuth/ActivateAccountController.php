@@ -5,11 +5,10 @@ namespace App\Http\Controllers\PatientAuth;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Student;
-use App\Rules\PhilippineMobileNumber;
+use App\Support\PatientProfileSetup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,8 +21,9 @@ use Inertia\Response;
  * gain, since the signature already proves the link came from us and the route
  * is both signed and rate limited.
  *
- * The form collects the same birthdate + password the normal profile-completion
- * flow does, so an activated account arrives complete.
+ * The form collects the same verified details + password the normal
+ * profile-completion flow does (see PatientProfileSetup), so an activated
+ * account arrives complete and checked by the patient.
  */
 class ActivateAccountController extends Controller
 {
@@ -37,8 +37,7 @@ class ActivateAccountController extends Controller
         }
 
         return Inertia::render('Auth/ActivateAccount', [
-            'patientName' => $patient->name,
-            'patientPhone' => $patient->phone,
+            ...PatientProfileSetup::props($patient),
             'activateUrl' => $request->fullUrl(),
         ]);
     }
@@ -52,18 +51,9 @@ class ActivateAccountController extends Controller
                 ->with('status', 'That activation link is no longer valid. Please contact the clinic.');
         }
 
-        $validated = $request->validate([
-            'birthdate' => ['required', 'date', 'before:today'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
-        ]);
+        $validated = $request->validate(PatientProfileSetup::rules($patient));
 
-        $patient->update([
-            'birthdate' => $validated['birthdate'],
-            'password' => Hash::make($validated['password']),
-            'phone' => $validated['phone'],
-            'must_change_password' => false,
-        ]);
+        PatientProfileSetup::complete($patient, $validated);
 
         $guard = $patient instanceof Student ? 'student' : 'employee';
 
