@@ -121,7 +121,7 @@ class PatientRegistrationController extends Controller
 
     public function store(StorePatientRegistrationRequest $request): RedirectResponse
     {
-        ['patient' => $patient] = $this->registerPatient($request->validated());
+        $patient = $this->registerPatient($request->validated());
 
         // The password itself is deliberately not flashed. It is derived from
         // the patient's surname and ID number, so printing it on a shared clinic
@@ -143,7 +143,7 @@ class PatientRegistrationController extends Controller
      */
     public function quickRegister(QuickRegisterPatientRequest $request): JsonResponse
     {
-        ['patient' => $patient, 'initial_password' => $initialPassword] = $this->registerPatient($request->validated());
+        $patient = $this->registerPatient($request->validated());
 
         $isEmployee = $patient instanceof Employee;
 
@@ -163,15 +163,13 @@ class PatientRegistrationController extends Controller
             'college' => $isEmployee ? null : $patient->college,
             'total_visits' => 0,
             'active_cases' => 0,
-            'initial_password' => $initialPassword,
         ], 201);
     }
 
     /**
      * @param  array<string, mixed>  $validated
-     * @return array{patient: Student|Employee, initial_password: string}
      */
-    private function registerPatient(array $validated): array
+    private function registerPatient(array $validated): Student|Employee
     {
         return $validated['patient_type'] === 'employee'
             ? $this->registerEmployee($validated)
@@ -184,8 +182,8 @@ class PatientRegistrationController extends Controller
      * Note what is *not* passed: $initialPassword. It is derived from the
      * patient's surname and ID number, so anyone holding a student directory
      * could guess it — the invite carries a signed, expiring link instead. The
-     * password is still returned to the registering staff member on screen,
-     * which is the right channel for reading it to a walk-in.
+     * password is never returned to the registering staff member either — see
+     * store() — so no registration path displays it.
      */
     private function sendActivationInvite(Student|Employee $patient): void
     {
@@ -194,9 +192,8 @@ class PatientRegistrationController extends Controller
 
     /**
      * @param  array<string, mixed>  $validated
-     * @return array{patient: Student, initial_password: string}
      */
-    private function registerStudent(array $validated): array
+    private function registerStudent(array $validated): Student
     {
         $initialPassword = preg_replace('/\s+/', '', Str::lower($validated['last_name'])).$validated['student_number'];
 
@@ -241,14 +238,13 @@ class PatientRegistrationController extends Controller
 
         $this->sendActivationInvite($student);
 
-        return ['patient' => $student, 'initial_password' => $initialPassword];
+        return $student;
     }
 
     /**
      * @param  array<string, mixed>  $validated
-     * @return array{patient: Employee, initial_password: string}
      */
-    private function registerEmployee(array $validated): array
+    private function registerEmployee(array $validated): Employee
     {
         $initialPassword = preg_replace('/\s+/', '', Str::lower($validated['last_name'])).$validated['employee_number'];
 
@@ -277,6 +273,6 @@ class PatientRegistrationController extends Controller
 
         $this->sendActivationInvite($employee);
 
-        return ['patient' => $employee, 'initial_password' => $initialPassword];
+        return $employee;
     }
 }
