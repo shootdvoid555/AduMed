@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Models\User;
 use App\Services\OutbreakAnalyticsService;
+use App\Support\Rbac\Role;
 use Illuminate\Support\Facades\DB;
 
 function makeStudent(int $number, string $college, string $department, bool $enrolled = true): Student
@@ -63,17 +64,17 @@ function makeSymptomCase(int $studentNumber, int $daysAgo, array $symptomsByRegi
     ]);
 }
 
-function makeAdmin(string $email, string $position): User
+function makeAdmin(string $email, string $role): User
 {
     $user = User::create([
-        'name' => 'Admin '.$position,
+        'name' => 'Admin '.$role,
         'email' => $email,
         'password' => 'password',
     ]);
 
     ClinicStaff::create([
         'user_id' => $user->id,
-        'position' => $position,
+        'role' => $role,
         'is_active' => true,
     ]);
 
@@ -158,9 +159,9 @@ it('notifies clinic admins once per newly crossed threshold and deduplicates rep
         fn ($i) => makeCase($i, 'College A', 'Department A', daysAgo: 1)
     );
 
-    makeAdmin('admin@clinic.com', 'Administrator');
-    makeAdmin('director@clinic.com', 'Director');
-    makeAdmin('nurse@clinic.com', 'Nurse');
+    makeAdmin('admin@clinic.com', Role::SUPER_ADMIN);
+    makeAdmin('director@clinic.com', Role::DIRECTOR);
+    makeAdmin('nurse@clinic.com', Role::NURSE);
 
     ProcessOutbreakAnalysisJob::dispatchSync();
 

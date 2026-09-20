@@ -131,7 +131,7 @@ class ApeComplianceController extends Controller
                     'mime_type' => $test->document->mime_type,
                     'uploaded_at' => $test->document->uploaded_at?->toIso8601String(),
                     'reviewed_at' => $test->document->reviewed_at?->toIso8601String(),
-                    'reviewed_by' => $test->document->reviewedBy?->position,
+                    'reviewed_by' => Role::LABELS[$test->document->reviewedBy?->role] ?? null,
                 ] : null,
             ]),
             'availableTestTypes' => collect(ApeRequiredTest::TEST_TYPES)

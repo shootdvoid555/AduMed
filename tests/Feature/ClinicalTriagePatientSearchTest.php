@@ -18,7 +18,6 @@ function triageStaff(): User
 
     ClinicStaff::create([
         'user_id' => $user->id,
-        'position' => 'nurse',
         'role' => Role::NURSE,
         'is_active' => true,
     ]);

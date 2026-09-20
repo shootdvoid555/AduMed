@@ -20,7 +20,6 @@ class ClinicStaff extends Model
     protected $fillable = [
         'user_id',
         'employee_id',
-        'position',
         'role',
         'clinic_branch',
         'clinic_id',

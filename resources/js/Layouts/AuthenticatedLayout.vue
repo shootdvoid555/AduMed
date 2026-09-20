@@ -51,7 +51,7 @@ const homeHref = computed(() => {
 
 const userName = computed(() => page.props.auth.user.name);
 const userMeta = computed(() => page.props.auth.user.email);
-const roleLabel = computed(() => page.props.auth.staff?.position ?? 'Account');
+const roleLabel = computed(() => page.props.auth.staff?.role_label ?? 'Account');
 </script>
 
 <template>

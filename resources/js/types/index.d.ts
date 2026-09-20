@@ -7,8 +7,8 @@ export interface User {
 
 export interface ClinicStaffSummary {
     name: string | null;
-    position: string | null;
     role: string | null;
+    role_label: string | null;
     employee_id: string | null;
 }
 

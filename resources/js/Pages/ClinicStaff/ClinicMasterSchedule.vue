@@ -37,7 +37,6 @@ const props = defineProps<{
     rejectedRequests: RequestItem[];
     currentStaff: {
         name: string | null;
-        position: string | null;
         employee_id: string | null;
     };
     clinicBranch: string | null;

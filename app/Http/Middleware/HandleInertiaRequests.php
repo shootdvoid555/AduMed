@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\StudentAppointment;
 use App\Services\Rbac\PermissionResolver;
+use App\Support\Rbac\Role;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -54,7 +55,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user,
                 'staff' => $staff ? [
                     'name' => $user?->name,
-                    'position' => $staff->position,
+                    'role_label' => Role::LABELS[$staff->role] ?? null,
                     'role' => $staff->role,
                     'employee_id' => $staff->employee_id,
                 ] : null,

@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Events\OutbreakThresholdExceededEvent;
 use App\Models\ClinicStaff;
 use App\Notifications\OutbreakAlertNotification;
+use App\Support\Rbac\Role;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -45,7 +46,7 @@ class NotifyClinicAdminsOfOutbreak implements ShouldQueue
             return;
         }
 
-        $admins = ClinicStaff::whereIn('position', ['Administrator', 'Director'])
+        $admins = ClinicStaff::whereIn('role', [Role::SUPER_ADMIN, Role::DIRECTOR])
             ->where('is_active', true)
             ->with('user')
             ->get()

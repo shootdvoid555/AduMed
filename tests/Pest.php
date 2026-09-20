@@ -57,7 +57,6 @@ function staffUser(string $role = \App\Support\Rbac\Role::DIRECTOR): \App\Models
     \App\Models\ClinicStaff::create([
         'user_id' => $user->id,
         'employee_id' => 'TEST-'.$user->id,
-        'position' => 'Staff',
         'role' => $role,
         'is_active' => true,
     ]);

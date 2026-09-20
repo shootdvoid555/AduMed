@@ -241,7 +241,6 @@ Route::middleware(['auth', 'permission:staff_management'])->prefix('staff')->nam
     Route::get('/', [StaffManagementController::class, 'index'])->name('index');
     Route::get('/create', [StaffManagementController::class, 'create'])->name('create');
     Route::post('/', [StaffManagementController::class, 'store'])->name('store');
-    Route::get('/{clinicStaff}/edit', [StaffManagementController::class, 'edit'])->name('edit');
     Route::patch('/{clinicStaff}', [StaffManagementController::class, 'update'])->name('update');
     Route::patch('/{clinicStaff}/permissions', [StaffManagementController::class, 'updatePermissions'])->name('permissions.update');
     Route::patch('/{clinicStaff}/password', [StaffManagementController::class, 'resetPassword'])->name('password.reset');
