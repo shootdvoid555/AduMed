@@ -257,3 +257,77 @@ it('does not offer the student-only fields to an employee', function () {
         ]))
         ->assertRedirect(route('employee.home'));
 });
+
+function flaggedEmployee(?string $department = 'Registrar'): Employee
+{
+    return Employee::query()->create([
+        'employee_number' => 2026990005,
+        'first_name' => 'Dept',
+        'last_name' => 'Employee',
+        'department' => $department,
+        'password' => Hash::make('initial-pass'),
+        'must_change_password' => true,
+    ]);
+}
+
+it('shows an employee their registered department for review, and students no department', function () {
+    $this->actingAs(flaggedEmployee(), 'employee')
+        ->get('/employee/profile/complete')
+        ->assertInertia(fn ($page) => $page
+            ->where('isStudent', false)
+            ->where('profile.department', 'Registrar'));
+
+    $this->actingAs(flaggedStudent(), 'student')
+        ->get('/student/profile/complete')
+        ->assertInertia(fn ($page) => $page->missing('profile.department'));
+});
+
+it('lets an employee correct or supply their department at first login', function () {
+    $employee = flaggedEmployee(null);
+
+    $this->actingAs($employee, 'employee')
+        ->post('/employee/profile/complete', validProfileSubmission([
+            'first_name' => 'Dept',
+            'last_name' => 'Employee',
+            'email' => 'dept@example.com',
+            'department' => 'Human Resources',
+        ]))
+        ->assertRedirect(route('employee.home'));
+
+    expect($employee->fresh()->department)->toBe('Human Resources');
+});
+
+it('keeps the employee department optional but bounded, as in registration', function () {
+    $employee = flaggedEmployee();
+
+    $this->actingAs($employee, 'employee')
+        ->post('/employee/profile/complete', validProfileSubmission([
+            'first_name' => 'Dept',
+            'last_name' => 'Employee',
+            'email' => 'dept@example.com',
+            'department' => str_repeat('x', 256),
+        ]))
+        ->assertSessionHasErrors('department');
+
+    $this->actingAs($employee, 'employee')
+        ->post('/employee/profile/complete', validProfileSubmission([
+            'first_name' => 'Dept',
+            'last_name' => 'Employee',
+            'email' => 'dept@example.com',
+            'department' => '',
+        ]))
+        ->assertRedirect(route('employee.home'));
+
+    expect($employee->fresh()->department)->toBeNull();
+});
+
+it('does not let a student overwrite their department through first login', function () {
+    $student = flaggedStudent();
+    $student->update(['department' => 'Engineering']);
+
+    $this->actingAs($student, 'student')
+        ->post('/student/profile/complete', validProfileSubmission(['department' => 'Hacked']))
+        ->assertRedirect(route('student.home'));
+
+    expect($student->fresh()->department)->toBe('Engineering');
+});

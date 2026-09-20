@@ -5,6 +5,7 @@ namespace App\Http\Requests\ClinicStaff;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Rules\PhilippineMobileNumber;
+use App\Support\EmployeeDepartmentField;
 use App\Support\StudentRoleFields;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -49,7 +50,7 @@ class StorePatientRegistrationRequest extends FormRequest
             // A student's affiliation is college > department > program;
             // an employee has a department (their workplace) and no program.
             'college' => ['nullable', 'string', 'max:255'],
-            'department' => ['nullable', 'string', 'max:255'],
+            ...EmployeeDepartmentField::rules(),
             'program' => ['nullable', 'string', 'max:255'],
 
             ...StudentRoleFields::rules(),

@@ -9,6 +9,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import CsvImportModal from '@/Components/CsvImportModal.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
+import DepartmentField from '@/Components/DepartmentField.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
 
@@ -291,16 +292,7 @@ const submit = () => {
             <StudentRoleFields v-if="form.patient_type === 'student'" :form="form" />
 
             <div v-else class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <InputLabel for="department" value="Department (optional)" />
-                    <TextInput
-                        id="department"
-                        type="text"
-                        class="mt-1 block w-full"
-                        v-model="form.department"
-                    />
-                    <InputError class="mt-2" :message="form.errors.department" />
-                </div>
+                <DepartmentField :form="form" />
             </div>
 
             <div class="flex items-center justify-end">

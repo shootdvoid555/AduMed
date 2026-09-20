@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
+import DepartmentField from '@/Components/DepartmentField.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
@@ -81,6 +82,10 @@ defineProps<{
         <div v-if="isStudent" class="mt-4">
             <p class="mb-2 text-sm font-medium text-gray-700">Student athlete / student assistant (optional)</p>
             <StudentRoleFields :form="form" />
+        </div>
+
+        <div v-else class="mt-4">
+            <DepartmentField :form="form" />
         </div>
 
         <div class="mt-4">
