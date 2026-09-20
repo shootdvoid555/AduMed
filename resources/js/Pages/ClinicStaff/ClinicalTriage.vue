@@ -8,7 +8,7 @@ import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
 import ConsultationForm from '@/Components/Clinical/ConsultationForm.vue';
 import DispenseMedicineForm from '@/Components/Clinical/DispenseMedicineForm.vue';
 import HistoryDetailPanel from '@/Components/Clinical/HistoryDetailPanel.vue';
-import HistoryGroupCard from '@/Components/Clinical/HistoryGroupCard.vue';
+import PatientHistoryCard from '@/Components/Clinical/PatientHistoryCard.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
 
@@ -330,30 +330,12 @@ const handleUpdateDispenseNotes = (val: string): void => {
                     </div>
 
                     <!-- Past Medical Records -->
-                    <div :class="['rounded-lg bg-white p-6 shadow-sm', !currentPatient && 'opacity-60']">
-                        <h4 class="mb-4 font-semibold text-gray-900">Patient History</h4>
-
-                        <div v-if="!currentPatient" class="text-center text-gray-500">
-                            <p class="text-sm">Select a patient to view their history.</p>
-                        </div>
-
-                        <div v-else-if="isLoadingHistory" class="text-center text-gray-500">
-                            <p>Loading history...</p>
-                        </div>
-
-                        <div v-else-if="medicalHistory.length === 0" class="text-center text-gray-500">
-                            <p class="text-sm">No medical history records found.</p>
-                        </div>
-
-                        <div v-else class="max-h-96 space-y-3 overflow-y-auto">
-                            <HistoryGroupCard
-                                v-for="record in medicalHistory"
-                                :key="record.id"
-                                :record="record"
-                                @click="handleHistoryCardClick"
-                            />
-                        </div>
-                    </div>
+                    <PatientHistoryCard
+                        :has-patient="!!currentPatient"
+                        :is-loading="isLoadingHistory"
+                        :records="medicalHistory"
+                        @select="handleHistoryCardClick"
+                    />
                 </div>
 
                 <!-- RIGHT COLUMN: Consultation Form OR Dispense Form -->

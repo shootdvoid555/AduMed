@@ -3,8 +3,12 @@ import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PatientProfileCard from '@/Components/Clinical/PatientProfileCard.vue';
 import PatientSearchBar from '@/Components/Clinical/PatientSearchBar.vue';
-import { Head } from '@inertiajs/vue3';
-import { computed, onMounted } from 'vue';
+import AppIcon from '@/Components/AppIcon.vue';
+import PatientHistoryCard from '@/Components/Clinical/PatientHistoryCard.vue';
+import { Head, usePage } from '@inertiajs/vue3';
+import { computed, onMounted, ref, watch } from 'vue';
+import type { PageProps } from '@/types';
+import { usePatientHistory } from '@/composables/usePatientHistory';
 import {
     useOdontogram,
     categories,
@@ -32,7 +36,6 @@ const {
     isLoadingChart,
     lastSavedAt,
     pastaToothNumber,
-    categoryCounts,
     isSubmitting,
     submitError,
     submitSuccess,
@@ -45,6 +48,22 @@ const {
     submitChart,
     incomingAppointmentId,
 } = useOdontogram();
+
+const page = usePage<PageProps>();
+// Purely local UI state; odontogram actions never touch it.
+const isHistoryOpen = ref(true);
+const { medicalHistory, isLoadingHistory, fetchMedicalHistory } = usePatientHistory();
+
+// The history endpoint needs triage or consultation access; odontogram-only staff don't get the card.
+const canViewHistory = computed(() => {
+    const permissions = page.props.auth.permissions ?? [];
+    return permissions.includes('clinical_triage') || permissions.includes('consultation_dispensing');
+});
+
+watch(currentPatient, (patient) => {
+    medicalHistory.value = [];
+    if (patient && canViewHistory.value) fetchMedicalHistory(patient.id);
+});
 
 function handleFetchRecord() {
     if (searchQuery.value.trim()) {
@@ -78,12 +97,14 @@ const surfacePolygons: Record<ToothSurface, string> = {
     back: '20,20 44,20 44,44 20,44',
 };
 
+// The stored keys are legacy names kept so saved charts stay valid; they map to
+// the diagram positions top = facial, bottom (`front`) = lingual, center (`back`) = occlusal.
 const surfaceLabels: Record<ToothSurface, string> = {
-    top: 'Top',
+    top: 'Facial',
     left: 'Left',
     right: 'Right',
-    front: 'Front',
-    back: 'Back',
+    front: 'Lingual',
+    back: 'Occlusal',
 };
 
 const categoryClassMap: Record<ToothCategory, string> = {
@@ -167,8 +188,9 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
 
             <PatientProfileCard v-if="currentPatient" :patient="currentPatient" />
 
+            <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
             <section
-                class="rounded-xl p-6 shadow-sm"
+                class="min-w-0 flex-1 rounded-xl p-6 shadow-sm"
                 :class="
                     isChartLocked
                         ? 'border-2 border-dashed border-gray-300 bg-gray-50'
@@ -214,11 +236,11 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                 </div>
 
                 <div class="mb-4 flex flex-wrap gap-2 text-xs text-gray-600">
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Top</span>
+                    <span class="rounded-full border border-gray-300 px-2 py-1">Facial (top)</span>
                     <span class="rounded-full border border-gray-300 px-2 py-1">Left</span>
                     <span class="rounded-full border border-gray-300 px-2 py-1">Right</span>
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Front</span>
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Back</span>
+                    <span class="rounded-full border border-gray-300 px-2 py-1">Occlusal (center X)</span>
+                    <span class="rounded-full border border-gray-300 px-2 py-1">Lingual (bottom)</span>
                 </div>
 
                 <p
@@ -286,6 +308,12 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                     >
                                         <title>{{ surfaceLabels[surface] }}</title>
                                     </polygon>
+                                    <path
+                                        d="M27 27 L37 37 M37 27 L27 37"
+                                        class="pointer-events-none fill-none stroke-gray-500"
+                                        stroke-width="1.5"
+                                        stroke-linecap="round"
+                                    />
                                 </svg>
                                 <span class="text-xs font-medium text-gray-700">{{ tooth.number }}</span>
                             </div>
@@ -336,62 +364,87 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                     >
                                         <title>{{ surfaceLabels[surface] }}</title>
                                     </polygon>
+                                    <path
+                                        d="M27 27 L37 37 M37 27 L27 37"
+                                        class="pointer-events-none fill-none stroke-gray-500"
+                                        stroke-width="1.5"
+                                        stroke-linecap="round"
+                                    />
                                 </svg>
                                 <span class="text-xs font-medium text-gray-700">{{ tooth.number }}</span>
                             </div>
                         </div>
                     </div>
                 </div>
-            </section>
 
-            <section v-if="hasValidPatient" class="grid gap-6 lg:grid-cols-3">
-                <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm lg:col-span-1">
-                    <h3 class="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-700">
-                        Category Totals
-                    </h3>
-                    <p class="mb-3 text-xs text-gray-500">
-                        Totals count selected surfaces, not full teeth.
-                    </p>
-                    <ul class="space-y-2 text-sm">
-                        <li
-                            v-for="category in categories"
-                            :key="`count-${category}`"
-                            class="flex items-center justify-between rounded-md border px-3 py-2"
-                            :class="categoryClass(category)"
-                        >
-                            <span>{{ category }}</span>
-                            <strong>{{ categoryCounts[category] }}</strong>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm lg:col-span-2">
-                    <div class="mb-3 flex items-center justify-between">
-                        <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-700">
-                            Save Record
-                        </h3>
-                        <span v-if="lastSavedAt" class="text-xs text-gray-500">
-                            Last saved {{ new Date(lastSavedAt).toLocaleString() }}
-                        </span>
+                <!-- Save: final step of the odontogram workflow -->
+                <div
+                    v-if="hasValidPatient"
+                    class="mt-6 flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <div class="min-w-0 space-y-2">
+                        <p v-if="submitError" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                            {{ submitError }}
+                        </p>
+                        <p v-if="submitSuccess" class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                            Odontogram saved to {{ currentPatient?.user.name }}'s record.
+                        </p>
+                        <p class="text-xs text-gray-500">
+                            <template v-if="lastSavedAt">Last saved {{ new Date(lastSavedAt).toLocaleString() }}</template>
+                            <template v-else>Not saved yet.</template>
+                        </p>
                     </div>
-
-                    <p v-if="submitError" class="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
-                        {{ submitError }}
-                    </p>
-                    <p v-if="submitSuccess" class="mb-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-                        Odontogram saved to {{ currentPatient?.user.name }}'s record.
-                    </p>
 
                     <button
                         type="button"
                         :disabled="isSubmitting"
                         @click="submitChart"
-                        class="inline-flex items-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                        class="inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
                     >
                         {{ isSubmitting ? 'Saving...' : 'Save to Patient Record' }}
                     </button>
                 </div>
             </section>
+
+            <!-- PATIENT HISTORY: secondary, collapsible reference panel -->
+            <aside
+                v-if="hasValidPatient && canViewHistory"
+                class="w-full shrink-0"
+                :class="isHistoryOpen ? 'lg:w-80' : 'lg:w-12'"
+            >
+                <button
+                    v-if="!isHistoryOpen"
+                    type="button"
+                    class="flex w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 lg:flex-col lg:justify-start lg:gap-3 lg:px-0 lg:py-4"
+                    aria-label="Expand patient history"
+                    :aria-expanded="false"
+                    @click="isHistoryOpen = true"
+                >
+                    <span class="lg:[writing-mode:vertical-rl]">Patient History</span>
+                    <AppIcon name="chevron-left" class="h-4 w-4 lg:order-first" />
+                </button>
+
+                <PatientHistoryCard
+                    v-else
+                    has-patient
+                    :is-loading="isLoadingHistory"
+                    :records="medicalHistory"
+                >
+                    <template #actions>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            aria-label="Collapse patient history"
+                            :aria-expanded="true"
+                            @click="isHistoryOpen = false"
+                        >
+                            Hide
+                            <AppIcon name="chevron-right" class="h-3.5 w-3.5" />
+                        </button>
+                    </template>
+                </PatientHistoryCard>
+            </aside>
+            </div>
         </div>
     </div>
 </template>

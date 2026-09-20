@@ -6,6 +6,7 @@ import type {
     DispensedItem,
     PatientSuggestion,
 } from '@/types/clinical';
+import { usePatientHistory } from '@/composables/usePatientHistory';
 import { usePatientSuggestions } from '@/composables/usePatientSuggestions';
 
 export function useClinicalTriage() {
@@ -25,8 +26,7 @@ export function useClinicalTriage() {
     const registeredPassword = ref<string>('');
 
     // Medical History State
-    const medicalHistory = ref<any[]>([]);
-    const isLoadingHistory = ref<boolean>(false);
+    const { medicalHistory, isLoadingHistory, fetchMedicalHistory } = usePatientHistory();
 
     // Consultation Form State
     const formData = reactive<ConsultationFormData>({
@@ -185,27 +185,6 @@ export function useClinicalTriage() {
             registerError.value = 'Failed to register patient.';
             isRegistering.value = false;
             return false;
-        }
-    };
-
-    // Fetch medical history for current patient
-    const fetchMedicalHistory = async (patientId: string | number): Promise<void> => {
-        isLoadingHistory.value = true;
-
-        try {
-            const response = await fetch(route('clinical.patient.history', { patientId }), {
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            });
-
-            if (response.ok) {
-                medicalHistory.value = await response.json();
-            }
-        } catch (error) {
-            console.error('Error fetching medical history:', error);
-            medicalHistory.value = [];
-        } finally {
-            isLoadingHistory.value = false;
         }
     };
 
