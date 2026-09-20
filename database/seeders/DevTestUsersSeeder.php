@@ -51,7 +51,6 @@ class DevTestUsersSeeder extends Seeder
             'first_name' => 'Dev',
             'last_name' => 'Student',
             'password' => Hash::make('student-password'),
-            'college' => 'College of Medicine',
             'department' => 'Internal Medicine',
             'program' => 'Doctor of Medicine',
             'is_enrolled' => true,
@@ -61,7 +60,7 @@ class DevTestUsersSeeder extends Seeder
         // account is also findable in Clinical Triage, not just able to log in.
         PatientMedicalInfo::create([
             'student_number' => $student->student_number,
-            'college' => $student->college,
+            'college' => $student->college?->name,
             'department' => $student->department,
             'program' => $student->program,
         ]);

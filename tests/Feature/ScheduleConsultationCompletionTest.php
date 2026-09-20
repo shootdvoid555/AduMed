@@ -24,7 +24,7 @@ function completionAppointment(string $type = 'General', array $overrides = []):
 {
     Student::firstOrCreate(['student_number' => 20240001], [
         'first_name' => 'Ana', 'last_name' => 'Cruz', 'password' => 'password',
-        'college' => 'College of Science', 'department' => 'Biology', 'is_enrolled' => true,
+        'college_id' => collegeId('College of Science'), 'department' => 'Biology', 'is_enrolled' => true,
     ]);
 
     return StudentAppointment::create([

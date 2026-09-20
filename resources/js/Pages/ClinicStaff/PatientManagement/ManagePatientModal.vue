@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
 import DepartmentField from '@/Components/DepartmentField.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
@@ -20,7 +21,7 @@ export interface ManagedPatient {
     profile: PatientProfile & {
         is_active: boolean;
         // Student-only; absent for employees.
-        college?: string | null;
+        college_id?: number | null;
         program?: string | null;
     };
 }
@@ -28,6 +29,7 @@ export interface ManagedPatient {
 const props = defineProps<{
     show: boolean;
     patient: ManagedPatient | null;
+    colleges: College[];
 }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -43,7 +45,7 @@ const form = useForm({
     birthdate: '',
     email: '',
     phone: '',
-    college: '',
+    college_id: '' as number | '',
     department: '',
     program: '',
     is_athlete: false,
@@ -74,7 +76,7 @@ watch(
             birthdate: profile.birthdate ?? '',
             email: profile.email ?? '',
             phone: profile.phone ?? '',
-            college: profile.college ?? '',
+            college_id: profile.college_id ?? '',
             department: profile.department ?? '',
             program: profile.program ?? '',
             is_athlete: profile.is_athlete ?? false,
@@ -183,11 +185,13 @@ const resetPassword = (): void => {
 
                 <template v-if="patient.type === 'student'">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <InputLabel for="manage_college" value="College" />
-                            <TextInput id="manage_college" v-model="form.college" class="mt-1 block w-full" />
-                            <InputError class="mt-1" :message="form.errors.college" />
-                        </div>
+                        <CollegeSelect
+                            id="manage_college"
+                            v-model="form.college_id"
+                            label="College"
+                            :colleges="colleges"
+                            :error="form.errors.college_id"
+                        />
                         <div>
                             <InputLabel for="manage_department" value="Department" />
                             <TextInput id="manage_department" v-model="form.department" class="mt-1 block w-full" />

@@ -128,7 +128,7 @@ it('stores a student across all three affiliation levels', function () {
         'student_number' => 202311131,
         'first_name' => 'Sabel',
         'last_name' => 'Basilio',
-        'college' => 'College of Engineering',
+        'college_id' => collegeId('College of Engineering'),
         'department' => 'Civil Engineering',
         'program' => 'BS Civil Engineering',
     ])->assertCreated()
@@ -140,7 +140,7 @@ it('stores a student across all three affiliation levels', function () {
 
     expect($student->program)->toBe('BS Civil Engineering')
         ->and($student->department)->toBe('Civil Engineering')
-        ->and($student->college)->toBe('College of Engineering');
+        ->and($student->college->name)->toBe('College of Engineering');
 });
 
 it('gives an employee a department but never a program', function () {
@@ -250,7 +250,7 @@ it('ignores the number field belonging to the other patient type', function () {
         'birthdate' => '2000-01-15',
         'email' => 'john.lo@example.com',
         'phone' => '09353130388',
-        'college' => 'College of Computing and Information Sciences',
+        'college_id' => collegeId('College of Computing and Information Technology'),
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     expect(Student::query()->find(202311135))->not->toBeNull();

@@ -16,7 +16,7 @@ function makeStudent(int $number, string $college, string $department, bool $enr
         'first_name' => 'Test',
         'last_name' => 'Student '.$number,
         'password' => 'password',
-        'college' => $college,
+        'college_id' => collegeId($college),
         'department' => $department,
         'is_enrolled' => $enrolled,
     ]);

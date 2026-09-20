@@ -8,6 +8,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import CsvImportModal from '@/Components/CsvImportModal.vue';
+import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import DepartmentField from '@/Components/DepartmentField.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
@@ -17,6 +18,7 @@ defineOptions({ layout: ClinicStaffLayout });
 
 const props = defineProps<{
     prefillStudentNumber?: string | null;
+    colleges: College[];
     registeredPatient?: {
         student_number: number;
         name: string;
@@ -35,7 +37,7 @@ const form = useForm({
     birthdate: '',
     email: '',
     phone: '',
-    college: '',
+    college_id: '' as number | '',
     department: '',
     program: '',
     is_athlete: false,
@@ -274,17 +276,7 @@ const submit = () => {
             </div>
 
             <div v-if="form.patient_type === 'student'" class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <InputLabel for="college" value="College (optional)" />
-                    <TextInput
-                        id="college"
-                        type="text"
-                        placeholder="e.g., College of Engineering"
-                        class="mt-1 block w-full"
-                        v-model="form.college"
-                    />
-                    <InputError class="mt-2" :message="form.errors.college" />
-                </div>
+                <CollegeSelect id="college_id" v-model="form.college_id" :colleges="colleges" :error="form.errors.college_id" />
 
                 <div>
                     <InputLabel for="program" value="Program (optional)" />
@@ -324,7 +316,7 @@ const submit = () => {
             <h3 class="mb-3 font-medium text-gray-900">Students</h3>
             <p class="mb-3 text-sm text-gray-500">
                 Required columns: student_number, first_name, last_name, email, phone.
-                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college, department, program.
+                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college (an existing college name), department, program.
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.students"
