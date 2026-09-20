@@ -5,7 +5,10 @@ namespace App\Http\Controllers\ClinicStaff;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicTerm;
+use App\Models\Clinic;
 use App\Models\Setting;
+use App\Services\Rbac\PermissionResolver;
+use App\Support\Rbac\Permission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,13 +17,21 @@ use Inertia\Response;
 
 class SystemSettingsController extends Controller
 {
-    public function edit(): Response
+    public function edit(Request $request, PermissionResolver $resolver): Response
     {
+        // The branch section is Super Admin only (clinic_management), even
+        // though Directors can open this page for the other settings.
+        $canManageClinics = $resolver->has($request->user()?->clinicStaff, Permission::CLINIC_MANAGEMENT);
+
         return Inertia::render('ClinicStaff/SystemSettings/Edit', [
             'outbreakAttackRateThreshold' => (float) Setting::get('outbreak_attack_rate_threshold', 5.0),
             'academicTerms' => AcademicTerm::with('periods')
                 ->orderByDesc('start_date')
                 ->get(),
+            'clinics' => $canManageClinics
+                ? Clinic::query()->orderBy('name')->get(['id', 'name', 'is_active', 'accepts_appointments', 'services'])
+                : null,
+            'clinicServices' => Clinic::SERVICES,
         ]);
     }
 

@@ -6,6 +6,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
+import ClinicBranchesSection from './ClinicBranchesSection.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -29,6 +30,14 @@ interface AcademicTerm {
 const props = defineProps<{
     outbreakAttackRateThreshold: number;
     academicTerms: AcademicTerm[];
+    clinics: {
+        id: number;
+        name: string;
+        is_active: boolean;
+        accepts_appointments: boolean;
+        services: string[] | null;
+    }[] | null;
+    clinicServices: string[];
 }>();
 
 const form = useForm({
@@ -70,7 +79,7 @@ const setActiveTerm = (term: AcademicTerm): void => {
     </LayoutTeleport>
 
     <div class="py-12">
-        <div class="mx-auto max-w-xl space-y-4 px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
             <form @submit.prevent="submit" class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
                 <div>
                     <InputLabel for="threshold" value="Outbreak attack rate threshold (%)" />
@@ -198,6 +207,8 @@ const setActiveTerm = (term: AcademicTerm): void => {
                     <PrimaryButton :disabled="termForm.processing">Add Term</PrimaryButton>
                 </form>
             </div>
+
+            <ClinicBranchesSection v-if="props.clinics" :clinics="props.clinics" :services="props.clinicServices" />
         </div>
     </div>
 </template>

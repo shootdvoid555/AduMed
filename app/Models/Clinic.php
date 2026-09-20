@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Clinic extends Model
 {
+    public const SERVICES = ['Cleaning', 'Pasta', 'General'];
+
     /**
      * The attributes that are mass assignable.
      *

@@ -248,9 +248,7 @@ Route::middleware(['auth', 'permission:staff_management'])->prefix('staff')->nam
 });
 
 Route::middleware(['auth', 'permission:clinic_management'])->prefix('clinics')->name('clinic.management.')->group(function () {
-    Route::get('/', [ClinicManagementController::class, 'index'])->name('index');
     Route::post('/', [ClinicManagementController::class, 'store'])->name('store');
-    Route::get('/{clinic}/edit', [ClinicManagementController::class, 'edit'])->name('edit');
     Route::patch('/{clinic}', [ClinicManagementController::class, 'update'])->name('update');
     Route::delete('/{clinic}', [ClinicManagementController::class, 'destroy'])->name('destroy');
 });
