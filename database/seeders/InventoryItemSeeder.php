@@ -173,4 +173,30 @@ class InventoryItemSeeder extends Seeder
             ],
             [
                 'clinic_id' => 3,
-                'name' => 
+                'name' => 'Fluoride Gel 1.1%',
+                'category' => 'Medicine',
+                'unit' => 'tube',
+                'quantity' => 90,
+                'item_code' => 'FLUOR-1.1',
+                'beginning_balance' => 70,
+                'critical_threshold' => 15,
+                'expiry_date' => now()->addMonths(20),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'clinic_id' => 3,
+                'name' => 'Gauze Pads 2x2 (Non-sterile)',
+                'category' => 'Supply',
+                'unit' => 'box',
+                'quantity' => 130,
+                'item_code' => 'GAUZE-2x2',
+                'beginning_balance' => 100,
+                'critical_threshold' => 20,
+                'expiry_date' => now()->addMonths(18),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+    }
+}
