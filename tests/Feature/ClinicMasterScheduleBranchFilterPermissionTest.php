@@ -14,7 +14,6 @@ function globalStaffUser(string $role = Role::DIRECTOR): \App\Models\User
     ClinicStaff::create([
         'user_id' => $user->id,
         'employee_id' => 'GLOBAL-'.$user->id,
-        'position' => 'Staff',
         'role' => $role,
         'is_active' => true,
         'clinic_branch' => null,
@@ -30,7 +29,6 @@ function branchScopedStaffUser(string $branch = 'SV', string $role = Role::NURSE
     ClinicStaff::create([
         'user_id' => $user->id,
         'employee_id' => 'SCOPED-'.$user->id,
-        'position' => 'Staff',
         'role' => $role,
         'is_active' => true,
         'clinic_branch' => $branch,

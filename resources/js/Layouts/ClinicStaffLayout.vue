@@ -23,7 +23,7 @@ const userMeta = computed(() => {
 });
 
 const roleLabel = computed(
-    () => page.props.auth.staff?.position ?? 'Clinic Staff',
+    () => page.props.auth.staff?.role_label ?? 'Clinic Staff',
 );
 
 /**

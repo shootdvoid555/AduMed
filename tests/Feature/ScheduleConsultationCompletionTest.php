@@ -12,7 +12,6 @@ function completionStaff(?string $branch = null): User
     $user = User::create(['name' => 'Dr. Who', 'email' => 'dr.who@example.com', 'password' => 'password']);
     ClinicStaff::create([
         'user_id' => $user->id,
-        'position' => 'admin',
         'role' => Role::SUPER_ADMIN,
         'is_active' => true,
         'clinic_branch' => $branch,

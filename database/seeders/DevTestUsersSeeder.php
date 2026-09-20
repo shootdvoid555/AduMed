@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Rbac\Role;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -41,7 +42,7 @@ class DevTestUsersSeeder extends Seeder
         ClinicStaff::create([
             'user_id' => $staffUser->id,
             'employee_id' => 'DEV001',
-            'position' => 'Administrator',
+            'role' => Role::SUPER_ADMIN,
             'is_active' => true,
         ]);
 

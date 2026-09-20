@@ -18,7 +18,6 @@ const props = defineProps<{
 const form = useForm({
     name: '',
     email: '',
-    position: '',
     employee_id: '',
     role: '',
 });
@@ -54,12 +53,6 @@ const submit = (): void => {
                     <TextInput id="email" v-model="form.email" type="email" class="mt-1 block w-full" required />
                     <InputError :message="form.errors.email" class="mt-1" />
                     <p class="mt-1 text-xs text-gray-500">Initial password will be "password" — have them change it after first login.</p>
-                </div>
-
-                <div>
-                    <InputLabel for="position" value="Position / job title" />
-                    <TextInput id="position" v-model="form.position" type="text" class="mt-1 block w-full" required />
-                    <InputError :message="form.errors.position" class="mt-1" />
                 </div>
 
                 <div>

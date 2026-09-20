@@ -51,7 +51,6 @@ class ClinicStaffClinicMasterScheduleController extends Controller
             'rejectedRequests' => $rejectedRequests,
             'currentStaff' => [
                 'name' => $user?->name,
-                'position' => $staff?->position,
                 'employee_id' => $staff?->employee_id,
             ],
             'clinicBranch' => $branch,

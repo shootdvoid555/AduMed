@@ -28,7 +28,7 @@ it('lets a super admin or director reset a staff password', function (string $ro
             'password' => 'N3w-Str0ng-Pass!',
             'password_confirmation' => 'N3w-Str0ng-Pass!',
         ])
-        ->assertRedirect(route('staff.management.edit', $target))
+        ->assertRedirect(route('staff.management.index'))
         ->assertSessionHasNoErrors();
 
     expect(Hash::check('N3w-Str0ng-Pass!', $target->user->fresh()->password))->toBeTrue();
@@ -83,12 +83,15 @@ it('rejects weak or unconfirmed passwords', function () {
         ->assertSessionHasErrors('password');
 });
 
-it('exposes canResetPassword on the edit page only to authorized roles', function (string $role, bool $expected) {
+it('exposes canResetPassword per staff member on the index only to authorized roles', function (string $role, bool $expected) {
     $target = resetTarget();
 
     $this->actingAs(staffUser($role))
-        ->get(route('staff.management.edit', $target))
-        ->assertInertia(fn ($page) => $page->where('canResetPassword', $expected));
+        ->get(route('staff.management.index'))
+        ->assertInertia(fn ($page) => $page->where(
+            'staff',
+            fn ($staff) => $staff->firstWhere('id', $target->id)['canResetPassword'] === $expected,
+        ));
 })->with([[Role::SUPER_ADMIN, true], [Role::DIRECTOR, true]]);
 
 it('keeps patient forgot password available to logged-out patients', function () {

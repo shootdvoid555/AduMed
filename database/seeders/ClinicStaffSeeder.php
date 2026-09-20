@@ -15,11 +15,10 @@ class ClinicStaffSeeder extends Seeder
      */
     public function run(): void
     {
-        $staffPositions = [
+        $staffMembers = [
             [
                 'name' => 'Super Admin',
                 'email' => 'superadmin@clinic.com',
-                'position' => 'Administrator',
                 'employee_id' => 'SUP001',
                 'role' => Role::SUPER_ADMIN,
                 'clinic_branch' => null,
@@ -27,7 +26,6 @@ class ClinicStaffSeeder extends Seeder
             [
                 'name' => 'Dr. Robert Williams',
                 'email' => 'director@clinic.com',
-                'position' => 'Director',
                 'employee_id' => 'DIR001',
                 'role' => Role::DIRECTOR,
                 'clinic_branch' => null,
@@ -35,7 +33,6 @@ class ClinicStaffSeeder extends Seeder
             [
                 'name' => 'Sarah Johnson',
                 'email' => 'nurse@clinic.com',
-                'position' => 'Nurse',
                 'employee_id' => 'NUR001',
                 'role' => Role::NURSE,
                 'clinic_branch' => 'ST',
@@ -43,7 +40,6 @@ class ClinicStaffSeeder extends Seeder
             [
                 'name' => 'Dr. Michael Chen',
                 'email' => 'physician@clinic.com',
-                'position' => 'Physician',
                 'employee_id' => 'PHY001',
                 'role' => Role::PHYSICIAN,
                 'clinic_branch' => 'SV',
@@ -51,19 +47,17 @@ class ClinicStaffSeeder extends Seeder
             [
                 'name' => 'Dr. Emily Rodriguez',
                 'email' => 'dentist@clinic.com',
-                'position' => 'Dentist',
                 'employee_id' => 'DEN001',
                 'role' => Role::DENTIST,
                 'clinic_branch' => 'CS',
             ],
         ];
 
-        foreach ($staffPositions as $staff) {
-            $position = $staff['position'];
+        foreach ($staffMembers as $staff) {
             $employeeId = $staff['employee_id'];
             $role = $staff['role'];
             $clinicBranch = $staff['clinic_branch'];
-            unset($staff['position'], $staff['employee_id'], $staff['role'], $staff['clinic_branch']);
+            unset($staff['employee_id'], $staff['role'], $staff['clinic_branch']);
 
             // Create or update the user account
             $user = User::updateOrCreate(
@@ -79,7 +73,6 @@ class ClinicStaffSeeder extends Seeder
                 ['user_id' => $user->id],
                 [
                     'employee_id' => $employeeId,
-                    'position' => $position,
                     'role' => $role,
                     'clinic_branch' => $clinicBranch,
                     'is_active' => true,
