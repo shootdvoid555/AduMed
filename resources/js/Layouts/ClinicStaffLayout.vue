@@ -56,6 +56,7 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
     return [
         {
             label: 'Overview',
+            section: 'Menu',
             href: route('dashboard'),
             active: route().current('dashboard'),
             icon: 'activity',
@@ -63,6 +64,7 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
         },
         {
             label: 'Master Schedule',
+            section: 'Clinical',
             href: route('clinic.master.schedule'),
             active: route().current('clinic.master.schedule'),
             icon: 'calendar',
@@ -87,20 +89,15 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
         },
         {
             label: 'Clinical Triage',
+            section: 'Clinical',
             href: route('clinical.triage.index'),
             active: route().current('clinical.triage.index'),
             icon: 'stethoscope',
             permission: ['clinical_triage', 'consultation_dispensing'],
         },
         {
-            label: 'Register Patient',
-            href: route('clinical.patients.register'),
-            active: route().current('clinical.patients.register'),
-            icon: 'users',
-            permission: 'register_patient',
-        },
-        {
             label: 'Odontogram',
+            section: 'Clinical',
             href: route('clinic-staff.odontogram'),
             active: route().current('clinic-staff.odontogram'),
             icon: 'tooth',
@@ -108,13 +105,32 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
         },
         {
             label: 'APE Compliance',
+            section: 'Clinical',
             href: route('ape.compliance.index'),
             active: route().current('ape.compliance.*'),
             icon: 'check-circle',
             permission: 'ape_compliance',
         },
         {
+            label: 'Register Patient',
+            section: 'Patients',
+            href: route('clinical.patients.register'),
+            active: route().current('clinical.patients.register'),
+            icon: 'users',
+            permission: 'register_patient',
+        },
+        {
+            label: 'Patient Management',
+            section: 'Patients',
+            href: route('patient.management.index'),
+            active: route().current('patient.management.*'),
+            icon: 'users',
+            permission: 'patient_management',
+        },
+        {
             label: 'Inventory',
+            section: 'Inventory',
+            hideParent: true,
             href: route('inventory.dashboard'),
             active: route().current('inventory.*'),
             icon: 'box',
@@ -152,20 +168,15 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
         },
         {
             label: 'Staff Management',
+            section: 'Administration',
             href: route('staff.management.index'),
             active: route().current('staff.management.*'),
             icon: 'users',
             permission: 'staff_management',
         },
         {
-            label: 'Patient Management',
-            href: route('patient.management.index'),
-            active: route().current('patient.management.*'),
-            icon: 'users',
-            permission: 'patient_management',
-        },
-        {
             label: 'Reports',
+            section: 'Administration',
             href: route('reports.index'),
             active: route().current('reports.*'),
             icon: 'chart-bar',
@@ -173,6 +184,7 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
         },
         {
             label: 'System Settings',
+            section: 'Administration',
             href: route('system.settings.edit'),
             active: route().current('system.settings.*'),
             icon: 'information-circle',
@@ -180,6 +192,7 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
         },
         {
             label: 'Notification Test',
+            section: 'Administration',
             href: route('clinical.notifications.test'),
             active: route().current('clinical.notifications.test'),
             icon: 'bell',
@@ -203,7 +216,7 @@ const navigationItems = computed<NavigationItem[]>(() => {
         if (parentAllowed) {
             items.push(item.children ? { ...item, children: visibleChildren } : item);
         } else {
-            items.push(...visibleChildren);
+            items.push(...visibleChildren.map((child) => ({ ...child, section: item.section })));
         }
     }
 

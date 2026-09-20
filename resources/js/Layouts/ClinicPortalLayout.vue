@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
@@ -20,10 +20,12 @@ export type NavigationItem = {
     active: boolean;
     count?: number;
     icon?: IconName;
+    section?: string;
+    hideParent?: boolean;
     children?: NavigationChild[];
 };
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         brandTitle: string;
         brandTagline: string;
@@ -70,16 +72,30 @@ onBeforeUnmount(() => {
     stopNavigationFinish();
 });
 
-const openGroups = ref<Record<string, boolean>>({});
+// The sidebar scrollbar is transparent until the menu is scrolled, then fades
+// out again shortly after scrolling stops.
+const navScrolling = ref(false);
+let navScrollTimer: ReturnType<typeof setTimeout> | undefined;
 
-function isGroupOpen(item: NavigationItem) {
-    if (item.label in openGroups.value) return openGroups.value[item.label];
-    return item.children?.some((child) => child.active) ?? false;
+function handleNavScroll() {
+    navScrolling.value = true;
+    clearTimeout(navScrollTimer);
+    navScrollTimer = setTimeout(() => (navScrolling.value = false), 800);
 }
 
-function toggleGroup(item: NavigationItem) {
-    openGroups.value[item.label] = !isGroupOpen(item);
-}
+onBeforeUnmount(() => clearTimeout(navScrollTimer));
+
+// Consecutive items sharing a `section` render under one heading. Items
+// without a section fall into an unlabeled group.
+const navigationSections = computed(() => {
+    const groups: { name?: string; items: NavigationItem[] }[] = [];
+    for (const item of props.navigationItems) {
+        const last = groups[groups.length - 1];
+        if (last && last.name === item.section) last.items.push(item);
+        else groups.push({ name: item.section, items: [item] });
+    }
+    return groups;
+});
 </script>
 
 <template>
@@ -108,101 +124,76 @@ function toggleGroup(item: NavigationItem) {
                     </Link>
                 </div>
 
-                <div class="flex-1 px-4 py-5">
-                    <p v-show="!collapsed" class="mb-3 text-xs uppercase tracking-[0.18em] text-slate-400">Menu</p>
-                    <div class="space-y-2" :class="{ 'pointer-events-none opacity-60': isNavigating }">
-                        <template v-for="item in navigationItems" :key="item.href">
-                            <div
-                                v-if="item.children && item.children.length"
-                                class="relative"
-                                :class="collapsed ? 'group' : 'space-y-1'"
-                            >
-                                <div
-                                    class="flex items-center border-b-2 transition"
-                                    :class="item.active
-                                        ? 'border-brand-700 text-brand-700'
-                                        : 'border-transparent text-slate-600 hover:border-slate-200 hover:text-slate-900'"
-                                >
+                <div
+                    class="sidebar-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5"
+                    :class="{ 'is-scrolling': navScrolling }"
+                    @scroll.passive="handleNavScroll"
+                >
+                    <div :class="{ 'pointer-events-none opacity-60': isNavigating }">
+                        <div v-for="(group, index) in navigationSections" :key="group.name ?? index" :class="{ 'mt-5': index > 0 }">
+                            <p v-if="group.name" v-show="!collapsed" class="mb-3 text-xs uppercase tracking-[0.18em] text-slate-400">{{ group.name }}</p>
+                            <hr v-if="collapsed && index > 0" class="mb-3 border-slate-100" />
+                            <div class="space-y-2">
+                                <template v-for="item in group.items" :key="item.href">
+                                    <div v-if="item.children && item.children.length" :class="{ 'space-y-1': !collapsed }">
+                                        <Link
+                                            v-if="!item.hideParent"
+                                            :href="item.href"
+                                            :title="collapsed ? item.label : undefined"
+                                            class="flex items-center border-b-2 px-4 py-3 text-sm font-semibold transition"
+                                            :class="[
+                                                item.active
+                                                    ? 'border-brand-700 text-brand-700'
+                                                    : 'border-transparent text-slate-600 hover:border-slate-200 hover:text-slate-900',
+                                                collapsed ? 'justify-center' : 'justify-between',
+                                            ]"
+                                        >
+                                            <span class="flex items-center gap-2">
+                                                <NavItemIcon :name="item.icon" :count="item.count" :label="item.label" />
+                                                <span v-show="!collapsed">{{ item.label }}</span>
+                                            </span>
+                                        </Link>
+                                        <div
+                                            :class="collapsed ? 'mt-1 space-y-1' : 'ml-4 space-y-1 border-l border-slate-100 pl-3'"
+                                        >
+                                            <Link
+                                                v-for="child in item.children"
+                                                :key="child.href"
+                                                :href="child.href"
+                                                :title="collapsed ? child.label : undefined"
+                                                class="flex items-center gap-2 rounded px-3 py-2 text-sm font-medium transition"
+                                                :class="[
+                                                    child.active
+                                                        ? 'text-brand-700'
+                                                        : 'text-slate-500 hover:text-slate-900',
+                                                    { 'justify-center': collapsed },
+                                                ]"
+                                            >
+                                                <AppIcon v-if="child.icon" :name="child.icon" class="h-4 w-4 shrink-0" />
+                                                <span v-show="!collapsed">{{ child.label }}</span>
+                                            </Link>
+                                        </div>
+                                    </div>
                                     <Link
+                                        v-else
                                         :href="item.href"
                                         :title="collapsed ? item.label : undefined"
-                                        class="flex flex-1 items-center px-4 py-3 text-sm font-semibold"
-                                        :class="collapsed ? 'justify-center' : 'justify-between'"
+                                        class="flex items-center border-b-2 px-4 py-3 text-sm font-semibold transition"
+                                        :class="[
+                                            item.active
+                                                ? 'border-brand-700 text-brand-700'
+                                                : 'border-transparent text-slate-600 hover:border-slate-200 hover:text-slate-900',
+                                            collapsed ? 'justify-center' : 'justify-between',
+                                        ]"
                                     >
                                         <span class="flex items-center gap-2">
                                             <NavItemIcon :name="item.icon" :count="item.count" :label="item.label" />
                                             <span v-show="!collapsed">{{ item.label }}</span>
                                         </span>
                                     </Link>
-                                    <button
-                                        v-show="!collapsed"
-                                        type="button"
-                                        class="px-3 py-3 text-slate-400 hover:text-slate-700"
-                                        :aria-expanded="isGroupOpen(item)"
-                                        @click="toggleGroup(item)"
-                                    >
-                                        <svg
-                                            class="h-4 w-4 transition-transform"
-                                            :class="{ 'rotate-180': isGroupOpen(item) }"
-                                            viewBox="0 0 20 20"
-                                            fill="currentColor"
-                                        >
-                                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                                        </svg>
-                                    </button>
-                                </div>
-                                <div v-show="!collapsed && isGroupOpen(item)" class="ml-4 space-y-1 border-l border-slate-100 pl-3">
-                                    <Link
-                                        v-for="child in item.children"
-                                        :key="child.href"
-                                        :href="child.href"
-                                        class="flex items-center gap-2 rounded px-3 py-2 text-sm font-medium transition"
-                                        :class="child.active
-                                            ? 'text-brand-700'
-                                            : 'text-slate-500 hover:text-slate-900'"
-                                    >
-                                        <AppIcon v-if="child.icon" :name="child.icon" class="h-4 w-4 shrink-0" />
-                                        <span>{{ child.label }}</span>
-                                    </Link>
-                                </div>
-
-                                <div
-                                    v-if="collapsed"
-                                    class="invisible absolute left-full top-0 z-20 ml-2 w-52 rounded-lg border border-slate-200 bg-white py-2 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100"
-                                >
-                                    <p class="px-4 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{{ item.label }}</p>
-                                    <Link
-                                        v-for="child in item.children"
-                                        :key="child.href"
-                                        :href="child.href"
-                                        class="flex items-center gap-2 px-4 py-2 text-sm font-medium transition"
-                                        :class="child.active
-                                            ? 'text-brand-700'
-                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
-                                    >
-                                        <AppIcon v-if="child.icon" :name="child.icon" class="h-4 w-4 shrink-0" />
-                                        <span>{{ child.label }}</span>
-                                    </Link>
-                                </div>
+                                </template>
                             </div>
-                            <Link
-                                v-else
-                                :href="item.href"
-                                :title="collapsed ? item.label : undefined"
-                                class="flex items-center border-b-2 px-4 py-3 text-sm font-semibold transition"
-                                :class="[
-                                    item.active
-                                        ? 'border-brand-700 text-brand-700'
-                                        : 'border-transparent text-slate-600 hover:border-slate-200 hover:text-slate-900',
-                                    collapsed ? 'justify-center' : 'justify-between',
-                                ]"
-                            >
-                                <span class="flex items-center gap-2">
-                                    <NavItemIcon :name="item.icon" :count="item.count" :label="item.label" />
-                                    <span v-show="!collapsed">{{ item.label }}</span>
-                                </span>
-                            </Link>
-                        </template>
+                        </div>
                     </div>
                 </div>
 
@@ -263,6 +254,7 @@ function toggleGroup(item: NavigationItem) {
                         <div class="space-y-1 pb-3 pt-2" :class="{ 'pointer-events-none opacity-60': isNavigating }">
                             <template v-for="item in navigationItems" :key="item.href">
                                 <ResponsiveNavLink
+                                    v-if="!item.hideParent"
                                     :href="item.href"
                                     :active="item.active"
                                 >
@@ -360,3 +352,33 @@ function toggleGroup(item: NavigationItem) {
         </div>
     </div>
 </template>
+
+<style scoped>
+.sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color 0.3s ease;
+}
+
+.sidebar-scroll.is-scrolling {
+    scrollbar-color: rgb(100 116 139 / 0.4) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: transparent;
+    transition: background-color 0.3s ease;
+}
+
+.sidebar-scroll.is-scrolling::-webkit-scrollbar-thumb {
+    background-color: rgb(100 116 139 / 0.4);
+}
+</style>
