@@ -5,57 +5,212 @@ namespace App\Http\Controllers\ClinicStaff;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Support\PatientProfileSetup;
+use App\Support\StudentRoleFields;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PatientManagementController extends Controller
 {
-    public function index(): Response
-    {
-        $students = Student::query()
-            ->orderBy('last_name')
-            ->get()
-            ->map(fn (Student $student) => [
-                'type' => 'student',
-                'id' => $student->student_number,
-                'name' => $student->name,
-                'email' => $student->email,
-                'department' => $student->department,
-                'is_active' => $student->is_active,
-            ]);
+    public const PER_PAGE = 12;
 
-        $employees = Employee::query()
-            ->orderBy('last_name')
-            ->get()
-            ->map(fn (Employee $employee) => [
-                'type' => 'employee',
-                'id' => $employee->employee_number,
-                'name' => $employee->name,
-                'email' => $employee->email,
-                'department' => $employee->department,
-                'is_active' => $employee->is_active,
-            ]);
+    /**
+     * Sort option => ORDER BY columns. `type, id` is appended as a tiebreak so
+     * a page boundary never shuffles rows that compare equal.
+     *
+     * @var array<string, list<array{0: string, 1: 'asc'|'desc'}>>
+     */
+    private const SORTS = [
+        'name_asc' => [['LOWER(last_name)', 'asc'], ['LOWER(first_name)', 'asc']],
+        'name_desc' => [['LOWER(last_name)', 'desc'], ['LOWER(first_name)', 'desc']],
+        'registered_desc' => [['created_at', 'desc']],
+        'registered_asc' => [['created_at', 'asc']],
+        'updated_desc' => [['updated_at', 'desc']],
+        'updated_asc' => [['updated_at', 'asc']],
+    ];
+
+    public function index(Request $request): Response
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'type' => ['nullable', Rule::in(['student', 'employee'])],
+            'department' => ['nullable', 'string', 'max:255'],
+            'college' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', Rule::in(array_keys(self::SORTS))],
+        ]);
+        $filters['sort'] ??= 'name_asc';
+
+        $query = DB::query()->fromSub($this->rosterQuery(), 'patients');
+
+        if (filled($filters['search'] ?? null)) {
+            $like = '%'.addcslashes(Str::lower(trim($filters['search'])), '%_\\').'%';
+            $query->where(fn (Builder $q) => $q
+                ->whereRaw("LOWER(first_name || ' ' || last_name) LIKE ? ESCAPE '\\'", [$like])
+                ->orWhereRaw("CAST(id AS VARCHAR(20)) LIKE ? ESCAPE '\\'", [$like])
+                ->orWhereRaw("LOWER(COALESCE(email, '')) LIKE ? ESCAPE '\\'", [$like]));
+        }
+
+        foreach (['type', 'department', 'college'] as $column) {
+            if (filled($filters[$column] ?? null)) {
+                $query->where($column, $filters[$column]);
+            }
+        }
+
+        foreach (self::SORTS[$filters['sort']] as [$expression, $direction]) {
+            $query->orderByRaw("$expression $direction");
+        }
+        $query->orderBy('type')->orderBy('id');
+
+        $page = $query->paginate(self::PER_PAGE)->withQueryString();
+
+        // Only this page's patients are hydrated, to build the Manage modal data.
+        $students = Student::whereIn('student_number', $page->getCollection()->where('type', 'student')->pluck('id'))
+            ->get()->keyBy('student_number');
+        $employees = Employee::whereIn('employee_number', $page->getCollection()->where('type', 'employee')->pluck('id'))
+            ->get()->keyBy('employee_number');
+
+        $page->through(function (object $row) use ($students, $employees) {
+            $patient = $row->type === 'student' ? $students[$row->id] : $employees[$row->id];
+
+            return [
+                'type' => $row->type,
+                'id' => $row->id,
+                'name' => $patient->name,
+                'email' => $patient->email,
+                'college' => $row->college,
+                'department' => $row->department,
+                'is_active' => (bool) $row->is_active,
+                'profile' => [
+                    ...PatientProfileSetup::props($patient)['profile'],
+                    'is_active' => (bool) $patient->is_active,
+                    ...($patient instanceof Student ? [
+                        'college' => $patient->college,
+                        'department' => $patient->department,
+                        'program' => $patient->program,
+                    ] : []),
+                ],
+            ];
+        });
 
         return Inertia::render('ClinicStaff/PatientManagement/Index', [
-            'patients' => $students->concat($employees)->values(),
+            'patients' => $page,
+            'filters' => [
+                'search' => $filters['search'] ?? '',
+                'type' => $filters['type'] ?? '',
+                'department' => $filters['department'] ?? '',
+                'college' => $filters['college'] ?? '',
+                'sort' => $filters['sort'],
+            ],
+            'filterOptions' => [
+                'colleges' => $this->distinct(DB::table('students'), 'college'),
+                'departments' => $this->distinct(
+                    DB::table('students')->select('department')->union(DB::table('employees')->select('department')),
+                    'department',
+                ),
+            ],
         ]);
     }
 
     public function update(Request $request, string $type, string $id): RedirectResponse
     {
-        $data = $request->validate([
-            'department' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['required', 'boolean'],
+        $patient = $this->resolvePatient($type, $id);
+
+        $rules = PatientProfileSetup::profileRules($patient);
+        // Registration never collects a birthdate, so requiring it here would
+        // block an unrelated correction on any staff-registered patient.
+        $rules['birthdate'] = ['nullable', 'date', 'before:today'];
+        $rules['is_active'] = ['required', 'boolean'];
+
+        if ($patient instanceof Student) {
+            // Same affiliation rules as StorePatientRegistrationRequest.
+            $rules += [
+                'college' => ['nullable', 'string', 'max:255'],
+                'department' => ['nullable', 'string', 'max:255'],
+                'program' => ['nullable', 'string', 'max:255'],
+            ];
+        }
+
+        $data = $request->validate($rules);
+
+        $patient->update([
+            ...($patient instanceof Student
+                ? [
+                    ...StudentRoleFields::attributes($data),
+                    'college' => $data['college'] ?? null,
+                    'department' => $data['department'] ?? null,
+                    'program' => $data['program'] ?? null,
+                ]
+                : ['department' => $data['department'] ?? null]),
+            'first_name' => $data['first_name'],
+            'last_name' => $data['last_name'],
+            'middle_initial' => $data['middle_initial'] ?? null,
+            'suffix' => $data['suffix'] ?? null,
+            'birthdate' => $data['birthdate'] ?? null,
+            'email' => Str::lower($data['email']),
+            'phone' => $data['phone'],
+            'is_active' => $data['is_active'],
         ]);
 
-        $patient = $type === 'employee'
-            ? Employee::findOrFail($id)
-            : Student::findOrFail($id);
+        return redirect()->back();
+    }
 
-        $patient->update($data);
+    /**
+     * Fallback for a patient who cannot complete the emailed verification
+     * reset: staff set a new password directly. It is hashed here and never
+     * echoed back or flashed.
+     */
+    public function resetPassword(Request $request, string $type, string $id): RedirectResponse
+    {
+        $patient = $this->resolvePatient($type, $id);
 
-        return redirect()->route('patient.management.index');
+        $data = $request->validate([
+            'password' => ['required', Password::defaults(), 'confirmed'],
+        ]);
+
+        $patient->forceFill(['password' => Hash::make($data['password'])])->save();
+
+        return redirect()->back()->with('status', 'password-reset');
+    }
+
+    private function resolvePatient(string $type, string $id): Student|Employee
+    {
+        return match ($type) {
+            'student' => Student::findOrFail($id),
+            'employee' => Employee::findOrFail($id),
+            default => abort(404),
+        };
+    }
+
+    /** Students and employees as one roster, with `college` only students have. */
+    private function rosterQuery(): Builder
+    {
+        $shared = ['first_name', 'last_name', 'email', 'department', 'is_active', 'created_at', 'updated_at'];
+
+        return DB::table('students')
+            ->select([DB::raw("'student' as type"), 'student_number as id', 'college', ...$shared])
+            ->unionAll(
+                DB::table('employees')
+                    ->select([DB::raw("'employee' as type"), 'employee_number as id', DB::raw('CAST(NULL AS VARCHAR(255)) as college'), ...$shared])
+            );
+    }
+
+    /** @return list<string> */
+    private function distinct(Builder $query, string $column): array
+    {
+        return DB::query()->fromSub($query, 'options')
+            ->whereNotNull($column)
+            ->where($column, '!=', '')
+            ->distinct()
+            ->orderBy($column)
+            ->pluck($column)
+            ->all();
     }
 }

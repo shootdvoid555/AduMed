@@ -1,51 +1,99 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import Dropdown from '@/Components/Dropdown.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { useToast } from '@/composables/useToast';
+import ManagePatientModal, { type ManagedPatient } from './ManagePatientModal.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
+interface PatientRow extends ManagedPatient {
+    college: string | null;
+    department: string | null;
+}
+
 const props = defineProps<{
     patients: {
-        type: 'student' | 'employee';
-        id: string | number;
-        name: string;
-        email: string | null;
-        department: string | null;
-        is_active: boolean;
-    }[];
+        data: PatientRow[];
+        from: number | null;
+        to: number | null;
+        total: number;
+        last_page: number;
+        links: PaginatorLink[];
+    };
+    filters: {
+        search: string;
+        type: string;
+        department: string;
+        college: string;
+        sort: string;
+    };
+    filterOptions: {
+        colleges: string[];
+        departments: string[];
+    };
 }>();
 
-const search = ref('');
+const sortOptions = [
+    { value: 'name_asc', label: 'Name: A → Z' },
+    { value: 'name_desc', label: 'Name: Z → A' },
+    { value: 'registered_desc', label: 'Recently registered' },
+    { value: 'registered_asc', label: 'Oldest registered' },
+    { value: 'updated_desc', label: 'Recently updated' },
+    { value: 'updated_asc', label: 'Least recently updated' },
+];
 
-const filtered = () =>
-    props.patients.filter((patient) => {
-        const q = search.value.trim().toLowerCase();
-        if (!q) return true;
-        return (
-            patient.name.toLowerCase().includes(q) ||
-            String(patient.id).toLowerCase().includes(q) ||
-            (patient.email ?? '').toLowerCase().includes(q)
-        );
+const search = ref(props.filters.search);
+const type = ref(props.filters.type);
+const department = ref(props.filters.department);
+const college = ref(props.filters.college);
+const sort = ref(props.filters.sort);
+
+const activeFilterCount = computed(() => [type.value, department.value, college.value].filter(Boolean).length);
+
+// Filtering, sorting and paging are all server-side, so any change re-queries
+// from page 1 (the page param is deliberately not sent).
+const applyQuery = (): void => {
+    const query: Record<string, string> = {};
+    if (search.value.trim()) query.search = search.value.trim();
+    if (type.value) query.type = type.value;
+    if (department.value) query.department = department.value;
+    if (college.value) query.college = college.value;
+    if (sort.value !== 'name_asc') query.sort = sort.value;
+
+    router.get(route('patient.management.index'), query, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        only: ['patients', 'filters', 'filterOptions'],
     });
-
-const { success, error } = useToast();
-
-const toggleActive = (patient: { type: string; id: string | number; is_active: boolean }): void => {
-    router.patch(
-        route('patient.management.update', { type: patient.type, id: patient.id }),
-        { is_active: !patient.is_active },
-        {
-            preserveScroll: true,
-            only: ['patients'],
-            onSuccess: () => success('Patient status updated successfully.'),
-            onError: () => error('Failed to update patient status. Please try again.'),
-        },
-    );
 };
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const onSearchInput = (): void => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyQuery, 300);
+};
+onBeforeUnmount(() => clearTimeout(searchTimer));
+
+const clearFilters = (): void => {
+    type.value = '';
+    department.value = '';
+    college.value = '';
+    applyQuery();
+};
+
+// Tracked by key so the open modal picks up fresh props after a save.
+const managingKey = ref<string | null>(null);
+const keyOf = (patient: { type: string; id: string | number }): string => `${patient.type}-${patient.id}`;
+const managing = computed(() => props.patients.data.find((patient) => keyOf(patient) === managingKey.value) ?? null);
+
+const selectClass =
+    'mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500';
 </script>
 
 <template>
@@ -57,7 +105,93 @@ const toggleActive = (patient: { type: string; id: string | number; is_active: b
 
     <div class="py-12">
         <div class="space-y-4 px-4 sm:px-6 lg:px-8">
-            <TextInput v-model="search" type="text" placeholder="Search by name, number, or email" class="w-full max-w-md" />
+            <div class="flex flex-wrap items-end gap-3">
+                <TextInput
+                    v-model="search"
+                    type="text"
+                    placeholder="Search by name, number, or email"
+                    class="w-full max-w-md"
+                    @input="onSearchInput"
+                />
+
+                <Dropdown align="left" width="72" content-classes="bg-white p-4">
+                    <template #trigger>
+                        <SecondaryButton aria-label="Filter patients">
+                            <svg class="mr-2 h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path
+                                    fill-rule="evenodd"
+                                    d="M2.628 1.601C5.028 1.206 7.49 1 10 1s4.973.206 7.372.601a.75.75 0 0 1 .628.74v2.288a2.25 2.25 0 0 1-.659 1.59l-4.682 4.683a2.25 2.25 0 0 0-.659 1.59v3.037c0 .684-.31 1.33-.844 1.757l-1.937 1.55A.75.75 0 0 1 8 18.25v-5.757a2.25 2.25 0 0 0-.659-1.591L2.659 6.22A2.25 2.25 0 0 1 2 4.629V2.34a.75.75 0 0 1 .628-.74Z"
+                                    clip-rule="evenodd"
+                                />
+                            </svg>
+                            Filter
+                            <span
+                                v-if="activeFilterCount"
+                                class="ml-2 rounded-full bg-gray-900 px-1.5 text-[10px] leading-4 text-white"
+                            >
+                                {{ activeFilterCount }}
+                            </span>
+                        </SecondaryButton>
+                    </template>
+
+                    <template #content>
+                        <!-- Dropdown closes on any content click; stop it so the selects stay usable. -->
+                        <div class="space-y-3" @click.stop>
+                            <div>
+                                <label for="filter_type" class="text-xs font-medium text-gray-700">Patient type</label>
+                                <select id="filter_type" v-model="type" :class="selectClass" @change="applyQuery">
+                                    <option value="">All types</option>
+                                    <option value="student">Student</option>
+                                    <option value="employee">Employee</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="filter_department" class="text-xs font-medium text-gray-700">Department</label>
+                                <select id="filter_department" v-model="department" :class="selectClass" @change="applyQuery">
+                                    <option value="">All departments</option>
+                                    <option v-for="option in filterOptions.departments" :key="option" :value="option">
+                                        {{ option }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="filter_college" class="text-xs font-medium text-gray-700">College</label>
+                                <select id="filter_college" v-model="college" :class="selectClass" @change="applyQuery">
+                                    <option value="">All colleges</option>
+                                    <option v-for="option in filterOptions.colleges" :key="option" :value="option">
+                                        {{ option }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <button
+                                v-if="activeFilterCount"
+                                type="button"
+                                class="text-xs font-medium text-indigo-600 hover:underline"
+                                @click="clearFilters"
+                            >
+                                Clear filters
+                            </button>
+                        </div>
+                    </template>
+                </Dropdown>
+
+                <div class="flex items-center gap-2">
+                    <label for="patient_sort" class="text-sm text-gray-600">Sort by</label>
+                    <select
+                        id="patient_sort"
+                        v-model="sort"
+                        class="rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        @change="applyQuery"
+                    >
+                        <option v-for="option in sortOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+            </div>
 
             <div class="overflow-x-auto rounded-lg bg-white shadow-sm">
                 <table class="min-w-full divide-y divide-gray-200 text-sm">
@@ -67,33 +201,37 @@ const toggleActive = (patient: { type: string; id: string | number; is_active: b
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">ID</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">Name</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-700">Email</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Department</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Status</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-700">College</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Manage</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
-                        <tr v-for="patient in filtered()" :key="`${patient.type}-${patient.id}`">
+                        <tr v-for="patient in props.patients.data" :key="keyOf(patient)">
                             <td class="px-4 py-3 capitalize text-gray-600">{{ patient.type }}</td>
                             <td class="px-4 py-3 text-gray-600">{{ patient.id }}</td>
                             <td class="px-4 py-3 font-medium text-gray-900">{{ patient.name }}</td>
                             <td class="px-4 py-3 text-gray-600">{{ patient.email ?? '—' }}</td>
-                            <td class="px-4 py-3 text-gray-600">{{ patient.department ?? '—' }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ patient.college ?? '—' }}</td>
                             <td class="px-4 py-3">
-                                <button
-                                    type="button"
-                                    @click="toggleActive(patient)"
-                                    :class="[
-                                        'rounded-full px-2.5 py-1 text-xs font-medium',
-                                        patient.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600',
-                                    ]"
-                                >
-                                    {{ patient.is_active ? 'Active' : 'Deactivated' }}
-                                </button>
+                                <SecondaryButton @click="managingKey = keyOf(patient)">Manage</SecondaryButton>
                             </td>
+                        </tr>
+                        <tr v-if="props.patients.data.length === 0">
+                            <td colspan="6" class="px-4 py-8 text-center text-gray-500">No patients match your search or filters.</td>
                         </tr>
                     </tbody>
                 </table>
+
+                <Pagination
+                    :from="props.patients.from"
+                    :to="props.patients.to"
+                    :total="props.patients.total"
+                    :last-page="props.patients.last_page"
+                    :links="props.patients.links"
+                />
             </div>
         </div>
     </div>
+
+    <ManagePatientModal :show="managing !== null" :patient="managing" @close="managingKey = null" />
 </template>

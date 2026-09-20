@@ -22,9 +22,27 @@ use Illuminate\Validation\Rule;
 class PatientProfileSetup
 {
     /**
+     * The first-login form: the editable profile plus the new password and the
+     * patient's confirmation that the details are correct.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public static function rules(Student|Employee $patient): array
+    {
+        return [
+            ...self::profileRules($patient),
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'verified' => ['accepted'],
+        ];
+    }
+
+    /**
+     * Rules for the patient's editable profile alone. Also used by staff-side
+     * patient management so both edit paths validate a patient identically.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public static function profileRules(Student|Employee $patient): array
     {
         return [
             ...($patient instanceof Student ? StudentRoleFields::rules() : EmployeeDepartmentField::rules()),
@@ -50,8 +68,6 @@ class PatientProfileSetup
                 ),
             ],
             'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'verified' => ['accepted'],
         ];
     }
 

@@ -257,6 +257,7 @@ Route::middleware(['auth', 'permission:clinic_management'])->prefix('clinics')->
 Route::middleware(['auth', 'permission:patient_management'])->prefix('patients')->name('patient.management.')->group(function () {
     Route::get('/', [PatientManagementController::class, 'index'])->name('index');
     Route::patch('/{type}/{id}', [PatientManagementController::class, 'update'])->name('update');
+    Route::patch('/{type}/{id}/password', [PatientManagementController::class, 'resetPassword'])->name('password.reset');
 });
 
 Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settings')->name('system.settings.')->group(function () {
