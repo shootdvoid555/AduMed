@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
@@ -31,6 +31,7 @@ const props = withDefaults(
         brandTagline: string;
         homeHref: string;
         navigationItems: NavigationItem[];
+        staticSections?: string[];
         userName: string;
         userMeta?: string | null;
         logoutHref: string;
@@ -38,6 +39,7 @@ const props = withDefaults(
         roleLabel?: string;
     }>(),
     {
+        staticSections: () => [],
         userMeta: null,
         profileHref: undefined,
         roleLabel: 'Account',
@@ -96,6 +98,52 @@ const navigationSections = computed(() => {
     }
     return groups;
 });
+
+// Named sections collapse from their header, except the ones listed in
+// `staticSections`. The state is remembered across navigations and reloads.
+const SECTIONS_STORAGE_KEY = 'clinic-sidebar-collapsed-sections';
+
+function loadCollapsedSections(): Record<string, boolean> {
+    try {
+        return JSON.parse(localStorage.getItem(SECTIONS_STORAGE_KEY) ?? '{}') ?? {};
+    } catch {
+        return {};
+    }
+}
+
+const collapsedSections = ref<Record<string, boolean>>(loadCollapsedSections());
+
+function setSectionCollapsed(name: string, value: boolean) {
+    collapsedSections.value = { ...collapsedSections.value, [name]: value };
+    try {
+        localStorage.setItem(SECTIONS_STORAGE_KEY, JSON.stringify(collapsedSections.value));
+    } catch {
+        // Storage unavailable; the state still holds for this page session.
+    }
+}
+
+const isSectionCollapsible = (name?: string) => !!name && !props.staticSections.includes(name);
+
+// The icon-only sidebar has no headings to toggle, so it always shows every item.
+const isSectionOpen = (name?: string) =>
+    collapsed.value || !isSectionCollapsible(name) || !collapsedSections.value[name!];
+
+// Landing on a page inside a collapsed section expands it so the active item
+// stays visible.
+const activeSection = computed(
+    () =>
+        navigationSections.value.find((group) =>
+            group.items.some((item) => item.active || item.children?.some((child) => child.active)),
+        )?.name,
+);
+
+watch(
+    activeSection,
+    (name) => {
+        if (name && collapsedSections.value[name]) setSectionCollapsed(name, false);
+    },
+    { immediate: true },
+);
 </script>
 
 <template>
@@ -131,9 +179,31 @@ const navigationSections = computed(() => {
                 >
                     <div :class="{ 'pointer-events-none opacity-60': isNavigating }">
                         <div v-for="(group, index) in navigationSections" :key="group.name ?? index" :class="{ 'mt-5': index > 0 }">
-                            <p v-if="group.name" v-show="!collapsed" class="mb-3 text-xs uppercase tracking-[0.18em] text-slate-400">{{ group.name }}</p>
+                            <button
+                                v-if="isSectionCollapsible(group.name)"
+                                v-show="!collapsed"
+                                type="button"
+                                class="-mt-2 mb-1 flex w-full items-center justify-between rounded py-2 text-xs uppercase tracking-[0.18em] text-slate-400 transition hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-200"
+                                :aria-expanded="isSectionOpen(group.name)"
+                                :aria-controls="`sidebar-section-${index}`"
+                                @click="setSectionCollapsed(group.name!, isSectionOpen(group.name))"
+                            >
+                                <span>{{ group.name }}</span>
+                                <AppIcon
+                                    name="chevron-right"
+                                    class="h-3.5 w-3.5 transition-transform duration-200"
+                                    :class="{ 'rotate-90': isSectionOpen(group.name) }"
+                                />
+                            </button>
+                            <p v-else-if="group.name" v-show="!collapsed" class="mb-3 text-xs uppercase tracking-[0.18em] text-slate-400">{{ group.name }}</p>
                             <hr v-if="collapsed && index > 0" class="mb-3 border-slate-100" />
-                            <div class="space-y-2">
+                            <div
+                                :id="`sidebar-section-${index}`"
+                                class="grid transition-[grid-template-rows] duration-200 ease-in-out"
+                                :class="isSectionOpen(group.name) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
+                                :inert="!isSectionOpen(group.name)"
+                            >
+                            <div class="min-h-0 space-y-2 overflow-hidden">
                                 <template v-for="item in group.items" :key="item.href">
                                     <div v-if="item.children && item.children.length" :class="{ 'space-y-1': !collapsed }">
                                         <Link
@@ -192,6 +262,7 @@ const navigationSections = computed(() => {
                                         </span>
                                     </Link>
                                 </template>
+                            </div>
                             </div>
                         </div>
                     </div>
