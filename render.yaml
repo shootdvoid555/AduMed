@@ -113,3 +113,22 @@ services:
         sync: false
       - key: CRON_SECRET
         generateValue: true
+      # APE Compliance document storage. Render's filesystem is ephemeral and
+      # not shared across instances, so uploaded files must go to Supabase
+      # Storage (S3-compatible) instead of the local disk. Create a bucket in
+      # the Supabase dashboard (Storage), then generate S3-compatible access
+      # keys under Storage > Settings and set these in the Render dashboard.
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_DEFAULT_REGION
+        sync: false
+      - key: AWS_BUCKET
+        sync: false
+      # Supabase's S3-compatible endpoint, e.g.
+      # https://[project-ref].supabase.co/storage/v1/s3
+      - key: AWS_ENDPOINT
+        sync: false
+      - key: AWS_USE_PATH_STYLE_ENDPOINT
+        value: true

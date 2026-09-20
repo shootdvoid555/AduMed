@@ -1,14 +1,17 @@
-import { ref } from 'vue';
+import axios from 'axios';
+import { reactive, ref } from 'vue';
 
 /**
  * Fetch helpers shared by the clinic-staff and patient sides of APE
  * Compliance. Mirrors the fetch()+CSRF-header pattern used throughout
  * useClinicalTriage.ts rather than introducing axios into a page that
- * doesn't otherwise need it.
+ * doesn't otherwise need it, except for uploadFile(), which needs axios's
+ * onUploadProgress to report per-file percentage (fetch has no equivalent).
  */
 export function useApeCompliance() {
     const isSubmitting = ref(false);
     const error = ref<string | null>(null);
+    const uploadProgress = reactive<Record<number, number>>({});
 
     const getCsrfToken = (): string =>
         document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
@@ -54,20 +57,45 @@ export function useApeCompliance() {
     const patchJson = <T>(url: string, payload: Record<string, unknown> = {}) =>
         request<T>(url, { method: 'PATCH', headers: jsonHeaders(), body: JSON.stringify(payload) });
 
-    const uploadFile = <T>(url: string, file: File) => {
+    const deleteJson = <T>(url: string) =>
+        request<T>(url, { method: 'DELETE', headers: jsonHeaders() });
+
+    /**
+     * Tracked per required-test id so concurrent uploads to different lab
+     * tests each get their own progress percentage instead of clobbering a
+     * single shared value.
+     */
+    const uploadFile = async <T>(url: string, file: File, requiredTestId: number): Promise<T | null> => {
+        isSubmitting.value = true;
+        error.value = null;
+        uploadProgress[requiredTestId] = 0;
+
         const formData = new FormData();
         formData.append('file', file);
 
-        return request<T>(url, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken(),
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            body: formData,
-        });
+        try {
+            const response = await axios.post<T>(url, formData, {
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                onUploadProgress: (event) => {
+                    if (event.total) {
+                        uploadProgress[requiredTestId] = Math.round((event.loaded / event.total) * 100);
+                    }
+                },
+            });
+
+            return response.data;
+        } catch (err: any) {
+            error.value = err?.response?.data?.message ?? 'Upload failed. Please try again.';
+            return null;
+        } finally {
+            delete uploadProgress[requiredTestId];
+            isSubmitting.value = false;
+        }
     };
 
-    return { isSubmitting, error, getJson, postJson, patchJson, uploadFile };
+    return { isSubmitting, error, uploadProgress, getJson, postJson, patchJson, deleteJson, uploadFile };
 }

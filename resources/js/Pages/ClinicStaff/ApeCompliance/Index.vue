@@ -37,6 +37,13 @@ const canManageTests = computed(() => {
 
 const activeTab = ref<'employee' | 'student'>('employee');
 const search = ref('');
+const statusFilter = ref<'all' | 'pending' | 'cleared'>('all');
+
+// Local copies so a row's status/document counts can be patched in place
+// after modal actions, instead of only refreshing the modal and leaving the
+// outer table stale until a full page reload.
+const employeeRows = ref<PatientRow[]>([...props.employeeRecords]);
+const studentRows = ref<PatientRow[]>([...props.studentAssistantRecords]);
 
 const statCards = computed<{ label: string; value: number; note: string; cardBg: string; cardBorder: string; iconColor: string; glyph: IconName }[]>(() => [
     {
@@ -68,17 +75,23 @@ const statCards = computed<{ label: string; value: number; note: string; cardBg:
     },
 ]);
 
-const rows = computed(() => (activeTab.value === 'employee' ? props.employeeRecords : props.studentAssistantRecords));
+const rows = computed(() => (activeTab.value === 'employee' ? employeeRows.value : studentRows.value));
 
 const filteredRows = computed(() => {
     const q = search.value.trim().toLowerCase();
-    if (!q) return rows.value;
-    return rows.value.filter(
-        (row) =>
+    return rows.value.filter((row) => {
+        const matchesQuery =
+            !q ||
             row.name.toLowerCase().includes(q) ||
             String(row.id).toLowerCase().includes(q) ||
-            (row.department ?? '').toLowerCase().includes(q),
-    );
+            (row.department ?? '').toLowerCase().includes(q);
+
+        const matchesStatus =
+            statusFilter.value === 'all' ||
+            (statusFilter.value === 'cleared' ? row.status === 'cleared' : row.status !== 'cleared');
+
+        return matchesQuery && matchesStatus;
+    });
 });
 
 const statusBadge = (status: string) =>
@@ -93,7 +106,7 @@ const statusText = (status: string) =>
     ({ cleared: 'Fully Cleared', pending: 'Pending Clearance', incomplete: 'Pending Clearance', not_started: 'Not Started' })[status] ?? status;
 
 // --- Detail modal state ---
-const { isSubmitting, error, getJson, postJson, patchJson, uploadFile } = useApeCompliance();
+const { isSubmitting, error, uploadProgress, getJson, postJson, patchJson, deleteJson, uploadFile } = useApeCompliance();
 
 type DetailPayload = {
     record: { id: number; academic_year: string; status: string; remarks: string | null; cleared_at: string | null; can_be_cleared: boolean };
@@ -106,8 +119,29 @@ type DetailPayload = {
 const showModal = ref(false);
 const detail = ref<DetailPayload | null>(null);
 const modalRef = ref<InstanceType<typeof ApeDetailModal>>();
-const uploadingTestId = ref<number | null>(null);
 const { success: toastSuccess, error: toastError } = useToast();
+
+// Guards refreshDetail() against out-of-order responses: if a physician
+// marks two tests reviewed in quick succession, two overlapping requests can
+// resolve out of order and let a stale response overwrite a newer one,
+// leaving can_be_cleared stuck false. Only the most recently issued request
+// is allowed to apply its result.
+let refreshToken = 0;
+
+const patchRowFromDetail = () => {
+    if (!detail.value) return;
+    const { patient, record, requiredTests } = detail.value;
+    const target = patient.type === 'employee' ? employeeRows : studentRows;
+    const index = target.value.findIndex((row) => row.type === patient.type && String(row.id) === String(patient.id));
+    if (index === -1) return;
+
+    target.value[index] = {
+        ...target.value[index],
+        status: record.status,
+        documents_uploaded: requiredTests.filter((t) => t.document !== null).length,
+        documents_required: requiredTests.length,
+    };
+};
 
 const openRow = async (row: PatientRow) => {
     showModal.value = true;
@@ -123,11 +157,15 @@ const openRow = async (row: PatientRow) => {
 
 const refreshDetail = async () => {
     if (!detail.value) return;
+    const token = ++refreshToken;
     const data = await getJson<DetailPayload>(
         route('ape.compliance.show', { patientType: detail.value.patient.type, patientNumber: detail.value.patient.id }) +
             `?academic_year=${props.academicYear}`,
     );
-    if (data) detail.value = data;
+    if (data && token === refreshToken) {
+        detail.value = data;
+        patchRowFromDetail();
+    }
 };
 
 const closeModal = () => {
@@ -137,11 +175,12 @@ const closeModal = () => {
 
 const onUpload = async (requiredTestId: number, file: File) => {
     const label = detail.value?.requiredTests.find((t) => t.id === requiredTestId)?.label ?? 'Document';
-    uploadingTestId.value = requiredTestId;
 
-    const result = await uploadFile(route('ape.compliance.required-tests.document.store', { apeRequiredTest: requiredTestId }), file);
-
-    uploadingTestId.value = null;
+    const result = await uploadFile(
+        route('ape.compliance.required-tests.document.store', { apeRequiredTest: requiredTestId }),
+        file,
+        requiredTestId,
+    );
 
     if (result) {
         toastSuccess(`${label} uploaded successfully.`);
@@ -149,6 +188,11 @@ const onUpload = async (requiredTestId: number, file: File) => {
         toastError(error.value ?? 'Upload failed. Please try again.');
     }
 
+    await refreshDetail();
+};
+
+const onDelete = async (documentId: number) => {
+    await deleteJson(route('ape.compliance.documents.destroy', { apeDocument: documentId }));
     await refreshDetail();
 };
 
@@ -224,7 +268,21 @@ const onClear = async () => {
                 </article>
             </section>
 
-            <TextInput v-model="search" type="text" placeholder="Search by Name, ID, or Department" class="w-full max-w-md" />
+            <div class="flex flex-wrap items-center gap-3">
+                <TextInput v-model="search" type="text" placeholder="Search by Name, ID, or Department" class="w-full max-w-md" />
+                <div class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                    <button
+                        v-for="option in (['all', 'pending', 'cleared'] as const)"
+                        :key="option"
+                        type="button"
+                        class="px-3 py-2 capitalize"
+                        :class="statusFilter === option ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                        @click="statusFilter = option"
+                    >
+                        {{ option }}
+                    </button>
+                </div>
+            </div>
 
             <div class="overflow-x-auto rounded-lg bg-white shadow-sm">
                 <table class="min-w-full divide-y divide-gray-200 text-sm">
@@ -275,10 +333,11 @@ const onClear = async () => {
         :available-test-types="detail?.availableTestTypes ?? []"
         :past-records="detail?.pastRecords ?? []"
         :is-submitting="isSubmitting"
-        :uploading-test-id="uploadingTestId"
+        :upload-progress="uploadProgress"
         :error="error"
         @close="closeModal"
         @upload="onUpload"
+        @delete="onDelete"
         @add-test="onAddTest"
         @mark-reviewed="onMarkReviewed"
         @update-remarks="onUpdateRemarks"
