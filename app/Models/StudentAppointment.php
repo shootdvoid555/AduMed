@@ -34,6 +34,8 @@ class StudentAppointment extends Model
         'chief_complaint',
         'additional_notes',
         'appointment_type',
+        'source',
+        'consultation_type',
         'clinic_branch',
         'type_semester',
         'status',
@@ -43,6 +45,38 @@ class StudentAppointment extends Model
         'consultation_symptoms',
         'follow_up_plan',
     ];
+
+    public const SOURCE_ONLINE = 'online';
+
+    public const SOURCE_WALK_IN = 'walk_in';
+
+    /**
+     * Lock and return an approved appointment that the given provider workflow may complete.
+     *
+     * Returns the row already completed (status 'completed') so callers can treat a retry
+     * as idempotent; aborts 422 if it does not match the patient, branch or provider types.
+     * Must be called inside a transaction.
+     *
+     * @param  list<string>  $types
+     */
+    public static function lockForCompletion(int $id, string $patientNumber, ?string $branch, array $types): self
+    {
+        $appointment = static::query()->lockForUpdate()->findOrFail($id);
+
+        $owner = (string) ($appointment->student_number ?? $appointment->employee_number);
+
+        if ($owner !== $patientNumber
+            || ($branch !== null && $appointment->clinic_branch !== $branch)
+            || ! in_array($appointment->appointment_type, $types, true)) {
+            abort(422, 'This appointment does not match the selected patient.');
+        }
+
+        if (! in_array($appointment->status, ['approved', 'completed'], true)) {
+            abort(422, 'This appointment is not approved.');
+        }
+
+        return $appointment;
+    }
 
     /**
      * Get the attributes that should be cast.

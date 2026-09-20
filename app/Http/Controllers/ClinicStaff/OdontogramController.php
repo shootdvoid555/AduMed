@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\StudentAppointment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -70,26 +71,37 @@ class OdontogramController extends Controller
         $isEmployee = Employee::where('employee_number', $validated['student_number'])->exists();
         $branch = $this->currentClinicBranch();
 
-        // Keyed by branch too, so each branch keeps its own chart for a patient
-        // rather than one branch's edits overwriting another's.
-        $record = DentalRecord::updateOrCreate(
-            [
-                ...($isEmployee
-                    ? ['employee_number' => $validated['student_number']]
-                    : ['student_number' => $validated['student_number']]),
-                'clinic_branch' => $branch,
-            ],
-            [
-                'chart' => $validated['chart'],
-                'submitted_by' => auth()->user()?->name ?? 'Staff',
-            ],
-        );
+        $record = DB::transaction(function () use ($validated, $isEmployee, $branch) {
+            if (!empty($validated['appointment_id'])) {
+                // Dental workflow is fulfilling an existing Approved appointment
+                // (routed here from the Provider Schedule card) — mark it completed.
+                $appointment = StudentAppointment::lockForCompletion(
+                    (int) $validated['appointment_id'],
+                    (string) $validated['student_number'],
+                    $branch,
+                    ['Cleaning', 'Pasta'],
+                );
 
-        if (!empty($validated['appointment_id'])) {
-            // Dental consultation is fulfilling an existing Approved appointment
-            // (routed here from the Provider Schedule card) — mark it completed.
-            StudentAppointment::whereKey($validated['appointment_id'])->update(['status' => 'completed']);
-        }
+                if ($appointment->status !== 'completed') {
+                    $appointment->update(['status' => 'completed']);
+                }
+            }
+
+            // Keyed by branch too, so each branch keeps its own chart for a patient
+            // rather than one branch's edits overwriting another's.
+            return DentalRecord::updateOrCreate(
+                [
+                    ...($isEmployee
+                        ? ['employee_number' => $validated['student_number']]
+                        : ['student_number' => $validated['student_number']]),
+                    'clinic_branch' => $branch,
+                ],
+                [
+                    'chart' => $validated['chart'],
+                    'submitted_by' => auth()->user()?->name ?? 'Staff',
+                ],
+            );
+        });
 
         return response()->json([
             'message' => 'Odontogram saved successfully.',
