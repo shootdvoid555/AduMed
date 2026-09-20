@@ -211,18 +211,6 @@ export function useOdontogram() {
         return null;
     });
 
-    const categoryCounts = computed(() => {
-        const counts = Object.fromEntries(categories.map((category) => [category, 0])) as Record<ToothCategory, number>;
-        Object.values(odontogram).forEach((surfaceState) => {
-            Object.values(surfaceState).forEach((value) => {
-                if (value !== null) {
-                    counts[value] += 1;
-                }
-            });
-        });
-        return counts;
-    });
-
     function assignSurface(toothNumber: number, surface: ToothSurface) {
         if (isChartLocked.value) {
             return;
@@ -312,7 +300,6 @@ export function useOdontogram() {
         isLoadingChart,
         lastSavedAt,
         pastaToothNumber,
-        categoryCounts,
         isChartLocked,
 
         // Submit State
