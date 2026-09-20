@@ -17,7 +17,7 @@ class CsvImportService
      * @param  callable(array<string, mixed> $row): (string|null)  $onValid  Return a skip reason, or null to accept.
      * @return array{created: int, skipped: int, errors: array<int, array{row: int, errors: array<int, string>}>}
      */
-    public function import(UploadedFile $file, array $rules, callable $onValid): array
+    public function import(UploadedFile $file, array $rules, callable $onValid, array $messages = []): array
     {
         $handle = fopen($file->getRealPath(), 'r');
 
@@ -46,7 +46,7 @@ class CsvImportService
                 return $value === '' ? null : $value;
             }, $data);
 
-            $validator = Validator::make($data, $rules);
+            $validator = Validator::make($data, $rules, $messages);
 
             if ($validator->fails()) {
                 $skipped++;

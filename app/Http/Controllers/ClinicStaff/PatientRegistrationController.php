@@ -43,7 +43,7 @@ class PatientRegistrationController extends Controller
         $result = $this->csvImport->import(
             $request->file('file'),
             [
-                'student_number' => ['required', 'integer', 'digits:9'],
+                'student_number' => ['required', StorePatientRegistrationRequest::STUDENT_NUMBER_RULE],
                 'first_name' => ['required', 'string', 'max:255'],
                 'last_name' => ['required', 'string', 'max:255'],
                 'middle_initial' => ['nullable', 'string', 'max:1'],
@@ -74,6 +74,7 @@ class PatientRegistrationController extends Controller
 
                 return null;
             },
+            StorePatientRegistrationRequest::NUMBER_MESSAGES,
         );
 
         return back()->with('importResult', $result);
@@ -86,7 +87,7 @@ class PatientRegistrationController extends Controller
         $result = $this->csvImport->import(
             $request->file('file'),
             [
-                'employee_number' => ['required', 'integer', 'digits:10'],
+                'employee_number' => ['required', StorePatientRegistrationRequest::EMPLOYEE_NUMBER_RULE],
                 'first_name' => ['required', 'string', 'max:255'],
                 'last_name' => ['required', 'string', 'max:255'],
                 'middle_initial' => ['nullable', 'string', 'max:1'],
@@ -115,6 +116,7 @@ class PatientRegistrationController extends Controller
 
                 return null;
             },
+            StorePatientRegistrationRequest::NUMBER_MESSAGES,
         );
 
         return back()->with('importResult', $result);
