@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Notifications\PatientAccountCreatedNotification;
 use App\Rules\PhilippineMobileNumber;
 use App\Services\CsvImportService;
+use App\Support\StudentRoleFields;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -197,10 +198,7 @@ class PatientRegistrationController extends Controller
     {
         $initialPassword = preg_replace('/\s+/', '', Str::lower($validated['last_name'])).$validated['student_number'];
 
-        $isAthlete = (bool) ($validated['is_athlete'] ?? false);
-        $isStudentAssistant = (bool) ($validated['is_student_assistant'] ?? false);
-
-        $student = DB::transaction(function () use ($validated, $initialPassword, $isAthlete, $isStudentAssistant) {
+        $student = DB::transaction(function () use ($validated, $initialPassword) {
             $student = Student::create([
                 'student_number' => $validated['student_number'],
                 'first_name' => $validated['first_name'],
@@ -216,14 +214,7 @@ class PatientRegistrationController extends Controller
                 'department' => $validated['department'] ?? null,
                 'program' => $validated['program'] ?? null,
                 'is_enrolled' => true,
-                // The detail only means anything while its flag is set, so a
-                // sport left over from an unticked box is not carried through.
-                'is_athlete' => $isAthlete,
-                'sport' => $isAthlete ? ($validated['sport'] ?? null) : null,
-                'is_student_assistant' => $isStudentAssistant,
-                'student_assistant_department' => $isStudentAssistant
-                    ? ($validated['student_assistant_department'] ?? null)
-                    : null,
+                ...StudentRoleFields::attributes($validated),
             ]);
 
             PatientMedicalInfo::create([

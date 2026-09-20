@@ -27,6 +27,7 @@ class PatientProfileSetup
     public static function rules(Student|Employee $patient): array
     {
         return [
+            ...($patient instanceof Student ? StudentRoleFields::rules() : []),
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],
@@ -63,6 +64,7 @@ class PatientProfileSetup
     public static function complete(Student|Employee $patient, array $validated): void
     {
         $patient->update([
+            ...($patient instanceof Student ? StudentRoleFields::attributes($validated) : []),
             'first_name' => $validated['first_name'],
             'last_name' => $validated['last_name'],
             'middle_initial' => $validated['middle_initial'] ?? null,
@@ -87,7 +89,14 @@ class PatientProfileSetup
             'patientName' => $patient->name,
             'idLabel' => $patient instanceof Student ? 'Student number' : 'Employee number',
             'idNumber' => (string) $patient->getKey(),
+            'isStudent' => $patient instanceof Student,
             'profile' => [
+                ...($patient instanceof Student ? [
+                    'is_athlete' => (bool) $patient->is_athlete,
+                    'sport' => $patient->sport,
+                    'is_student_assistant' => (bool) $patient->is_student_assistant,
+                    'student_assistant_department' => $patient->student_assistant_department,
+                ] : []),
                 'first_name' => $patient->first_name,
                 'last_name' => $patient->last_name,
                 'middle_initial' => $patient->middle_initial,

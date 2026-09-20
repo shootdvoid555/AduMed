@@ -13,6 +13,7 @@ const props = defineProps<{
     patientName: string;
     idLabel: string;
     idNumber: string;
+    isStudent: boolean;
     profile: PatientProfile;
 }>();
 
@@ -58,7 +59,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.current_password" />
             </div>
 
-            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" />
+            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" :is-student="props.isStudent" />
 
             <div class="mt-4 flex items-center justify-end">
                 <PrimaryButton

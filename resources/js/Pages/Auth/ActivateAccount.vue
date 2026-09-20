@@ -9,6 +9,7 @@ const props = defineProps<{
     patientName: string;
     idLabel: string;
     idNumber: string;
+    isStudent: boolean;
     profile: PatientProfile;
     // The signed URL this page was opened with. Posting back to the same URL
     // keeps the signature intact, which is what authorizes the request.
@@ -36,7 +37,7 @@ const submit = () => {
         </div>
 
         <form @submit.prevent="submit">
-            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" />
+            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" :is-student="props.isStudent" />
 
             <div class="mt-4 flex items-center justify-end">
                 <PrimaryButton
