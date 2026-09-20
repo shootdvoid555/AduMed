@@ -11,9 +11,11 @@ use App\Models\DispensingRecord;
 use App\Models\Employee;
 use App\Models\InventoryBatch;
 use App\Models\InventoryItem;
+use App\Models\Scopes\ClinicScope;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Services\OutbreakAnalyticsService;
+use App\Support\Rbac\Role;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,11 +77,14 @@ class ReportController extends Controller
             'stock_status' => ['nullable', 'string', 'in:all,in_stock,out_of_stock'],
         ]);
 
+        $staff = auth()->user()?->clinicStaff;
+        $isAdmin = ! $staff || $staff->role === Role::SUPER_ADMIN || $staff->isGlobal();
+
         $query = InventoryItem::query();
 
-        if (! empty($filters['clinic_id'])) {
-            // Include this clinic's items plus shared/global stock (clinic_id null).
-            $query->where(function ($q) use ($filters) {
+        // For admin users only, apply explicit clinic filter. Regular staff rely on ClinicScope.
+        if ($isAdmin && ! empty($filters['clinic_id'])) {
+            $query->withoutGlobalScopes([ClinicScope::class])->where(function ($q) use ($filters) {
                 $q->where('clinic_id', $filters['clinic_id'])
                     ->orWhereNull('clinic_id');
             });
