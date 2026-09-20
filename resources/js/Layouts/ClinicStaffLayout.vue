@@ -112,6 +112,14 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             permission: 'ape_compliance',
         },
         {
+            label: 'Reports',
+            section: 'Clinical',
+            href: route('reports.index'),
+            active: route().current('reports.*'),
+            icon: 'chart-bar',
+            permission: 'reports',
+        },
+        {
             label: 'Register Patient',
             section: 'Patients',
             href: route('clinical.patients.register'),
@@ -175,14 +183,6 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             permission: 'staff_management',
         },
         {
-            label: 'Reports',
-            section: 'Administration',
-            href: route('reports.index'),
-            active: route().current('reports.*'),
-            icon: 'chart-bar',
-            permission: 'reports',
-        },
-        {
             label: 'System Settings',
             section: 'Administration',
             href: route('system.settings.edit'),
@@ -233,6 +233,7 @@ const homeHref = computed(() => {
     <ClinicPortalLayout
         brand-title="AdU CMS"
         brand-tagline="Medical Personnel"
+        :static-sections="['Menu']"
         :home-href="homeHref"
         :navigation-items="navigationItems"
         :user-name="userName"
