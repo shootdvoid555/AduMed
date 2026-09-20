@@ -48,10 +48,11 @@ class OutbreakAnalyticsService
         $threshold = $this->attackRateThreshold();
 
         // Get all colleges/departments with their population (count of enrolled students) in 1 query
-        $colleges = Student::select('college', 'department', DB::raw('COUNT(*) as total_population'))
-            ->where('is_enrolled', true)
-            ->whereNotNull('college')
-            ->groupBy('college', 'department')
+        $colleges = Student::query()
+            ->join('colleges', 'colleges.id', '=', 'students.college_id')
+            ->select('colleges.name as college', 'students.department as department', DB::raw('COUNT(*) as total_population'))
+            ->where('students.is_enrolled', true)
+            ->groupBy('colleges.name', 'students.department')
             ->get();
 
         $sevenDaysAgo = now()->subDays(7)->startOfDay();
@@ -69,9 +70,9 @@ class OutbreakAnalyticsService
                 'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
                 [$sevenDaysAgo, $now]
             )
-            ->whereNotNull('students.college')
-            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(DISTINCT student_appointments.student_number) as total'))
-            ->groupBy('students.college', 'students.department')
+            ->join('colleges', 'colleges.id', '=', 'students.college_id')
+            ->select('colleges.name as college', 'students.department as department', DB::raw('COUNT(DISTINCT student_appointments.student_number) as total'))
+            ->groupBy('colleges.name', 'students.department')
             ->get()
             ->keyBy(fn ($item): string => "{$item->college}|{$item->department}");
 
@@ -141,9 +142,9 @@ class OutbreakAnalyticsService
                 'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
                 [$since, $now]
             )
-            ->whereNotNull('students.college')
-            ->select('students.college as college', 'students.department as department', DB::raw('COUNT(*) as case_count'))
-            ->groupBy('students.college', 'students.department')
+            ->join('colleges', 'colleges.id', '=', 'students.college_id')
+            ->select('colleges.name as college', 'students.department as department', DB::raw('COUNT(*) as case_count'))
+            ->groupBy('colleges.name', 'students.department')
             ->get()
             ->map(fn ($row) => [
                 'college' => $row->college,

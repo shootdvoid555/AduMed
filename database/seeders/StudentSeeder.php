@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\College;
 use App\Models\Student;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -64,6 +65,8 @@ class StudentSeeder extends Seeder
             ->whereBetween('student_number', [self::DUMMY_RANGE_START, self::DUMMY_RANGE_END])
             ->delete();
 
+        $collegeIds = College::pluck('id', 'name');
+
         for ($i = 0; $i < 50; $i++) {
             $studentNumber = self::DUMMY_RANGE_START + $i;
             $college = self::COLLEGES[$i % count(self::COLLEGES)];
@@ -84,7 +87,7 @@ class StudentSeeder extends Seeder
                     'middle_initial' => chr(random_int(65, 90)),
                     'suffix' => null,
                     'password' => Hash::make('student-password'),
-                    'college' => $college,
+                    'college_id' => $collegeIds[$college],
                     'department' => $department,
                     'program' => $program,
                     'is_enrolled' => true,

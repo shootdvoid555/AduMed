@@ -48,6 +48,7 @@ class OutbreakDetectionService
 
         $rows = StudentAppointment::query()
             ->leftJoin('students', 'students.student_number', '=', 'student_appointments.student_number')
+            ->leftJoin('colleges', 'colleges.id', '=', 'students.college_id')
             ->leftJoin('employees', 'employees.employee_number', '=', 'student_appointments.employee_number')
             ->where('student_appointments.status', 'completed')
             ->whereRaw(
@@ -57,7 +58,7 @@ class OutbreakDetectionService
             ->select(
                 'student_appointments.consultation_symptoms',
                 DB::raw('DATE(COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at)) as day'),
-                'students.college as college',
+                'colleges.name as college',
                 'students.department as student_department',
                 'employees.department as employee_department'
             )

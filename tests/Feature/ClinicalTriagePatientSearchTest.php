@@ -32,7 +32,7 @@ function triageStudent(int $number, string $firstName, string $lastName): Studen
         'first_name' => $firstName,
         'last_name' => $lastName,
         'password' => 'password',
-        'college' => 'College of Science',
+        'college_id' => collegeId('College of Science'),
         'department' => 'Biology',
         'is_enrolled' => true,
     ]);

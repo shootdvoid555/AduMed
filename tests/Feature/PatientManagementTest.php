@@ -61,21 +61,21 @@ it('paginates twelve patients per page across students and employees', function 
 });
 
 it('exposes college for students and null for employees', function () {
-    pmStudent(202300001, ['last_name' => 'Aaa', 'college' => 'College of Engineering']);
+    pmStudent(202300001, ['last_name' => 'Aaa', 'college_id' => collegeId('College of Engineering')]);
     pmEmployee(2023000001, ['last_name' => 'Zzz', 'department' => 'Registrar']);
 
     $this->actingAs(staffUser())->get(route('patient.management.index'))
         ->assertInertia(fn ($page) => $page
             ->where('patients.data.0.college', 'College of Engineering')
             ->where('patients.data.1.college', null)
-            ->where('filterOptions.colleges', ['College of Engineering'])
+            ->where('filterOptions.colleges', fn ($colleges) => collect($colleges)->contains('name', 'College of Engineering'))
             ->where('filterOptions.departments', ['Registrar']));
 });
 
 it('filters by type, department and college, combined', function () {
-    pmStudent(202300001, ['college' => 'Engineering', 'department' => 'Civil']);
-    pmStudent(202300002, ['college' => 'Nursing', 'department' => 'Civil']);
-    pmStudent(202300003, ['college' => 'Engineering', 'department' => 'Mechanical']);
+    pmStudent(202300001, ['college_id' => collegeId('College of Engineering'), 'department' => 'Civil']);
+    pmStudent(202300002, ['college_id' => collegeId('College of Nursing'), 'department' => 'Civil']);
+    pmStudent(202300003, ['college_id' => collegeId('College of Engineering'), 'department' => 'Mechanical']);
     pmEmployee(2023000001, ['department' => 'Civil']);
 
     $ids = fn (array $query) => collect(
@@ -85,23 +85,23 @@ it('filters by type, department and college, combined', function () {
 
     expect($ids(['type' => 'employee']))->toBe([2023000001])
         ->and($ids(['department' => 'Civil']))->toBe([202300001, 202300002, 2023000001])
-        ->and($ids(['college' => 'Engineering']))->toBe([202300001, 202300003])
-        ->and($ids(['type' => 'student', 'college' => 'Engineering', 'department' => 'Civil']))->toBe([202300001]);
+        ->and($ids(['college_id' => collegeId('College of Engineering')]))->toBe([202300001, 202300003])
+        ->and($ids(['type' => 'student', 'college_id' => collegeId('College of Engineering'), 'department' => 'Civil']))->toBe([202300001]);
 });
 
 it('keeps filters when moving between pages', function () {
     foreach (range(1, 14) as $i) {
-        pmStudent(202300000 + $i, ['college' => 'Engineering']);
+        pmStudent(202300000 + $i, ['college_id' => collegeId('College of Engineering')]);
     }
-    pmStudent(202399999, ['college' => 'Nursing']);
+    pmStudent(202399999, ['college_id' => collegeId('College of Nursing')]);
 
-    $this->actingAs(staffUser())->get(route('patient.management.index', ['college' => 'Engineering']))
+    $this->actingAs(staffUser())->get(route('patient.management.index', ['college_id' => collegeId('College of Engineering')]))
         ->assertInertia(fn ($page) => $page
             ->has('patients.data', 12)
             ->where('patients.total', 14)
-            ->where('patients.next_page_url', fn ($url) => str_contains($url, 'college=Engineering')));
+            ->where('patients.next_page_url', fn ($url) => str_contains($url, 'college_id='.collegeId('College of Engineering'))));
 
-    $this->actingAs(staffUser())->get(route('patient.management.index', ['college' => 'Engineering', 'page' => 2]))
+    $this->actingAs(staffUser())->get(route('patient.management.index', ['college_id' => collegeId('College of Engineering'), 'page' => 2]))
         ->assertInertia(fn ($page) => $page->has('patients.data', 2));
 });
 
@@ -148,7 +148,7 @@ it('updates a student profile and status', function () {
     $this->actingAs(staffUser())
         ->patch(route('patient.management.update', ['type' => 'student', 'id' => 202300001]), pmProfile([
             'is_active' => false,
-            'college' => 'Engineering',
+            'college_id' => collegeId('College of Engineering'),
             'department' => 'Civil',
             'program' => 'BS Civil Engineering',
             'is_athlete' => true,
@@ -161,7 +161,7 @@ it('updates a student profile and status', function () {
     expect($student->first_name)->toBe('Juan')
         ->and($student->email)->toBe('juan@example.com')
         ->and($student->is_active)->toBeFalse()
-        ->and($student->college)->toBe('Engineering')
+        ->and($student->college->name)->toBe('College of Engineering')
         ->and($student->program)->toBe('BS Civil Engineering')
         ->and($student->is_athlete)->toBeTrue()
         ->and($student->sport)->toBe('Basketball');

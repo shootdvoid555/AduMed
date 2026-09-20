@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\College;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Support\CollegeField;
 use App\Support\PatientProfileSetup;
 use App\Support\StudentRoleFields;
 use Illuminate\Database\Query\Builder;
@@ -43,7 +45,7 @@ class PatientManagementController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'type' => ['nullable', Rule::in(['student', 'employee'])],
             'department' => ['nullable', 'string', 'max:255'],
-            'college' => ['nullable', 'string', 'max:255'],
+            'college_id' => ['nullable', 'integer'],
             'sort' => ['nullable', Rule::in(array_keys(self::SORTS))],
         ]);
         $filters['sort'] ??= 'name_asc';
@@ -58,7 +60,7 @@ class PatientManagementController extends Controller
                 ->orWhereRaw("LOWER(COALESCE(email, '')) LIKE ? ESCAPE '\\'", [$like]));
         }
 
-        foreach (['type', 'department', 'college'] as $column) {
+        foreach (['type', 'department', 'college_id'] as $column) {
             if (filled($filters[$column] ?? null)) {
                 $query->where($column, $filters[$column]);
             }
@@ -92,7 +94,7 @@ class PatientManagementController extends Controller
                     ...PatientProfileSetup::props($patient)['profile'],
                     'is_active' => (bool) $patient->is_active,
                     ...($patient instanceof Student ? [
-                        'college' => $patient->college,
+                        'college_id' => $patient->college_id,
                         'department' => $patient->department,
                         'program' => $patient->program,
                     ] : []),
@@ -106,11 +108,17 @@ class PatientManagementController extends Controller
                 'search' => $filters['search'] ?? '',
                 'type' => $filters['type'] ?? '',
                 'department' => $filters['department'] ?? '',
-                'college' => $filters['college'] ?? '',
+                'college_id' => filled($filters['college_id'] ?? null) ? (int) $filters['college_id'] : '',
                 'sort' => $filters['sort'],
             ],
             'filterOptions' => [
-                'colleges' => $this->distinct(DB::table('students'), 'college'),
+                // Active colleges to assign, plus any retired one a student still
+                // holds so it stays filterable.
+                'colleges' => College::query()
+                    ->where('is_active', true)
+                    ->orWhereIn('id', DB::table('students')->whereNotNull('college_id')->select('college_id'))
+                    ->orderBy('name')
+                    ->get(['id', 'name']),
                 'departments' => $this->distinct(
                     DB::table('students')->select('department')->union(DB::table('employees')->select('department')),
                     'department',
@@ -132,7 +140,7 @@ class PatientManagementController extends Controller
         if ($patient instanceof Student) {
             // Same affiliation rules as StorePatientRegistrationRequest.
             $rules += [
-                'college' => ['nullable', 'string', 'max:255'],
+                ...CollegeField::rules($patient->college_id),
                 'department' => ['nullable', 'string', 'max:255'],
                 'program' => ['nullable', 'string', 'max:255'],
             ];
@@ -144,7 +152,7 @@ class PatientManagementController extends Controller
             ...($patient instanceof Student
                 ? [
                     ...StudentRoleFields::attributes($data),
-                    'college' => $data['college'] ?? null,
+                    'college_id' => $data['college_id'] ?? null,
                     'department' => $data['department'] ?? null,
                     'program' => $data['program'] ?? null,
                 ]
@@ -189,16 +197,19 @@ class PatientManagementController extends Controller
         };
     }
 
-    /** Students and employees as one roster, with `college` only students have. */
+    /** Students and employees as one roster, with `college` / `college_id` only students have. */
     private function rosterQuery(): Builder
     {
+        // `colleges` is joined for the student side and shares is_active and the
+        // timestamps, so those columns are table-qualified there.
         $shared = ['first_name', 'last_name', 'email', 'department', 'is_active', 'created_at', 'updated_at'];
 
         return DB::table('students')
-            ->select([DB::raw("'student' as type"), 'student_number as id', 'college', ...$shared])
+            ->leftJoin('colleges', 'colleges.id', '=', 'students.college_id')
+            ->select([DB::raw("'student' as type"), 'student_number as id', 'college_id', 'colleges.name as college', ...array_map(fn ($column) => "students.$column", $shared)])
             ->unionAll(
                 DB::table('employees')
-                    ->select([DB::raw("'employee' as type"), 'employee_number as id', DB::raw('CAST(NULL AS VARCHAR(255)) as college'), ...$shared])
+                    ->select([DB::raw("'employee' as type"), 'employee_number as id', DB::raw('CAST(NULL AS BIGINT) as college_id'), DB::raw('CAST(NULL AS VARCHAR(255)) as college'), ...$shared])
             );
     }
 

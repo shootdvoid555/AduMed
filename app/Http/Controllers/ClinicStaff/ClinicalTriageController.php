@@ -106,7 +106,7 @@ class ClinicalTriageController extends Controller
             'department' => $patient->department,
             'role' => $isEmployee ? 'Employee' : 'Student',
             'year_level' => null,
-            'college' => $isEmployee ? null : $patient->college,
+            'college' => $isEmployee ? null : $patient->college?->name,
             'age' => $patient->age,
             'total_visits' => $totalVisits,
             'active_cases' => 0,
@@ -139,6 +139,7 @@ class ClinicalTriageController extends Controller
             ->orWhereRaw('LOWER(last_name) LIKE ?', [$like]);
 
         $students = Student::query()
+            ->with('college')
             ->where(fn ($query) => $match($query, 'student_number'))
             ->orderBy('last_name')
             ->limit(10)
@@ -157,7 +158,7 @@ class ClinicalTriageController extends Controller
                 'role' => 'Student',
                 'department' => $student->department,
                 'program' => $student->program,
-                'college' => $student->college,
+                'college' => $student->college?->name,
             ])
             ->concat($employees->map(fn (Employee $employee) => [
                 'id' => $employee->getKey(),
