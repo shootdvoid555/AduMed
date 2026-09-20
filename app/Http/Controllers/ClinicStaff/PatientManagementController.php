@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
 use App\Models\College;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Support\CollegeField;
@@ -111,6 +112,13 @@ class PatientManagementController extends Controller
                 'college_id' => filled($filters['college_id'] ?? null) ? (int) $filters['college_id'] : '',
                 'sort' => $filters['sort'],
             ],
+            // Active departments to assign, plus any retired one an employee
+            // still holds so the Manage modal can show it selected.
+            'departments' => Department::query()
+                ->where('is_active', true)
+                ->orWhereIn('id', DB::table('employees')->whereNotNull('department_id')->select('department_id'))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'filterOptions' => [
                 // Active colleges to assign, plus any retired one a student still
                 // holds so it stays filterable.
@@ -120,7 +128,11 @@ class PatientManagementController extends Controller
                     ->orderBy('name')
                     ->get(['id', 'name']),
                 'departments' => $this->distinct(
-                    DB::table('students')->select('department')->union(DB::table('employees')->select('department')),
+                    DB::table('students')->select('department')->union(
+                        DB::table('employees')
+                            ->join('departments', 'departments.id', '=', 'employees.department_id')
+                            ->select('departments.name as department'),
+                    ),
                     'department',
                 ),
             ],
@@ -156,7 +168,7 @@ class PatientManagementController extends Controller
                     'department' => $data['department'] ?? null,
                     'program' => $data['program'] ?? null,
                 ]
-                : ['department' => $data['department'] ?? null]),
+                : ['department_id' => $data['department_id'] ?? null]),
             'first_name' => $data['first_name'],
             'last_name' => $data['last_name'],
             'middle_initial' => $data['middle_initial'] ?? null,
@@ -197,11 +209,16 @@ class PatientManagementController extends Controller
         };
     }
 
-    /** Students and employees as one roster, with `college` / `college_id` only students have. */
+    /**
+     * Students and employees as one roster, with `college` / `college_id` only
+     * students have. `department` is a student's free-text academic department
+     * or an employee's canonical department name.
+     */
     private function rosterQuery(): Builder
     {
-        // `colleges` is joined for the student side and shares is_active and the
-        // timestamps, so those columns are table-qualified there.
+        // `colleges` / `departments` are joined on their side of the union and
+        // share is_active and the timestamps with it, so those columns are
+        // table-qualified.
         $shared = ['first_name', 'last_name', 'email', 'department', 'is_active', 'created_at', 'updated_at'];
 
         return DB::table('students')
@@ -209,7 +226,20 @@ class PatientManagementController extends Controller
             ->select([DB::raw("'student' as type"), 'student_number as id', 'college_id', 'colleges.name as college', ...array_map(fn ($column) => "students.$column", $shared)])
             ->unionAll(
                 DB::table('employees')
-                    ->select([DB::raw("'employee' as type"), 'employee_number as id', DB::raw('CAST(NULL AS BIGINT) as college_id'), DB::raw('CAST(NULL AS VARCHAR(255)) as college'), ...$shared])
+                    ->leftJoin('departments', 'departments.id', '=', 'employees.department_id')
+                    ->select([
+                        DB::raw("'employee' as type"),
+                        'employee_number as id',
+                        DB::raw('CAST(NULL AS BIGINT) as college_id'),
+                        DB::raw('CAST(NULL AS VARCHAR(255)) as college'),
+                        'employees.first_name',
+                        'employees.last_name',
+                        'employees.email',
+                        'departments.name as department',
+                        'employees.is_active',
+                        'employees.created_at',
+                        'employees.updated_at',
+                    ])
             );
     }
 

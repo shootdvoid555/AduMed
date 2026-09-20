@@ -25,7 +25,7 @@ function makeAnomalyEmployee(int $number, string $department): Employee
         'first_name' => 'Test',
         'last_name' => 'Employee '.$number,
         'password' => 'password',
-        'department' => $department,
+        'department_id' => departmentId($department),
         'is_active' => true,
     ]);
 }

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\ClinicStaff;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
@@ -70,12 +71,12 @@ class DevTestUsersSeeder extends Seeder
             'first_name' => 'Dev',
             'last_name' => 'Employee',
             'password' => Hash::make('password'),
-            'department' => 'Registrar\'s Office',
+            'department_id' => Department::where('name', 'Registrar’s Office')->value('id'),
         ]);
 
         PatientMedicalInfo::create([
             'employee_number' => $employee->employee_number,
-            'department' => $employee->department,
+            'department' => $employee->department?->name,
         ]);
 
         $this->command?->info('Dev test users created:');

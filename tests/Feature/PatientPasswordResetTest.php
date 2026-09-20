@@ -31,7 +31,7 @@ function resetEmployee(int $number = 2026020001): Employee
         'phone' => '09171234568',
         'password' => Hash::make('old-password'),
         'birthdate' => '1990-01-01',
-        'department' => 'Registrar',
+        'department_id' => departmentId('Registrar'),
     ]);
 }
 

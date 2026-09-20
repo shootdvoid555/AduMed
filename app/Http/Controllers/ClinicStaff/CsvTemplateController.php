@@ -25,7 +25,7 @@ class CsvTemplateController extends Controller
             'suffix', 'birthdate', 'email', 'phone', 'department',
         ], [
             '2024001234', 'Maria', 'Santos', 'L', '', '1985-11-02', 'maria.santos@adamson.edu.ph',
-            '09179876543', 'Registrar\'s Office',
+            '09179876543', 'Registrar’s Office',
         ]);
     }
 

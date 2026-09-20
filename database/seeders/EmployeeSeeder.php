@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Department;
 use App\Models\Employee;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -13,10 +14,10 @@ class EmployeeSeeder extends Seeder
     public const DUMMY_RANGE_END = 900000050;
 
     private const DEPARTMENTS = [
-        'Cultural Affairs Office',
+        'Cultural Affairs Office (CAO)',
         'Communications Department',
         'Chemistry Department',
-        'Adamson Center for Executive Studies',
+        'Adamson Center for Executive Studies (ACES)',
         'Budget Office',
     ];
 
@@ -42,6 +43,8 @@ class EmployeeSeeder extends Seeder
             ->whereBetween('employee_number', [self::DUMMY_RANGE_START, self::DUMMY_RANGE_END])
             ->delete();
 
+        $departmentIds = Department::pluck('id', 'name');
+
         for ($i = 0; $i < 50; $i++) {
             $employeeNumber = self::DUMMY_RANGE_START + $i;
             $department = self::DEPARTMENTS[$i % count(self::DEPARTMENTS)];
@@ -56,7 +59,7 @@ class EmployeeSeeder extends Seeder
                     'email' => "dummy_{$employeeNumber}@adamson.edu.ph",
                     'phone' => '09' . str_pad((string) random_int(0, 999999999), 9, '0', STR_PAD_LEFT),
                     'password' => Hash::make('employee-password'),
-                    'department' => $department,
+                    'department_id' => $departmentIds[$department],
                     'birthdate' => now()->subYears(random_int(25, 55))->subDays(random_int(0, 365))->toDateString(),
                     'sms_opt_out' => false,
                     'email_opt_out' => false,

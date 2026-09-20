@@ -67,9 +67,11 @@ class StorePatientRegistrationRequest extends FormRequest
                 }
             }],
             'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
-            // A student's affiliation is college > department > program;
-            // an employee has a department (their workplace) and no program.
+            // A student's affiliation is college > department > program, the
+            // department being free text; an employee has a department (their
+            // workplace, a controlled list) and no program.
             ...CollegeField::rules(),
+            'department' => ['nullable', 'string', 'max:255'],
             ...EmployeeDepartmentField::rules(),
             'program' => ['nullable', 'string', 'max:255'],
 

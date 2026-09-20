@@ -62,7 +62,7 @@ it('paginates twelve patients per page across students and employees', function 
 
 it('exposes college for students and null for employees', function () {
     pmStudent(202300001, ['last_name' => 'Aaa', 'college_id' => collegeId('College of Engineering')]);
-    pmEmployee(2023000001, ['last_name' => 'Zzz', 'department' => 'Registrar']);
+    pmEmployee(2023000001, ['last_name' => 'Zzz', 'department_id' => departmentId('Registrar')]);
 
     $this->actingAs(staffUser())->get(route('patient.management.index'))
         ->assertInertia(fn ($page) => $page
@@ -76,7 +76,7 @@ it('filters by type, department and college, combined', function () {
     pmStudent(202300001, ['college_id' => collegeId('College of Engineering'), 'department' => 'Civil']);
     pmStudent(202300002, ['college_id' => collegeId('College of Nursing'), 'department' => 'Civil']);
     pmStudent(202300003, ['college_id' => collegeId('College of Engineering'), 'department' => 'Mechanical']);
-    pmEmployee(2023000001, ['department' => 'Civil']);
+    pmEmployee(2023000001, ['department_id' => departmentId('Civil')]);
 
     $ids = fn (array $query) => collect(
         $this->actingAs(staffUser())->get(route('patient.management.index', $query))
@@ -172,12 +172,12 @@ it('updates an employee profile and department', function () {
 
     $this->actingAs(staffUser())
         ->patch(route('patient.management.update', ['type' => 'employee', 'id' => 2023000001]), pmProfile([
-            'department' => 'Registrar',
+            'department_id' => departmentId('Registrar'),
             'email' => 'emp@example.com',
         ]))
         ->assertSessionHasNoErrors();
 
-    expect($employee->fresh()->department)->toBe('Registrar')
+    expect($employee->fresh()->department->name)->toBe('Registrar')
         ->and($employee->fresh()->last_name)->toBe('Dela Cruz');
 });
 

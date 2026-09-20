@@ -45,7 +45,7 @@ function triageEmployee(int $number, string $firstName, string $lastName): Emplo
         'first_name' => $firstName,
         'last_name' => $lastName,
         'password' => 'password',
-        'department' => 'Registrar',
+        'department_id' => departmentId('Registrar'),
     ]);
 }
 

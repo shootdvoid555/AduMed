@@ -44,9 +44,10 @@ class ApeComplianceController extends Controller
             ->keyBy(fn (ApeRecord $record) => $record->employee_number ? "employee-{$record->employee_number}" : "student-{$record->student_number}");
 
         $employees = Employee::query()
+            ->with('department')
             ->orderBy('last_name')
             ->get()
-            ->map(fn (Employee $employee) => $this->rowFor('employee', $employee->employee_number, $employee->name, $employee->department, $records));
+            ->map(fn (Employee $employee) => $this->rowFor('employee', $employee->employee_number, $employee->name, $employee->department?->name, $records));
 
         $studentAssistants = Student::query()
             ->where('is_student_assistant', true)
@@ -118,7 +119,7 @@ class ApeComplianceController extends Controller
                 'type' => $patientType,
                 'id' => $patientNumber,
                 'name' => $patient->name,
-                'department' => $patientType === 'employee' ? $patient->department : $patient->student_assistant_department,
+                'department' => $patientType === 'employee' ? $patient->department?->name : $patient->student_assistant_department,
             ],
             'requiredTests' => $record->requiredTests->map(fn (ApeRequiredTest $test) => [
                 'id' => $test->id,
