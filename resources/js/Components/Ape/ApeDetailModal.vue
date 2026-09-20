@@ -41,13 +41,14 @@ const props = defineProps<{
     availableTestTypes: { value: string; label: string }[];
     pastRecords: PastRecord[];
     isSubmitting: boolean;
-    uploadingTestId: number | null;
+    uploadProgress: Record<number, number>;
     error: string | null;
 }>();
 
 const emit = defineEmits<{
     close: [];
     upload: [requiredTestId: number, file: File];
+    delete: [documentId: number];
     'add-test': [testType: string];
     'mark-reviewed': [requiredTestId: number];
     'update-remarks': [remarks: string];
@@ -131,50 +132,67 @@ const previewUrl = computed(() =>
                     <div
                         v-for="test in requiredTests"
                         :key="test.id"
-                        class="flex items-center justify-between gap-3 rounded-xl border p-3"
+                        class="rounded-xl border p-3"
                         :class="test.document ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'"
                     >
-                        <div class="flex items-center gap-3">
-                            <AppIcon
-                                :name="test.document ? 'check-circle' : 'hourglass'"
-                                class="h-5 w-5"
-                                :class="test.document ? 'text-emerald-600' : 'text-amber-500'"
-                            />
-                            <div>
-                                <p class="text-sm font-semibold text-slate-900">{{ test.label }}</p>
-                                <p v-if="test.document" class="text-xs text-slate-500">
-                                    {{ test.document.original_filename }}
-                                    <span v-if="test.document.reviewed_at" class="text-emerald-600">&middot; Reviewed</span>
-                                </p>
-                                <p v-else class="text-xs text-slate-500">No document uploaded yet</p>
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <AppIcon
+                                    :name="test.document ? 'check-circle' : 'hourglass'"
+                                    class="h-5 w-5"
+                                    :class="test.document ? 'text-emerald-600' : 'text-amber-500'"
+                                />
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-900">{{ test.label }}</p>
+                                    <p v-if="test.document" class="text-xs text-slate-500">
+                                        {{ test.document.original_filename }}
+                                        <span v-if="test.document.reviewed_at" class="text-emerald-600">&middot; Reviewed</span>
+                                    </p>
+                                    <p v-else-if="uploadProgress[test.id] === undefined" class="text-xs text-slate-500">No document uploaded yet</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button
+                                    v-if="test.document"
+                                    type="button"
+                                    class="text-xs font-semibold text-brand-700 hover:underline"
+                                    @click="openPreview(test)"
+                                >
+                                    View
+                                </button>
+                                <template v-if="uploadProgress[test.id] === undefined">
+                                    <label class="cursor-pointer text-xs font-semibold text-slate-600 hover:underline">
+                                        {{ test.document ? 'Replace' : 'Upload' }}
+                                        <input type="file" class="hidden" accept=".pdf,.jpg,.jpeg,.png" @change="onFileChange(test.id, $event)" />
+                                    </label>
+                                    <button
+                                        v-if="test.document"
+                                        type="button"
+                                        class="text-slate-400 hover:text-red-600"
+                                        title="Delete document"
+                                        @click="emit('delete', test.document.id)"
+                                    >
+                                        <AppIcon name="x-mark" class="h-4 w-4" />
+                                    </button>
+                                </template>
+                                <button
+                                    v-if="test.document && !test.document.reviewed_at"
+                                    type="button"
+                                    class="rounded-full bg-brand-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-800"
+                                    @click="emit('mark-reviewed', test.id)"
+                                >
+                                    Mark Reviewed
+                                </button>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button
-                                v-if="test.document"
-                                type="button"
-                                class="text-xs font-semibold text-brand-700 hover:underline"
-                                @click="openPreview(test)"
-                            >
-                                View
-                            </button>
-                            <AppIcon
-                                v-if="uploadingTestId === test.id"
-                                name="activity"
-                                class="h-4 w-4 animate-spin text-brand-600"
-                            />
-                            <label v-else class="cursor-pointer text-xs font-semibold text-slate-600 hover:underline">
-                                {{ test.document ? 'Replace' : 'Upload' }}
-                                <input type="file" class="hidden" accept=".pdf,.jpg,.jpeg,.png" @change="onFileChange(test.id, $event)" />
-                            </label>
-                            <button
-                                v-if="test.document && !test.document.reviewed_at"
-                                type="button"
-                                class="rounded-full bg-brand-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-800"
-                                @click="emit('mark-reviewed', test.id)"
-                            >
-                                Mark Reviewed
-                            </button>
+                        <div v-if="uploadProgress[test.id] !== undefined" class="mt-2">
+                            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                <div
+                                    class="h-full rounded-full bg-brand-600 transition-all"
+                                    :style="{ width: `${uploadProgress[test.id]}%` }"
+                                />
+                            </div>
+                            <p class="mt-1 text-[11px] text-slate-500">Uploading&hellip; {{ uploadProgress[test.id] }}%</p>
                         </div>
                     </div>
 

@@ -146,6 +146,7 @@ Route::middleware(['auth', 'permission:ape_compliance'])->prefix('ape-compliance
     Route::patch('/{apeRecord}/remarks', [ApeComplianceController::class, 'updateRemarks'])->name('remarks.update');
     Route::post('/{apeRecord}/clear', [ApeComplianceController::class, 'clear'])->name('clear');
     Route::get('/documents/{apeDocument}/download', [ApeComplianceController::class, 'downloadDocument'])->name('documents.download');
+    Route::delete('/documents/{apeDocument}', [ApeComplianceController::class, 'deleteDocument'])->name('documents.destroy');
 });
 
 // Inventory Routes
@@ -382,6 +383,8 @@ Route::prefix('student')->group(function () {
             ->name('student.ape.compliance.document.store');
         Route::get('/ape-compliance/documents/{apeDocument}/download', [PatientApeComplianceController::class, 'downloadDocument'])
             ->name('student.ape.compliance.document.download');
+        Route::delete('/ape-compliance/documents/{apeDocument}', [PatientApeComplianceController::class, 'deleteDocument'])
+            ->name('student.ape.compliance.document.destroy');
     });
 });
 
@@ -435,6 +438,8 @@ Route::prefix('employee')->group(function () {
             ->name('employee.ape.compliance.document.store');
         Route::get('/ape-compliance/documents/{apeDocument}/download', [PatientApeComplianceController::class, 'downloadDocument'])
             ->name('employee.ape.compliance.document.download');
+        Route::delete('/ape-compliance/documents/{apeDocument}', [PatientApeComplianceController::class, 'deleteDocument'])
+            ->name('employee.ape.compliance.document.destroy');
     });
 });
 

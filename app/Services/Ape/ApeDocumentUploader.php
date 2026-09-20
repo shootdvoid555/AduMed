@@ -24,10 +24,10 @@ class ApeDocumentUploader
     ): ApeDocument {
         $existing = $requiredTest->document;
         if ($existing) {
-            Storage::disk('local')->delete($existing->file_path);
+            Storage::disk('s3')->delete($existing->file_path);
         }
 
-        $path = $file->store("ape/{$requiredTest->ape_record_id}", 'local');
+        $path = $file->store("ape/{$requiredTest->ape_record_id}", 's3');
 
         return ApeDocument::updateOrCreate(
             ['ape_required_test_id' => $requiredTest->id],

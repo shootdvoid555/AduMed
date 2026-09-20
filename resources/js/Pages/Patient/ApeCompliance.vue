@@ -43,10 +43,9 @@ const navigationItems = usePatientNavigation(
 );
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
-const { isSubmitting, error, uploadFile } = useApeCompliance();
+const { error, uploadProgress, uploadFile, deleteJson } = useApeCompliance();
 const requiredTests = ref<RequiredTest[]>(props.requiredTests);
 const showPastRecords = ref(false);
-const uploadingTestId = ref<number | null>(null);
 const { success: toastSuccess, error: toastError } = useToast();
 
 const cleared = computed(() => props.record.status === 'cleared');
@@ -57,14 +56,12 @@ const onFileChange = async (test: RequiredTest, event: Event) => {
     const file = input.files?.[0];
     if (!file) return;
 
-    uploadingTestId.value = test.id;
-
     const result = await uploadFile<{ id: number; original_filename: string; mime_type: string; uploaded_at: string }>(
         route(`${props.patientType}.ape.compliance.document.store`, { apeRequiredTest: test.id }),
         file,
+        test.id,
     );
 
-    uploadingTestId.value = null;
     input.value = '';
 
     if (result) {
@@ -78,6 +75,17 @@ const onFileChange = async (test: RequiredTest, event: Event) => {
         toastSuccess(`${test.label} uploaded successfully.`);
     } else {
         toastError(error.value ?? 'Upload failed. Please try again.');
+    }
+};
+
+const onDelete = async (test: RequiredTest) => {
+    if (!test.document) return;
+    const result = await deleteJson(route(`${props.patientType}.ape.compliance.document.destroy`, { apeDocument: test.document.id }));
+    if (result) {
+        test.document = null;
+        toastSuccess(`${test.label} document deleted.`);
+    } else {
+        toastError(error.value ?? 'Delete failed. Please try again.');
     }
 };
 
@@ -142,52 +150,67 @@ const previewUrl = computed(() =>
                         <div
                             v-for="test in requiredTests"
                             :key="test.id"
-                            class="flex items-center justify-between gap-3 rounded-xl border p-3"
+                            class="rounded-xl border p-3"
                             :class="test.document ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'"
                         >
-                            <div class="flex items-center gap-3">
-                                <AppIcon
-                                    :name="test.document ? 'check-circle' : 'hourglass'"
-                                    class="h-5 w-5"
-                                    :class="test.document ? 'text-emerald-600' : 'text-amber-500'"
-                                />
-                                <div>
-                                    <p class="text-sm font-semibold text-slate-900">{{ test.label }}</p>
-                                    <p v-if="test.document" class="text-xs text-slate-500">
-                                        {{ test.document.original_filename }}
-                                        <span v-if="test.document.reviewed_at" class="text-emerald-600">&middot; Reviewed by clinic</span>
-                                        <span v-else class="text-amber-600">&middot; Awaiting physician review</span>
-                                    </p>
-                                    <p v-else class="text-xs text-slate-500">Not yet uploaded</p>
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <AppIcon
+                                        :name="test.document ? 'check-circle' : 'hourglass'"
+                                        class="h-5 w-5"
+                                        :class="test.document ? 'text-emerald-600' : 'text-amber-500'"
+                                    />
+                                    <div>
+                                        <p class="text-sm font-semibold text-slate-900">{{ test.label }}</p>
+                                        <p v-if="test.document" class="text-xs text-slate-500">
+                                            {{ test.document.original_filename }}
+                                            <span v-if="test.document.reviewed_at" class="text-emerald-600">&middot; Reviewed by clinic</span>
+                                            <span v-else class="text-amber-600">&middot; Awaiting physician review</span>
+                                        </p>
+                                        <p v-else-if="uploadProgress[test.id] === undefined" class="text-xs text-slate-500">Not yet uploaded</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button
+                                        v-if="test.document"
+                                        type="button"
+                                        class="text-xs font-semibold text-brand-700 hover:underline"
+                                        @click="openPreview(test)"
+                                    >
+                                        View
+                                    </button>
+                                    <template v-if="uploadProgress[test.id] === undefined">
+                                        <label
+                                            class="cursor-pointer rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                        >
+                                            {{ test.document ? 'Replace' : 'Upload' }}
+                                            <input
+                                                type="file"
+                                                class="hidden"
+                                                accept=".pdf,.jpg,.jpeg,.png"
+                                                @change="onFileChange(test, $event)"
+                                            />
+                                        </label>
+                                        <button
+                                            v-if="test.document"
+                                            type="button"
+                                            class="text-slate-400 hover:text-red-600"
+                                            title="Delete document"
+                                            @click="onDelete(test)"
+                                        >
+                                            <AppIcon name="x-mark" class="h-4 w-4" />
+                                        </button>
+                                    </template>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <button
-                                    v-if="test.document"
-                                    type="button"
-                                    class="text-xs font-semibold text-brand-700 hover:underline"
-                                    @click="openPreview(test)"
-                                >
-                                    View
-                                </button>
-                                <AppIcon
-                                    v-if="uploadingTestId === test.id"
-                                    name="activity"
-                                    class="h-4 w-4 animate-spin text-brand-600"
-                                />
-                                <label
-                                    v-else
-                                    class="cursor-pointer rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                    {{ test.document ? 'Replace' : 'Upload' }}
-                                    <input
-                                        type="file"
-                                        class="hidden"
-                                        accept=".pdf,.jpg,.jpeg,.png"
-                                        :disabled="isSubmitting"
-                                        @change="onFileChange(test, $event)"
+                            <div v-if="uploadProgress[test.id] !== undefined" class="mt-2">
+                                <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                    <div
+                                        class="h-full rounded-full bg-brand-600 transition-all"
+                                        :style="{ width: `${uploadProgress[test.id]}%` }"
                                     />
-                                </label>
+                                </div>
+                                <p class="mt-1 text-[11px] text-slate-500">Uploading&hellip; {{ uploadProgress[test.id] }}%</p>
                             </div>
                         </div>
                     </div>
