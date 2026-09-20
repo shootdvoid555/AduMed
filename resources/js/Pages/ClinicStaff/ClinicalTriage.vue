@@ -324,7 +324,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                                 ]"
                             >
                                 <AppIcon name="pill" class="mr-2 h-4 w-4" />
-                                Dispense Medicine Only
+                                Dispense Medicine
                             </button>
                         </div>
                     </div>
