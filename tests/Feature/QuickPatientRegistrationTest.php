@@ -5,6 +5,7 @@ use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\PatientAccountCreatedNotification;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 
@@ -22,9 +23,16 @@ it('registers a walk-in student with nothing but a number and a name', function 
         'last_name' => 'Dela Cruz',
     ])->assertCreated()
         ->assertJsonPath('id', 202311125)
-        ->assertJsonPath('initial_password', 'delacruz202311125');
+        ->assertJsonMissingPath('initial_password')
+        ->assertDontSee('delacruz202311125');
 
-    expect(Student::query()->find(202311125))->not->toBeNull()
+    $student = Student::query()->find(202311125);
+
+    // Still generated and stored (hashed) for the patient's first login, and
+    // still flagged so they are made to verify their details and change it.
+    expect($student)->not->toBeNull()
+        ->and(Hash::check('delacruz202311125', $student->password))->toBeTrue()
+        ->and($student->must_change_password)->toBeTrue()
         ->and(PatientMedicalInfo::query()->where('student_number', 202311125)->exists())->toBeTrue();
 });
 
