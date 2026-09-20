@@ -25,7 +25,7 @@ const {
     selectPatientSuggestion,
     isRegistering,
     registerError,
-    registeredPassword,
+    justRegistered,
     registerPatient,
     medicalHistory,
     isLoadingHistory,
@@ -266,12 +266,17 @@ const handleUpdateDispenseNotes = (val: string): void => {
             </div>
 
             <!-- QUICK-REGISTRATION SUCCESS -->
-            <div v-if="registeredPassword" class="rounded-lg bg-green-50 p-4 text-green-800">
+            <div v-if="justRegistered" class="rounded-lg bg-green-50 p-4 text-green-800">
                 <p class="font-medium">Patient registered.</p>
                 <p class="mt-1 text-sm">
-                    Initial password: <span class="font-mono">{{ registeredPassword }}</span>
+                    Initial password:
+                    <span class="font-medium">last name + ID number</span>
+                    (small caps)
                 </p>
-                <p class="text-xs text-green-700">Share this with the patient now — it will not be shown again.</p>
+                <p class="text-xs text-green-700">
+                    Tell the patient how to build their password — it is never displayed. They will be asked to
+                    verify their information and set a new password at first login.
+                </p>
             </div>
 
             <!-- PATIENT PROFILE CARD -->
