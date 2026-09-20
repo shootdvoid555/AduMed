@@ -31,7 +31,7 @@ function accountEmployee(int $number = 2026010001): Employee
         'phone' => '09171234568',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
-        'department' => 'Registrar',
+        'department_id' => departmentId('Registrar'),
     ]);
 }
 

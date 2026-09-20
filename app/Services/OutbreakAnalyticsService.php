@@ -160,9 +160,9 @@ class OutbreakAnalyticsService
                 'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
                 [$since, $now]
             )
-            ->whereNotNull('employees.department')
-            ->select('employees.department as department', DB::raw('COUNT(*) as case_count'))
-            ->groupBy('employees.department')
+            ->join('departments', 'departments.id', '=', 'employees.department_id')
+            ->select('departments.name as department', DB::raw('COUNT(*) as case_count'))
+            ->groupBy('departments.name')
             ->get()
             ->map(fn ($row) => [
                 'college' => null,

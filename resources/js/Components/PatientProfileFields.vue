@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
-import DepartmentField from '@/Components/DepartmentField.vue';
+import DepartmentSelect, { type Department } from '@/Components/DepartmentSelect.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
@@ -12,6 +12,7 @@ defineProps<{
     idLabel: string;
     idNumber: string;
     isStudent: boolean;
+    departments: Department[];
 }>();
 </script>
 
@@ -85,7 +86,7 @@ defineProps<{
         </div>
 
         <div v-else class="mt-4">
-            <DepartmentField :form="form" />
+            <DepartmentSelect id="department_id" v-model="form.department_id" :departments="departments" :error="form.errors.department_id" />
         </div>
 
         <div class="mt-4">

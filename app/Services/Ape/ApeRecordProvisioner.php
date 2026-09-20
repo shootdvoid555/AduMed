@@ -31,7 +31,7 @@ class ApeRecordProvisioner
     {
         return $this->provision(
             match: ['employee_number' => $employee->employee_number, 'academic_year' => AcademicYear::current()],
-            department: $employee->department,
+            department: $employee->department?->name,
             defaultTests: ApeRequiredTest::DEFAULT_TEST_TYPES_EMPLOYEE,
         );
     }

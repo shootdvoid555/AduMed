@@ -264,7 +264,7 @@ function flaggedEmployee(?string $department = 'Registrar'): Employee
         'employee_number' => 2026990005,
         'first_name' => 'Dept',
         'last_name' => 'Employee',
-        'department' => $department,
+        'department_id' => $department ? departmentId($department) : null,
         'password' => Hash::make('initial-pass'),
         'must_change_password' => true,
     ]);
@@ -275,11 +275,12 @@ it('shows an employee their registered department for review, and students no de
         ->get('/employee/profile/complete')
         ->assertInertia(fn ($page) => $page
             ->where('isStudent', false)
-            ->where('profile.department', 'Registrar'));
+            ->where('profile.department_id', departmentId('Registrar'))
+            ->has('departments'));
 
     $this->actingAs(flaggedStudent(), 'student')
         ->get('/student/profile/complete')
-        ->assertInertia(fn ($page) => $page->missing('profile.department'));
+        ->assertInertia(fn ($page) => $page->missing('profile.department_id')->where('departments', []));
 });
 
 it('lets an employee correct or supply their department at first login', function () {
@@ -290,14 +291,14 @@ it('lets an employee correct or supply their department at first login', functio
             'first_name' => 'Dept',
             'last_name' => 'Employee',
             'email' => 'dept@example.com',
-            'department' => 'Human Resources',
+            'department_id' => departmentId('Human Resources'),
         ]))
         ->assertRedirect(route('employee.home'));
 
-    expect($employee->fresh()->department)->toBe('Human Resources');
+    expect($employee->fresh()->department->name)->toBe('Human Resources');
 });
 
-it('keeps the employee department optional but bounded, as in registration', function () {
+it('keeps the employee department optional but limited to known departments, as in registration', function () {
     $employee = flaggedEmployee();
 
     $this->actingAs($employee, 'employee')
@@ -305,20 +306,20 @@ it('keeps the employee department optional but bounded, as in registration', fun
             'first_name' => 'Dept',
             'last_name' => 'Employee',
             'email' => 'dept@example.com',
-            'department' => str_repeat('x', 256),
+            'department_id' => 999999,
         ]))
-        ->assertSessionHasErrors('department');
+        ->assertSessionHasErrors('department_id');
 
     $this->actingAs($employee, 'employee')
         ->post('/employee/profile/complete', validProfileSubmission([
             'first_name' => 'Dept',
             'last_name' => 'Employee',
             'email' => 'dept@example.com',
-            'department' => '',
+            'department_id' => '',
         ]))
         ->assertRedirect(route('employee.home'));
 
-    expect($employee->fresh()->department)->toBeNull();
+    expect($employee->fresh()->department_id)->toBeNull();
 });
 
 it('does not let a student overwrite their department through first login', function () {

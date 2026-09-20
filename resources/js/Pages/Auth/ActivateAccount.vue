@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GuestLayout from '@/Layouts/GuestLayout.vue';
+import type { Department } from '@/Components/DepartmentSelect.vue';
 import PatientProfileFields from '@/Components/PatientProfileFields.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import { type PatientProfile, usePatientProfileForm } from '@/composables/usePatientProfileForm';
@@ -10,6 +11,7 @@ const props = defineProps<{
     idLabel: string;
     idNumber: string;
     isStudent: boolean;
+    departments: Department[];
     profile: PatientProfile;
     // The signed URL this page was opened with. Posting back to the same URL
     // keeps the signature intact, which is what authorizes the request.
@@ -37,7 +39,7 @@ const submit = () => {
         </div>
 
         <form @submit.prevent="submit">
-            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" :is-student="props.isStudent" />
+            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" :is-student="props.isStudent" :departments="props.departments" />
 
             <div class="mt-4 flex items-center justify-end">
                 <PrimaryButton

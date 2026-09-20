@@ -103,7 +103,7 @@ class ClinicalTriageController extends Controller
             ],
             // A student's course of study; an employee has none.
             'program' => ($isEmployee ? null : $patient->program) ?? 'General',
-            'department' => $patient->department,
+            'department' => $isEmployee ? $patient->department?->name : $patient->department,
             'role' => $isEmployee ? 'Employee' : 'Student',
             'year_level' => null,
             'college' => $isEmployee ? null : $patient->college?->name,
@@ -146,6 +146,7 @@ class ClinicalTriageController extends Controller
             ->get();
 
         $employees = Employee::query()
+            ->with('department')
             ->where(fn ($query) => $match($query, 'employee_number'))
             ->orderBy('last_name')
             ->limit(10)
@@ -164,7 +165,7 @@ class ClinicalTriageController extends Controller
                 'id' => $employee->getKey(),
                 'name' => $employee->name,
                 'role' => 'Employee',
-                'department' => $employee->department,
+                'department' => $employee->department?->name,
                 'program' => null,
                 'college' => null,
             ]))

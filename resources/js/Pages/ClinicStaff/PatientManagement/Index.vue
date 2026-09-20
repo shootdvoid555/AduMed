@@ -8,6 +8,7 @@ import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import type { College } from '@/Components/CollegeSelect.vue';
+import type { Department } from '@/Components/DepartmentSelect.vue';
 import ManagePatientModal, { type ManagedPatient } from './ManagePatientModal.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -33,6 +34,7 @@ const props = defineProps<{
         college_id: number | '';
         sort: string;
     };
+    departments: Department[];
     filterOptions: {
         colleges: College[];
         departments: string[];
@@ -234,5 +236,5 @@ const selectClass =
         </div>
     </div>
 
-    <ManagePatientModal :show="managing !== null" :patient="managing" :colleges="filterOptions.colleges" @close="managingKey = null" />
+    <ManagePatientModal :show="managing !== null" :patient="managing" :colleges="filterOptions.colleges" :departments="departments" @close="managingKey = null" />
 </template>

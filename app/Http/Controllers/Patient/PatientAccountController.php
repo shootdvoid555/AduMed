@@ -151,7 +151,7 @@ class PatientAccountController extends Controller
             $details[] = ['label' => 'Program', 'value' => $patient->program];
             $details[] = ['label' => 'Scholarship', 'value' => $patient->is_scholar ? ($patient->scholar_type ?: 'Scholar') : null];
         } else {
-            $details[] = ['label' => 'Department', 'value' => $patient->department];
+            $details[] = ['label' => 'Department', 'value' => $patient->department?->name];
         }
 
         return $details;

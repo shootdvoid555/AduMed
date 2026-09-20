@@ -7,7 +7,7 @@ export interface PatientProfile {
     is_student_assistant?: boolean;
     student_assistant_department?: string | null;
     // Employee-only; absent for students.
-    department?: string | null;
+    department_id?: number | null;
     first_name: string | null;
     last_name: string | null;
     middle_initial: string | null;
@@ -27,7 +27,7 @@ export function usePatientProfileForm(profile: PatientProfile) {
         sport: profile.sport ?? '',
         is_student_assistant: profile.is_student_assistant ?? false,
         student_assistant_department: profile.student_assistant_department ?? '',
-        department: profile.department ?? '',
+        department_id: (profile.department_id ?? '') as number | '',
         first_name: profile.first_name ?? '',
         last_name: profile.last_name ?? '',
         middle_initial: profile.middle_initial ?? '',

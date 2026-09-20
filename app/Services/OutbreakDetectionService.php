@@ -50,6 +50,7 @@ class OutbreakDetectionService
             ->leftJoin('students', 'students.student_number', '=', 'student_appointments.student_number')
             ->leftJoin('colleges', 'colleges.id', '=', 'students.college_id')
             ->leftJoin('employees', 'employees.employee_number', '=', 'student_appointments.employee_number')
+            ->leftJoin('departments', 'departments.id', '=', 'employees.department_id')
             ->where('student_appointments.status', 'completed')
             ->whereRaw(
                 'COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at) BETWEEN ? AND ?',
@@ -60,7 +61,7 @@ class OutbreakDetectionService
                 DB::raw('DATE(COALESCE(student_appointments.appointment_date, student_appointments.scheduled_at, student_appointments.created_at)) as day'),
                 'colleges.name as college',
                 'students.department as student_department',
-                'employees.department as employee_department'
+                'departments.name as employee_department'
             )
             ->get();
 

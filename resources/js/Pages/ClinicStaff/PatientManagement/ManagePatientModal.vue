@@ -2,7 +2,7 @@
 import { watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
-import DepartmentField from '@/Components/DepartmentField.vue';
+import DepartmentSelect, { type Department } from '@/Components/DepartmentSelect.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
@@ -22,6 +22,7 @@ export interface ManagedPatient {
         is_active: boolean;
         // Student-only; absent for employees.
         college_id?: number | null;
+        department?: string | null;
         program?: string | null;
     };
 }
@@ -30,6 +31,7 @@ const props = defineProps<{
     show: boolean;
     patient: ManagedPatient | null;
     colleges: College[];
+    departments: Department[];
 }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -47,6 +49,7 @@ const form = useForm({
     phone: '',
     college_id: '' as number | '',
     department: '',
+    department_id: '' as number | '',
     program: '',
     is_athlete: false,
     sport: '',
@@ -78,6 +81,7 @@ watch(
             phone: profile.phone ?? '',
             college_id: profile.college_id ?? '',
             department: profile.department ?? '',
+            department_id: profile.department_id ?? '',
             program: profile.program ?? '',
             is_athlete: profile.is_athlete ?? false,
             sport: profile.sport ?? '',
@@ -210,7 +214,14 @@ const resetPassword = (): void => {
                     </div>
                 </template>
 
-                <DepartmentField v-else :form="form" />
+                <DepartmentSelect
+                    v-else
+                    id="manage_department_id"
+                    v-model="form.department_id"
+                    label="Department"
+                    :departments="departments"
+                    :error="form.errors.department_id"
+                />
 
                 <div class="flex justify-end gap-3">
                     <SecondaryButton @click="emit('close')">Cancel</SecondaryButton>
