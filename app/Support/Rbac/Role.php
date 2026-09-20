@@ -49,6 +49,7 @@ final class Role
             Permission::API_TESTING,
             Permission::CLINIC_MANAGEMENT,
             Permission::APE_COMPLIANCE,
+            Permission::REPORTS,
         ],
         self::DIRECTOR => [
             Permission::OVERVIEW,
@@ -65,6 +66,7 @@ final class Role
             Permission::PATIENT_MANAGEMENT,
             Permission::SYSTEM_SETTINGS,
             Permission::APE_COMPLIANCE,
+            Permission::REPORTS,
         ],
         self::NURSE => [
             Permission::INVENTORY,
@@ -74,17 +76,20 @@ final class Role
             Permission::CLINIC_MASTER_SCHEDULE,
             Permission::PHYSICIAN_SCHEDULE,
             Permission::DENTIST_SCHEDULE,
+            Permission::REPORTS,
         ],
         self::PHYSICIAN => [
             Permission::CONSULTATION_DISPENSING,
             Permission::PHYSICIAN_SCHEDULE,
             Permission::APE_COMPLIANCE,
             Permission::PATIENT_MANAGEMENT,
+            Permission::REPORTS,
         ],
         self::DENTIST => [
             Permission::ODONTOGRAM,
             Permission::DENTIST_SCHEDULE,
             Permission::PATIENT_MANAGEMENT,
+            Permission::REPORTS,
         ],
     ];
 }

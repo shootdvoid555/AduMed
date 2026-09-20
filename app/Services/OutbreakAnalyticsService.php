@@ -263,7 +263,7 @@ class OutbreakAnalyticsService
      *
      * @return array<int, string>
      */
-    private function extractSymptomLabels(mixed $assessments): array
+    public static function extractSymptomLabels(mixed $assessments): array
     {
         if (! is_array($assessments)) {
             return [];

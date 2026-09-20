@@ -13,7 +13,10 @@ class ClinicScope implements Scope
     {
         $staff = auth()->user()?->clinicStaff;
 
-        if (! $staff || $staff->role === Role::SUPER_ADMIN) {
+        // SUPER_ADMIN and any staff with global (branch-less) access see every
+        // clinic's data unscoped — their reports/filters supply their own
+        // explicit clinic_id constraint instead of relying on this scope.
+        if (! $staff || $staff->role === Role::SUPER_ADMIN || $staff->isGlobal()) {
             return;
         }
 

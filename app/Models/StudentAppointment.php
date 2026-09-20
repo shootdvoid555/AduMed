@@ -37,6 +37,7 @@ class StudentAppointment extends Model
         'source',
         'consultation_type',
         'clinic_branch',
+        'clinic_id',
         'type_semester',
         'status',
         'reminder_sent_at',

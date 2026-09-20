@@ -1,15 +1,34 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
+interface AcademicPeriod {
+    id: number;
+    name: string;
+    start_date: string;
+    end_date: string;
+}
+
+interface AcademicTerm {
+    id: number;
+    school_year: string;
+    semester: string;
+    start_date: string;
+    end_date: string;
+    is_active: boolean;
+    periods: AcademicPeriod[];
+}
+
 const props = defineProps<{
     outbreakAttackRateThreshold: number;
+    academicTerms: AcademicTerm[];
 }>();
 
 const form = useForm({
@@ -18,6 +37,28 @@ const form = useForm({
 
 const submit = (): void => {
     form.patch(route('system.settings.update'), { preserveScroll: true });
+};
+
+const termForm = useForm({
+    school_year: '',
+    semester: '',
+    start_date: '',
+    end_date: '',
+});
+
+const submitTerm = (): void => {
+    termForm.post(route('system.settings.academic-terms.store'), {
+        preserveScroll: true,
+        onSuccess: () => termForm.reset(),
+    });
+};
+
+const setActiveTerm = (term: AcademicTerm): void => {
+    router.patch(
+        route('system.settings.academic-terms.update', term.id),
+        { is_active: true },
+        { preserveScroll: true },
+    );
 };
 </script>
 
@@ -41,7 +82,7 @@ const submit = (): void => {
                         min="0"
                         max="100"
                         required
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
                     <p class="mt-1 text-xs text-gray-500">
                         A college/department is flagged as an active outbreak once its 7-day attack rate reaches
@@ -53,6 +94,110 @@ const submit = (): void => {
                 <PrimaryButton :disabled="form.processing">Save settings</PrimaryButton>
                 <p v-if="form.recentlySuccessful" class="text-sm text-green-600">Saved.</p>
             </form>
+
+            <div class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
+                <div>
+                    <h2 class="text-lg font-bold text-gray-900">Academic Calendar Management</h2>
+                    <p class="mt-1 text-sm text-gray-600">
+                        Define school years and semesters used to filter reports by academic period. The active
+                        term is the default selection in report filters.
+                    </p>
+                </div>
+
+                <div v-if="academicTerms.length" class="overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left font-semibold text-gray-700">School Year</th>
+                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Semester</th>
+                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Start</th>
+                                <th class="px-4 py-2 text-left font-semibold text-gray-700">End</th>
+                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Active</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template v-for="term in academicTerms" :key="term.id">
+                                <tr>
+                                    <td class="px-4 py-2 font-medium text-gray-900">{{ term.school_year }}</td>
+                                    <td class="px-4 py-2 text-gray-600">{{ term.semester }}</td>
+                                    <td class="px-4 py-2 text-gray-600">{{ term.start_date }}</td>
+                                    <td class="px-4 py-2 text-gray-600">{{ term.end_date }}</td>
+                                    <td class="px-4 py-2">
+                                        <button
+                                            v-if="!term.is_active"
+                                            type="button"
+                                            class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-200"
+                                            @click="setActiveTerm(term)"
+                                        >
+                                            Set active
+                                        </button>
+                                        <span
+                                            v-else
+                                            class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800"
+                                        >
+                                            Active
+                                        </span>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+                <p v-else class="text-sm text-gray-500">No academic terms yet. Add one below.</p>
+
+                <form @submit.prevent="submitTerm" class="space-y-4 rounded-lg border border-gray-200 p-4">
+                    <h3 class="text-sm font-semibold text-gray-900">Add Academic Term</h3>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <InputLabel for="school_year" value="School Year" />
+                            <input
+                                id="school_year"
+                                v-model="termForm.school_year"
+                                type="text"
+                                placeholder="2026-2027"
+                                required
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <InputError :message="termForm.errors.school_year" class="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel for="semester" value="Semester" />
+                            <input
+                                id="semester"
+                                v-model="termForm.semester"
+                                type="text"
+                                placeholder="1st Semester"
+                                required
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <InputError :message="termForm.errors.semester" class="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel for="term_start_date" value="Start Date" />
+                            <input
+                                id="term_start_date"
+                                v-model="termForm.start_date"
+                                type="date"
+                                required
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <InputError :message="termForm.errors.start_date" class="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel for="term_end_date" value="End Date" />
+                            <input
+                                id="term_end_date"
+                                v-model="termForm.end_date"
+                                type="date"
+                                required
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <InputError :message="termForm.errors.end_date" class="mt-1" />
+                        </div>
+                    </div>
+                    <PrimaryButton :disabled="termForm.processing">Add Term</PrimaryButton>
+                </form>
+            </div>
         </div>
     </div>
 </template>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InventoryTransactionType;
 use App\Models\Scopes\ClinicScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,7 @@ class InventoryTransaction extends Model
         return [
             'expiry_date' => 'date',
             'occurred_on' => 'date',
+            'type' => InventoryTransactionType::class,
         ];
     }
 

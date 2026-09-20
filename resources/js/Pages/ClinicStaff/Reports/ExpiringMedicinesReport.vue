@@ -1,0 +1,89 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { Head, router } from '@inertiajs/vue3';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
+import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
+import DataTable from '@/Components/Reports/DataTable.vue';
+
+defineOptions({ layout: ClinicStaffLayout });
+
+interface ExpiringMedicineRow {
+    item_name: string;
+    batch_number: string;
+    current_stock: number;
+    expiry_date: string;
+    status: string;
+    [key: string]: string | number;
+}
+
+const props = defineProps<{
+    clinics: { id: number; name: string }[];
+    filters: { clinic_id?: number | null; months_window?: number };
+    rows: ExpiringMedicineRow[];
+}>();
+
+const selectedWindow = ref<number>(props.filters.months_window || 3);
+
+const columns = [
+    { key: 'item_name', label: 'Item Name' },
+    { key: 'batch_number', label: 'Batch Number' },
+    { key: 'current_stock', label: 'Current Stock', align: 'right' as const },
+    { key: 'expiry_date', label: 'Expiry Date' },
+    { key: 'status', label: 'Status', align: 'center' as const },
+];
+
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+    router.get(
+        route('reports.expiring-medicines'),
+        {
+            clinic_id: payload.clinic_id,
+            months_window: selectedWindow.value,
+        },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            only: ['rows', 'filters'],
+        },
+    );
+}
+</script>
+
+<template>
+    <Head title="Expiring Medicines List (Batches)" />
+
+    <LayoutTeleport to="#layout-topbar-title">
+        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Reports</h1>
+    </LayoutTeleport>
+
+    <div class="py-12">
+        <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
+            <ReportFilterBar
+                :academic-terms="[]"
+                :clinics="clinics"
+                current-report-key="expiring-medicines"
+                hide-date-filters
+                @run="runReport"
+            >
+                <template #filters>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500">Time to Expiry</label>
+                        <select
+                            v-model.number="selectedWindow"
+                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option :value="3">3 months</option>
+                            <option :value="6">6 months</option>
+                            <option :value="12">12 months</option>
+                        </select>
+                    </div>
+                </template>
+            </ReportFilterBar>
+
+            <ReportCanvas title="Expiring Medicines List (Batches)" timeframe="Stock expiring soon">
+                <DataTable :columns="columns" :rows="rows" />
+            </ReportCanvas>
+        </div>
+    </div>
+</template>
