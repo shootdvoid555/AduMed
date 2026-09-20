@@ -12,12 +12,31 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StorePatientRegistrationRequest extends FormRequest
 {
+    // Numbers are stored as integer keys, so a leading zero would be silently
+    // dropped; reject it rather than alter the identifier.
+    public const STUDENT_NUMBER_RULE = 'regex:/^[1-9]\d{8}$/';
+
+    public const EMPLOYEE_NUMBER_RULE = 'regex:/^[1-9]\d{9}$/';
+
+    public const NUMBER_MESSAGES = [
+        'student_number.regex' => 'Student number must be exactly 9 digits.',
+        'employee_number.regex' => 'Employee number must be exactly 10 digits.',
+    ];
+
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return self::NUMBER_MESSAGES;
     }
 
     /**
@@ -34,8 +53,8 @@ class StorePatientRegistrationRequest extends FormRequest
             // digits rules still run against that null and fail — on a field the
             // other branch of the form is not even rendering, so the error has
             // nowhere to show and registration looks like it silently did nothing.
-            'student_number' => ['nullable', 'required_if:patient_type,student', 'integer', 'digits:9', 'unique:students,student_number'],
-            'employee_number' => ['nullable', 'required_if:patient_type,employee', 'integer', 'digits:10', 'unique:employees,employee_number'],
+            'student_number' => ['nullable', 'required_if:patient_type,student', self::STUDENT_NUMBER_RULE, 'unique:students,student_number'],
+            'employee_number' => ['nullable', 'required_if:patient_type,employee', self::EMPLOYEE_NUMBER_RULE, 'unique:employees,employee_number'],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],

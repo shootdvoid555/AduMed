@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import AppIcon from '@/Components/AppIcon.vue';
@@ -42,6 +42,16 @@ const form = useForm({
     sport: '',
     is_student_assistant: false,
     student_assistant_department: '',
+});
+
+// Identifiers are digits only; drop anything else as it is typed or pasted.
+watch(() => form.student_number, (value) => {
+    const digits = String(value).replace(/\D/g, '');
+    if (digits !== value) form.student_number = digits;
+});
+watch(() => form.employee_number, (value) => {
+    const digits = String(value).replace(/\D/g, '');
+    if (digits !== value) form.employee_number = digits;
 });
 
 type ImportResult = {
