@@ -54,7 +54,7 @@ const DENTAL_APPOINTMENT_TYPES = ['Cleaning', 'Pasta'];
 
 function goToConsultation(appointment: ScheduledAppointment): void {
     const isDental = DENTAL_APPOINTMENT_TYPES.includes(appointment.appointment_type ?? '');
-    const routeName = isDental ? 'clinic-staff.odontogram' : 'triage.index';
+    const routeName = isDental ? 'clinic-staff.odontogram' : 'clinical.triage.index';
 
     router.visit(route(routeName, {
         student_number: appointment.student_number,
