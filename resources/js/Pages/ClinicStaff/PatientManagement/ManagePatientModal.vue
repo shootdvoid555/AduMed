@@ -1,0 +1,253 @@
+<script setup lang="ts">
+import { watch } from 'vue';
+import { useForm } from '@inertiajs/vue3';
+import DepartmentField from '@/Components/DepartmentField.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import Modal from '@/Components/Modal.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
+import StudentRoleFields from '@/Components/StudentRoleFields.vue';
+import TextInput from '@/Components/TextInput.vue';
+import { useToast } from '@/composables/useToast';
+import type { PatientProfile } from '@/composables/usePatientProfileForm';
+
+export interface ManagedPatient {
+    type: 'student' | 'employee';
+    id: string | number;
+    name: string;
+    email: string | null;
+    profile: PatientProfile & {
+        is_active: boolean;
+        // Student-only; absent for employees.
+        college?: string | null;
+        program?: string | null;
+    };
+}
+
+const props = defineProps<{
+    show: boolean;
+    patient: ManagedPatient | null;
+}>();
+
+const emit = defineEmits<{ close: [] }>();
+
+const { success, error } = useToast();
+
+const form = useForm({
+    is_active: true,
+    first_name: '',
+    last_name: '',
+    middle_initial: '',
+    suffix: '',
+    birthdate: '',
+    email: '',
+    phone: '',
+    college: '',
+    department: '',
+    program: '',
+    is_athlete: false,
+    sport: '',
+    is_student_assistant: false,
+    student_assistant_department: '',
+});
+
+const passwordForm = useForm({
+    password: '',
+    password_confirmation: '',
+});
+
+// Local, unsaved copy of the patient's record; rebuilt from the server props
+// each time the modal opens (or a different patient is chosen).
+watch(
+    () => [props.show, props.patient?.type, props.patient?.id] as const,
+    ([show]) => {
+        if (!show || !props.patient) return;
+
+        const profile = props.patient.profile;
+        form.defaults({
+            is_active: profile.is_active,
+            first_name: profile.first_name ?? '',
+            last_name: profile.last_name ?? '',
+            middle_initial: profile.middle_initial ?? '',
+            suffix: profile.suffix ?? '',
+            birthdate: profile.birthdate ?? '',
+            email: profile.email ?? '',
+            phone: profile.phone ?? '',
+            college: profile.college ?? '',
+            department: profile.department ?? '',
+            program: profile.program ?? '',
+            is_athlete: profile.is_athlete ?? false,
+            sport: profile.sport ?? '',
+            is_student_assistant: profile.is_student_assistant ?? false,
+            student_assistant_department: profile.student_assistant_department ?? '',
+        }).reset();
+        form.clearErrors();
+        passwordForm.reset();
+        passwordForm.clearErrors();
+    },
+    { immediate: true },
+);
+
+const routeParams = () => ({ type: props.patient!.type, id: props.patient!.id });
+
+const submit = (): void => {
+    if (!props.patient) return;
+
+    form.patch(route('patient.management.update', routeParams()), {
+        preserveScroll: true,
+        only: ['patients'],
+        onSuccess: () => {
+            success('Patient updated successfully.');
+            emit('close');
+        },
+        onError: () => error('Failed to update patient. Please try again.'),
+    });
+};
+
+const resetPassword = (): void => {
+    if (!props.patient) return;
+
+    passwordForm.patch(route('patient.management.password.reset', routeParams()), {
+        preserveScroll: true,
+        only: ['patients'],
+        onSuccess: () => {
+            passwordForm.reset();
+            success('Password changed successfully.');
+        },
+        onError: () => error('Failed to change password. Please try again.'),
+    });
+};
+</script>
+
+<template>
+    <Modal :show="show" max-width="2xl" @close="emit('close')">
+        <div v-if="patient" class="max-h-[85vh] overflow-y-auto p-6">
+            <h2 class="text-lg font-medium text-gray-900">Manage — {{ patient.name }}</h2>
+            <p class="mt-1 text-sm capitalize text-gray-500">
+                {{ patient.type }} · ID {{ patient.id }}
+            </p>
+
+            <form @submit.prevent="submit" class="mt-6 space-y-4">
+                <div>
+                    <InputLabel for="manage_status" value="Status" />
+                    <select
+                        id="manage_status"
+                        v-model="form.is_active"
+                        class="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    >
+                        <option :value="true">Active</option>
+                        <option :value="false">Deactivated</option>
+                    </select>
+                    <InputError :message="form.errors.is_active" class="mt-1" />
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <InputLabel for="manage_first_name" value="First name" />
+                        <TextInput id="manage_first_name" v-model="form.first_name" class="mt-1 block w-full" />
+                        <InputError class="mt-1" :message="form.errors.first_name" />
+                    </div>
+                    <div>
+                        <InputLabel for="manage_last_name" value="Last name" />
+                        <TextInput id="manage_last_name" v-model="form.last_name" class="mt-1 block w-full" />
+                        <InputError class="mt-1" :message="form.errors.last_name" />
+                    </div>
+                    <div>
+                        <InputLabel for="manage_middle_initial" value="Middle initial (optional)" />
+                        <TextInput id="manage_middle_initial" v-model="form.middle_initial" maxlength="1" class="mt-1 block w-full" />
+                        <InputError class="mt-1" :message="form.errors.middle_initial" />
+                    </div>
+                    <div>
+                        <InputLabel for="manage_suffix" value="Suffix (optional)" />
+                        <TextInput id="manage_suffix" v-model="form.suffix" maxlength="20" class="mt-1 block w-full" />
+                        <InputError class="mt-1" :message="form.errors.suffix" />
+                    </div>
+                    <div>
+                        <InputLabel for="manage_birthdate" value="Birthdate" />
+                        <TextInput id="manage_birthdate" type="date" v-model="form.birthdate" class="mt-1 block w-full" />
+                        <InputError class="mt-1" :message="form.errors.birthdate" />
+                    </div>
+                    <div>
+                        <InputLabel for="manage_phone" value="Mobile number" />
+                        <TextInput id="manage_phone" type="tel" v-model="form.phone" placeholder="09171234567" class="mt-1 block w-full" />
+                        <InputError class="mt-1" :message="form.errors.phone" />
+                    </div>
+                </div>
+
+                <div>
+                    <InputLabel for="manage_email" value="Email" />
+                    <TextInput id="manage_email" type="email" v-model="form.email" class="mt-1 block w-full" />
+                    <InputError class="mt-1" :message="form.errors.email" />
+                </div>
+
+                <template v-if="patient.type === 'student'">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div>
+                            <InputLabel for="manage_college" value="College" />
+                            <TextInput id="manage_college" v-model="form.college" class="mt-1 block w-full" />
+                            <InputError class="mt-1" :message="form.errors.college" />
+                        </div>
+                        <div>
+                            <InputLabel for="manage_department" value="Department" />
+                            <TextInput id="manage_department" v-model="form.department" class="mt-1 block w-full" />
+                            <InputError class="mt-1" :message="form.errors.department" />
+                        </div>
+                        <div>
+                            <InputLabel for="manage_program" value="Program" />
+                            <TextInput id="manage_program" v-model="form.program" class="mt-1 block w-full" />
+                            <InputError class="mt-1" :message="form.errors.program" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="mb-2 text-sm font-medium text-gray-700">Student athlete / student assistant</p>
+                        <StudentRoleFields :form="form" />
+                    </div>
+                </template>
+
+                <DepartmentField v-else :form="form" />
+
+                <div class="flex justify-end gap-3">
+                    <SecondaryButton @click="emit('close')">Cancel</SecondaryButton>
+                    <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
+                </div>
+            </form>
+
+            <form @submit.prevent="resetPassword" class="mt-8 space-y-4 border-t border-gray-100 pt-6">
+                <div>
+                    <h3 class="text-sm font-medium text-gray-900">Change password</h3>
+                    <p class="mt-1 text-xs text-gray-500">
+                        Sets a new password immediately, without email verification. Use this when the patient cannot
+                        complete the normal password reset.
+                    </p>
+                </div>
+
+                <div>
+                    <InputLabel for="patient_new_password" value="New password" />
+                    <TextInput
+                        id="patient_new_password"
+                        v-model="passwordForm.password"
+                        type="password"
+                        class="mt-1 block w-full"
+                        autocomplete="new-password"
+                    />
+                    <InputError class="mt-2" :message="passwordForm.errors.password" />
+                </div>
+
+                <div>
+                    <InputLabel for="patient_new_password_confirmation" value="Confirm new password" />
+                    <TextInput
+                        id="patient_new_password_confirmation"
+                        v-model="passwordForm.password_confirmation"
+                        type="password"
+                        class="mt-1 block w-full"
+                        autocomplete="new-password"
+                    />
+                </div>
+
+                <PrimaryButton :disabled="passwordForm.processing">Change password</PrimaryButton>
+            </form>
+        </div>
+    </Modal>
+</template>
