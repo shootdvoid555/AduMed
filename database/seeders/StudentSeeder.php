@@ -8,47 +8,99 @@ use Illuminate\Support\Facades\Hash;
 
 class StudentSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
+    public const DUMMY_RANGE_START = 900000001;
+
+    public const DUMMY_RANGE_END = 900000050;
+
+    private const COLLEGES = [
+        'College of Architecture',
+        'College of Business Administration',
+        'College of Computing and Information Technology',
+        'College of Education and Liberal Arts',
+        'College of Engineering',
+    ];
+
+    private const DEPARTMENTS = [
+        'College of Architecture' => ['Architecture'],
+        'College of Business Administration' => ['Accounting', 'Management', 'Marketing'],
+        'College of Computing and Information Technology' => ['Information Technology', 'Computer Science'],
+        'College of Education and Liberal Arts' => ['Elementary Education', 'Psychology'],
+        'College of Engineering' => ['Civil Engineering', 'Mechanical Engineering', 'Computer Engineering'],
+    ];
+
+    private const PROGRAMS = [
+        'Architecture' => 'BS Architecture',
+        'Accounting' => 'BS Accountancy',
+        'Management' => 'BS Business Administration',
+        'Marketing' => 'BS Marketing Management',
+        'Information Technology' => 'BS Information Technology',
+        'Computer Science' => 'BS Computer Science',
+        'Elementary Education' => 'BEEd',
+        'Psychology' => 'BS Psychology',
+        'Civil Engineering' => 'BS Civil Engineering',
+        'Mechanical Engineering' => 'BS Mechanical Engineering',
+        'Computer Engineering' => 'BS Computer Engineering',
+    ];
+
+    private const FIRST_NAMES = [
+        'Juan', 'Maria', 'Jose', 'Ana', 'Carlos', 'Rosa', 'Miguel', 'Carmen', 'Antonio', 'Isabel',
+        'Francisco', 'Teresa', 'Ramon', 'Luz', 'Eduardo', 'Corazon', 'Ricardo', 'Josefina', 'Manuel', 'Remedios',
+        'Angelo', 'Bianca', 'Dennis', 'Erika', 'Felipe', 'Grace', 'Henry', 'Irene', 'Jerome', 'Katrina',
+        'Leo', 'Marites', 'Noel', 'Olivia', 'Paolo', 'Queenie', 'Rafael', 'Susan', 'Timothy', 'Vanessa',
+        'Wilfredo', 'Ximena', 'Yolanda', 'Zaldy', 'Arnel', 'Beverly', 'Christian', 'Daisy', 'Edgar', 'Fatima',
+    ];
+
+    private const LAST_NAMES = [
+        'Dela Cruz', 'Santos', 'Reyes', 'Fernandez', 'Mendoza', 'Martinez', 'Garcia', 'Torres', 'Ramos', 'Flores',
+        'Bautista', 'Villanueva', 'Castro', 'Gonzales', 'Aquino', 'Domingo', 'Pascual', 'Salazar', 'Navarro', 'Cruz',
+        'Rivera', 'Aguilar', 'Mercado', 'Ocampo', 'Rosario', 'Diaz', 'Marquez', 'Ignacio', 'Guevarra', 'Padilla',
+        'Lopez', 'Manalo', 'Cabrera', 'Sison', 'Tan', 'Uy', 'Valdez', 'Yap', 'Zamora', 'Abad',
+        'Bernardo', 'Concepcion', 'Dizon', 'Espiritu', 'Galvez', 'Hernandez', 'Isip', 'Jimenez', 'Kalaw', 'Lacson',
+    ];
+
     public function run(): void
     {
-        // Helper to split name into first, middle initial, last
-        $parseName = function (string $fullName): array {
-            $parts = preg_split('/\s+/', trim($fullName));
-            $first = array_shift($parts);
-            $last = array_pop($parts);
-            $middle = empty($parts) ? null : strtoupper(substr(implode(' ', $parts), 0, 1));
-            return compact('first', 'middle', 'last');
-        };
+        Student::query()
+            ->whereBetween('student_number', [self::DUMMY_RANGE_START, self::DUMMY_RANGE_END])
+            ->delete();
 
-        $students = [
-            ['number' => 202600001, 'name' => 'Juan Dela Cruz', 'college' => 'College of Medicine', 'department' => 'Internal Medicine', 'program' => 'Doctor of Medicine', 'is_scholar' => true, 'scholar_type' => 'Dean\'s List'],
-            ['number' => 202600002, 'name' => 'Maria Santos', 'college' => 'College of Medicine', 'department' => 'Surgery', 'program' => 'Doctor of Medicine', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => 202600003, 'name' => 'Jose Reyes', 'college' => 'College of Engineering', 'department' => 'Civil Engineering', 'program' => 'BS Civil Engineering', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => 202600004, 'name' => 'Ana Fernandez', 'college' => 'College of Engineering', 'department' => 'Mechanical Engineering', 'program' => 'BS Mechanical Engineering', 'is_scholar' => true, 'scholar_type' => 'CHED Scholarship'],
-            ['number' => 202600005, 'name' => 'Carlos Mendoza', 'college' => 'College of Business Administration', 'department' => 'Accounting', 'program' => 'BS Accountancy', 'is_scholar' => false, 'scholar_type' => null],
-            ['number' => 202600006, 'name' => 'Rosa Martinez', 'college' => 'College of Business Administration', 'department' => 'Management', 'program' => 'BS Business Administration', 'is_student_assistant' => true, 'assistant_dept' => 'Administration'],
-        ];
+        for ($i = 0; $i < 50; $i++) {
+            $studentNumber = self::DUMMY_RANGE_START + $i;
+            $college = self::COLLEGES[$i % count(self::COLLEGES)];
+            $department = self::DEPARTMENTS[$college][array_rand(self::DEPARTMENTS[$college])];
+            $program = self::PROGRAMS[$department];
 
-        foreach ($students as $record) {
-            $nameData = $parseName($record['name']);
+            $firstName = self::FIRST_NAMES[$i];
+            $lastName = self::LAST_NAMES[$i];
+            $isScholar = (bool) random_int(0, 1);
+            $isStudentAssistant = (bool) random_int(0, 1);
+            $isAthlete = (bool) random_int(0, 1);
 
             Student::query()->updateOrCreate(
-                ['student_number' => $record['number']],
+                ['student_number' => $studentNumber],
                 [
-                    'first_name' => $nameData['first'],
-                    'middle_initial' => $nameData['middle'],
-                    'last_name' => $nameData['last'],
+                    'last_name' => $lastName,
+                    'first_name' => $firstName,
+                    'middle_initial' => chr(random_int(65, 90)),
+                    'suffix' => null,
                     'password' => Hash::make('student-password'),
-                    'college' => $record['college'],
-                    'department' => $record['department'],
-                    'program' => $record['program'],
+                    'college' => $college,
+                    'department' => $department,
+                    'program' => $program,
                     'is_enrolled' => true,
-                    'is_scholar' => $record['is_scholar'] ?? false,
-                    'scholar_type' => $record['scholar_type'] ?? null,
-                    'is_student_assistant' => $record['is_student_assistant'] ?? false,
-                    'student_assistant_department' => $record['assistant_dept'] ?? null,
+                    'is_active' => true,
+                    'is_scholar' => $isScholar,
+                    'scholar_type' => $isScholar ? 'Academic Scholarship' : null,
+                    'is_student_assistant' => $isStudentAssistant,
+                    'student_assistant_department' => $isStudentAssistant ? $department : null,
+                    'email' => "dummy_{$studentNumber}@adamson.edu.ph",
+                    'phone' => '09' . str_pad((string) random_int(0, 999999999), 9, '0', STR_PAD_LEFT),
+                    'birthdate' => now()->subYears(random_int(18, 24))->subDays(random_int(0, 365))->toDateString(),
+                    'sms_opt_out' => false,
+                    'email_opt_out' => false,
+                    'is_athlete' => $isAthlete,
+                    'sport' => $isAthlete ? 'Basketball' : null,
+                    'must_change_password' => false,
                 ]
             );
         }
