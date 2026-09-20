@@ -5,6 +5,7 @@ namespace App\Http\Requests\ClinicStaff;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Rules\PhilippineMobileNumber;
+use App\Support\StudentRoleFields;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -51,13 +52,7 @@ class StorePatientRegistrationRequest extends FormRequest
             'department' => ['nullable', 'string', 'max:255'],
             'program' => ['nullable', 'string', 'max:255'],
 
-            // Independent: a student athlete may also be a student assistant.
-            // The detail each flag unlocks is required only while it is set,
-            // which matches the form dimming the field until it is ticked.
-            'is_athlete' => ['boolean'],
-            'sport' => ['nullable', 'required_if:is_athlete,true', 'string', 'max:255'],
-            'is_student_assistant' => ['boolean'],
-            'student_assistant_department' => ['nullable', 'required_if:is_student_assistant,true', 'string', 'max:255'],
+            ...StudentRoleFields::rules(),
         ];
     }
 }

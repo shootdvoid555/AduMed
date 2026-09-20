@@ -177,3 +177,83 @@ it('completes the same setup for an employee', function () {
     expect($employee->fresh()->must_change_password)->toBeFalse()
         ->and($employee->fresh()->email)->toBe('emp@example.com');
 });
+
+it('shows a student their current athlete and student-assistant details for review', function () {
+    $student = flaggedStudent();
+    $student->update(['is_athlete' => true, 'sport' => 'Basketball']);
+
+    $this->actingAs($student, 'student')
+        ->get('/student/profile/complete')
+        ->assertInertia(fn ($page) => $page
+            ->where('isStudent', true)
+            ->where('profile.is_athlete', true)
+            ->where('profile.sport', 'Basketball')
+            ->where('profile.is_student_assistant', false));
+});
+
+it('stores athlete and student-assistant details from first login', function () {
+    $student = flaggedStudent();
+
+    $this->actingAs($student, 'student')
+        ->post('/student/profile/complete', validProfileSubmission([
+            'is_athlete' => true,
+            'sport' => 'Volleyball',
+            'is_student_assistant' => true,
+            'student_assistant_department' => 'Library',
+        ]))
+        ->assertRedirect(route('student.home'));
+
+    $student->refresh();
+
+    expect($student->is_athlete)->toBeTrue()
+        ->and($student->sport)->toBe('Volleyball')
+        ->and($student->is_student_assistant)->toBeTrue()
+        ->and($student->student_assistant_department)->toBe('Library');
+});
+
+it('requires the sport and department only while their flag is ticked, and drops stale details', function () {
+    $student = flaggedStudent();
+    $student->update(['is_athlete' => true, 'sport' => 'Chess']);
+
+    $this->actingAs($student, 'student')
+        ->post('/student/profile/complete', validProfileSubmission(['is_athlete' => true, 'sport' => '']))
+        ->assertSessionHasErrors('sport');
+
+    $this->actingAs($student, 'student')
+        ->post('/student/profile/complete', validProfileSubmission([
+            'is_student_assistant' => true,
+            'student_assistant_department' => '',
+        ]))
+        ->assertSessionHasErrors('student_assistant_department');
+
+    $this->actingAs($student, 'student')
+        ->post('/student/profile/complete', validProfileSubmission(['is_athlete' => false, 'sport' => 'Chess']))
+        ->assertRedirect(route('student.home'));
+
+    expect($student->fresh()->is_athlete)->toBeFalse()
+        ->and($student->fresh()->sport)->toBeNull();
+});
+
+it('does not offer the student-only fields to an employee', function () {
+    $employee = Employee::query()->create([
+        'employee_number' => 2026990004,
+        'first_name' => 'No',
+        'last_name' => 'Sport',
+        'password' => Hash::make('initial-pass'),
+        'must_change_password' => true,
+    ]);
+
+    $this->actingAs($employee, 'employee')
+        ->get('/employee/profile/complete')
+        ->assertInertia(fn ($page) => $page->where('isStudent', false)->missing('profile.is_athlete'));
+
+    $this->actingAs($employee, 'employee')
+        ->post('/employee/profile/complete', validProfileSubmission([
+            'first_name' => 'No',
+            'last_name' => 'Sport',
+            'email' => 'nosport@example.com',
+            'is_athlete' => true,
+            'sport' => 'Golf',
+        ]))
+        ->assertRedirect(route('employee.home'));
+});

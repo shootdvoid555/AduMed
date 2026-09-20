@@ -2,6 +2,7 @@
 import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
+import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
 import type { PatientProfileForm } from '@/composables/usePatientProfileForm';
 
@@ -9,6 +10,7 @@ defineProps<{
     form: PatientProfileForm;
     idLabel: string;
     idNumber: string;
+    isStudent: boolean;
 }>();
 </script>
 
@@ -74,6 +76,11 @@ defineProps<{
             />
             <p class="mt-1 text-xs text-gray-500">Used for appointment reminders and status updates by SMS.</p>
             <InputError class="mt-2" :message="form.errors.phone" />
+        </div>
+
+        <div v-if="isStudent" class="mt-4">
+            <p class="mb-2 text-sm font-medium text-gray-700">Student athlete / student assistant (optional)</p>
+            <StudentRoleFields :form="form" />
         </div>
 
         <div class="mt-4">
