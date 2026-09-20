@@ -7,25 +7,9 @@ use App\Models\Clinic;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Inertia\Inertia;
-use Inertia\Response;
 
 class ClinicManagementController extends Controller
 {
-    public function index(): Response
-    {
-        return Inertia::render('ClinicStaff/ClinicManagement/Index', [
-            'clinics' => Clinic::query()->orderBy('name')->get(['id', 'name', 'is_active', 'accepts_appointments', 'services']),
-        ]);
-    }
-
-    public function edit(Clinic $clinic): Response
-    {
-        return Inertia::render('ClinicStaff/ClinicManagement/Edit', [
-            'clinic' => $clinic->only(['id', 'name', 'is_active', 'accepts_appointments', 'services']),
-        ]);
-    }
-
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -35,10 +19,10 @@ class ClinicManagementController extends Controller
         Clinic::create([
             'name' => $data['name'],
             'is_active' => true,
-            'services' => ['Cleaning', 'Pasta', 'General'],
+            'services' => Clinic::SERVICES,
         ]);
 
-        return redirect()->route('clinic.management.index');
+        return redirect()->route('system.settings.edit');
     }
 
     public function update(Request $request, Clinic $clinic): RedirectResponse
@@ -48,18 +32,18 @@ class ClinicManagementController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'accepts_appointments' => ['sometimes', 'boolean'],
             'services' => ['sometimes', 'array'],
-            'services.*' => ['string', 'in:Cleaning,Pasta,General'],
+            'services.*' => ['string', Rule::in(Clinic::SERVICES)],
         ]);
 
         $clinic->update($data);
 
-        return redirect()->route('clinic.management.index');
+        return redirect()->route('system.settings.edit');
     }
 
     public function destroy(Clinic $clinic): RedirectResponse
     {
         $clinic->delete();
 
-        return redirect()->route('clinic.management.index');
+        return redirect()->route('system.settings.edit');
     }
 }

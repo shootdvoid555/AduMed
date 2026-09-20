@@ -86,7 +86,6 @@ final class Permission
         self::PATIENT_MANAGEMENT => 'patient.management.index',
         self::SYSTEM_SETTINGS => 'system.settings.edit',
         self::API_TESTING => 'clinical.notifications.test',
-        self::CLINIC_MANAGEMENT => 'clinic.management.index',
         self::REPORTS => 'reports.index',
     ];
 
