@@ -129,6 +129,7 @@ class ApeComplianceController extends Controller
                     'id' => $test->document->id,
                     'original_filename' => $test->document->original_filename,
                     'mime_type' => $test->document->mime_type,
+                    'file_size' => $test->document->file_size,
                     'uploaded_at' => $test->document->uploaded_at?->toIso8601String(),
                     'reviewed_at' => $test->document->reviewed_at?->toIso8601String(),
                     'reviewed_by' => Role::LABELS[$test->document->reviewedBy?->role] ?? null,
@@ -207,11 +208,12 @@ class ApeComplianceController extends Controller
             'id' => $document->id,
             'original_filename' => $document->original_filename,
             'mime_type' => $document->mime_type,
+            'file_size' => $document->file_size,
             'uploaded_at' => $document->uploaded_at?->toIso8601String(),
         ], 201);
     }
 
-    public function markReviewed(ApeRequiredTest $apeRequiredTest): JsonResponse
+    public function setReviewed(Request $request, ApeRequiredTest $apeRequiredTest): JsonResponse
     {
         $document = $apeRequiredTest->document;
 
@@ -219,12 +221,15 @@ class ApeComplianceController extends Controller
             return response()->json(['message' => 'No document has been uploaded for this test yet.'], 422);
         }
 
-        $document->update([
-            'reviewed_at' => now(),
-            'reviewed_by' => auth()->user()?->clinicStaff?->id,
+        $validated = $request->validate([
+            'reviewed' => ['required', 'boolean'],
         ]);
 
-        return response()->json(['reviewed_at' => $document->reviewed_at->toIso8601String()]);
+        $document->update($validated['reviewed']
+            ? ['reviewed_at' => now(), 'reviewed_by' => auth()->user()?->clinicStaff?->id]
+            : ['reviewed_at' => null, 'reviewed_by' => null]);
+
+        return response()->json(['reviewed_at' => $document->reviewed_at?->toIso8601String()]);
     }
 
     public function updateRemarks(Request $request, ApeRecord $apeRecord): JsonResponse

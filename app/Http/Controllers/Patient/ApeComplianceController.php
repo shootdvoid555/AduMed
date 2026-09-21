@@ -57,6 +57,7 @@ class ApeComplianceController extends Controller
                     'id' => $test->document->id,
                     'original_filename' => $test->document->original_filename,
                     'mime_type' => $test->document->mime_type,
+                    'file_size' => $test->document->file_size,
                     'uploaded_at' => $test->document->uploaded_at?->toIso8601String(),
                     'reviewed_at' => $test->document->reviewed_at?->toIso8601String(),
                 ] : null,
@@ -86,6 +87,7 @@ class ApeComplianceController extends Controller
             'id' => $document->id,
             'original_filename' => $document->original_filename,
             'mime_type' => $document->mime_type,
+            'file_size' => $document->file_size,
             'uploaded_at' => $document->uploaded_at?->toIso8601String(),
         ], 201);
     }
