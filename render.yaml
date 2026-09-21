@@ -118,6 +118,13 @@ services:
       # Storage (S3-compatible) instead of the local disk. Create a bucket in
       # the Supabase dashboard (Storage), then generate S3-compatible access
       # keys under Storage > Settings and set these in the Render dashboard.
+      #
+      # APE_DOCUMENTS_DISK stays unset (app defaults to 'local', matching
+      # every other environment) until the AWS_* keys below are actually
+      # filled in on the dashboard — only then set it to 's3' there, so a
+      # half-configured bucket can't silently start swallowing uploads.
+      - key: APE_DOCUMENTS_DISK
+        sync: false
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
