@@ -66,7 +66,7 @@ const roleLabel = computed(() => page.props.auth.staff?.role_label ?? 'Account')
         :logout-href="route('logout')"
         :role-label="roleLabel"
     >
-        <template #header>
+        <template v-if="$slots.header" #header>
             <slot name="header" />
         </template>
 

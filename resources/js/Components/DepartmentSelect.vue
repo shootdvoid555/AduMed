@@ -29,7 +29,7 @@ const model = defineModel<number | ''>({ required: true });
         <select
             :id="id"
             v-model="model"
-            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+            class="mt-1 block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
         >
             <option value="">No department</option>
             <option v-for="department in departments" :key="department.id" :value="department.id">

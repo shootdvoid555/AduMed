@@ -1,0 +1,24 @@
+import type { StatusTone } from '@/Components/StatusBadge.vue';
+
+// One place that decides how a status looks, so the same status is the same colour everywhere.
+const tones: Record<string, StatusTone> = {
+    // Inventory
+    in_stock: 'success',
+    low_stock: 'warning',
+    critical: 'danger',
+    out_of_stock: 'danger',
+    // APE compliance
+    cleared: 'success',
+    pending: 'warning',
+    incomplete: 'warning',
+    not_started: 'neutral',
+    // Appointments
+    approved: 'success',
+    completed: 'success',
+    rescheduled: 'warning',
+    rejected: 'danger',
+    cancelled: 'danger',
+};
+
+export const statusTone = (status: string | null | undefined): StatusTone =>
+    tones[(status ?? '').toLowerCase()] ?? 'neutral';
