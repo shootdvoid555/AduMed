@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Clinic;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -9,7 +10,7 @@ class InventoryItemSeeder extends Seeder
 {
     public function run(): void
     {
-        DB::table('inventory_items')->delete();
+        DB::statement('TRUNCATE TABLE inventory_items CASCADE');
 
         $items = [
             [
@@ -154,20 +155,18 @@ class InventoryItemSeeder extends Seeder
             ],
         ];
 
-        $clinicMapping = [
-            1 => 'ST Clinic',
-            2 => 'SV Clinic',
-            3 => 'CS Clinic',
-        ];
+        $clinicIds = Clinic::query()->pluck('id', 'name');
 
-        foreach ($clinicMapping as $clinicId => $clinicBranch) {
+        foreach (['ST Clinic', 'SV Clinic', 'CS Clinic'] as $clinicBranch) {
+            $clinicId = $clinicIds[$clinicBranch];
+
             foreach ($items as $item) {
                 $quantity = $item['baseQty'] + random_int(-20, 30);
                 $beginningBalance = max(0, $quantity - random_int(5, 40));
                 $expiryMonths = random_int(8, 24);
                 $threshold = max(1, intval($item['baseThreshold'] * random_int(80, 120) / 100));
 
-                DB::table('inventory_items')->insert([
+                $itemId = DB::table('inventory_items')->insertGetId([
                     'clinic_id' => $clinicId,
                     'clinic_branch' => $clinicBranch,
                     'name' => $item['name'],
@@ -182,10 +181,12 @@ class InventoryItemSeeder extends Seeder
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
+
+                $this->seedBatch($itemId, $quantity, now()->addMonths($expiryMonths)->toDateString());
             }
         }
 
-        DB::table('inventory_items')->insert([
+        $globalItems = [
             [
                 'clinic_id' => null,
                 'clinic_branch' => null,
@@ -216,6 +217,31 @@ class InventoryItemSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+        ];
+
+        foreach ($globalItems as $globalItem) {
+            $itemId = DB::table('inventory_items')->insertGetId($globalItem);
+
+            $this->seedBatch($itemId, $globalItem['quantity'], $globalItem['expiry_date']);
+        }
+    }
+
+    /**
+     * Stock is tracked per batch, so each seeded item gets one batch holding its full quantity.
+     */
+    private function seedBatch(int $itemId, int $quantity, string $expiryDate): void
+    {
+        DB::table('inventory_batches')->insert([
+            'inventory_item_id' => $itemId,
+            'batch_number' => null,
+            'expiry_date' => $expiryDate,
+            'quantity_received' => $quantity,
+            'quantity_remaining' => $quantity,
+            'supplier_name' => null,
+            'received_on' => now()->toDateString(),
+            'inventory_transaction_id' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
     }
 }

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\ClinicStaff;
+use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
@@ -52,6 +53,7 @@ class DevTestUsersSeeder extends Seeder
             'first_name' => 'Dev',
             'last_name' => 'Student',
             'password' => Hash::make('student-password'),
+            'college_id' => College::where('name', 'College of Nursing')->value('id'),
             'department' => 'Internal Medicine',
             'program' => 'Doctor of Medicine',
             'is_enrolled' => true,
