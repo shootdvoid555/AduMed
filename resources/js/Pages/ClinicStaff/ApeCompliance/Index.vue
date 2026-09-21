@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import StatusBadge from '@/Components/StatusBadge.vue';
-import { statusTone } from '@/statusTones';
-import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import ApeDetailModal from '@/Components/Ape/ApeDetailModal.vue';
+import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
 import TextInput from '@/Components/TextInput.vue';
+import { statusTone } from '@/statusTones';
 import { useApeCompliance } from '@/composables/useApeCompliance';
 import { useToast } from '@/composables/useToast';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
@@ -41,8 +41,11 @@ const props = defineProps<{
 
 const page = usePage();
 const canManageTests = computed(() => {
-    const role = (page.props.auth as { staff?: { role: string | null } }).staff?.role;
-    return role === 'physician' || role === 'director' || role === 'super_admin';
+    const role = (page.props.auth as { staff?: { role: string | null } }).staff
+        ?.role;
+    return (
+        role === 'physician' || role === 'director' || role === 'super_admin'
+    );
 });
 
 const activeTab = ref(props.filters.tab);
@@ -99,7 +102,17 @@ const setStatus = (status: (typeof statusOptions)[number]['value']): void => {
     applyQuery();
 };
 
-const statCards = computed<{ label: string; value: number; note: string; cardBg: string; cardBorder: string; iconColor: string; glyph: IconName }[]>(() => [
+const statCards = computed<
+    {
+        label: string;
+        value: number;
+        note: string;
+        cardBg: string;
+        cardBorder: string;
+        iconColor: string;
+        glyph: IconName;
+    }[]
+>(() => [
     {
         label: 'Total Required',
         value: props.stats.total,
@@ -130,15 +143,48 @@ const statCards = computed<{ label: string; value: number; note: string; cardBg:
 ]);
 
 const statusText = (status: string) =>
-    ({ cleared: 'Fully Cleared', pending: 'Pending Clearance', incomplete: 'Pending Clearance', not_started: 'Not Started' })[status] ?? status;
+    ({
+        cleared: 'Fully Cleared',
+        pending: 'Pending Clearance',
+        incomplete: 'Pending Clearance',
+        not_started: 'Not Started',
+    })[status] ?? status;
 
 // --- Detail modal state ---
-const { isSubmitting, error, uploadProgress, getJson, postJson, patchJson, deleteJson, uploadFile } = useApeCompliance();
+const {
+    isSubmitting,
+    error,
+    uploadProgress,
+    getJson,
+    postJson,
+    patchJson,
+    deleteJson,
+    uploadFile,
+    cancelUpload,
+} = useApeCompliance();
 
 type DetailPayload = {
-    record: { id: number; academic_year: string; status: string; remarks: string | null; cleared_at: string | null; can_be_cleared: boolean };
-    patient: { type: 'student' | 'employee'; id: string | number; name: string; department: string | null };
-    requiredTests: { id: number; test_type: string; label: string; is_default: boolean; document: any }[];
+    record: {
+        id: number;
+        academic_year: string;
+        status: string;
+        remarks: string | null;
+        cleared_at: string | null;
+        can_be_cleared: boolean;
+    };
+    patient: {
+        type: 'student' | 'employee';
+        id: string | number;
+        name: string;
+        department: string | null;
+    };
+    requiredTests: {
+        id: number;
+        test_type: string;
+        label: string;
+        is_default: boolean;
+        document: any;
+    }[];
     availableTestTypes: { value: string; label: string }[];
     pastRecords: any[];
 };
@@ -164,7 +210,8 @@ const patchRowFromDetail = () => {
     rows.value[index] = {
         ...rows.value[index],
         status: record.status,
-        documents_uploaded: requiredTests.filter((t) => t.document !== null).length,
+        documents_uploaded: requiredTests.filter((t) => t.document !== null)
+            .length,
         documents_required: requiredTests.length,
     };
 };
@@ -173,7 +220,10 @@ const openRow = async (row: PatientRow) => {
     showModal.value = true;
     detail.value = null;
     const data = await getJson<DetailPayload>(
-        route('ape.compliance.show', { patientType: row.type, patientNumber: row.id }) + `?academic_year=${props.academicYear}`,
+        route('ape.compliance.show', {
+            patientType: row.type,
+            patientNumber: row.id,
+        }) + `?academic_year=${props.academicYear}`,
     );
     if (data) {
         detail.value = data;
@@ -185,8 +235,10 @@ const refreshDetail = async () => {
     if (!detail.value) return;
     const token = ++refreshToken;
     const data = await getJson<DetailPayload>(
-        route('ape.compliance.show', { patientType: detail.value.patient.type, patientNumber: detail.value.patient.id }) +
-            `?academic_year=${props.academicYear}`,
+        route('ape.compliance.show', {
+            patientType: detail.value.patient.type,
+            patientNumber: detail.value.patient.id,
+        }) + `?academic_year=${props.academicYear}`,
     );
     if (data && token === refreshToken) {
         detail.value = data;
@@ -200,10 +252,14 @@ const closeModal = () => {
 };
 
 const onUpload = async (requiredTestId: number, file: File) => {
-    const label = detail.value?.requiredTests.find((t) => t.id === requiredTestId)?.label ?? 'Document';
+    const label =
+        detail.value?.requiredTests.find((t) => t.id === requiredTestId)
+            ?.label ?? 'Document';
 
     const result = await uploadFile(
-        route('ape.compliance.required-tests.document.store', { apeRequiredTest: requiredTestId }),
+        route('ape.compliance.required-tests.document.store', {
+            apeRequiredTest: requiredTestId,
+        }),
         file,
         requiredTestId,
     );
@@ -217,30 +273,53 @@ const onUpload = async (requiredTestId: number, file: File) => {
     await refreshDetail();
 };
 
+const onCancelUpload = (requiredTestId: number) => {
+    cancelUpload(requiredTestId);
+};
+
 const onDelete = async (documentId: number) => {
-    await deleteJson(route('ape.compliance.documents.destroy', { apeDocument: documentId }));
+    await deleteJson(
+        route('ape.compliance.documents.destroy', { apeDocument: documentId }),
+    );
     await refreshDetail();
 };
 
 const onAddTest = async (testType: string) => {
     if (!detail.value) return;
-    await postJson(route('ape.compliance.required-tests.store', { apeRecord: detail.value.record.id }), { test_type: testType });
+    await postJson(
+        route('ape.compliance.required-tests.store', {
+            apeRecord: detail.value.record.id,
+        }),
+        { test_type: testType },
+    );
     await refreshDetail();
 };
 
-const onMarkReviewed = async (requiredTestId: number) => {
-    await postJson(route('ape.compliance.required-tests.review', { apeRequiredTest: requiredTestId }));
+const onToggleReviewed = async (requiredTestId: number, checked: boolean) => {
+    await patchJson(
+        route('ape.compliance.required-tests.review', {
+            apeRequiredTest: requiredTestId,
+        }),
+        { reviewed: checked },
+    );
     await refreshDetail();
 };
 
 const onUpdateRemarks = async (remarks: string) => {
     if (!detail.value) return;
-    await patchJson(route('ape.compliance.remarks.update', { apeRecord: detail.value.record.id }), { remarks });
+    await patchJson(
+        route('ape.compliance.remarks.update', {
+            apeRecord: detail.value.record.id,
+        }),
+        { remarks },
+    );
 };
 
 const onClear = async () => {
     if (!detail.value) return;
-    await postJson(route('ape.compliance.clear', { apeRecord: detail.value.record.id }));
+    await postJson(
+        route('ape.compliance.clear', { apeRecord: detail.value.record.id }),
+    );
     await refreshDetail();
 };
 </script>
@@ -249,14 +328,22 @@ const onClear = async () => {
     <Head title="APE Compliance" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Annual Physical Exam Tracking</h1>
+        <h1
+            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
+        >
+            Annual Physical Exam Tracking
+        </h1>
     </LayoutTeleport>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <div class="flex flex-col gap-4">
-            <p class="text-sm text-slate-500">Academic Year {{ academicYear }} &middot; Compliance Dashboard</p>
+            <p class="text-sm text-slate-500">
+                Academic Year {{ academicYear }} &middot; Compliance Dashboard
+            </p>
 
-            <div class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-sm font-semibold">
+            <div
+                class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-sm font-semibold"
+            >
                 <button
                     type="button"
                     class="px-4 py-2"
@@ -279,15 +366,32 @@ const onClear = async () => {
                 <article
                     v-for="card in statCards"
                     :key="card.label"
-                    :class="['rounded-lg border p-4 shadow-sm', card.cardBg, card.cardBorder]"
+                    :class="[
+                        'rounded-lg border p-4 shadow-sm',
+                        card.cardBg,
+                        card.cardBorder,
+                    ]"
                 >
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ card.label }}</p>
-                            <p class="mt-2 text-4xl font-semibold tracking-tight text-slate-900">{{ card.value }}</p>
-                            <p class="mt-3 text-xs text-slate-500">{{ card.note }}</p>
+                            <p
+                                class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                            >
+                                {{ card.label }}
+                            </p>
+                            <p
+                                class="mt-2 text-4xl font-semibold tracking-tight text-slate-900"
+                            >
+                                {{ card.value }}
+                            </p>
+                            <p class="mt-3 text-xs text-slate-500">
+                                {{ card.note }}
+                            </p>
                         </div>
-                        <div class="rounded-lg bg-white p-3 shadow-sm" :class="card.iconColor">
+                        <div
+                            class="rounded-lg bg-white p-3 shadow-sm"
+                            :class="card.iconColor"
+                        >
                             <AppIcon :name="card.glyph" class="h-6 w-6" />
                         </div>
                     </div>
@@ -320,11 +424,31 @@ const onClear = async () => {
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">ID Number</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Name</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Department</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Overall Clearance Status</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Documents</th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                ID Number
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Name
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Department
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Overall Clearance Status
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Documents
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -334,14 +458,22 @@ const onClear = async () => {
                             class="cursor-pointer hover:bg-slate-50"
                             @click="openRow(row)"
                         >
-                            <td class="px-4 py-3 text-slate-600">{{ row.id }}</td>
-                            <td class="px-4 py-3 font-medium text-slate-900">{{ row.name }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ row.department ?? '—' }}</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {{ row.id }}
+                            </td>
+                            <td class="px-4 py-3 font-medium text-slate-900">
+                                {{ row.name }}
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {{ row.department ?? '—' }}
+                            </td>
                             <td class="px-4 py-3">
                                 <StatusBadge :tone="statusTone(row.status)">{{ statusText(row.status) }}</StatusBadge>
                             </td>
                             <td class="px-4 py-3 text-slate-600">
-                                {{ row.documents_uploaded }}/{{ row.documents_required || '—' }}
+                                {{ row.documents_uploaded }}/{{
+                                    row.documents_required || '—'
+                                }}
                             </td>
                         </tr>
                         <tr v-if="rows.length === 0">
@@ -374,9 +506,10 @@ const onClear = async () => {
         :error="error"
         @close="closeModal"
         @upload="onUpload"
+        @cancel-upload="onCancelUpload"
         @delete="onDelete"
         @add-test="onAddTest"
-        @mark-reviewed="onMarkReviewed"
+        @toggle-reviewed="onToggleReviewed"
         @update-remarks="onUpdateRemarks"
         @clear="onClear"
     />

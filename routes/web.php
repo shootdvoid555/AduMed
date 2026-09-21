@@ -142,7 +142,7 @@ Route::middleware(['auth', 'permission:ape_compliance'])->prefix('ape-compliance
     Route::get('/{patientType}/{patientNumber}', [ApeComplianceController::class, 'show'])->name('show');
     Route::post('/{apeRecord}/required-tests', [ApeComplianceController::class, 'storeRequiredTest'])->name('required-tests.store');
     Route::post('/required-tests/{apeRequiredTest}/document', [ApeComplianceController::class, 'uploadDocument'])->name('required-tests.document.store');
-    Route::post('/required-tests/{apeRequiredTest}/review', [ApeComplianceController::class, 'markReviewed'])->name('required-tests.review');
+    Route::patch('/required-tests/{apeRequiredTest}/review', [ApeComplianceController::class, 'setReviewed'])->name('required-tests.review');
     Route::patch('/{apeRecord}/remarks', [ApeComplianceController::class, 'updateRemarks'])->name('remarks.update');
     Route::post('/{apeRecord}/clear', [ApeComplianceController::class, 'clear'])->name('clear');
     Route::get('/documents/{apeDocument}/download', [ApeComplianceController::class, 'downloadDocument'])->name('documents.download');

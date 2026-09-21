@@ -31,7 +31,13 @@ export type IconName =
     | 'eye'
     | 'eye-slash'
     | 'chart-bar'
-    | 'printer';
+    | 'printer'
+    | 'upload-cloud'
+    | 'document'
+    | 'trash'
+    | 'refresh'
+    | 'check'
+    | 'chevron-down';
 
 defineProps<{
     name: IconName;
@@ -150,7 +156,9 @@ defineProps<{
         </template>
         <template v-else-if="name === 'eye-slash'">
             <path d="M3 3l18 18" />
-            <path d="M10.6 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a15.6 15.6 0 0 1-3.2 4.2M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 4.2-.9" />
+            <path
+                d="M10.6 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a15.6 15.6 0 0 1-3.2 4.2M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 4.2-.9"
+            />
             <path d="M9.9 10.1a3 3 0 0 0 4.2 4.2" />
         </template>
         <path
@@ -158,8 +166,32 @@ defineProps<{
             d="M4 20V10M10 20V4M16 20v-7M4 20h16"
         />
         <template v-else-if="name === 'printer'">
-            <path d="M6 9V4h12v5M6 18H4.5A1.5 1.5 0 0 1 3 16.5v-5A1.5 1.5 0 0 1 4.5 10h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H18" />
+            <path
+                d="M6 9V4h12v5M6 18H4.5A1.5 1.5 0 0 1 3 16.5v-5A1.5 1.5 0 0 1 4.5 10h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H18"
+            />
             <rect x="6" y="14" width="12" height="7" />
         </template>
+        <path
+            v-else-if="name === 'upload-cloud'"
+            d="M7.5 18a4.5 4.5 0 0 1-.9-8.9 5.5 5.5 0 0 1 10.6-1.7A4 4 0 0 1 17 15.5M12 11v8M9 14l3-3 3 3"
+        />
+        <template v-else-if="name === 'document'">
+            <path
+                d="M7 3.5h7l4 4V19a1.2 1.2 0 0 1-1.2 1.2H7A1.2 1.2 0 0 1 5.8 19V4.7A1.2 1.2 0 0 1 7 3.5Z"
+            />
+            <path d="M14 3.5V8h4.5" />
+        </template>
+        <template v-else-if="name === 'trash'">
+            <path
+                d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M18 7l-.8 12.1A1.5 1.5 0 0 1 15.7 20.5H8.3a1.5 1.5 0 0 1-1.5-1.4L6 7"
+            />
+            <path d="M10 11v6M14 11v6" />
+        </template>
+        <path
+            v-else-if="name === 'refresh'"
+            d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3L19.5 8.5M19.5 4.5v4h-4M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4.5 15.5M4.5 19.5v-4h4"
+        />
+        <path v-else-if="name === 'check'" d="m5 12.5 4.5 4.5L19 7" />
+        <path v-else-if="name === 'chevron-down'" d="m5.5 9.5 6.5 7 6.5-7" />
     </svg>
 </template>

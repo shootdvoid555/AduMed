@@ -1,0 +1,347 @@
+<script setup lang="ts">
+import AppIcon from '@/Components/AppIcon.vue';
+import Checkbox from '@/Components/Checkbox.vue';
+import type { UploadProgress } from '@/composables/useApeCompliance';
+import { computed, ref, watch } from 'vue';
+
+type RequiredTestDocument = {
+    id: number;
+    original_filename: string;
+    mime_type: string;
+    file_size: number;
+    uploaded_at: string | null;
+    reviewed_at: string | null;
+    reviewed_by?: string | null;
+};
+
+type RequiredTest = {
+    id: number;
+    label: string;
+    document: RequiredTestDocument | null;
+};
+
+const props = defineProps<{
+    test: RequiredTest;
+    progress?: UploadProgress;
+    canReview: boolean;
+    defaultOpen?: boolean;
+}>();
+
+const emit = defineEmits<{
+    upload: [file: File];
+    'cancel-upload': [];
+    delete: [];
+    'toggle-reviewed': [checked: boolean];
+    view: [];
+}>();
+
+const open = ref(props.defaultOpen ?? false);
+const replacing = ref(false);
+const dragActive = ref(false);
+const savingReview = ref(false);
+
+// Once a fresh document lands (upload finished), drop back out of the
+// "replace" dropzone view so the newly uploaded file's card shows instead.
+watch(
+    () => props.test.document?.id,
+    () => {
+        replacing.value = false;
+    },
+);
+
+const isReviewed = computed(() => !!props.test.document?.reviewed_at);
+const showDropzone = computed(
+    () => !props.progress && (!props.test.document || replacing.value),
+);
+const showUploading = computed(() => !!props.progress);
+const showUploaded = computed(
+    () => !props.progress && !!props.test.document && !replacing.value,
+);
+
+const acceptedFormats = '.pdf,.jpg,.jpeg,.png';
+
+const formatBytes = (bytes: number): string => {
+    if (!bytes) return '0 KB';
+    if (bytes < 1024) return `${bytes} B`;
+    const kb = bytes / 1024;
+    if (kb < 1024) return `${Math.round(kb)} KB`;
+    return `${(kb / 1024).toFixed(1)} MB`;
+};
+
+const progressPercent = computed(() => {
+    if (!props.progress || !props.progress.total) return 0;
+    return Math.min(
+        100,
+        Math.round((props.progress.loaded / props.progress.total) * 100),
+    );
+});
+
+const fileInput = ref<HTMLInputElement>();
+
+const selectFile = (file: File | undefined | null) => {
+    if (!file) return;
+    emit('upload', file);
+};
+
+const onFileChange = (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    selectFile(input.files?.[0]);
+    input.value = '';
+};
+
+const onDrop = (event: DragEvent) => {
+    dragActive.value = false;
+    selectFile(event.dataTransfer?.files?.[0]);
+};
+
+const onToggleReviewed = async (checked: boolean) => {
+    savingReview.value = true;
+    emit('toggle-reviewed', checked);
+};
+
+// Parent flips test.document.reviewed_at once the save round-trips; clear
+// the transient "Saving…" indicator whenever that settles.
+watch(
+    () => props.test.document?.reviewed_at,
+    () => {
+        savingReview.value = false;
+    },
+);
+</script>
+
+<template>
+    <div
+        class="overflow-hidden rounded-xl border transition-colors"
+        :class="
+            isReviewed
+                ? 'border-emerald-300 bg-emerald-50/40'
+                : test.document
+                  ? 'border-slate-200 bg-white'
+                  : 'border-slate-200 bg-white'
+        "
+    >
+        <button
+            type="button"
+            class="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
+            @click="open = !open"
+        >
+            <div class="flex items-center gap-3">
+                <AppIcon
+                    :name="
+                        isReviewed
+                            ? 'check-circle'
+                            : test.document
+                              ? 'document'
+                              : 'hourglass'
+                    "
+                    class="h-5 w-5 shrink-0"
+                    :class="
+                        isReviewed
+                            ? 'text-emerald-600'
+                            : test.document
+                              ? 'text-brand-600'
+                              : 'text-amber-500'
+                    "
+                />
+                <div>
+                    <p class="text-sm font-semibold text-slate-900">
+                        {{ test.label }}
+                    </p>
+                    <p class="text-xs text-slate-500">
+                        <template v-if="progress"
+                            >Uploading&hellip; {{ progressPercent }}%</template
+                        >
+                        <template v-else-if="test.document">
+                            {{ test.document.original_filename }}
+                            <span v-if="isReviewed" class="text-emerald-600"
+                                >&middot; Reviewed</span
+                            >
+                            <span v-else-if="canReview" class="text-amber-600"
+                                >&middot; Awaiting review</span
+                            >
+                        </template>
+                        <template v-else>No document uploaded yet</template>
+                    </p>
+                </div>
+            </div>
+            <AppIcon
+                name="chevron-down"
+                class="h-4 w-4 shrink-0 text-slate-400 transition-transform"
+                :class="open ? 'rotate-180' : ''"
+            />
+        </button>
+
+        <div v-if="open" class="border-t border-slate-200 px-3 pb-3 pt-3">
+            <!-- State: no file / replacing -->
+            <div
+                v-if="showDropzone"
+                class="rounded-lg border-2 border-dashed p-6 text-center transition-colors"
+                :class="
+                    dragActive
+                        ? 'border-brand-500 bg-brand-50'
+                        : 'border-slate-300 bg-slate-50'
+                "
+                @dragover.prevent="dragActive = true"
+                @dragenter.prevent="dragActive = true"
+                @dragleave.prevent="dragActive = false"
+                @drop.prevent="onDrop"
+            >
+                <AppIcon
+                    name="upload-cloud"
+                    class="mx-auto h-8 w-8 text-slate-400"
+                />
+                <p class="mt-2 text-sm font-semibold text-slate-700">
+                    Choose a file or drag &amp; drop it here
+                </p>
+                <p class="mt-1 text-xs text-slate-500">
+                    JPEG, PNG, and PDF formats, up to 10MB
+                </p>
+                <label
+                    class="mt-3 inline-block cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                    Browse File
+                    <input
+                        ref="fileInput"
+                        type="file"
+                        class="hidden"
+                        :accept="acceptedFormats"
+                        @change="onFileChange"
+                    />
+                </label>
+                <button
+                    v-if="replacing"
+                    type="button"
+                    class="mt-3 block w-full text-xs font-semibold text-slate-500 hover:underline"
+                    @click="replacing = false"
+                >
+                    Cancel replace
+                </button>
+            </div>
+
+            <!-- State: uploading -->
+            <div
+                v-else-if="showUploading"
+                class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
+            >
+                <AppIcon
+                    name="document"
+                    class="mt-0.5 h-6 w-6 shrink-0 text-slate-400"
+                />
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="truncate text-sm font-medium text-slate-800">
+                            {{
+                                test.document?.original_filename ??
+                                'Uploading file'
+                            }}
+                        </p>
+                        <button
+                            type="button"
+                            class="shrink-0 text-slate-400 hover:text-red-600"
+                            title="Cancel upload"
+                            @click="emit('cancel-upload')"
+                        >
+                            <AppIcon name="x-mark" class="h-4 w-4" />
+                        </button>
+                    </div>
+                    <p
+                        class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500"
+                    >
+                        {{ formatBytes(progress!.loaded) }} of
+                        {{ formatBytes(progress!.total) }}
+                        <AppIcon
+                            name="activity"
+                            class="h-3.5 w-3.5 animate-spin text-brand-600"
+                        />
+                        Uploading&hellip;
+                    </p>
+                    <div
+                        class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+                    >
+                        <div
+                            class="h-full rounded-full bg-brand-600 transition-all"
+                            :style="{ width: `${progressPercent}%` }"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <!-- State: uploaded -->
+            <div v-else-if="showUploaded" class="space-y-3">
+                <div
+                    class="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
+                >
+                    <AppIcon
+                        name="document"
+                        class="h-6 w-6 shrink-0 text-emerald-600"
+                    />
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm font-medium text-slate-800">
+                            {{ test.document!.original_filename }}
+                        </p>
+                        <p class="text-xs text-slate-500">
+                            {{ formatBytes(test.document!.file_size) }}
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <button
+                            type="button"
+                            class="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+                            title="View"
+                            @click="emit('view')"
+                        >
+                            <AppIcon name="eye" class="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+                            title="Replace"
+                            @click="replacing = true"
+                        >
+                            <AppIcon name="refresh" class="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-md p-1.5 text-slate-500 hover:bg-red-100 hover:text-red-600"
+                            title="Delete"
+                            @click="emit('delete')"
+                        >
+                            <AppIcon name="trash" class="h-4 w-4" />
+                        </button>
+                    </div>
+                </div>
+
+                <label
+                    v-if="canReview"
+                    class="flex items-center gap-2 text-sm text-slate-700"
+                >
+                    <Checkbox
+                        :checked="isReviewed"
+                        @update:checked="onToggleReviewed"
+                    />
+                    Mark as Reviewed
+                    <AppIcon
+                        v-if="savingReview"
+                        name="activity"
+                        class="h-3.5 w-3.5 animate-spin text-slate-400"
+                    />
+                </label>
+                <p
+                    v-else
+                    class="flex items-center gap-1.5 text-xs font-medium"
+                    :class="isReviewed ? 'text-emerald-600' : 'text-amber-600'"
+                >
+                    <AppIcon
+                        :name="isReviewed ? 'check' : 'hourglass'"
+                        class="h-3.5 w-3.5"
+                    />
+                    {{
+                        isReviewed
+                            ? 'Reviewed by clinic'
+                            : 'Awaiting physician review'
+                    }}
+                </p>
+            </div>
+        </div>
+    </div>
+</template>
