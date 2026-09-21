@@ -95,7 +95,7 @@ class ApeComplianceController extends Controller
         $patient = $this->resolvePatient($request);
         abort_unless($this->ownsRequiredTest($patient, $apeDocument->requiredTest), 403);
 
-        return Storage::disk('s3')->response($apeDocument->file_path, $apeDocument->original_filename);
+        return Storage::disk(config('ape.documents_disk'))->response($apeDocument->file_path, $apeDocument->original_filename);
     }
 
     public function deleteDocument(Request $request, ApeDocument $apeDocument): JsonResponse
@@ -103,7 +103,7 @@ class ApeComplianceController extends Controller
         $patient = $this->resolvePatient($request);
         abort_unless($this->ownsRequiredTest($patient, $apeDocument->requiredTest), 403);
 
-        Storage::disk('s3')->delete($apeDocument->file_path);
+        Storage::disk(config('ape.documents_disk'))->delete($apeDocument->file_path);
         $apeDocument->delete();
 
         return response()->json(['message' => 'Document deleted.']);

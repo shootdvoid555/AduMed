@@ -257,12 +257,12 @@ class ApeComplianceController extends Controller
 
     public function downloadDocument(ApeDocument $apeDocument)
     {
-        return Storage::disk('s3')->response($apeDocument->file_path, $apeDocument->original_filename);
+        return Storage::disk(config('ape.documents_disk'))->response($apeDocument->file_path, $apeDocument->original_filename);
     }
 
     public function deleteDocument(ApeDocument $apeDocument): JsonResponse
     {
-        Storage::disk('s3')->delete($apeDocument->file_path);
+        Storage::disk(config('ape.documents_disk'))->delete($apeDocument->file_path);
         $apeDocument->delete();
 
         return response()->json(['message' => 'Document deleted.']);

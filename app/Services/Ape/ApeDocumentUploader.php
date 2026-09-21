@@ -22,12 +22,14 @@ class ApeDocumentUploader
         string $uploaderType,
         int|string $uploaderId,
     ): ApeDocument {
+        $disk = config('ape.documents_disk');
+
         $existing = $requiredTest->document;
         if ($existing) {
-            Storage::disk('s3')->delete($existing->file_path);
+            Storage::disk($disk)->delete($existing->file_path);
         }
 
-        $path = $file->store("ape/{$requiredTest->ape_record_id}", 's3');
+        $path = $file->store("ape/{$requiredTest->ape_record_id}", $disk);
 
         return ApeDocument::updateOrCreate(
             ['ape_required_test_id' => $requiredTest->id],
