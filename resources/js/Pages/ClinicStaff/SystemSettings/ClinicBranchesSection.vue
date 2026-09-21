@@ -117,8 +117,8 @@ const deleteClinic = (): void => {
 <template>
     <section class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
         <div>
-            <h2 class="text-base font-semibold text-gray-900">Clinic Branches</h2>
-            <p class="text-xs text-gray-500">Add, edit or remove the branches used for staff assignment and booking.</p>
+            <h2 class="text-base font-semibold text-slate-900">Clinic Branches</h2>
+            <p class="text-xs text-slate-500">Add, edit or remove the branches used for staff assignment and booking.</p>
         </div>
 
         <form @submit.prevent="create" class="flex items-end gap-3">
@@ -130,26 +130,26 @@ const deleteClinic = (): void => {
             <PrimaryButton :disabled="createForm.processing">Add</PrimaryButton>
         </form>
 
-        <div class="overflow-x-auto rounded-md border border-gray-200">
-            <table class="min-w-full divide-y divide-gray-200 text-sm">
-                <thead class="bg-gray-50">
+        <div class="overflow-x-auto rounded-md border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50">
                     <tr>
-                        <th class="px-3 py-2 text-left font-semibold text-gray-700">Name</th>
-                        <th class="px-3 py-2 text-left font-semibold text-gray-700">Status</th>
-                        <th class="px-3 py-2 text-left font-semibold text-gray-700">Appointments</th>
+                        <th class="px-3 py-2 text-left font-semibold text-slate-700">Name</th>
+                        <th class="px-3 py-2 text-left font-semibold text-slate-700">Status</th>
+                        <th class="px-3 py-2 text-left font-semibold text-slate-700">Appointments</th>
                         <th class="px-3 py-2"></th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-slate-100">
                     <tr v-for="clinic in props.clinics" :key="clinic.id">
-                        <td class="px-3 py-2 font-medium text-gray-900">{{ clinic.name }}</td>
+                        <td class="px-3 py-2 font-medium text-slate-900">{{ clinic.name }}</td>
                         <td class="px-3 py-2">
                             <button
                                 type="button"
                                 @click="toggleActive(clinic)"
                                 :class="[
                                     'rounded-full px-2.5 py-1 text-xs font-medium',
-                                    clinic.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600',
+                                    clinic.is_active ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600',
                                 ]"
                             >
                                 {{ clinic.is_active ? 'Active' : 'Inactive' }}
@@ -159,7 +159,7 @@ const deleteClinic = (): void => {
                             <span
                                 :class="[
                                     'rounded-full px-2.5 py-1 text-xs font-medium',
-                                    clinic.accepts_appointments ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600',
+                                    clinic.accepts_appointments ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600',
                                 ]"
                             >
                                 {{ clinic.accepts_appointments ? 'Yes' : 'Paused' }}
@@ -167,7 +167,7 @@ const deleteClinic = (): void => {
                         </td>
                         <td class="px-3 py-2">
                             <div class="flex items-center justify-end gap-3">
-                                <button type="button" class="text-indigo-600 hover:underline" @click="openEdit(clinic)">
+                                <button type="button" class="text-brand-700 hover:underline" @click="openEdit(clinic)">
                                     Edit
                                 </button>
                                 <button
@@ -186,7 +186,7 @@ const deleteClinic = (): void => {
 
         <Modal :show="editingId !== null" max-width="lg" @close="closeEdit">
             <form @submit.prevent="saveEdit" class="space-y-4 p-6">
-                <h3 class="text-lg font-semibold text-gray-900">Edit Clinic Branch</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Edit Clinic Branch</h3>
 
                 <div>
                     <InputLabel for="edit-clinic-name" value="Clinic branch name" />
@@ -200,24 +200,24 @@ const deleteClinic = (): void => {
                     <InputError :message="editForm.errors.name" class="mt-1" />
                 </div>
 
-                <div class="flex items-start justify-between gap-4 rounded-md border border-gray-200 p-4">
+                <div class="flex items-start justify-between gap-4 rounded-md border border-slate-200 p-4">
                     <div>
-                        <p class="text-sm font-medium text-gray-900">Active branch</p>
-                        <p class="text-xs text-gray-500">
+                        <p class="text-sm font-medium text-slate-900">Active branch</p>
+                        <p class="text-xs text-slate-500">
                             Inactive branches are hidden from staff assignment and appointment booking entirely.
                         </p>
                     </div>
                     <input
                         v-model="editForm.is_active"
                         type="checkbox"
-                        class="mt-1 h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        class="mt-1 h-5 w-5 rounded border-slate-300 text-brand-700 focus:ring-brand-600"
                     />
                 </div>
 
-                <div class="flex items-start justify-between gap-4 rounded-md border border-gray-200 p-4">
+                <div class="flex items-start justify-between gap-4 rounded-md border border-slate-200 p-4">
                     <div>
-                        <p class="text-sm font-medium text-gray-900">Accepting new appointments</p>
-                        <p class="text-xs text-gray-500">
+                        <p class="text-sm font-medium text-slate-900">Accepting new appointments</p>
+                        <p class="text-xs text-slate-500">
                             Pause new student bookings for this branch without deactivating it or affecting staff
                             already assigned here.
                         </p>
@@ -225,25 +225,25 @@ const deleteClinic = (): void => {
                     <input
                         v-model="editForm.accepts_appointments"
                         type="checkbox"
-                        class="mt-1 h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        class="mt-1 h-5 w-5 rounded border-slate-300 text-brand-700 focus:ring-brand-600"
                     />
                 </div>
 
-                <div class="rounded-md border border-gray-200 p-4">
-                    <p class="text-sm font-medium text-gray-900">Services offered</p>
-                    <p class="text-xs text-gray-500">
+                <div class="rounded-md border border-slate-200 p-4">
+                    <p class="text-sm font-medium text-slate-900">Services offered</p>
+                    <p class="text-xs text-slate-500">
                         Patients booking a service this branch doesn't offer won't be able to select it here.
                     </p>
                     <div class="mt-3 flex flex-wrap gap-3">
                         <label
                             v-for="service in props.services"
                             :key="service"
-                            class="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-700"
+                            class="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700"
                         >
                             <input
                                 type="checkbox"
                                 :checked="editForm.services.includes(service)"
-                                class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                class="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-600"
                                 @change="toggleService(service)"
                             />
                             {{ service }}
@@ -256,7 +256,7 @@ const deleteClinic = (): void => {
                 <InputError :message="editForm.errors.accepts_appointments" class="mt-1" />
 
                 <div class="flex justify-end gap-3">
-                    <button type="button" class="text-sm text-gray-600 hover:underline" @click="closeEdit">Cancel</button>
+                    <button type="button" class="text-sm text-slate-600 hover:underline" @click="closeEdit">Cancel</button>
                     <PrimaryButton :disabled="editForm.processing">Save changes</PrimaryButton>
                 </div>
             </form>

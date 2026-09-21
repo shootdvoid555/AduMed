@@ -132,7 +132,7 @@ const previewUrl = computed(() =>
                     <div
                         v-for="test in requiredTests"
                         :key="test.id"
-                        class="rounded-xl border p-3"
+                        class="rounded-lg border p-3"
                         :class="test.document ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'"
                     >
                         <div class="flex items-center justify-between gap-3">
@@ -196,7 +196,7 @@ const previewUrl = computed(() =>
                         </div>
                     </div>
 
-                    <p v-if="requiredTests.length === 0" class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
+                    <p v-if="requiredTests.length === 0" class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
                         No required tests assigned yet.
                     </p>
 
@@ -228,7 +228,7 @@ const previewUrl = computed(() =>
                     </button>
                     <div v-if="showPastRecords" class="mt-2 space-y-2">
                         <p v-if="pastRecords.length === 0" class="text-sm text-slate-500">No prior APE records for this patient.</p>
-                        <div v-for="past in pastRecords" :key="past.id" class="flex items-center justify-between rounded-lg border border-slate-200 p-2 text-sm">
+                        <div v-for="past in pastRecords" :key="past.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 text-sm">
                             <span class="font-medium text-slate-700">AY {{ past.academic_year }}</span>
                             <span class="text-xs text-slate-500">{{ statusLabel(past.status) }}</span>
                         </div>

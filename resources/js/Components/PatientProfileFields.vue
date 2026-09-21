@@ -18,12 +18,12 @@ defineProps<{
 
 <template>
     <div>
-        <p class="text-sm text-gray-600">
+        <p class="text-sm text-slate-600">
             Please review your information. The clinic may have entered it for you, so correct anything that is wrong.
             Fields marked <span class="text-red-600">*</span> are required.
         </p>
 
-        <div class="mt-4 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700">
+        <div class="mt-4 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">
             {{ idLabel }}: <span class="font-mono">{{ idNumber }}</span>
         </div>
 
@@ -76,12 +76,12 @@ defineProps<{
                 autocomplete="tel"
                 required
             />
-            <p class="mt-1 text-xs text-gray-500">Used for appointment reminders and status updates by SMS.</p>
+            <p class="mt-1 text-xs text-slate-500">Used for appointment reminders and status updates by SMS.</p>
             <InputError class="mt-2" :message="form.errors.phone" />
         </div>
 
         <div v-if="isStudent" class="mt-4">
-            <p class="mb-2 text-sm font-medium text-gray-700">Student athlete / student assistant (optional)</p>
+            <p class="mb-2 text-sm font-medium text-slate-700">Student athlete / student assistant (optional)</p>
             <StudentRoleFields :form="form" />
         </div>
 
@@ -109,7 +109,7 @@ defineProps<{
         </div>
 
         <div class="mt-4">
-            <label class="flex items-start gap-2 text-sm text-gray-700">
+            <label class="flex items-start gap-2 text-sm text-slate-700">
                 <Checkbox v-model:checked="form.verified" class="mt-0.5" />
                 <span>I confirm the information above is correct. <span class="text-red-600">*</span></span>
             </label>

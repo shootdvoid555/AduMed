@@ -5,14 +5,14 @@ import { Link } from '@inertiajs/vue3';
 
 <template>
     <div
-        class="flex min-h-screen flex-col items-center bg-gray-100 pt-6 sm:justify-center sm:pt-0"
+        class="flex min-h-screen flex-col items-center bg-slate-100 pt-6 sm:justify-center sm:pt-0"
     >
         <div>
             <Link href="/" class="flex items-center gap-4">
                 <ApplicationLogo class="h-20 w-20" />
                 <div class="text-left">
-                    <p class="text-xl font-semibold leading-tight text-gray-900">AdU CMS</p>
-                    <p class="text-xs uppercase tracking-[0.15em] text-gray-500">Clinic Management System</p>
+                    <p class="text-xl font-semibold leading-tight text-slate-900">AdU CMS</p>
+                    <p class="text-xs uppercase tracking-[0.15em] text-slate-500">Clinic Management System</p>
                 </div>
             </Link>
         </div>

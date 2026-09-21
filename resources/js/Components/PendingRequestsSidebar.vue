@@ -60,7 +60,7 @@ const requestStatusClasses = (status: string) => {
 </script>
 
 <template>
-    <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <div class="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
         <div class="flex items-center justify-between">
             <div>
                 <h2 class="text-sm font-bold text-[#18181B]">Pending Online Requests</h2>
@@ -79,7 +79,7 @@ const requestStatusClasses = (status: string) => {
             <div
                 v-for="request in pendingRequests"
                 :key="request.id"
-                class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
             >
                 <div class="flex items-start justify-between gap-4">
                     <div>

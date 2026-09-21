@@ -128,15 +128,15 @@ function categoryClass(category: ToothCategory): string {
 
 function toothClass(): string {
     if (isChartLocked.value) {
-        return 'fill-gray-100 stroke-gray-300';
+        return 'fill-slate-100 stroke-slate-300';
     }
 
-    return isCleaningMode.value ? 'fill-emerald-100 stroke-emerald-600' : 'fill-gray-50 stroke-gray-400';
+    return isCleaningMode.value ? 'fill-emerald-100 stroke-emerald-600' : 'fill-slate-50 stroke-slate-400';
 }
 
 function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): string {
     if (isChartLocked.value) {
-        return 'fill-white stroke-gray-300';
+        return 'fill-white stroke-slate-300';
     }
 
     if (isCleaningMode.value) {
@@ -146,7 +146,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
     const value = odontogram[toothNumber][surface];
 
     if (value === null) {
-        return 'fill-white stroke-gray-700 hover:fill-gray-100';
+        return 'fill-white stroke-slate-700 hover:fill-slate-100';
     }
 
     if (value === 'Cleaning') {
@@ -161,7 +161,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
     <Head title="Odontogram" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Odontogram</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Odontogram</h1>
     </LayoutTeleport>
 
     <div class="py-8">
@@ -190,21 +190,21 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
 
             <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
             <section
-                class="min-w-0 flex-1 rounded-xl p-6 shadow-sm"
+                class="min-w-0 flex-1 rounded-lg p-6 shadow-sm"
                 :class="
                     isChartLocked
-                        ? 'border-2 border-dashed border-gray-300 bg-gray-50'
-                        : 'border border-gray-200 bg-white'
+                        ? 'border-2 border-dashed border-slate-300 bg-slate-50'
+                        : 'border border-slate-200 bg-white'
                 "
             >
                 <div v-if="isChartLocked" class="mb-6 text-center">
-                    <p class="mb-2 text-lg font-medium text-gray-600">No patient selected</p>
-                    <p class="text-sm text-gray-500">
+                    <p class="mb-2 text-lg font-medium text-slate-600">No patient selected</p>
+                    <p class="text-sm text-slate-500">
                         Search by name, student number, or employee number to begin charting.
                     </p>
                 </div>
                 <div v-else class="mb-4 flex flex-wrap items-center gap-3">
-                    <span class="text-sm font-semibold uppercase tracking-wide text-gray-700">
+                    <span class="text-sm font-semibold uppercase tracking-wide text-slate-700">
                         Active Category
                     </span>
 
@@ -217,7 +217,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                             :class="[
                                 categoryClass(category),
                                 selectedCategory === category
-                                    ? 'ring-2 ring-offset-2 ring-gray-400'
+                                    ? 'ring-2 ring-offset-2 ring-slate-400'
                                     : 'opacity-80 hover:opacity-100',
                             ]"
                             @click="selectedCategory = category"
@@ -228,19 +228,19 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
 
                     <button
                         type="button"
-                        class="ml-auto rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        class="ml-auto rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         @click="resetChart"
                     >
                         Reset Chart
                     </button>
                 </div>
 
-                <div class="mb-4 flex flex-wrap gap-2 text-xs text-gray-600">
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Facial (top)</span>
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Left</span>
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Right</span>
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Occlusal (center X)</span>
-                    <span class="rounded-full border border-gray-300 px-2 py-1">Lingual (bottom)</span>
+                <div class="mb-4 flex flex-wrap gap-2 text-xs text-slate-600">
+                    <span class="rounded-full border border-slate-300 px-2 py-1">Facial (top)</span>
+                    <span class="rounded-full border border-slate-300 px-2 py-1">Left</span>
+                    <span class="rounded-full border border-slate-300 px-2 py-1">Right</span>
+                    <span class="rounded-full border border-slate-300 px-2 py-1">Occlusal (center X)</span>
+                    <span class="rounded-full border border-slate-300 px-2 py-1">Lingual (bottom)</span>
                 </div>
 
                 <p
@@ -257,14 +257,14 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                     {{ assignmentMessage }}
                 </p>
 
-                <p v-if="isLoadingChart" class="mb-4 text-xs text-gray-500">Loading existing chart...</p>
+                <p v-if="isLoadingChart" class="mb-4 text-xs text-slate-500">Loading existing chart...</p>
 
                 <div
-                    class="rounded-lg border border-gray-100 bg-gray-50 p-4"
+                    class="rounded-lg border border-slate-100 bg-slate-50 p-4"
                     :class="isChartLocked && 'pointer-events-none select-none opacity-60'"
                     :inert="isChartLocked"
                 >
-                    <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
                         Upper Arch
                     </p>
                     <div class="overflow-x-auto pb-2">
@@ -277,7 +277,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                 :key="`upper-${tooth.number}`"
                                 class="flex min-w-[70px] flex-col items-center gap-1"
                             >
-                                <span class="text-xs text-gray-500">{{ tooth.label }}</span>
+                                <span class="text-xs text-slate-500">{{ tooth.label }}</span>
                                 <svg
                                     viewBox="0 0 70 95"
                                     class="h-20 w-14"
@@ -310,17 +310,17 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                     </polygon>
                                     <path
                                         d="M27 27 L37 37 M37 27 L27 37"
-                                        class="pointer-events-none fill-none stroke-gray-500"
+                                        class="pointer-events-none fill-none stroke-slate-500"
                                         stroke-width="1.5"
                                         stroke-linecap="round"
                                     />
                                 </svg>
-                                <span class="text-xs font-medium text-gray-700">{{ tooth.number }}</span>
+                                <span class="text-xs font-medium text-slate-700">{{ tooth.number }}</span>
                             </div>
                         </div>
                     </div>
 
-                    <p class="mb-3 mt-6 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    <p class="mb-3 mt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
                         Lower Arch
                     </p>
                     <div class="overflow-x-auto pb-2">
@@ -333,7 +333,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                 :key="`lower-${tooth.number}`"
                                 class="flex min-w-[70px] flex-col items-center gap-1"
                             >
-                                <span class="text-xs text-gray-500">{{ tooth.label }}</span>
+                                <span class="text-xs text-slate-500">{{ tooth.label }}</span>
                                 <svg
                                     viewBox="0 0 70 95"
                                     class="h-20 w-14 -scale-y-100"
@@ -366,12 +366,12 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                                     </polygon>
                                     <path
                                         d="M27 27 L37 37 M37 27 L27 37"
-                                        class="pointer-events-none fill-none stroke-gray-500"
+                                        class="pointer-events-none fill-none stroke-slate-500"
                                         stroke-width="1.5"
                                         stroke-linecap="round"
                                     />
                                 </svg>
-                                <span class="text-xs font-medium text-gray-700">{{ tooth.number }}</span>
+                                <span class="text-xs font-medium text-slate-700">{{ tooth.number }}</span>
                             </div>
                         </div>
                     </div>
@@ -380,7 +380,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                 <!-- Save: final step of the odontogram workflow -->
                 <div
                     v-if="hasValidPatient"
-                    class="mt-6 flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between"
+                    class="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                     <div class="min-w-0 space-y-2">
                         <p v-if="submitError" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
@@ -389,7 +389,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                         <p v-if="submitSuccess" class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
                             Odontogram saved to {{ currentPatient?.user.name }}'s record.
                         </p>
-                        <p class="text-xs text-gray-500">
+                        <p class="text-xs text-slate-500">
                             <template v-if="lastSavedAt">Last saved {{ new Date(lastSavedAt).toLocaleString() }}</template>
                             <template v-else>Not saved yet.</template>
                         </p>
@@ -399,7 +399,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                         type="button"
                         :disabled="isSubmitting"
                         @click="submitChart"
-                        class="inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                        class="inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-brand-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-800 disabled:opacity-50"
                     >
                         {{ isSubmitting ? 'Saving...' : 'Save to Patient Record' }}
                     </button>
@@ -415,7 +415,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                 <button
                     v-if="!isHistoryOpen"
                     type="button"
-                    class="flex w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 lg:flex-col lg:justify-start lg:gap-3 lg:px-0 lg:py-4"
+                    class="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 lg:flex-col lg:justify-start lg:gap-3 lg:px-0 lg:py-4"
                     aria-label="Expand patient history"
                     :aria-expanded="false"
                     @click="isHistoryOpen = true"
@@ -433,7 +433,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                     <template #actions>
                         <button
                             type="button"
-                            class="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            class="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             aria-label="Collapse patient history"
                             :aria-expanded="true"
                             @click="isHistoryOpen = false"

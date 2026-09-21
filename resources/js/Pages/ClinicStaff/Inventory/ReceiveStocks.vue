@@ -69,7 +69,7 @@ function submit() {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-[28px] font-black tracking-tight text-[#18181B]"
+            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
         >
             Receive Stocks
         </h1>
@@ -82,7 +82,7 @@ function submit() {
 
         <div class="grid gap-4 lg:grid-cols-3">
             <form
-                class="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
+                class="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
                 @submit.prevent="submit"
             >
                 <div>
@@ -108,7 +108,7 @@ function submit() {
                             <input
                                 v-model="form.occurred_on"
                                 type="date"
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
                             <InputError
                                 class="mt-1"
@@ -129,7 +129,7 @@ function submit() {
                             <InputLabel value="Select Item *" />
                             <select
                                 v-model="form.inventory_item_id"
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             >
                                 <option value="" disabled>
                                     Choose an item
@@ -175,7 +175,7 @@ function submit() {
                                     v-model.number="form.quantity"
                                     type="number"
                                     min="1"
-                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                                 />
                                 <InputError
                                     class="mt-1"
@@ -204,7 +204,7 @@ function submit() {
                             <input
                                 v-model="form.expiry_date"
                                 type="date"
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
                         </div>
                     </div>
@@ -220,7 +220,7 @@ function submit() {
             </form>
 
             <aside
-                class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
             >
                 <div class="mb-3 flex items-center justify-between">
                     <h2 class="text-sm font-semibold text-slate-900">

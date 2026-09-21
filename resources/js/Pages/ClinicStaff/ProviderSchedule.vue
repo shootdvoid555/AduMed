@@ -68,30 +68,30 @@ function goToConsultation(appointment: ScheduledAppointment): void {
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <!-- Header card (Clinic Master Schedule style) -->
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-4">
-                    <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow">
+                    <div class="flex h-14 w-14 items-center justify-center rounded-lg bg-brand-700 text-white shadow">
                         <AppIcon :name="specialtyIcon" class="h-7 w-7" />
                     </div>
                     <div>
                         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Adamson University Health Services</p>
-                        <h1 class="mt-1 text-[28px] font-black tracking-tight text-[#18181B]">{{ specialtyLabel }}</h1>
+                        <h1 class="mt-1 text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">{{ specialtyLabel }}</h1>
                         <p v-if="props.clinicBranch" class="mt-1 text-xs font-semibold text-slate-500">Viewing: {{ props.clinicBranch }} Clinic</p>
                     </div>
                 </div>
 
                 <!-- Stats chips -->
                 <div class="flex items-center gap-3">
-                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
+                    <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
                         <p class="text-2xl font-bold text-slate-800">{{ summary.thisMonth }}</p>
                         <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400">This Month</p>
                     </div>
-                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
-                        <p class="text-2xl font-bold text-blue-600">{{ summary.today }}</p>
+                    <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
+                        <p class="text-2xl font-bold text-brand-700">{{ summary.today }}</p>
                         <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Today</p>
                     </div>
-                    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center shadow-sm">
+                    <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-center shadow-sm">
                         <p class="text-2xl font-bold text-amber-600">{{ summary.pending }}</p>
                         <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-amber-500">Pending</p>
                     </div>
@@ -102,7 +102,7 @@ function goToConsultation(appointment: ScheduledAppointment): void {
         <!-- Calendar + Day Schedule grid -->
         <div class="mt-6 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
             <!-- Left: Calendar -->
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
                 <MonthCalendar
                     v-model="selectedDate"
                     :current-month="currentMonth"
@@ -113,7 +113,7 @@ function goToConsultation(appointment: ScheduledAppointment): void {
             </section>
 
             <!-- Right: Day schedule (scrolls internally) -->
-            <section class="mt-6 max-h-[calc(100vh-16rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:mt-0">
+            <section class="mt-6 max-h-[calc(100vh-16rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:mt-0">
                 <!-- Panel header -->
                 <div class="mb-5 flex items-center gap-2">
                     <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -140,7 +140,7 @@ function goToConsultation(appointment: ScheduledAppointment): void {
                         <button
                             v-if="appointmentAtSlot(slot)"
                             type="button"
-                            class="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            class="w-full rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-left transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                             @click="goToConsultation(appointmentAtSlot(slot)!)"
                         >
                             <div class="flex items-start justify-between gap-2">
@@ -159,7 +159,7 @@ function goToConsultation(appointment: ScheduledAppointment): void {
                                         {{ appointmentAtSlot(slot)!.reason }}
                                     </p>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+                                <span class="shrink-0 rounded-full bg-brand-700 px-2.5 py-0.5 text-xs font-semibold text-white">
                                     Approved
                                 </span>
                             </div>
@@ -168,7 +168,7 @@ function goToConsultation(appointment: ScheduledAppointment): void {
                         <!-- Empty slot -->
                         <div
                             v-else
-                            class="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-400"
+                            class="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-400"
                         >
                             — No appointment —
                         </div>

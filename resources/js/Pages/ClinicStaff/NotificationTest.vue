@@ -95,8 +95,8 @@ const balanceLine = computed(() => {
 
     <div class="mx-auto max-w-5xl space-y-6">
         <div>
-            <h1 class="text-lg font-bold text-gray-900">Notification Test</h1>
-            <p class="mt-1 text-sm text-gray-600">
+            <h1 class="text-lg font-bold text-slate-900">Notification Test</h1>
+            <p class="mt-1 text-sm text-slate-600">
                 Send yourself a sample notification to confirm email and SMS delivery are
                 working. Samples are rendered from an in-memory patient — no clinic data is
                 created or changed.
@@ -104,7 +104,7 @@ const balanceLine = computed(() => {
         </div>
 
         <div v-if="result" class="space-y-2 rounded-lg bg-white p-4 shadow-sm">
-            <p class="text-sm font-medium text-gray-900">
+            <p class="text-sm font-medium text-slate-900">
                 "{{ result.sample }}" &middot; {{ result.sentAt }}
             </p>
             <!--
@@ -174,7 +174,7 @@ const balanceLine = computed(() => {
                     <select
                         id="sample"
                         v-model="form.sample"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option v-for="(label, key) in samples" :key="key" :value="key">
                             {{ label }}
@@ -186,21 +186,21 @@ const balanceLine = computed(() => {
                 <div>
                     <InputLabel value="Send over" />
                     <div class="mt-1 flex gap-4">
-                        <label class="flex items-center gap-2 text-sm text-gray-700">
+                        <label class="flex items-center gap-2 text-sm text-slate-700">
                             <input
                                 type="checkbox"
                                 value="mail"
                                 v-model="form.channels"
-                                class="rounded border-gray-300 text-brand-700 shadow-sm focus:ring-brand-600"
+                                class="rounded border-slate-300 text-brand-700 shadow-sm focus:ring-brand-600"
                             />
                             Email
                         </label>
-                        <label class="flex items-center gap-2 text-sm text-gray-700">
+                        <label class="flex items-center gap-2 text-sm text-slate-700">
                             <input
                                 type="checkbox"
                                 value="sms"
                                 v-model="form.channels"
-                                class="rounded border-gray-300 text-brand-700 shadow-sm focus:ring-brand-600"
+                                class="rounded border-slate-300 text-brand-700 shadow-sm focus:ring-brand-600"
                             />
                             SMS
                         </label>
@@ -212,63 +212,63 @@ const balanceLine = computed(() => {
                     <PrimaryButton :disabled="form.processing">
                         {{ form.processing ? 'Sending…' : 'Send sample' }}
                     </PrimaryButton>
-                    <span class="text-xs text-gray-500">
+                    <span class="text-xs text-slate-500">
                         One sample per send — on Semaphore each text is billed.
                     </span>
                 </div>
             </form>
 
             <div class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
-                <h2 class="text-sm font-semibold text-gray-900">Delivery config</h2>
+                <h2 class="text-sm font-semibold text-slate-900">Delivery config</h2>
 
                 <div class="space-y-1">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Email</p>
-                    <dl class="space-y-1 text-sm text-gray-700">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Email</p>
+                    <dl class="space-y-1 text-sm text-slate-700">
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">Mailer</dt>
+                            <dt class="text-slate-500">Mailer</dt>
                             <dd class="font-mono">{{ delivery.mail.mailer }}</dd>
                         </div>
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">From</dt>
+                            <dt class="text-slate-500">From</dt>
                             <dd class="truncate font-mono">{{ delivery.mail.from }}</dd>
                         </div>
                         <div v-if="delivery.mail.reply_to" class="flex justify-between gap-2">
-                            <dt class="text-gray-500">Reply-to</dt>
+                            <dt class="text-slate-500">Reply-to</dt>
                             <dd class="truncate font-mono">{{ delivery.mail.reply_to }}</dd>
                         </div>
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">Resend key</dt>
+                            <dt class="text-slate-500">Resend key</dt>
                             <dd>{{ delivery.mail.resend_key_set ? 'set' : 'missing' }}</dd>
                         </div>
                     </dl>
-                    <p class="pt-1 text-xs text-gray-600">{{ mailVerdict }}</p>
+                    <p class="pt-1 text-xs text-slate-600">{{ mailVerdict }}</p>
                 </div>
 
-                <div class="space-y-1 border-t border-gray-100 pt-4">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">SMS</p>
-                    <dl class="space-y-1 text-sm text-gray-700">
+                <div class="space-y-1 border-t border-slate-100 pt-4">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">SMS</p>
+                    <dl class="space-y-1 text-sm text-slate-700">
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">Driver</dt>
+                            <dt class="text-slate-500">Driver</dt>
                             <dd class="font-mono">{{ delivery.sms.driver }}</dd>
                         </div>
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">SMS_PROVIDER</dt>
+                            <dt class="text-slate-500">SMS_PROVIDER</dt>
                             <dd class="font-mono">{{ delivery.sms.configured }}</dd>
                         </div>
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">Sender ID</dt>
+                            <dt class="text-slate-500">Sender ID</dt>
                             <dd class="font-mono">{{ delivery.sms.sender_id }}</dd>
                         </div>
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">API key</dt>
+                            <dt class="text-slate-500">API key</dt>
                             <dd>{{ delivery.sms.api_key_set ? 'set' : 'missing' }}</dd>
                         </div>
                         <div v-if="balanceLine" class="flex justify-between gap-2">
-                            <dt class="shrink-0 text-gray-500">Credits</dt>
+                            <dt class="shrink-0 text-slate-500">Credits</dt>
                             <dd class="text-right">{{ balanceLine }}</dd>
                         </div>
                         <div class="flex justify-between gap-2">
-                            <dt class="text-gray-500">Allowlist</dt>
+                            <dt class="text-slate-500">Allowlist</dt>
                             <dd class="text-right font-mono">
                                 <template v-if="delivery.sms.allowlist.length">
                                     <span v-for="number in delivery.sms.allowlist" :key="number" class="block">
@@ -279,8 +279,8 @@ const balanceLine = computed(() => {
                             </dd>
                         </div>
                     </dl>
-                    <p class="pt-1 text-xs text-gray-600">{{ smsVerdict }}</p>
-                    <p v-if="delivery.sms.allowlist.length" class="text-xs text-gray-600">
+                    <p class="pt-1 text-xs text-slate-600">{{ smsVerdict }}</p>
+                    <p v-if="delivery.sms.allowlist.length" class="text-xs text-slate-600">
                         Only the allowlisted numbers are ever texted; anything else is dropped.
                     </p>
                 </div>

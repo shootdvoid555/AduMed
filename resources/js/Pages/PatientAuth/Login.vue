@@ -32,7 +32,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Patient Login" />
 
-        <div class="mb-4 text-sm text-gray-600">
+        <div class="mb-4 text-sm text-slate-600">
             Sign in with your student or employee number to access appointment scheduling.
         </div>
 
@@ -56,7 +56,7 @@ const submit = () => {
                     autofocus
                     autocomplete="username"
                 />
-                <p class="mt-1 text-xs text-gray-500">
+                <p class="mt-1 text-xs text-slate-500">
                     9 digits for students, 10 digits for employees.
                 </p>
 
@@ -77,7 +77,7 @@ const submit = () => {
                     />
                     <button
                         type="button"
-                        class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
+                        class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
                         :aria-label="showPassword ? 'Hide password' : 'Show password'"
                         @click="showPassword = !showPassword"
                     >
@@ -91,7 +91,7 @@ const submit = () => {
             <div class="mt-4 flex items-center justify-between">
                 <a
                     href="/patient/forgot-password"
-                    class="text-sm text-blue-600 hover:text-blue-800"
+                    class="text-sm text-brand-700 hover:text-brand-800"
                 >
                     Forgot your password?
                 </a>

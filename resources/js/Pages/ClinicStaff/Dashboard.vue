@@ -96,7 +96,7 @@ const outbreakCards = computed<{ label: string; value: number; suffix?: string; 
     <Head title="Outbreak Analytics" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Outbreak Analytics</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Outbreak Analytics</h1>
     </LayoutTeleport>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
@@ -105,7 +105,7 @@ const outbreakCards = computed<{ label: string; value: number; suffix?: string; 
                 <article
                     v-for="card in outbreakCards"
                     :key="card.label"
-                    :class="['rounded-2xl border p-4 shadow-sm', card.cardBg, card.cardBorder]"
+                    :class="['rounded-lg border p-4 shadow-sm', card.cardBg, card.cardBorder]"
                 >
                     <div class="flex items-start justify-between gap-3">
                         <div>
@@ -115,7 +115,7 @@ const outbreakCards = computed<{ label: string; value: number; suffix?: string; 
                             <p class="mt-2 text-4xl font-semibold tracking-tight text-slate-900">{{ card.value }}{{ card.suffix ?? '' }}</p>
                             <p class="mt-3 text-xs text-slate-500">{{ card.note }}</p>
                         </div>
-                        <div class="rounded-xl bg-white p-3 shadow-sm" :class="card.iconColor">
+                        <div class="rounded-lg bg-white p-3 shadow-sm" :class="card.iconColor">
                             <AppIcon :name="card.glyph" class="h-6 w-6" />
                         </div>
                     </div>
@@ -129,7 +129,7 @@ const outbreakCards = computed<{ label: string; value: number; suffix?: string; 
             <section class="grid gap-4 lg:grid-cols-2">
                 <CasesByAffiliationCard :items="casesByAffiliation" />
 
-                <article class="flex min-h-[14rem] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center shadow-sm">
+                <article class="flex min-h-[14rem] w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center shadow-sm">
                     <h2 class="text-base font-semibold text-slate-900">Campus Cluster Map</h2>
                     <p class="mt-1 text-sm text-slate-500">Coming soon</p>
                 </article>

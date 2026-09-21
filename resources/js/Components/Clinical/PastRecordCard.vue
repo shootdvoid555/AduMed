@@ -32,13 +32,13 @@ const formatDate = (dateString: string | null | undefined): string => {
 
 <template>
     <div
-        class="flex items-between gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition"
+        class="flex items-between gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition"
         @click="$emit('click', record)"
     >
         <!-- Condition & Status -->
         <div class="flex-1">
             <div class="flex items-center gap-2">
-                <h4 class="font-semibold text-gray-900">
+                <h4 class="font-semibold text-slate-900">
                     {{ record.condition_name }}
                 </h4>
                 <span :class="['inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium', getStatusBadgeClass(record.status)]">
@@ -47,13 +47,13 @@ const formatDate = (dateString: string | null | undefined): string => {
             </div>
 
             <!-- Doctor & Date -->
-            <div class="mt-2 flex items-center gap-4 text-sm text-gray-600">
+            <div class="mt-2 flex items-center gap-4 text-sm text-slate-600">
                 <span>Dr. {{ record.doctor_name }}</span>
                 <span>{{ formatDate(record.date) }}</span>
             </div>
 
             <!-- Notes Preview -->
-            <p v-if="record.notes" class="mt-2 line-clamp-2 text-sm text-gray-500">
+            <p v-if="record.notes" class="mt-2 line-clamp-2 text-sm text-slate-500">
                 {{ record.notes }}
             </p>
         </div>

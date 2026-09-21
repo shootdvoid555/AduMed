@@ -164,7 +164,7 @@ function formatDateTime(iso: string): string {
         >
             <div
                 v-if="isOpen && appointment"
-                class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-8"
+                class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 px-4 py-8"
                 @click.self="emit('close')"
             >
                 <Transition
@@ -176,13 +176,13 @@ function formatDateTime(iso: string): string {
                     leave-to-class="opacity-0 scale-95 translate-y-2"
                     appear
                 >
-                    <div class="w-full max-w-5xl rounded-2xl bg-white shadow-2xl">
+                    <div class="w-full max-w-5xl rounded-lg bg-white shadow-2xl">
                         <!-- Modal Header -->
                         <div class="flex items-start justify-between border-b border-slate-200 px-6 py-5">
                             <div>
                                 <div class="flex items-center gap-3">
                                     <h2 class="text-lg font-bold text-slate-900">{{ appointment.full_name }}</h2>
-                                    <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                                    <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
                                         Approved
                                     </span>
                                     <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
@@ -246,7 +246,7 @@ function formatDateTime(iso: string): string {
                                     class="mr-1 border-b-2 px-4 py-3 text-sm font-medium transition"
                                     :class="
                                         activeTab === tab.key
-                                            ? 'border-blue-600 text-blue-600'
+                                            ? 'border-brand-700 text-brand-700'
                                             : 'border-transparent text-slate-500 hover:text-slate-700'
                                     "
                                     @click="activeTab = tab.key"

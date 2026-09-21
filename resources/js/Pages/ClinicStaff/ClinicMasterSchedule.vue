@@ -479,7 +479,7 @@ const handleSubmitCloseRemark = async () => {
     <Head title="Master Schedule" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Master Schedule</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Master Schedule</h1>
     </LayoutTeleport>
 
     <div class="py-6">
@@ -525,7 +525,7 @@ const handleSubmitCloseRemark = async () => {
         </div>
 
         <!-- Rejection remark modal -->
-        <div v-if="activeRejecting" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div v-if="activeRejecting" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-6">
             <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
                 <h3 class="text-lg font-semibold text-slate-900">Reject Appointment</h3>
                 <p class="mt-1 text-sm text-slate-500">Provide a reason for rejecting this appointment request. The student will be notified.</p>
@@ -546,7 +546,7 @@ const handleSubmitCloseRemark = async () => {
         </div>
 
         <!-- Reschedule remark modal -->
-        <div v-if="activeRescheduling" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div v-if="activeRescheduling" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-6">
             <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
                 <h3 class="text-lg font-semibold text-slate-900">Offer a New Slot</h3>
                 <p class="mt-1 text-sm text-slate-500">
@@ -587,7 +587,7 @@ const handleSubmitCloseRemark = async () => {
         </div>
 
         <!-- Close slots with patient remark modal -->
-        <div v-if="activeCloseRemark" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div v-if="activeCloseRemark" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-6">
             <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
                 <h3 class="text-lg font-semibold text-slate-900">Close Slots — Notify Patients</h3>
                 <p class="mt-1 text-sm text-slate-500">

@@ -24,7 +24,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Reset Password" />
 
-        <div class="mb-4 text-sm text-gray-600">
+        <div class="mb-4 text-sm text-slate-600">
             Enter your new password below.
         </div>
 
@@ -42,7 +42,7 @@ const submit = () => {
                     autocomplete="new-password"
                 />
 
-                <p class="mt-1 text-xs text-gray-500">
+                <p class="mt-1 text-xs text-slate-500">
                     Minimum 8 characters.
                 </p>
 

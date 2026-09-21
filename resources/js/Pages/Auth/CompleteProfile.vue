@@ -39,7 +39,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Complete Your Profile" />
 
-        <div class="mb-4 text-sm text-gray-600">
+        <div class="mb-4 text-sm text-slate-600">
             Welcome, {{ props.patientName }}. Before continuing, confirm your current password, verify your
             information and set a new password for your account.
         </div>

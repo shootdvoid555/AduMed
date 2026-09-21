@@ -130,7 +130,7 @@ const previewUrl = computed(() =>
             </header>
 
             <div class="p-4 sm:p-6 lg:p-8">
-                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                     <div class="flex items-center justify-between gap-3">
                         <h3 class="text-base font-semibold text-slate-900">Your Clearance Status</h3>
                         <span
@@ -150,7 +150,7 @@ const previewUrl = computed(() =>
                         <div
                             v-for="test in requiredTests"
                             :key="test.id"
-                            class="rounded-xl border p-3"
+                            class="rounded-lg border p-3"
                             :class="test.document ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'"
                         >
                             <div class="flex items-center justify-between gap-3">
@@ -218,13 +218,13 @@ const previewUrl = computed(() =>
                     <p class="mt-3 text-xs text-slate-500">Accepted formats: JPG, PNG, PDF &middot; Max 10MB</p>
                 </section>
 
-                <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                <section class="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                     <button type="button" class="text-sm font-semibold text-slate-700" @click="showPastRecords = !showPastRecords">
                         View Past Records ({{ pastRecords.length }})
                     </button>
                     <div v-if="showPastRecords" class="mt-3 space-y-2">
                         <p v-if="pastRecords.length === 0" class="text-sm text-slate-500">No prior APE records on file.</p>
-                        <div v-for="past in pastRecords" :key="past.id" class="flex items-center justify-between rounded-lg border border-slate-200 p-2 text-sm">
+                        <div v-for="past in pastRecords" :key="past.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 text-sm">
                             <span class="font-medium text-slate-700">AY {{ past.academic_year }}</span>
                             <span class="text-xs text-slate-500 capitalize">{{ past.status }}</span>
                         </div>

@@ -33,7 +33,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Activate Your Account" />
 
-        <div class="mb-4 text-sm text-gray-600">
+        <div class="mb-4 text-sm text-slate-600">
             Welcome, {{ props.patientName }}. Verify your information and set a password to activate your
             Adamson University clinic portal account.
         </div>

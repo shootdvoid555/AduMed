@@ -14,19 +14,19 @@ defineEmits<{ (e: 'select', record: MedicalHistoryRecord): void }>();
 <template>
     <div :class="['rounded-lg bg-white p-6 shadow-sm', !hasPatient && 'opacity-60']">
         <div class="mb-4 flex items-center justify-between gap-2">
-            <h4 class="font-semibold text-gray-900">Patient History</h4>
+            <h4 class="font-semibold text-slate-900">Patient History</h4>
             <slot name="actions" />
         </div>
 
-        <div v-if="!hasPatient" class="text-center text-gray-500">
+        <div v-if="!hasPatient" class="text-center text-slate-500">
             <p class="text-sm">Select a patient to view their history.</p>
         </div>
 
-        <div v-else-if="isLoading" class="text-center text-gray-500">
+        <div v-else-if="isLoading" class="text-center text-slate-500">
             <p>Loading history...</p>
         </div>
 
-        <div v-else-if="records.length === 0" class="text-center text-gray-500">
+        <div v-else-if="records.length === 0" class="text-center text-slate-500">
             <p class="text-sm">No medical history records found.</p>
         </div>
 

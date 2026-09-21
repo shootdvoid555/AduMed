@@ -58,7 +58,7 @@ const metricsConfig: { key: string; label: string; subtitle: string; icon: IconN
         <article
             v-for="metric in metricsConfig"
             :key="metric.key"
-            :class="['rounded-2xl border p-4 shadow-sm', metric.cardBg, metric.cardBorder]"
+            :class="['rounded-lg border p-4 shadow-sm', metric.cardBg, metric.cardBorder]"
         >
             <div class="flex items-start justify-between gap-4">
                 <div>

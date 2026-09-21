@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { statusTone } from '@/statusTones';
 import { ref } from 'vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
@@ -114,8 +116,8 @@ const confirmDismiss = () => {
             </header>
 
             <div class="p-4 sm:p-6 lg:p-8">
-                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                    <div class="mb-4 flex items-center justify-between">
+                <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <h3 class="text-base font-semibold text-slate-900">Messages from the Clinic</h3>
                         <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
                             {{ notificationCount }} notification{{ notificationCount !== 1 ? 's' : '' }}
@@ -124,7 +126,7 @@ const confirmDismiss = () => {
 
                     <div
                         v-if="notifications.length === 0"
-                        class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center"
+                        class="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-8 text-center"
                     >
                         <p class="text-sm font-medium text-slate-500">No notifications yet.</p>
                         <p class="mt-1 text-xs text-slate-400">You'll see messages here when the clinic updates your appointment status.</p>
@@ -134,7 +136,7 @@ const confirmDismiss = () => {
                         <li
                             v-for="notif in notifications"
                             :key="notif.id"
-                            class="rounded-xl border bg-white p-4 shadow-sm"
+                            class="rounded-lg border bg-white p-4 shadow-sm"
                             :class="notif.read ? 'border-slate-200 opacity-70' : 'border-slate-300'"
                         >
                             <div class="flex items-start justify-between gap-3">
@@ -148,12 +150,7 @@ const confirmDismiss = () => {
                                     </p>
                                 </div>
                                 <div class="flex shrink-0 items-center gap-2">
-                                    <span
-                                        class="rounded-full px-2.5 py-1 text-xs font-bold uppercase"
-                                        :class="notif.status === 'rejected' ? 'bg-red-100 text-red-700' : notif.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
-                                    >
-                                        {{ notif.status }}
-                                    </span>
+                                    <StatusBadge class="capitalize" :tone="statusTone(notif.status)">{{ notif.status }}</StatusBadge>
                                     <button
                                         v-if="!notif.read && !notif.legacy"
                                         type="button"

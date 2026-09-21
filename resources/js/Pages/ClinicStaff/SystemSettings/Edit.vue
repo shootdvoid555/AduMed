@@ -75,11 +75,11 @@ const setActiveTerm = (term: AcademicTerm): void => {
     <Head title="System Settings" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">System Settings</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">System Settings</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="mx-auto max-w-3xl space-y-4">
             <form @submit.prevent="submit" class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
                 <div>
                     <InputLabel for="threshold" value="Outbreak attack rate threshold (%)" />
@@ -91,9 +91,9 @@ const setActiveTerm = (term: AcademicTerm): void => {
                         min="0"
                         max="100"
                         required
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
-                    <p class="mt-1 text-xs text-gray-500">
+                    <p class="mt-1 text-xs text-slate-500">
                         A college/department is flagged as an active outbreak once its 7-day attack rate reaches
                         this percentage. Currently {{ props.outbreakAttackRateThreshold }}%.
                     </p>
@@ -106,36 +106,36 @@ const setActiveTerm = (term: AcademicTerm): void => {
 
             <div class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
                 <div>
-                    <h2 class="text-lg font-bold text-gray-900">Academic Calendar Management</h2>
-                    <p class="mt-1 text-sm text-gray-600">
+                    <h2 class="text-lg font-bold text-slate-900">Academic Calendar Management</h2>
+                    <p class="mt-1 text-sm text-slate-600">
                         Define school years and semesters used to filter reports by academic period. The active
                         term is the default selection in report filters.
                     </p>
                 </div>
 
-                <div v-if="academicTerms.length" class="overflow-x-auto rounded-lg border border-gray-200">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50">
+                <div v-if="academicTerms.length" class="overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50">
                             <tr>
-                                <th class="px-4 py-2 text-left font-semibold text-gray-700">School Year</th>
-                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Semester</th>
-                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Start</th>
-                                <th class="px-4 py-2 text-left font-semibold text-gray-700">End</th>
-                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Active</th>
+                                <th class="px-4 py-2 text-left font-semibold text-slate-700">School Year</th>
+                                <th class="px-4 py-2 text-left font-semibold text-slate-700">Semester</th>
+                                <th class="px-4 py-2 text-left font-semibold text-slate-700">Start</th>
+                                <th class="px-4 py-2 text-left font-semibold text-slate-700">End</th>
+                                <th class="px-4 py-2 text-left font-semibold text-slate-700">Active</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100">
+                        <tbody class="divide-y divide-slate-100">
                             <template v-for="term in academicTerms" :key="term.id">
                                 <tr>
-                                    <td class="px-4 py-2 font-medium text-gray-900">{{ term.school_year }}</td>
-                                    <td class="px-4 py-2 text-gray-600">{{ term.semester }}</td>
-                                    <td class="px-4 py-2 text-gray-600">{{ term.start_date }}</td>
-                                    <td class="px-4 py-2 text-gray-600">{{ term.end_date }}</td>
+                                    <td class="px-4 py-2 font-medium text-slate-900">{{ term.school_year }}</td>
+                                    <td class="px-4 py-2 text-slate-600">{{ term.semester }}</td>
+                                    <td class="px-4 py-2 text-slate-600">{{ term.start_date }}</td>
+                                    <td class="px-4 py-2 text-slate-600">{{ term.end_date }}</td>
                                     <td class="px-4 py-2">
                                         <button
                                             v-if="!term.is_active"
                                             type="button"
-                                            class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-200"
+                                            class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200"
                                             @click="setActiveTerm(term)"
                                         >
                                             Set active
@@ -152,10 +152,10 @@ const setActiveTerm = (term: AcademicTerm): void => {
                         </tbody>
                     </table>
                 </div>
-                <p v-else class="text-sm text-gray-500">No academic terms yet. Add one below.</p>
+                <p v-else class="text-sm text-slate-500">No academic terms yet. Add one below.</p>
 
-                <form @submit.prevent="submitTerm" class="space-y-4 rounded-lg border border-gray-200 p-4">
-                    <h3 class="text-sm font-semibold text-gray-900">Add Academic Term</h3>
+                <form @submit.prevent="submitTerm" class="space-y-4 rounded-lg border border-slate-200 p-4">
+                    <h3 class="text-sm font-semibold text-slate-900">Add Academic Term</h3>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <InputLabel for="school_year" value="School Year" />
@@ -165,7 +165,7 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 type="text"
                                 placeholder="2026-2027"
                                 required
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
                             <InputError :message="termForm.errors.school_year" class="mt-1" />
                         </div>
@@ -177,7 +177,7 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 type="text"
                                 placeholder="1st Semester"
                                 required
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
                             <InputError :message="termForm.errors.semester" class="mt-1" />
                         </div>
@@ -188,7 +188,7 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 v-model="termForm.start_date"
                                 type="date"
                                 required
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
                             <InputError :message="termForm.errors.start_date" class="mt-1" />
                         </div>
@@ -199,7 +199,7 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 v-model="termForm.end_date"
                                 type="date"
                                 required
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
                             <InputError :message="termForm.errors.end_date" class="mt-1" />
                         </div>

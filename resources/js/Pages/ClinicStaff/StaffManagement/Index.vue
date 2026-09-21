@@ -56,11 +56,11 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
     <Head title="Staff Management" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Staff Management</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Staff Management</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="space-y-4">
             <div class="flex justify-end">
                 <Link :href="route('staff.management.create')">
                     <PrimaryButton>Add Staff Member</PrimaryButton>
@@ -68,27 +68,27 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
             </div>
 
             <div class="overflow-x-auto rounded-lg bg-white shadow-sm">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50">
                         <tr>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Name</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Email</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Employee ID</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Role</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Assigned Branch</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Active</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Permissions</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Name</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Email</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Employee ID</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Role</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Assigned Branch</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Active</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Permissions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="divide-y divide-slate-100">
                         <tr v-for="member in props.staff" :key="member.id">
-                            <td class="px-4 py-3 font-medium text-gray-900">{{ member.name }}</td>
-                            <td class="px-4 py-3 text-gray-600">{{ member.email }}</td>
-                            <td class="px-4 py-3 text-gray-600">{{ member.employee_id }}</td>
-                            <td class="px-4 py-3 text-gray-600">
+                            <td class="px-4 py-3 font-medium text-slate-900">{{ member.name }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ member.email }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ member.employee_id }}</td>
+                            <td class="px-4 py-3 text-slate-600">
                                 {{ member.role ? props.roleLabels[member.role] : 'No role assigned' }}
                             </td>
-                            <td class="px-4 py-3 text-gray-600">
+                            <td class="px-4 py-3 text-slate-600">
                                 {{ member.clinic_branch ?? 'All Branches (Global)' }}
                             </td>
                             <td class="px-4 py-3">
@@ -97,7 +97,7 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
                                     @click="toggleActive(member.id, member.is_active)"
                                     :class="[
                                         'rounded-full px-2.5 py-1 text-xs font-medium',
-                                        member.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600',
+                                        member.is_active ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600',
                                     ]"
                                 >
                                     {{ member.is_active ? 'Active' : 'Inactive' }}

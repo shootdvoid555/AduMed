@@ -40,24 +40,24 @@ function toggleOpen(): void {
         <button
             type="button"
             @click="toggleOpen"
-            class="flex w-full items-center justify-between rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
+            class="flex w-full items-center justify-between rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
         >
             <span class="truncate">
                 {{ currentReport?.name ?? 'Select report...' }}
             </span>
-            <AppIcon name="chevron-right" class="h-4 w-4 shrink-0 text-gray-400" />
+            <AppIcon name="chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
         </button>
 
         <div
             v-show="isOpen"
-            class="absolute top-full z-50 mt-2 w-full rounded-md border border-gray-200 bg-white shadow-lg"
+            class="absolute top-full z-50 mt-2 w-full rounded-md border border-slate-200 bg-white shadow-lg"
         >
-            <div class="border-b border-gray-200 p-2">
+            <div class="border-b border-slate-200 p-2">
                 <input
                     v-model="searchQuery"
                     type="text"
                     placeholder="Search reports..."
-                    class="w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    class="w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     @click.stop
                 />
             </div>
@@ -65,7 +65,7 @@ function toggleOpen(): void {
                 <li v-for="report in filteredReports" :key="report.key">
                     <button
                         type="button"
-                        class="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-brand-50 focus:bg-brand-50 focus:outline-none"
+                        class="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-brand-50 focus:bg-brand-50 focus:outline-none"
                         :class="
                             report.key === props.currentReportKey ? 'bg-brand-50' : ''
                         "
@@ -75,7 +75,7 @@ function toggleOpen(): void {
                     </button>
                 </li>
             </ul>
-            <div v-if="filteredReports.length === 0" class="px-4 py-3 text-center text-sm text-gray-500">
+            <div v-if="filteredReports.length === 0" class="px-4 py-3 text-center text-sm text-slate-500">
                 No reports found
             </div>
         </div>

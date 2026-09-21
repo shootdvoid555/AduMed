@@ -18,7 +18,7 @@ const affiliationLabel = (item: AffiliationCase) => (item.college ? `${item.coll
 </script>
 
 <template>
-    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <article class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div class="flex items-start justify-between gap-3">
             <div>
                 <h2 class="text-base font-semibold text-slate-900">Cases by Affiliation</h2>

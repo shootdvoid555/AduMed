@@ -125,8 +125,8 @@ const resetPassword = (): void => {
 <template>
     <Modal :show="show" max-width="2xl" @close="emit('close')">
         <div v-if="staff" class="max-h-[85vh] overflow-y-auto p-6">
-            <h2 class="text-lg font-medium text-gray-900">Manage — {{ staff.name }}</h2>
-            <p class="mt-1 text-sm text-gray-500">{{ staff.email }} · ID {{ staff.employee_id }}</p>
+            <h2 class="text-lg font-medium text-slate-900">Manage — {{ staff.name }}</h2>
+            <p class="mt-1 text-sm text-slate-500">{{ staff.email }} · ID {{ staff.employee_id }}</p>
 
             <form @submit.prevent="submit" class="mt-6 space-y-4">
                 <div>
@@ -134,7 +134,7 @@ const resetPassword = (): void => {
                     <select
                         id="manage_role"
                         v-model="form.role"
-                        class="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        class="mt-1 block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option value="" disabled>No role assigned</option>
                         <option v-for="role in roles" :key="role" :value="role">
@@ -149,7 +149,7 @@ const resetPassword = (): void => {
                     <select
                         id="manage_branch"
                         v-model="form.clinic_branch"
-                        class="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        class="mt-1 block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option value="">All Branches (Global)</option>
                         <option v-for="branch in branches" :key="branch" :value="branch">
@@ -160,8 +160,8 @@ const resetPassword = (): void => {
                 </div>
 
                 <div>
-                    <h3 class="text-sm font-medium text-gray-900">Permission overrides</h3>
-                    <p class="mt-1 text-xs text-gray-500">
+                    <h3 class="text-sm font-medium text-slate-900">Permission overrides</h3>
+                    <p class="mt-1 text-xs text-slate-500">
                         Each permission defaults to what the role normally gets. Grant or revoke a specific
                         permission for this staff member only, without changing the role for everyone else.
                     </p>
@@ -171,18 +171,18 @@ const resetPassword = (): void => {
                     <div
                         v-for="permission in permissions"
                         :key="permission"
-                        class="flex items-center justify-between gap-4 border-b border-gray-100 py-3 last:border-0"
+                        class="flex items-center justify-between gap-4 border-b border-slate-100 py-3 last:border-0"
                     >
                         <div>
-                            <p class="text-sm font-medium text-gray-900">{{ permissionLabels[permission] }}</p>
-                            <p class="text-xs text-gray-500">
+                            <p class="text-sm font-medium text-slate-900">{{ permissionLabels[permission] }}</p>
+                            <p class="text-xs text-slate-500">
                                 Role default: {{ isRoleDefault(permission) ? 'granted' : 'not granted' }}
                                 — currently {{ effectiveGranted(permission) ? 'granted' : 'not granted' }}
                             </p>
                         </div>
                         <select
                             v-model="overrideState[permission]"
-                            class="rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            class="rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
                             <option value="default">Use role default</option>
                             <option value="grant">Grant</option>
@@ -200,11 +200,11 @@ const resetPassword = (): void => {
             <form
                 v-if="staff.canResetPassword"
                 @submit.prevent="resetPassword"
-                class="mt-8 space-y-4 border-t border-gray-100 pt-6"
+                class="mt-8 space-y-4 border-t border-slate-100 pt-6"
             >
                 <div>
-                    <h3 class="text-sm font-medium text-gray-900">Reset password</h3>
-                    <p class="mt-1 text-xs text-gray-500">
+                    <h3 class="text-sm font-medium text-slate-900">Reset password</h3>
+                    <p class="mt-1 text-xs text-slate-500">
                         Set a new password for this staff member. Staff cannot reset their own password from the login page.
                     </p>
                 </div>

@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
 
 <template>
     <div>
-        <div class="min-h-screen bg-gray-100 lg:flex">
+        <div class="min-h-screen bg-slate-50 lg:flex">
             <aside
                 class="sticky top-0 hidden h-screen shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-all duration-200 ease-in-out lg:flex"
                 :class="collapsed ? 'w-20' : 'w-64'"

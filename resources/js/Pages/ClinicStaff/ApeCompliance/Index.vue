@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { statusTone } from '@/statusTones';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import ApeDetailModal from '@/Components/Ape/ApeDetailModal.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
@@ -127,14 +129,6 @@ const statCards = computed<{ label: string; value: number; note: string; cardBg:
     },
 ]);
 
-const statusBadge = (status: string) =>
-    ({
-        cleared: 'bg-emerald-100 text-emerald-800',
-        pending: 'bg-amber-100 text-amber-800',
-        incomplete: 'bg-amber-100 text-amber-800',
-        not_started: 'bg-slate-100 text-slate-600',
-    })[status] ?? 'bg-slate-100 text-slate-600';
-
 const statusText = (status: string) =>
     ({ cleared: 'Fully Cleared', pending: 'Pending Clearance', incomplete: 'Pending Clearance', not_started: 'Not Started' })[status] ?? status;
 
@@ -255,7 +249,7 @@ const onClear = async () => {
     <Head title="APE Compliance" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Annual Physical Exam Tracking</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Annual Physical Exam Tracking</h1>
     </LayoutTeleport>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
@@ -285,7 +279,7 @@ const onClear = async () => {
                 <article
                     v-for="card in statCards"
                     :key="card.label"
-                    :class="['rounded-2xl border p-4 shadow-sm', card.cardBg, card.cardBorder]"
+                    :class="['rounded-lg border p-4 shadow-sm', card.cardBg, card.cardBorder]"
                 >
                     <div class="flex items-start justify-between gap-3">
                         <div>
@@ -293,7 +287,7 @@ const onClear = async () => {
                             <p class="mt-2 text-4xl font-semibold tracking-tight text-slate-900">{{ card.value }}</p>
                             <p class="mt-3 text-xs text-slate-500">{{ card.note }}</p>
                         </div>
-                        <div class="rounded-xl bg-white p-3 shadow-sm" :class="card.iconColor">
+                        <div class="rounded-lg bg-white p-3 shadow-sm" :class="card.iconColor">
                             <AppIcon :name="card.glyph" class="h-6 w-6" />
                         </div>
                     </div>
@@ -323,37 +317,35 @@ const onClear = async () => {
             </div>
 
             <div class="overflow-x-auto rounded-lg bg-white shadow-sm">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50">
                         <tr>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">ID Number</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Name</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Department</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Overall Clearance Status</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Documents</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">ID Number</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Name</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Department</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Overall Clearance Status</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Documents</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="divide-y divide-slate-100">
                         <tr
                             v-for="row in rows"
                             :key="`${row.type}-${row.id}`"
                             class="cursor-pointer hover:bg-slate-50"
                             @click="openRow(row)"
                         >
-                            <td class="px-4 py-3 text-gray-600">{{ row.id }}</td>
-                            <td class="px-4 py-3 font-medium text-gray-900">{{ row.name }}</td>
-                            <td class="px-4 py-3 text-gray-600">{{ row.department ?? '—' }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ row.id }}</td>
+                            <td class="px-4 py-3 font-medium text-slate-900">{{ row.name }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ row.department ?? '—' }}</td>
                             <td class="px-4 py-3">
-                                <span class="rounded-full px-2.5 py-1 text-xs font-medium" :class="statusBadge(row.status)">
-                                    {{ statusText(row.status) }}
-                                </span>
+                                <StatusBadge :tone="statusTone(row.status)">{{ statusText(row.status) }}</StatusBadge>
                             </td>
-                            <td class="px-4 py-3 text-gray-600">
+                            <td class="px-4 py-3 text-slate-600">
                                 {{ row.documents_uploaded }}/{{ row.documents_required || '—' }}
                             </td>
                         </tr>
                         <tr v-if="rows.length === 0">
-                            <td colspan="5" class="px-4 py-6 text-center text-gray-500">No records found.</td>
+                            <td colspan="5" class="px-4 py-6 text-center text-slate-500">No records found.</td>
                         </tr>
                     </tbody>
                 </table>

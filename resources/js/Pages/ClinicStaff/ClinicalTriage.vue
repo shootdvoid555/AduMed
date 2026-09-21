@@ -204,11 +204,11 @@ const handleUpdateDispenseNotes = (val: string): void => {
     <Head title="Clinical Triage" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Clinical Triage</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Clinical Triage</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="space-y-4">
             <!-- SUCCESS / ERROR MESSAGES -->
             <div v-if="submitSuccess" class="rounded-lg bg-green-50 p-4 text-green-800">
                 <p class="font-medium">Success!</p>
@@ -238,21 +238,21 @@ const handleUpdateDispenseNotes = (val: string): void => {
                         type="text"
                         placeholder="First name"
                         required
-                        class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        class="rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
                     />
                     <input
                         v-model="quickRegisterForm.last_name"
                         type="text"
                         placeholder="Last name"
                         required
-                        class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        class="rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
                     />
                     <input
                         v-model="quickRegisterForm.middle_initial"
                         type="text"
                         maxlength="1"
                         placeholder="M.I. (optional)"
-                        class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        class="rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
                     />
 
                     <div class="sm:col-span-3">
@@ -285,9 +285,9 @@ const handleUpdateDispenseNotes = (val: string): void => {
             </div>
 
             <!-- EMPTY STATE -->
-            <div v-else class="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center">
-                <p class="mb-2 text-lg font-medium text-gray-600">No patient selected</p>
-                <p class="text-sm text-gray-500">
+            <div v-else class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+                <p class="mb-2 text-lg font-medium text-slate-600">No patient selected</p>
+                <p class="text-sm text-slate-500">
                     Search by name, student number, or employee number to begin clinical triage.
                 </p>
             </div>
@@ -299,7 +299,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 <div class="space-y-4 lg:col-span-1">
                     <!-- Action Buttons -->
                     <div v-if="canConsult" :class="['rounded-lg bg-white p-6 shadow-sm', !currentPatient && 'opacity-60']">
-                        <h4 class="mb-4 font-semibold text-gray-900">Actions</h4>
+                        <h4 class="mb-4 font-semibold text-slate-900">Actions</h4>
 
                         <div class="space-y-3">
                             <button
@@ -309,8 +309,8 @@ const handleUpdateDispenseNotes = (val: string): void => {
                                 :class="[
                                     'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition disabled:cursor-not-allowed',
                                     currentPatient && activeTab === 'consultation'
-                                        ? 'bg-blue-600 text-white shadow-md'
-                                        : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
+                                        ? 'bg-brand-700 text-white shadow-md'
+                                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                                 ]"
                             >
                                 <AppIcon name="stethoscope" class="mr-2 h-4 w-4" />
@@ -325,7 +325,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                                     'inline-flex w-full items-center justify-center rounded-lg px-4 py-3 font-medium transition disabled:cursor-not-allowed',
                                     currentPatient && activeTab === 'dispense'
                                         ? 'bg-green-600 text-white shadow-md'
-                                        : 'border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
+                                        : 'border-2 border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                                 ]"
                             >
                                 <AppIcon name="pill" class="mr-2 h-4 w-4" />
@@ -420,9 +420,9 @@ const handleUpdateDispenseNotes = (val: string): void => {
 
                 <!-- Triage-only viewers (e.g. nurses) can search and review history, but
                      recording a consultation or dispensing medicine is physician-only. -->
-                <div v-else class="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-12 text-center lg:col-span-2">
-                    <p class="mb-2 text-lg font-medium text-gray-600">Consultation & dispensing not available</p>
-                    <p class="text-sm text-gray-500">
+                <div v-else class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 p-12 text-center lg:col-span-2">
+                    <p class="mb-2 text-lg font-medium text-slate-600">Consultation & dispensing not available</p>
+                    <p class="text-sm text-slate-500">
                         Recording a consultation and dispensing medicine requires physician access.
                         Use the patient history on the left to review past visits.
                     </p>

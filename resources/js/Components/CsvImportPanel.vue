@@ -43,7 +43,7 @@ const onFileChange = (event: Event) => {
         <a
             v-if="templateUrl"
             :href="templateUrl"
-            class="text-sm font-medium text-blue-600 hover:underline"
+            class="text-sm font-medium text-brand-700 hover:underline"
         >
             Download CSV template
         </a>
@@ -53,7 +53,7 @@ const onFileChange = (event: Event) => {
                 ref="fileInput"
                 type="file"
                 accept=".csv,text/csv"
-                class="block w-full text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-gray-200"
+                class="block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-slate-200"
                 @change="onFileChange"
             />
             <PrimaryButton :disabled="!form.file || form.processing">
@@ -66,15 +66,15 @@ const onFileChange = (event: Event) => {
 
         <div
             v-if="result"
-            class="rounded-md border border-gray-200 bg-gray-50 p-4 text-sm"
+            class="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm"
         >
-            <p class="font-medium text-gray-800">
+            <p class="font-medium text-slate-800">
                 Imported {{ result.created }} row(s), skipped
                 {{ result.skipped }}.
             </p>
             <ul
                 v-if="result.errors.length"
-                class="mt-2 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-gray-600"
+                class="mt-2 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-slate-600"
             >
                 <li v-for="err in result.errors" :key="err.row">
                     Row {{ err.row }}: {{ err.errors.join(', ') }}
