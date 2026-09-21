@@ -7,6 +7,8 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
+import type { College } from '@/Components/CollegeSelect.vue';
+import type { Department } from '@/Components/DepartmentSelect.vue';
 import ManagePatientModal, { type ManagedPatient } from './ManagePatientModal.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -29,11 +31,12 @@ const props = defineProps<{
         search: string;
         type: string;
         department: string;
-        college: string;
+        college_id: number | '';
         sort: string;
     };
+    departments: Department[];
     filterOptions: {
-        colleges: string[];
+        colleges: College[];
         departments: string[];
     };
 }>();
@@ -50,7 +53,7 @@ const sortOptions = [
 const search = ref(props.filters.search);
 const type = ref(props.filters.type);
 const department = ref(props.filters.department);
-const college = ref(props.filters.college);
+const college = ref(props.filters.college_id);
 const sort = ref(props.filters.sort);
 
 const activeFilterCount = computed(() => [type.value, department.value, college.value].filter(Boolean).length);
@@ -62,7 +65,7 @@ const applyQuery = (): void => {
     if (search.value.trim()) query.search = search.value.trim();
     if (type.value) query.type = type.value;
     if (department.value) query.department = department.value;
-    if (college.value) query.college = college.value;
+    if (college.value) query.college_id = String(college.value);
     if (sort.value !== 'name_asc') query.sort = sort.value;
 
     router.get(route('patient.management.index'), query, {
@@ -160,8 +163,8 @@ const selectClass =
                                 <label for="filter_college" class="text-xs font-medium text-gray-700">College</label>
                                 <select id="filter_college" v-model="college" :class="selectClass" @change="applyQuery">
                                     <option value="">All colleges</option>
-                                    <option v-for="option in filterOptions.colleges" :key="option" :value="option">
-                                        {{ option }}
+                                    <option v-for="option in filterOptions.colleges" :key="option.id" :value="option.id">
+                                        {{ option.name }}
                                     </option>
                                 </select>
                             </div>
@@ -233,5 +236,5 @@ const selectClass =
         </div>
     </div>
 
-    <ManagePatientModal :show="managing !== null" :patient="managing" @close="managingKey = null" />
+    <ManagePatientModal :show="managing !== null" :patient="managing" :colleges="filterOptions.colleges" :departments="departments" @close="managingKey = null" />
 </template>

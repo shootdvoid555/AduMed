@@ -128,7 +128,7 @@ it('stores a student across all three affiliation levels', function () {
         'student_number' => 202311131,
         'first_name' => 'Sabel',
         'last_name' => 'Basilio',
-        'college' => 'College of Engineering',
+        'college_id' => collegeId('College of Engineering'),
         'department' => 'Civil Engineering',
         'program' => 'BS Civil Engineering',
     ])->assertCreated()
@@ -140,7 +140,7 @@ it('stores a student across all three affiliation levels', function () {
 
     expect($student->program)->toBe('BS Civil Engineering')
         ->and($student->department)->toBe('Civil Engineering')
-        ->and($student->college)->toBe('College of Engineering');
+        ->and($student->college->name)->toBe('College of Engineering');
 });
 
 it('gives an employee a department but never a program', function () {
@@ -148,14 +148,14 @@ it('gives an employee a department but never a program', function () {
         'student_number' => 2023111251,
         'first_name' => 'Tandang',
         'last_name' => 'Sora',
-        'department' => "Registrar's Office",
+        'department_id' => departmentId('Registrar’s Office'),
         'program' => 'BS Civil Engineering',
     ])->assertCreated()
-        ->assertJsonPath('department', "Registrar's Office")
+        ->assertJsonPath('department', 'Registrar’s Office')
         // Falls back to 'General' rather than echoing the program that was sent.
         ->assertJsonPath('program', 'General');
 
-    expect(Employee::query()->findOrFail(2023111251)->department)->toBe("Registrar's Office");
+    expect(Employee::query()->findOrFail(2023111251)->department->name)->toBe('Registrar’s Office');
 });
 
 it('records a student who is both an athlete and a student assistant', function () {
@@ -226,7 +226,7 @@ it('gives an employee a suffix and no role column at all', function () {
         'first_name' => 'Emilio',
         'last_name' => 'Jacinto',
         'suffix' => 'Jr',
-        'department' => 'Registrar\'s Office',
+        'department_id' => departmentId('Registrar’s Office'),
     ])->assertCreated();
 
     expect(Employee::query()->findOrFail(2023111252)->name)->toBe('Emilio Jacinto Jr')
@@ -250,7 +250,7 @@ it('ignores the number field belonging to the other patient type', function () {
         'birthdate' => '2000-01-15',
         'email' => 'john.lo@example.com',
         'phone' => '09353130388',
-        'college' => 'College of Computing and Information Sciences',
+        'college_id' => collegeId('College of Computing and Information Technology'),
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     expect(Student::query()->find(202311135))->not->toBeNull();
@@ -264,7 +264,7 @@ it('ignores the number field belonging to the other patient type', function () {
         'birthdate' => '1990-06-20',
         'email' => 'ana.reyes@example.com',
         'phone' => '09353130388',
-        'department' => 'Registrar',
+        'department_id' => departmentId('Registrar'),
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     expect(Employee::query()->find(2023111253))->not->toBeNull();

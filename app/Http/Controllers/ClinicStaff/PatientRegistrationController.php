@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
 use App\Http\Requests\ClinicStaff\QuickRegisterPatientRequest;
 use App\Http\Requests\ClinicStaff\StorePatientRegistrationRequest;
+use App\Models\College;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
@@ -33,17 +35,22 @@ class PatientRegistrationController extends Controller
             'prefillStudentNumber' => request()->query('student_number'),
             'registeredPatient' => session('registeredPatient'),
             'importResult' => session('importResult'),
+            'colleges' => College::active()->orderBy('name')->get(['id', 'name']),
+            'departments' => Department::active()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
     public function importStudents(ImportCsvFileRequest $request): RedirectResponse
     {
         $seen = [];
+        // The sheet carries the college's name; it must be one of the active
+        // canonical colleges, so an import cannot introduce a new one.
+        $collegeIds = College::active()->pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [mb_strtolower($name) => $id]);
 
         $result = $this->csvImport->import(
             $request->file('file'),
             [
-                'student_number' => ['required', 'integer', 'digits:9'],
+                'student_number' => ['required', StorePatientRegistrationRequest::STUDENT_NUMBER_RULE],
                 'first_name' => ['required', 'string', 'max:255'],
                 'last_name' => ['required', 'string', 'max:255'],
                 'middle_initial' => ['nullable', 'string', 'max:1'],
@@ -51,11 +58,11 @@ class PatientRegistrationController extends Controller
                 'birthdate' => ['nullable', 'date', 'before:today'],
                 'email' => ['required', 'email', 'max:255'],
                 'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
-                'college' => ['nullable', 'string', 'max:255'],
+                'college' => ['nullable', 'string', 'max:255', fn ($attribute, $value, $fail) => $collegeIds->has(mb_strtolower($value)) || $fail('The college must be one of the existing colleges.')],
                 'department' => ['nullable', 'string', 'max:255'],
                 'program' => ['nullable', 'string', 'max:255'],
             ],
-            function (array $row) use (&$seen) {
+            function (array $row) use (&$seen, $collegeIds) {
                 $number = $row['student_number'];
                 $email = $row['email'];
 
@@ -70,10 +77,14 @@ class PatientRegistrationController extends Controller
                 $seen[$number] = true;
                 $seen[$email] = true;
 
-                $this->registerStudent($row);
+                $this->registerStudent([
+                    ...$row,
+                    'college_id' => isset($row['college']) ? $collegeIds->get(mb_strtolower($row['college'])) : null,
+                ]);
 
                 return null;
             },
+            StorePatientRegistrationRequest::NUMBER_MESSAGES,
         );
 
         return back()->with('importResult', $result);
@@ -82,11 +93,14 @@ class PatientRegistrationController extends Controller
     public function importEmployees(ImportCsvFileRequest $request): RedirectResponse
     {
         $seen = [];
+        // The sheet carries the department's name; it must be one of the active
+        // canonical departments, so an import cannot introduce a new one.
+        $departmentIds = Department::active()->pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [$this->departmentKey($name) => $id]);
 
         $result = $this->csvImport->import(
             $request->file('file'),
             [
-                'employee_number' => ['required', 'integer', 'digits:10'],
+                'employee_number' => ['required', StorePatientRegistrationRequest::EMPLOYEE_NUMBER_RULE],
                 'first_name' => ['required', 'string', 'max:255'],
                 'last_name' => ['required', 'string', 'max:255'],
                 'middle_initial' => ['nullable', 'string', 'max:1'],
@@ -94,9 +108,9 @@ class PatientRegistrationController extends Controller
                 'birthdate' => ['nullable', 'date', 'before:today'],
                 'email' => ['required', 'email', 'max:255'],
                 'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
-                'department' => ['nullable', 'string', 'max:255'],
+                'department' => ['nullable', 'string', 'max:255', fn ($attribute, $value, $fail) => $departmentIds->has($this->departmentKey($value)) || $fail('The department must be one of the existing departments.')],
             ],
-            function (array $row) use (&$seen) {
+            function (array $row) use (&$seen, $departmentIds) {
                 $number = $row['employee_number'];
                 $email = $row['email'];
 
@@ -111,13 +125,28 @@ class PatientRegistrationController extends Controller
                 $seen[$number] = true;
                 $seen[$email] = true;
 
-                $this->registerEmployee($row);
+                $this->registerEmployee([
+                    ...$row,
+                    'department_id' => isset($row['department']) ? $departmentIds->get($this->departmentKey($row['department'])) : null,
+                ]);
 
                 return null;
             },
+            StorePatientRegistrationRequest::NUMBER_MESSAGES,
         );
 
         return back()->with('importResult', $result);
+    }
+
+    /**
+     * The lookup key for a department name in a CSV. CsvImportService flattens
+     * curly apostrophes to straight ones, so a canonical name like "Registrar’s
+     * Office" reaches the row as "Registrar's Office"; the canonical side is
+     * flattened the same way, while the stored name keeps its curly apostrophe.
+     */
+    private function departmentKey(string $name): string
+    {
+        return mb_strtolower(strtr($name, ['’' => "'", '‘' => "'"]));
     }
 
     public function store(StorePatientRegistrationRequest $request): RedirectResponse
@@ -158,10 +187,10 @@ class PatientRegistrationController extends Controller
                 'student_id' => $patient->getKey(),
             ],
             'program' => ($isEmployee ? null : $patient->program) ?? 'General',
-            'department' => $patient->department,
+            'department' => $isEmployee ? $patient->department?->name : $patient->department,
             'role' => $isEmployee ? 'Employee' : 'Student',
             'year_level' => null,
-            'college' => $isEmployee ? null : $patient->college,
+            'college' => $isEmployee ? null : $patient->college?->name,
             'total_visits' => 0,
             'active_cases' => 0,
         ], 201);
@@ -210,7 +239,7 @@ class PatientRegistrationController extends Controller
                 'birthdate' => $validated['birthdate'] ?? null,
                 'password' => Hash::make($initialPassword),
                 'must_change_password' => true,
-                'college' => $validated['college'] ?? null,
+                'college_id' => $validated['college_id'] ?? null,
                 'department' => $validated['department'] ?? null,
                 'program' => $validated['program'] ?? null,
                 'is_enrolled' => true,
@@ -219,7 +248,7 @@ class PatientRegistrationController extends Controller
 
             PatientMedicalInfo::create([
                 'student_number' => $student->student_number,
-                'college' => $validated['college'] ?? null,
+                'college' => $student->college?->name,
                 'department' => $validated['department'] ?? null,
                 'program' => $validated['program'] ?? null,
             ]);
@@ -251,12 +280,12 @@ class PatientRegistrationController extends Controller
                 'birthdate' => $validated['birthdate'] ?? null,
                 'password' => Hash::make($initialPassword),
                 'must_change_password' => true,
-                'department' => $validated['department'] ?? null,
+                'department_id' => $validated['department_id'] ?? null,
             ]);
 
             PatientMedicalInfo::create([
                 'employee_number' => $employee->employee_number,
-                'department' => $validated['department'] ?? null,
+                'department' => $employee->department?->name,
             ]);
 
             return $employee;

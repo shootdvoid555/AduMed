@@ -2,12 +2,13 @@
 import ApeDetailModal from '@/Components/Ape/ApeDetailModal.vue';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { useApeCompliance } from '@/composables/useApeCompliance';
 import { useToast } from '@/composables/useToast';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import { Head, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -23,8 +24,15 @@ type PatientRow = {
 
 const props = defineProps<{
     academicYear: string;
-    employeeRecords: PatientRow[];
-    studentAssistantRecords: PatientRow[];
+    records: {
+        data: PatientRow[];
+        from: number | null;
+        to: number | null;
+        total: number;
+        last_page: number;
+        links: PaginatorLink[];
+    };
+    filters: { tab: 'employee' | 'student'; search: string; status: 'all' | 'not_started' | 'pending' | 'cleared' };
     stats: { total: number; cleared: number; pending: number };
     testLabels: Record<string, string>;
 }>();
@@ -38,15 +46,59 @@ const canManageTests = computed(() => {
     );
 });
 
-const activeTab = ref<'employee' | 'student'>('employee');
-const search = ref('');
-const statusFilter = ref<'all' | 'pending' | 'cleared'>('all');
+const activeTab = ref(props.filters.tab);
+const search = ref(props.filters.search);
+const statusFilter = ref(props.filters.status);
 
-// Local copies so a row's status/document counts can be patched in place
+// Local copy so a row's status/document counts can be patched in place
 // after modal actions, instead of only refreshing the modal and leaving the
-// outer table stale until a full page reload.
-const employeeRows = ref<PatientRow[]>([...props.employeeRecords]);
-const studentRows = ref<PatientRow[]>([...props.studentAssistantRecords]);
+// outer table stale until the page is reloaded.
+const rows = ref<PatientRow[]>([...props.records.data]);
+watch(
+    () => props.records.data,
+    (data) => (rows.value = [...data]),
+);
+
+// Tab, search, status and paging are all server-side, so any change re-queries
+// from page 1 (the page param is deliberately not sent).
+const applyQuery = (): void => {
+    const query: Record<string, string> = {};
+    if (activeTab.value !== 'employee') query.tab = activeTab.value;
+    if (search.value.trim()) query.search = search.value.trim();
+    if (statusFilter.value !== 'all') query.status = statusFilter.value;
+    if (props.academicYear) query.academic_year = props.academicYear;
+
+    router.get(route('ape.compliance.index'), query, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        only: ['records', 'filters'],
+    });
+};
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const onSearchInput = (): void => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyQuery, 300);
+};
+onBeforeUnmount(() => clearTimeout(searchTimer));
+
+const setTab = (tab: 'employee' | 'student'): void => {
+    activeTab.value = tab;
+    applyQuery();
+};
+
+const statusOptions = [
+    { value: 'all', label: 'All' },
+    { value: 'not_started', label: 'Not started' },
+    { value: 'pending', label: 'Pending' },
+    { value: 'cleared', label: 'Cleared' },
+] as const;
+
+const setStatus = (status: (typeof statusOptions)[number]['value']): void => {
+    statusFilter.value = status;
+    applyQuery();
+};
 
 const statCards = computed<
     {
@@ -87,29 +139,6 @@ const statCards = computed<
         glyph: 'exclamation-triangle',
     },
 ]);
-
-const rows = computed(() =>
-    activeTab.value === 'employee' ? employeeRows.value : studentRows.value,
-);
-
-const filteredRows = computed(() => {
-    const q = search.value.trim().toLowerCase();
-    return rows.value.filter((row) => {
-        const matchesQuery =
-            !q ||
-            row.name.toLowerCase().includes(q) ||
-            String(row.id).toLowerCase().includes(q) ||
-            (row.department ?? '').toLowerCase().includes(q);
-
-        const matchesStatus =
-            statusFilter.value === 'all' ||
-            (statusFilter.value === 'cleared'
-                ? row.status === 'cleared'
-                : row.status !== 'cleared');
-
-        return matchesQuery && matchesStatus;
-    });
-});
 
 const statusBadge = (status: string) =>
     ({
@@ -181,15 +210,11 @@ let refreshToken = 0;
 const patchRowFromDetail = () => {
     if (!detail.value) return;
     const { patient, record, requiredTests } = detail.value;
-    const target = patient.type === 'employee' ? employeeRows : studentRows;
-    const index = target.value.findIndex(
-        (row) =>
-            row.type === patient.type && String(row.id) === String(patient.id),
-    );
+    const index = rows.value.findIndex((row) => row.type === patient.type && String(row.id) === String(patient.id));
     if (index === -1) return;
 
-    target.value[index] = {
-        ...target.value[index],
+    rows.value[index] = {
+        ...rows.value[index],
         status: record.status,
         documents_uploaded: requiredTests.filter((t) => t.document !== null)
             .length,
@@ -328,24 +353,16 @@ const onClear = async () => {
                 <button
                     type="button"
                     class="px-4 py-2"
-                    :class="
-                        activeTab === 'employee'
-                            ? 'bg-brand-700 text-white'
-                            : 'text-slate-600 hover:bg-slate-50'
-                    "
-                    @click="activeTab = 'employee'"
+                    :class="activeTab === 'employee' ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                    @click="setTab('employee')"
                 >
                     Employee APE
                 </button>
                 <button
                     type="button"
                     class="px-4 py-2"
-                    :class="
-                        activeTab === 'student'
-                            ? 'bg-brand-700 text-white'
-                            : 'text-slate-600 hover:bg-slate-50'
-                    "
-                    @click="activeTab = 'student'"
+                    :class="activeTab === 'student' ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                    @click="setTab('student')"
                 >
                     Student Assistant APE
                 </button>
@@ -393,23 +410,18 @@ const onClear = async () => {
                     type="text"
                     placeholder="Search by Name, ID, or Department"
                     class="w-full max-w-md"
+                    @input="onSearchInput"
                 />
-                <div
-                    class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-semibold"
-                >
+                <div class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-semibold">
                     <button
-                        v-for="option in ['all', 'pending', 'cleared'] as const"
-                        :key="option"
+                        v-for="option in statusOptions"
+                        :key="option.value"
                         type="button"
-                        class="px-3 py-2 capitalize"
-                        :class="
-                            statusFilter === option
-                                ? 'bg-brand-700 text-white'
-                                : 'text-slate-600 hover:bg-slate-50'
-                        "
-                        @click="statusFilter = option"
+                        class="px-3 py-2"
+                        :class="statusFilter === option.value ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                        @click="setStatus(option.value)"
                     >
-                        {{ option }}
+                        {{ option.label }}
                     </button>
                 </div>
             </div>
@@ -447,7 +459,7 @@ const onClear = async () => {
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <tr
-                            v-for="row in filteredRows"
+                            v-for="row in rows"
                             :key="`${row.type}-${row.id}`"
                             class="cursor-pointer hover:bg-slate-50"
                             @click="openRow(row)"
@@ -475,16 +487,18 @@ const onClear = async () => {
                                 }}
                             </td>
                         </tr>
-                        <tr v-if="filteredRows.length === 0">
-                            <td
-                                colspan="5"
-                                class="px-4 py-6 text-center text-gray-500"
-                            >
-                                No records found.
-                            </td>
+                        <tr v-if="rows.length === 0">
+                            <td colspan="5" class="px-4 py-6 text-center text-gray-500">No records found.</td>
                         </tr>
                     </tbody>
                 </table>
+                <Pagination
+                    :from="records.from"
+                    :to="records.to"
+                    :total="records.total"
+                    :last-page="records.last_page"
+                    :links="records.links"
+                />
             </div>
         </div>
     </div>

@@ -50,6 +50,25 @@ expect()->extend('toBeOne', function () {
  * specific role's restrictions. Defaults to director (every staff permission
  * except the super-admin API testing tools).
  */
+/**
+ * The id of a college by name. The canonical colleges are seeded by migration;
+ * a name outside that list is created on the fly for tests that need one.
+ */
+function collegeId(string $name): int
+{
+    return \App\Models\College::firstOrCreate(['name' => $name])->id;
+}
+
+/**
+ * The id of a department by name. The canonical departments are seeded by
+ * migration; a name outside that list is created on the fly for tests that
+ * need one.
+ */
+function departmentId(string $name): int
+{
+    return \App\Models\Department::firstOrCreate(['name' => $name])->id;
+}
+
 function staffUser(string $role = \App\Support\Rbac\Role::DIRECTOR): \App\Models\User
 {
     $user = \App\Models\User::factory()->create();

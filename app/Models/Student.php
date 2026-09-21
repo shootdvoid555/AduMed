@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\PhoneNumberCast;
 use App\Models\Concerns\RoutesSmsNotifications;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -51,7 +52,7 @@ class Student extends Authenticatable
         'sms_opt_out',
         'email_opt_out',
         'password',
-        'college',
+        'college_id',
         'department',
         'program',
         'birthdate',
@@ -123,6 +124,14 @@ class Student extends Authenticatable
         }
 
         return implode(' ', $parts);
+    }
+
+    /**
+     * Get the student's college (null until one is assigned).
+     */
+    public function college(): BelongsTo
+    {
+        return $this->belongsTo(College::class);
     }
 
     /**

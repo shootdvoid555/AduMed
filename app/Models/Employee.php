@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\PhoneNumberCast;
 use App\Models\Concerns\RoutesSmsNotifications;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -51,7 +52,7 @@ class Employee extends Authenticatable
         'sms_opt_out',
         'email_opt_out',
         'password',
-        'department',
+        'department_id',
         'birthdate',
         'must_change_password',
         'is_active',
@@ -109,6 +110,14 @@ class Employee extends Authenticatable
     public function getAgeAttribute(): ?int
     {
         return $this->birthdate?->age;
+    }
+
+    /**
+     * Get the employee's department (null until one is assigned).
+     */
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
     }
 
     /**

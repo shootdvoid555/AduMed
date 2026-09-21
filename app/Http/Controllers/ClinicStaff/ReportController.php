@@ -7,6 +7,8 @@ use App\Models\AcademicTerm;
 use App\Models\ApeRecord;
 use App\Models\Clinic;
 use App\Models\ClinicStaff;
+use App\Models\College;
+use App\Models\Department;
 use App\Models\DispensingRecord;
 use App\Models\Employee;
 use App\Models\InventoryBatch;
@@ -182,9 +184,9 @@ class ReportController extends Controller
                     ! empty($filters['clinic_id']),
                     fn ($query) => $query->where('clinic_id', $filters['clinic_id']),
                 )
-                ->with('student')
+                ->with('student.college')
                 ->get()
-                ->groupBy(fn (StudentAppointment $apt) => $apt->student?->college ?? 'Unknown');
+                ->groupBy(fn (StudentAppointment $apt) => $apt->student?->college?->name ?? 'Unknown');
 
             $total = $appointments->sum(fn ($group) => count($group));
 
@@ -355,12 +357,13 @@ class ReportController extends Controller
         $academicYear = $filters['academic_year'] ?? now()->year . '-' . (now()->year + 1);
 
         $students = Student::where('is_student_assistant', true)
-            ->select('student_number', 'first_name', 'last_name', 'college');
-        $employees = Employee::select(
-            DB::raw("employee_number as student_number"),
-            DB::raw("first_name"),
-            DB::raw("last_name"),
-            DB::raw("department as college")
+            ->leftJoin('colleges', 'colleges.id', '=', 'students.college_id')
+            ->select('students.student_number', 'students.first_name', 'students.last_name', 'colleges.name as college');
+        $employees = Employee::leftJoin('departments', 'departments.id', '=', 'employees.department_id')->select(
+            DB::raw("employees.employee_number as student_number"),
+            DB::raw("employees.first_name"),
+            DB::raw("employees.last_name"),
+            DB::raw("departments.name as college")
         );
 
         $population = $students->unionAll($employees)->get();
@@ -394,8 +397,8 @@ class ReportController extends Controller
 
         return Inertia::render('ClinicStaff/Reports/ApeComplianceReport', [
             'academic_years' => ApeRecord::distinct()->pluck('academic_year')->push(now()->year . '-' . (now()->year + 1))->unique()->sort(),
-            'colleges' => Student::distinct()->whereNotNull('college')->pluck('college')->merge(
-                Employee::distinct()->whereNotNull('department')->pluck('department')
+            'colleges' => College::pluck('name')->merge(
+                Department::whereIn('id', Employee::whereNotNull('department_id')->select('department_id'))->pluck('name')
             )->unique()->sort(),
             'filters' => $filters,
             'rows' => $rows,

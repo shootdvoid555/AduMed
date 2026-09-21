@@ -103,10 +103,10 @@ class ClinicalTriageController extends Controller
             ],
             // A student's course of study; an employee has none.
             'program' => ($isEmployee ? null : $patient->program) ?? 'General',
-            'department' => $patient->department,
+            'department' => $isEmployee ? $patient->department?->name : $patient->department,
             'role' => $isEmployee ? 'Employee' : 'Student',
             'year_level' => null,
-            'college' => $isEmployee ? null : $patient->college,
+            'college' => $isEmployee ? null : $patient->college?->name,
             'age' => $patient->age,
             'total_visits' => $totalVisits,
             'active_cases' => 0,
@@ -139,12 +139,14 @@ class ClinicalTriageController extends Controller
             ->orWhereRaw('LOWER(last_name) LIKE ?', [$like]);
 
         $students = Student::query()
+            ->with('college')
             ->where(fn ($query) => $match($query, 'student_number'))
             ->orderBy('last_name')
             ->limit(10)
             ->get();
 
         $employees = Employee::query()
+            ->with('department')
             ->where(fn ($query) => $match($query, 'employee_number'))
             ->orderBy('last_name')
             ->limit(10)
@@ -157,13 +159,13 @@ class ClinicalTriageController extends Controller
                 'role' => 'Student',
                 'department' => $student->department,
                 'program' => $student->program,
-                'college' => $student->college,
+                'college' => $student->college?->name,
             ])
             ->concat($employees->map(fn (Employee $employee) => [
                 'id' => $employee->getKey(),
                 'name' => $employee->name,
                 'role' => 'Employee',
-                'department' => $employee->department,
+                'department' => $employee->department?->name,
                 'program' => null,
                 'college' => null,
             ]))

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Clinic;
+use App\Models\College;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
@@ -36,7 +37,7 @@ class OutbreakSimulationSeeder extends Seeder
 
         $dummyStudents = Student::query()
             ->whereBetween('student_number', [StudentSeeder::DUMMY_RANGE_START, StudentSeeder::DUMMY_RANGE_END])
-            ->get(['student_number', 'college']);
+            ->get(['student_number', 'college_id']);
 
         if ($dummyStudents->isEmpty()) {
             $this->command?->warn('No dummy students found. Run StudentSeeder first.');
@@ -71,7 +72,7 @@ class OutbreakSimulationSeeder extends Seeder
         }
 
         // Phase B: anomaly spike, today, College of Engineering
-        $engineeringStudents = $dummyStudents->where('college', 'College of Engineering')->values();
+        $engineeringStudents = $dummyStudents->where('college_id', College::where('name', 'College of Engineering')->value('id'))->values();
 
         if ($engineeringStudents->isEmpty()) {
             $this->command?->warn('No dummy students in College of Engineering. Cannot seed outbreak spike.');

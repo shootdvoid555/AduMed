@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Rules\PhilippineMobileNumber;
@@ -45,7 +46,7 @@ class PatientProfileSetup
     public static function profileRules(Student|Employee $patient): array
     {
         return [
-            ...($patient instanceof Student ? StudentRoleFields::rules() : EmployeeDepartmentField::rules()),
+            ...($patient instanceof Student ? StudentRoleFields::rules() : EmployeeDepartmentField::rules($patient->department_id)),
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],
@@ -82,7 +83,7 @@ class PatientProfileSetup
         $patient->update([
             ...($patient instanceof Student
                 ? StudentRoleFields::attributes($validated)
-                : ['department' => $validated['department'] ?? null]),
+                : ['department_id' => $validated['department_id'] ?? null]),
             'first_name' => $validated['first_name'],
             'last_name' => $validated['last_name'],
             'middle_initial' => $validated['middle_initial'] ?? null,
@@ -108,6 +109,15 @@ class PatientProfileSetup
             'idLabel' => $patient instanceof Student ? 'Student number' : 'Employee number',
             'idNumber' => (string) $patient->getKey(),
             'isStudent' => $patient instanceof Student,
+            // Active departments to assign, plus the one the employee already
+            // holds if it has since been retired, so it still shows selected.
+            'departments' => $patient instanceof Employee
+                ? Department::query()
+                    ->where('is_active', true)
+                    ->orWhere('id', $patient->department_id)
+                    ->orderBy('name')
+                    ->get(['id', 'name'])
+                : [],
             'profile' => [
                 ...($patient instanceof Student ? [
                     'is_athlete' => (bool) $patient->is_athlete,
@@ -115,7 +125,7 @@ class PatientProfileSetup
                     'is_student_assistant' => (bool) $patient->is_student_assistant,
                     'student_assistant_department' => $patient->student_assistant_department,
                 ] : [
-                    'department' => $patient->department,
+                    'department_id' => $patient->department_id,
                 ]),
                 'first_name' => $patient->first_name,
                 'last_name' => $patient->last_name,

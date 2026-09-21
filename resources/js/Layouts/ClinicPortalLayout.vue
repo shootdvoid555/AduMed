@@ -205,7 +205,7 @@ watch(
                             >
                             <div class="min-h-0 space-y-2 overflow-hidden">
                                 <template v-for="item in group.items" :key="item.href">
-                                    <div v-if="item.children && item.children.length" :class="{ 'space-y-1': !collapsed }">
+                                    <div v-if="item.children && item.children.length" class="space-y-2">
                                         <Link
                                             v-if="!item.hideParent"
                                             :href="item.href"
@@ -223,26 +223,24 @@ watch(
                                                 <span v-show="!collapsed">{{ item.label }}</span>
                                             </span>
                                         </Link>
-                                        <div
-                                            :class="collapsed ? 'mt-1 space-y-1' : 'ml-4 space-y-1 border-l border-slate-100 pl-3'"
+                                        <Link
+                                            v-for="child in item.children"
+                                            :key="child.href"
+                                            :href="child.href"
+                                            :title="collapsed ? child.label : undefined"
+                                            class="flex items-center border-b-2 px-4 py-3 text-sm font-semibold transition"
+                                            :class="[
+                                                child.active
+                                                    ? 'border-brand-700 text-brand-700'
+                                                    : 'border-transparent text-slate-600 hover:border-slate-200 hover:text-slate-900',
+                                                collapsed ? 'justify-center' : 'justify-between',
+                                            ]"
                                         >
-                                            <Link
-                                                v-for="child in item.children"
-                                                :key="child.href"
-                                                :href="child.href"
-                                                :title="collapsed ? child.label : undefined"
-                                                class="flex items-center gap-2 rounded px-3 py-2 text-sm font-medium transition"
-                                                :class="[
-                                                    child.active
-                                                        ? 'text-brand-700'
-                                                        : 'text-slate-500 hover:text-slate-900',
-                                                    { 'justify-center': collapsed },
-                                                ]"
-                                            >
-                                                <AppIcon v-if="child.icon" :name="child.icon" class="h-4 w-4 shrink-0" />
+                                            <span class="flex items-center gap-2">
+                                                <NavItemIcon :name="child.icon" :label="child.label" />
                                                 <span v-show="!collapsed">{{ child.label }}</span>
-                                            </Link>
-                                        </div>
+                                            </span>
+                                        </Link>
                                     </div>
                                     <Link
                                         v-else
@@ -339,7 +337,6 @@ watch(
                                     :key="child.href"
                                     :href="child.href"
                                     :active="child.active"
-                                    class="pl-8"
                                 >
                                     <span class="flex items-center gap-2">
                                         <AppIcon v-if="child.icon" :name="child.icon" class="h-4 w-4 shrink-0" />

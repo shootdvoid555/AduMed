@@ -16,7 +16,7 @@ function resetStudent(int $number = 202602000): Student
         'phone' => '09171234567',
         'password' => Hash::make('old-password'),
         'birthdate' => '2000-01-01',
-        'college' => 'CS',
+        'college_id' => collegeId('College of Science'),
         'department' => 'IT',
     ]);
 }
@@ -31,7 +31,7 @@ function resetEmployee(int $number = 2026020001): Employee
         'phone' => '09171234568',
         'password' => Hash::make('old-password'),
         'birthdate' => '1990-01-01',
-        'department' => 'Registrar',
+        'department_id' => departmentId('Registrar'),
     ]);
 }
 

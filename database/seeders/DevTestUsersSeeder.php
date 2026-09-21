@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\ClinicStaff;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
@@ -51,7 +52,6 @@ class DevTestUsersSeeder extends Seeder
             'first_name' => 'Dev',
             'last_name' => 'Student',
             'password' => Hash::make('student-password'),
-            'college' => 'College of Medicine',
             'department' => 'Internal Medicine',
             'program' => 'Doctor of Medicine',
             'is_enrolled' => true,
@@ -61,7 +61,7 @@ class DevTestUsersSeeder extends Seeder
         // account is also findable in Clinical Triage, not just able to log in.
         PatientMedicalInfo::create([
             'student_number' => $student->student_number,
-            'college' => $student->college,
+            'college' => $student->college?->name,
             'department' => $student->department,
             'program' => $student->program,
         ]);
@@ -71,12 +71,12 @@ class DevTestUsersSeeder extends Seeder
             'first_name' => 'Dev',
             'last_name' => 'Employee',
             'password' => Hash::make('password'),
-            'department' => 'Registrar\'s Office',
+            'department_id' => Department::where('name', 'Registrar’s Office')->value('id'),
         ]);
 
         PatientMedicalInfo::create([
             'employee_number' => $employee->employee_number,
-            'department' => $employee->department,
+            'department' => $employee->department?->name,
         ]);
 
         $this->command?->info('Dev test users created:');

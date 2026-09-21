@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import DepartmentField from '@/Components/DepartmentField.vue';
+import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
+import DepartmentSelect, { type Department } from '@/Components/DepartmentSelect.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
@@ -20,7 +21,8 @@ export interface ManagedPatient {
     profile: PatientProfile & {
         is_active: boolean;
         // Student-only; absent for employees.
-        college?: string | null;
+        college_id?: number | null;
+        department?: string | null;
         program?: string | null;
     };
 }
@@ -28,6 +30,8 @@ export interface ManagedPatient {
 const props = defineProps<{
     show: boolean;
     patient: ManagedPatient | null;
+    colleges: College[];
+    departments: Department[];
 }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -43,8 +47,9 @@ const form = useForm({
     birthdate: '',
     email: '',
     phone: '',
-    college: '',
+    college_id: '' as number | '',
     department: '',
+    department_id: '' as number | '',
     program: '',
     is_athlete: false,
     sport: '',
@@ -74,8 +79,9 @@ watch(
             birthdate: profile.birthdate ?? '',
             email: profile.email ?? '',
             phone: profile.phone ?? '',
-            college: profile.college ?? '',
+            college_id: profile.college_id ?? '',
             department: profile.department ?? '',
+            department_id: profile.department_id ?? '',
             program: profile.program ?? '',
             is_athlete: profile.is_athlete ?? false,
             sport: profile.sport ?? '',
@@ -183,11 +189,13 @@ const resetPassword = (): void => {
 
                 <template v-if="patient.type === 'student'">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <InputLabel for="manage_college" value="College" />
-                            <TextInput id="manage_college" v-model="form.college" class="mt-1 block w-full" />
-                            <InputError class="mt-1" :message="form.errors.college" />
-                        </div>
+                        <CollegeSelect
+                            id="manage_college"
+                            v-model="form.college_id"
+                            label="College"
+                            :colleges="colleges"
+                            :error="form.errors.college_id"
+                        />
                         <div>
                             <InputLabel for="manage_department" value="Department" />
                             <TextInput id="manage_department" v-model="form.department" class="mt-1 block w-full" />
@@ -206,7 +214,14 @@ const resetPassword = (): void => {
                     </div>
                 </template>
 
-                <DepartmentField v-else :form="form" />
+                <DepartmentSelect
+                    v-else
+                    id="manage_department_id"
+                    v-model="form.department_id"
+                    label="Department"
+                    :departments="departments"
+                    :error="form.errors.department_id"
+                />
 
                 <div class="flex justify-end gap-3">
                     <SecondaryButton @click="emit('close')">Cancel</SecondaryButton>

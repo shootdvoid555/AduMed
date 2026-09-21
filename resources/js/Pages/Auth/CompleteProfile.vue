@@ -2,6 +2,7 @@
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
+import type { Department } from '@/Components/DepartmentSelect.vue';
 import PatientProfileFields from '@/Components/PatientProfileFields.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
@@ -14,6 +15,7 @@ const props = defineProps<{
     idLabel: string;
     idNumber: string;
     isStudent: boolean;
+    departments: Department[];
     profile: PatientProfile;
 }>();
 
@@ -59,7 +61,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.current_password" />
             </div>
 
-            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" :is-student="props.isStudent" />
+            <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" :is-student="props.isStudent" :departments="props.departments" />
 
             <div class="mt-4 flex items-center justify-end">
                 <PrimaryButton

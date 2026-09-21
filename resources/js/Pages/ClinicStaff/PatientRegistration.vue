@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import AppIcon from '@/Components/AppIcon.vue';
@@ -8,8 +8,9 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import CsvImportModal from '@/Components/CsvImportModal.vue';
+import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
-import DepartmentField from '@/Components/DepartmentField.vue';
+import DepartmentSelect, { type Department } from '@/Components/DepartmentSelect.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
 
@@ -17,6 +18,8 @@ defineOptions({ layout: ClinicStaffLayout });
 
 const props = defineProps<{
     prefillStudentNumber?: string | null;
+    colleges: College[];
+    departments: Department[];
     registeredPatient?: {
         student_number: number;
         name: string;
@@ -35,13 +38,23 @@ const form = useForm({
     birthdate: '',
     email: '',
     phone: '',
-    college: '',
-    department: '',
+    college_id: '' as number | '',
+    department_id: '' as number | '',
     program: '',
     is_athlete: false,
     sport: '',
     is_student_assistant: false,
     student_assistant_department: '',
+});
+
+// Identifiers are digits only; drop anything else as it is typed or pasted.
+watch(() => form.student_number, (value) => {
+    const digits = String(value).replace(/\D/g, '');
+    if (digits !== value) form.student_number = digits;
+});
+watch(() => form.employee_number, (value) => {
+    const digits = String(value).replace(/\D/g, '');
+    if (digits !== value) form.employee_number = digits;
 });
 
 type ImportResult = {
@@ -264,17 +277,7 @@ const submit = () => {
             </div>
 
             <div v-if="form.patient_type === 'student'" class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <InputLabel for="college" value="College (optional)" />
-                    <TextInput
-                        id="college"
-                        type="text"
-                        placeholder="e.g., College of Engineering"
-                        class="mt-1 block w-full"
-                        v-model="form.college"
-                    />
-                    <InputError class="mt-2" :message="form.errors.college" />
-                </div>
+                <CollegeSelect id="college_id" v-model="form.college_id" :colleges="colleges" :error="form.errors.college_id" />
 
                 <div>
                     <InputLabel for="program" value="Program (optional)" />
@@ -292,7 +295,7 @@ const submit = () => {
             <StudentRoleFields v-if="form.patient_type === 'student'" :form="form" />
 
             <div v-else class="grid gap-4 sm:grid-cols-2">
-                <DepartmentField :form="form" />
+                <DepartmentSelect id="department_id" v-model="form.department_id" :departments="departments" :error="form.errors.department_id" />
             </div>
 
             <div class="flex items-center justify-end">
@@ -314,7 +317,7 @@ const submit = () => {
             <h3 class="mb-3 font-medium text-gray-900">Students</h3>
             <p class="mb-3 text-sm text-gray-500">
                 Required columns: student_number, first_name, last_name, email, phone.
-                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college, department, program.
+                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college (an existing college name), department, program.
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.students"
@@ -327,7 +330,7 @@ const submit = () => {
             <h3 class="mb-3 font-medium text-gray-900">Employees</h3>
             <p class="mb-3 text-sm text-gray-500">
                 Required columns: employee_number, first_name, last_name, email, phone.
-                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), department.
+                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), department (an existing department name).
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.employees"

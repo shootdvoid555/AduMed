@@ -46,7 +46,7 @@ class PatientMedicalInfoSeeder extends Seeder
                     'symptoms' => $condition['symptoms'],
                     'is_outbreak_case' => ($index + 1) % 5 === 0,
                     'onset_date' => now()->subDays($index * 2 + 1)->toDateString(),
-                    'college' => $student->college,
+                    'college' => $student->college?->name,
                     'department' => $student->department,
                     'program' => $student->program,
                 ]
