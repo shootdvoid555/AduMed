@@ -21,13 +21,13 @@ const generatedOn = new Date().toLocaleString('en-US', {
     <div id="report-canvas" class="rounded-lg bg-white p-8 shadow-sm">
         <div class="flex items-start justify-between gap-4 border-b border-gray-200 pb-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">
                     ACMS Adamson University Clinic Management System
                 </p>
-                <h1 class="mt-1 text-xl font-bold text-gray-900">{{ props.title }}</h1>
+                <h1 class="mt-1 text-2xl font-black tracking-tight text-gray-900">{{ props.title }}</h1>
                 <p v-if="props.timeframe" class="mt-1 text-sm text-gray-600">{{ props.timeframe }}</p>
             </div>
-            <p class="whitespace-nowrap text-xs text-gray-500">Generated on: {{ generatedOn }}</p>
+            <p class="whitespace-nowrap pt-1 text-xs text-gray-500">Generated on: {{ generatedOn }}</p>
         </div>
 
         <div class="py-6">
