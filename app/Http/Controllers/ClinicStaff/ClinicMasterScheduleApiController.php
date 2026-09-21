@@ -378,6 +378,13 @@ class ClinicMasterScheduleApiController extends Controller
         $isOpen = (bool) $data['is_open'];
         $branch = $this->resolveBranchContext($request);
 
+        if ($isOpen && $branch === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Select a Clinic Satellite before opening slots.',
+            ], 422);
+        }
+
         $slotsPayload = $request->input('slots');
         // Normalize slots: expect array of times like ['09:00','11:00']
         $slotsMap = null;
@@ -417,6 +424,13 @@ class ClinicMasterScheduleApiController extends Controller
         $remark = $data['remark'] ?? null;
         $closureNote = $remark ?? 'Appointment slot was closed by clinic staff.';
         $branch = $this->resolveBranchContext($request);
+
+        if ($branch === null && collect($data['updates'])->contains(fn ($row) => (bool) $row['is_open'])) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Select a Clinic Satellite before opening slots.',
+            ], 422);
+        }
 
         $cancelledIds = [];
 

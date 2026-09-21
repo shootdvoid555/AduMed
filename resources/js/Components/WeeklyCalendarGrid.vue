@@ -57,8 +57,16 @@ const isPastDate = (date: Date) => {
     return value < today;
 };
 
+const canOpenSlots = computed(() => !!props.selectedBranch);
+const SELECT_SATELLITE_HINT = 'Select a Clinic Satellite first';
+
+/** A closed, future cell that can't be opened because no satellite is selected. */
+const isOpenBlocked = (dateKey: string, time: string, day: Date) =>
+    !canOpenSlots.value && !isPastDate(day) && !props.availabilities[dateKey]?.slots?.[time]?.open;
+
 const getSlotClasses = (dateKey: string, time: string, day: Date) => {
     if (isPastDate(day)) return 'border-slate-100 bg-slate-50 text-slate-300';
+    if (isOpenBlocked(dateKey, time, day)) return 'border-slate-200 bg-slate-50 text-slate-300 opacity-60';
 
     const status = getSlotStatus(dateKey, time);
 
@@ -77,7 +85,9 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
             </div>
             <button
                 type="button"
-                class="rounded-lg bg-[#2463EB] px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
+                :disabled="!canOpenSlots"
+                :title="canOpenSlots ? undefined : SELECT_SATELLITE_HINT"
+                class="rounded-lg bg-[#2463EB] px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 @click="emit('toggle-manage-mode')"
             >
                 {{ manageMode ? 'Exit Manage' : 'Manage Availability' }}
@@ -97,6 +107,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
             >
                 {{ branch }}
             </button>
+            <span v-if="!canOpenSlots" class="text-xs text-slate-400">Select a satellite to open slots.</span>
         </div>
 
         <div class="mt-3 overflow-x-auto overflow-y-hidden rounded-lg border border-slate-200 bg-white">
@@ -137,9 +148,10 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
                                 :class="[
                                     'group relative flex min-h-[66px] items-center justify-center rounded-md border-2 border-dashed p-2.5 transition',
                                     getSlotClasses(dateKeyFromDate(day), time, day),
-                                    isPastDate(day) || !manageMode ? 'cursor-not-allowed' : 'cursor-pointer',
+                                    isPastDate(day) || !manageMode || isOpenBlocked(dateKeyFromDate(day), time, day) ? 'cursor-not-allowed' : 'cursor-pointer',
                                 ]"
-                                @click="!isPastDate(day) && manageMode && emit('toggle-slot', dateKeyFromDate(day), time)"
+                                :title="isOpenBlocked(dateKeyFromDate(day), time, day) ? SELECT_SATELLITE_HINT : undefined"
+                                @click="!isPastDate(day) && manageMode && !isOpenBlocked(dateKeyFromDate(day), time, day) && emit('toggle-slot', dateKeyFromDate(day), time)"
                                 @mouseover="!isPastDate(day) && manageMode && $event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.add('shadow-sm')"
                                 @mouseleave="!isPastDate(day) && manageMode && $event && $event.currentTarget && ($event.currentTarget as HTMLElement).classList.remove('shadow-sm')"
                             >

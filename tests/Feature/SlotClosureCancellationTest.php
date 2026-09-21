@@ -42,6 +42,7 @@ function openSlots(string $date, array $slots): void
     ClinicAvailability::query()->create([
         'date' => $date,
         'is_open' => true,
+        'clinic_branch' => 'ST Clinic',
         'slots' => array_fill_keys($slots, true),
     ]);
 
@@ -91,7 +92,7 @@ function seedOpenSlotsWithBookings(int $count): array
  */
 function closeNineAmSlot(array $dates, ?string $remark = null): TestResponse
 {
-    return test()->actingAs(staffUser())->postJson('/clinic/availabilities/bulk', array_filter([
+    return test()->actingAs(staffUser())->postJson('/clinic/availabilities/bulk?branch='.urlencode('ST Clinic'), array_filter([
         'updates' => array_map(fn (string $date): array => [
             'date' => $date,
             'is_open' => true,
