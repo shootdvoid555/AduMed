@@ -32,7 +32,7 @@ const props = defineProps<{
         last_page: number;
         links: PaginatorLink[];
     };
-    filters: { tab: 'employee' | 'student'; search: string; status: 'all' | 'pending' | 'cleared' };
+    filters: { tab: 'employee' | 'student'; search: string; status: 'all' | 'not_started' | 'pending' | 'cleared' };
     stats: { total: number; cleared: number; pending: number };
     testLabels: Record<string, string>;
 }>();
@@ -85,7 +85,14 @@ const setTab = (tab: 'employee' | 'student'): void => {
     applyQuery();
 };
 
-const setStatus = (status: 'all' | 'pending' | 'cleared'): void => {
+const statusOptions = [
+    { value: 'all', label: 'All' },
+    { value: 'not_started', label: 'Not started' },
+    { value: 'pending', label: 'Pending' },
+    { value: 'cleared', label: 'Cleared' },
+] as const;
+
+const setStatus = (status: (typeof statusOptions)[number]['value']): void => {
     statusFilter.value = status;
     applyQuery();
 };
@@ -303,14 +310,14 @@ const onClear = async () => {
                 />
                 <div class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-semibold">
                     <button
-                        v-for="option in (['all', 'pending', 'cleared'] as const)"
-                        :key="option"
+                        v-for="option in statusOptions"
+                        :key="option.value"
                         type="button"
-                        class="px-3 py-2 capitalize"
-                        :class="statusFilter === option ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
-                        @click="setStatus(option)"
+                        class="px-3 py-2"
+                        :class="statusFilter === option.value ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                        @click="setStatus(option.value)"
                     >
-                        {{ option }}
+                        {{ option.label }}
                     </button>
                 </div>
             </div>

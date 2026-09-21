@@ -43,7 +43,7 @@ class ApeComplianceController extends Controller
         $filters = $request->validate([
             'tab' => ['nullable', Rule::in(['employee', 'student'])],
             'search' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::in(['all', 'pending', 'cleared'])],
+            'status' => ['nullable', Rule::in(['all', 'not_started', 'pending', 'cleared'])],
         ]);
         $filters['tab'] ??= 'employee';
         $filters['status'] ??= 'all';
@@ -55,7 +55,11 @@ class ApeComplianceController extends Controller
         $query = $isEmployeeTab ? $this->employeePopulation() : $this->studentAssistantPopulation();
 
         if ($filters['status'] !== 'all') {
-            $this->whereCleared($query, $numberColumn, $academicYear, $filters['status'] === 'cleared');
+            match ($filters['status']) {
+                'cleared' => $this->whereRecordStatus($query, $numberColumn, $academicYear, [ApeRecord::STATUS_CLEARED]),
+                'pending' => $this->whereRecordStatus($query, $numberColumn, $academicYear, [ApeRecord::STATUS_PENDING, ApeRecord::STATUS_INCOMPLETE]),
+                'not_started' => $this->whereRecordStatus($query, $numberColumn, $academicYear, null, none: true),
+            };
         }
 
         if (filled($filters['search'] ?? null)) {
@@ -98,8 +102,8 @@ class ApeComplianceController extends Controller
 
         // Stats cover the whole population, independent of tab, filters and page.
         $total = $this->employeePopulation()->count() + $this->studentAssistantPopulation()->count();
-        $cleared = $this->whereCleared($this->employeePopulation(), 'employee_number', $academicYear, true)->count()
-            + $this->whereCleared($this->studentAssistantPopulation(), 'student_number', $academicYear, true)->count();
+        $cleared = $this->whereRecordStatus($this->employeePopulation(), 'employee_number', $academicYear, [ApeRecord::STATUS_CLEARED])->count()
+            + $this->whereRecordStatus($this->studentAssistantPopulation(), 'student_number', $academicYear, [ApeRecord::STATUS_CLEARED])->count();
 
         return Inertia::render('ClinicStaff/ApeCompliance/Index', [
             'academicYear' => $academicYear,
@@ -129,20 +133,29 @@ class ApeComplianceController extends Controller
     }
 
     /**
-     * Restrict to people whose APE record for the year is cleared, or, when
-     * $cleared is false, everyone else (including those with no record yet).
+     * Restrict to people whose APE record for the year has one of $statuses
+     * (any record when null). With $none, invert it: people with no such
+     * record. "Not started" is the absence of any record, since records are
+     * only created the first time someone opens a detail view.
+     *
+     * @param  list<string>|null  $statuses
      */
-    private function whereCleared(Builder $query, string $numberColumn, string $academicYear, bool $cleared): Builder
+    private function whereRecordStatus(Builder $query, string $numberColumn, string $academicYear, ?array $statuses, bool $none = false): Builder
     {
         $table = $query->getModel()->getTable();
 
         return $query->whereExists(
-            fn ($sub) => $sub->selectRaw('1')
-                ->from('ape_records')
-                ->whereColumn("ape_records.$numberColumn", "$table.$numberColumn")
-                ->where('ape_records.academic_year', $academicYear)
-                ->where('ape_records.status', ApeRecord::STATUS_CLEARED),
-            not: ! $cleared,
+            function ($sub) use ($numberColumn, $table, $academicYear, $statuses) {
+                $sub->selectRaw('1')
+                    ->from('ape_records')
+                    ->whereColumn("ape_records.$numberColumn", "$table.$numberColumn")
+                    ->where('ape_records.academic_year', $academicYear);
+
+                if ($statuses !== null) {
+                    $sub->whereIn('ape_records.status', $statuses);
+                }
+            },
+            not: $none,
         );
     }
 

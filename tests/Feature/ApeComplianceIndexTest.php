@@ -95,12 +95,13 @@ it('searches by name, id and department and keeps filters in the page links', fu
             ->where('records.next_page_url', fn ($url) => str_contains($url, 'search=registrar')));
 });
 
-it('filters by status where pending includes people with no record', function () {
-    apeEmployee(1);
-    apeEmployee(2);
-    apeEmployee(3);
+it('filters by status, keeping pending and not started separate', function () {
+    foreach (range(1, 5) as $n) {
+        apeEmployee($n);
+    }
     apeClear('employee_number', 1);
     apeClear('employee_number', 2, ApeRecord::STATUS_INCOMPLETE);
+    apeClear('employee_number', 3, ApeRecord::STATUS_PENDING);
 
     $this->actingAs(staffUser())
         ->get(route('ape.compliance.index', ['status' => 'cleared']))
@@ -111,7 +112,42 @@ it('filters by status where pending includes people with no record', function ()
         ->assertInertia(fn ($page) => $page
             ->has('records.data', 2)
             ->where('records.data.0.status', 'incomplete')
+            ->where('records.data.1.status', 'pending'));
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index', ['status' => 'not_started']))
+        ->assertInertia(fn ($page) => $page
+            ->has('records.data', 2)
+            ->where('records.data.0.status', 'not_started')
             ->where('records.data.1.status', 'not_started'));
+});
+
+it('ignores records from another academic year when filtering not started', function () {
+    apeEmployee(1);
+    ApeRecord::create(['employee_number' => 1, 'academic_year' => '2000-2001', 'status' => ApeRecord::STATUS_CLEARED]);
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index', ['status' => 'not_started']))
+        ->assertInertia(fn ($page) => $page->has('records.data', 1));
+});
+
+it('paginates the not started filter and keeps it in the page links', function () {
+    foreach (range(1, 20) as $n) {
+        apeEmployee($n);
+    }
+    apeClear('employee_number', 1);
+    apeClear('employee_number', 2, ApeRecord::STATUS_PENDING);
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index', ['status' => 'not_started']))
+        ->assertInertia(fn ($page) => $page
+            ->has('records.data', 15)
+            ->where('records.total', 18)
+            ->where('records.next_page_url', fn ($url) => str_contains($url, 'status=not_started')));
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index', ['status' => 'not_started', 'page' => 2]))
+        ->assertInertia(fn ($page) => $page->has('records.data', 3));
 });
 
 it('keeps stats across the whole population regardless of tab, filters and page', function () {
