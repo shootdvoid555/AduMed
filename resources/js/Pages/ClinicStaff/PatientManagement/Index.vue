@@ -96,18 +96,18 @@ const keyOf = (patient: { type: string; id: string | number }): string => `${pat
 const managing = computed(() => props.patients.data.find((patient) => keyOf(patient) === managingKey.value) ?? null);
 
 const selectClass =
-    'mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500';
+    'mt-1 block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600';
 </script>
 
 <template>
     <Head title="Patient Management" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Patient Management</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Patient Management</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="space-y-4">
             <div class="flex flex-wrap items-end gap-3">
                 <TextInput
                     v-model="search"
@@ -130,7 +130,7 @@ const selectClass =
                             Filter
                             <span
                                 v-if="activeFilterCount"
-                                class="ml-2 rounded-full bg-gray-900 px-1.5 text-[10px] leading-4 text-white"
+                                class="ml-2 rounded-full bg-slate-900 px-1.5 text-[10px] leading-4 text-white"
                             >
                                 {{ activeFilterCount }}
                             </span>
@@ -141,7 +141,7 @@ const selectClass =
                         <!-- Dropdown closes on any content click; stop it so the selects stay usable. -->
                         <div class="space-y-3" @click.stop>
                             <div>
-                                <label for="filter_type" class="text-xs font-medium text-gray-700">Patient type</label>
+                                <label for="filter_type" class="text-xs font-medium text-slate-700">Patient type</label>
                                 <select id="filter_type" v-model="type" :class="selectClass" @change="applyQuery">
                                     <option value="">All types</option>
                                     <option value="student">Student</option>
@@ -150,7 +150,7 @@ const selectClass =
                             </div>
 
                             <div>
-                                <label for="filter_department" class="text-xs font-medium text-gray-700">Department</label>
+                                <label for="filter_department" class="text-xs font-medium text-slate-700">Department</label>
                                 <select id="filter_department" v-model="department" :class="selectClass" @change="applyQuery">
                                     <option value="">All departments</option>
                                     <option v-for="option in filterOptions.departments" :key="option" :value="option">
@@ -160,7 +160,7 @@ const selectClass =
                             </div>
 
                             <div>
-                                <label for="filter_college" class="text-xs font-medium text-gray-700">College</label>
+                                <label for="filter_college" class="text-xs font-medium text-slate-700">College</label>
                                 <select id="filter_college" v-model="college" :class="selectClass" @change="applyQuery">
                                     <option value="">All colleges</option>
                                     <option v-for="option in filterOptions.colleges" :key="option.id" :value="option.id">
@@ -172,7 +172,7 @@ const selectClass =
                             <button
                                 v-if="activeFilterCount"
                                 type="button"
-                                class="text-xs font-medium text-indigo-600 hover:underline"
+                                class="text-xs font-medium text-brand-700 hover:underline"
                                 @click="clearFilters"
                             >
                                 Clear filters
@@ -182,11 +182,11 @@ const selectClass =
                 </Dropdown>
 
                 <div class="flex items-center gap-2">
-                    <label for="patient_sort" class="text-sm text-gray-600">Sort by</label>
+                    <label for="patient_sort" class="text-sm text-slate-600">Sort by</label>
                     <select
                         id="patient_sort"
                         v-model="sort"
-                        class="rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        class="rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         @change="applyQuery"
                     >
                         <option v-for="option in sortOptions" :key="option.value" :value="option.value">
@@ -197,30 +197,30 @@ const selectClass =
             </div>
 
             <div class="overflow-x-auto rounded-lg bg-white shadow-sm">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50">
                         <tr>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Type</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">ID</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Name</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Email</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">College</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-700">Manage</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Type</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">ID</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Name</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Email</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">College</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Manage</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="divide-y divide-slate-100">
                         <tr v-for="patient in props.patients.data" :key="keyOf(patient)">
-                            <td class="px-4 py-3 capitalize text-gray-600">{{ patient.type }}</td>
-                            <td class="px-4 py-3 text-gray-600">{{ patient.id }}</td>
-                            <td class="px-4 py-3 font-medium text-gray-900">{{ patient.name }}</td>
-                            <td class="px-4 py-3 text-gray-600">{{ patient.email ?? '—' }}</td>
-                            <td class="px-4 py-3 text-gray-600">{{ patient.college ?? '—' }}</td>
+                            <td class="px-4 py-3 capitalize text-slate-600">{{ patient.type }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ patient.id }}</td>
+                            <td class="px-4 py-3 font-medium text-slate-900">{{ patient.name }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ patient.email ?? '—' }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ patient.college ?? '—' }}</td>
                             <td class="px-4 py-3">
                                 <SecondaryButton @click="managingKey = keyOf(patient)">Manage</SecondaryButton>
                             </td>
                         </tr>
                         <tr v-if="props.patients.data.length === 0">
-                            <td colspan="6" class="px-4 py-8 text-center text-gray-500">No patients match your search or filters.</td>
+                            <td colspan="6" class="px-4 py-8 text-center text-slate-500">No patients match your search or filters.</td>
                         </tr>
                     </tbody>
                 </table>

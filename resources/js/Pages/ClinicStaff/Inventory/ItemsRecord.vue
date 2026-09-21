@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { statusTone } from '@/statusTones';
 import AppIcon from '@/Components/AppIcon.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import InputError from '@/Components/InputError.vue';
@@ -84,17 +86,6 @@ const filteredItems = computed(() => {
         return matchesSearch && matchesCategory && matchesStatus;
     });
 });
-
-function statusBadge(status: string) {
-    return (
-        {
-            in_stock: 'bg-emerald-50 text-emerald-700',
-            low_stock: 'bg-amber-50 text-amber-700',
-            critical: 'bg-red-50 text-red-700',
-            out_of_stock: 'bg-red-100 text-red-800',
-        }[status] ?? 'bg-slate-50 text-slate-700'
-    );
-}
 
 function statusLabel(status: string) {
     return (
@@ -221,7 +212,7 @@ async function openView(item: Item) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-[28px] font-black tracking-tight text-[#18181B]"
+            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
         >
             Items Record
         </h1>
@@ -246,10 +237,10 @@ async function openView(item: Item) {
         @close="showImportModal = false"
     >
         <div class="p-6">
-            <h2 class="mb-1 text-lg font-medium text-gray-900">
+            <h2 class="mb-1 text-lg font-medium text-slate-900">
                 Import Items from CSV
             </h2>
-            <p class="mb-4 text-sm text-gray-500">
+            <p class="mb-4 text-sm text-slate-500">
                 Required columns: item_code, category, name,
                 beginning_balance, critical_threshold. Optional: unit,
                 description. Duplicate item codes are skipped and reported.
@@ -263,7 +254,7 @@ async function openView(item: Item) {
     </Modal>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
             <p class="mb-4 text-sm text-slate-500">
                 Masterlist of all clinic supplies
             </p>
@@ -378,12 +369,7 @@ async function openView(item: Item) {
                                     </div>
                                 </td>
                                 <td class="py-3 pr-4">
-                                    <span
-                                        class="rounded-full px-2 py-0.5 text-xs font-semibold"
-                                        :class="statusBadge(item.status)"
-                                    >
-                                        {{ statusLabel(item.status) }}
-                                    </span>
+                                    <StatusBadge :tone="statusTone(item.status)">{{ statusLabel(item.status) }}</StatusBadge>
                                 </td>
                                 <td class="py-3 pr-4 text-slate-500">
                                     <span>{{
@@ -461,7 +447,7 @@ async function openView(item: Item) {
                     <InputLabel value="Category *" />
                     <select
                         v-model="addForm.category"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option>Medicine</option>
                         <option>Dental Supply</option>
@@ -495,7 +481,7 @@ async function openView(item: Item) {
                         v-model.number="addForm.beginning_balance"
                         type="number"
                         min="0"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
                     <InputError
                         class="mt-1"
@@ -508,7 +494,7 @@ async function openView(item: Item) {
                         v-model.number="addForm.critical_threshold"
                         type="number"
                         min="0"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
                     <InputError
                         class="mt-1"
@@ -552,7 +538,7 @@ async function openView(item: Item) {
                     <InputLabel value="Category *" />
                     <select
                         v-model="editForm.category"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option>Medicine</option>
                         <option>Dental Supply</option>
@@ -587,7 +573,7 @@ async function openView(item: Item) {
                         v-model.number="editForm.beginning_balance"
                         type="number"
                         min="0"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
                 </div>
                 <div>
@@ -596,7 +582,7 @@ async function openView(item: Item) {
                         v-model.number="editForm.critical_threshold"
                         type="number"
                         min="0"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
                 </div>
             </div>
@@ -673,12 +659,7 @@ async function openView(item: Item) {
                         Status
                     </p>
                     <p class="mt-1">
-                        <span
-                            class="rounded-full px-2 py-0.5 text-xs font-semibold"
-                            :class="statusBadge(viewingItem.status)"
-                        >
-                            {{ statusLabel(viewingItem.status) }}
-                        </span>
+                        <StatusBadge :tone="statusTone(viewingItem.status)">{{ statusLabel(viewingItem.status) }}</StatusBadge>
                     </p>
                 </div>
             </div>

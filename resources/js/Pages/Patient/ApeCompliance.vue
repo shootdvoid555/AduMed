@@ -167,7 +167,7 @@ const previewUrl = computed(() =>
 
             <div class="p-4 sm:p-6 lg:p-8">
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <div class="flex items-center justify-between gap-3">
                         <h3 class="text-base font-semibold text-slate-900">
@@ -216,7 +216,7 @@ const previewUrl = computed(() =>
                 </section>
 
                 <section
-                    class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <button
                         type="button"

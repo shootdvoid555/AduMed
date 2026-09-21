@@ -41,7 +41,7 @@ const handleCodeInput = (event: Event) => {
     <GuestLayout>
         <Head title="Verify Code" />
 
-        <div class="mb-4 text-sm text-gray-600">
+        <div class="mb-4 text-sm text-slate-600">
             Enter the verification code we sent to {{ email }}.
         </div>
 
@@ -69,7 +69,7 @@ const handleCodeInput = (event: Event) => {
                     autofocus
                 />
 
-                <p class="mt-1 text-xs text-gray-500">
+                <p class="mt-1 text-xs text-slate-500">
                     6 characters, uppercase letters and numbers.
                 </p>
 
@@ -81,7 +81,7 @@ const handleCodeInput = (event: Event) => {
                     type="button"
                     @click="resend"
                     :disabled="resendForm.processing"
-                    class="text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50"
+                    class="text-sm text-brand-700 hover:text-brand-800 disabled:opacity-50"
                 >
                     Resend code
                 </button>

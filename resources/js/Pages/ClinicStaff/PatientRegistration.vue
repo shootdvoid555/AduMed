@@ -80,7 +80,7 @@ const submit = () => {
     <Head title="Register Patient" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Register Patient</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Register Patient</h1>
     </LayoutTeleport>
 
     <div class="mx-auto max-w-4xl space-y-6">
@@ -104,8 +104,8 @@ const submit = () => {
         <div class="mt-4 space-y-6 rounded-lg bg-white p-6 pb-4 shadow-sm">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <h2 class="text-lg font-bold text-gray-900">Register Walk-in Patient</h2>
-                    <p class="mt-1 text-sm text-gray-600">
+                    <h2 class="text-lg font-bold text-slate-900">Register Walk-in Patient</h2>
+                    <p class="mt-1 text-sm text-slate-600">
                         Create a patient record on their first clinic visit. This is required before the
                         patient can log in to their portal.
                     </p>
@@ -136,11 +136,11 @@ const submit = () => {
             <div>
                 <InputLabel value="Patient Type" />
                 <div class="mt-1 flex gap-4">
-                    <label class="flex items-center gap-2 text-sm text-gray-700">
+                    <label class="flex items-center gap-2 text-sm text-slate-700">
                         <input type="radio" value="student" v-model="form.patient_type" />
                         Student
                     </label>
-                    <label class="flex items-center gap-2 text-sm text-gray-700">
+                    <label class="flex items-center gap-2 text-sm text-slate-700">
                         <input type="radio" value="employee" v-model="form.patient_type" />
                         Employee
                     </label>
@@ -272,7 +272,7 @@ const submit = () => {
                         required
                     />
                     <InputError class="mt-2" :message="form.errors.phone" />
-                    <p class="text-xs text-gray-500 mt-2">Used for appointment reminders and status updates by SMS.</p>
+                    <p class="text-xs text-slate-500 mt-2">Used for appointment reminders and status updates by SMS.</p>
                 </div>
             </div>
 
@@ -313,9 +313,9 @@ const submit = () => {
         description="Use this to register many students or employees at once instead of the single-record form. Rows with a duplicate ID number or missing required fields are skipped and reported — the rest of the file still imports."
         @close="showImport = false"
     >
-        <section class="rounded-lg border border-gray-200 p-5">
-            <h3 class="mb-3 font-medium text-gray-900">Students</h3>
-            <p class="mb-3 text-sm text-gray-500">
+        <section class="rounded-lg border border-slate-200 p-5">
+            <h3 class="mb-3 font-medium text-slate-900">Students</h3>
+            <p class="mb-3 text-sm text-slate-500">
                 Required columns: student_number, first_name, last_name, email, phone.
                 Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college (an existing college name), department, program.
             </p>
@@ -326,9 +326,9 @@ const submit = () => {
             />
         </section>
 
-        <section class="rounded-lg border border-gray-200 p-5">
-            <h3 class="mb-3 font-medium text-gray-900">Employees</h3>
-            <p class="mb-3 text-sm text-gray-500">
+        <section class="rounded-lg border border-slate-200 p-5">
+            <h3 class="mb-3 font-medium text-slate-900">Employees</h3>
+            <p class="mb-3 text-sm text-slate-500">
                 Required columns: employee_number, first_name, last_name, email, phone.
                 Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), department (an existing department name).
             </p>

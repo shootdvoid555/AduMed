@@ -57,11 +57,11 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
     <Head title="Inventory Status Report" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Reports</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="mx-auto max-w-5xl space-y-4">
             <ReportFilterBar
                 :academic-terms="[]"
                 :clinics="clinics"
@@ -71,10 +71,10 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             >
                 <template #filters>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500">Category</label>
+                        <label class="block text-xs font-medium text-slate-500">Category</label>
                         <select
                             v-model="selectedCategory"
-                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
                             <option value="">All Categories</option>
                             <option v-for="cat in categories" :key="cat" :value="cat">
@@ -83,10 +83,10 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500">Stock Status</label>
+                        <label class="block text-xs font-medium text-slate-500">Stock Status</label>
                         <select
                             v-model="selectedStockStatus"
-                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
                             <option value="all">All Stock</option>
                             <option value="in_stock">In Stock</option>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { statusTone } from '@/statusTones';
 import AppIcon from '@/Components/AppIcon.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import {
@@ -193,7 +195,7 @@ function describeItem(item: CareNoteItem): string {
             <div class="space-y-6 p-4 sm:p-6 lg:p-8">
                 <div
                     v-if="status"
-                    class="rounded-2xl bg-green-50 px-4 py-3 text-sm font-medium text-green-800 ring-1 ring-green-200"
+                    class="rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-green-800 ring-1 ring-green-200"
                 >
                     {{ status }}
                 </div>
@@ -201,7 +203,7 @@ function describeItem(item: CareNoteItem): string {
                 <!-- Reschedule offer: the one thing on this page that needs an answer -->
                 <section
                     v-if="rescheduleOffer"
-                    class="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-amber-300 bg-amber-50 p-4 shadow-sm sm:p-6"
                 >
                     <div class="flex items-start gap-3">
                         <AppIcon name="exclamation-triangle" class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
@@ -215,7 +217,7 @@ function describeItem(item: CareNoteItem): string {
                         </div>
                     </div>
 
-                    <div class="mt-4 rounded-xl bg-white p-4 ring-1 ring-amber-200">
+                    <div class="mt-4 rounded-lg bg-white p-4 ring-1 ring-amber-200">
                         <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Offered instead</p>
                         <p class="mt-1 text-lg font-semibold text-slate-900">
                             {{ formatLongDate(rescheduleOffer.proposed_scheduled_at) }}
@@ -269,7 +271,7 @@ function describeItem(item: CareNoteItem): string {
 
                 <!-- Next appointment -->
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <h2 class="text-base font-semibold text-slate-900">
                         Your next appointment
@@ -277,7 +279,7 @@ function describeItem(item: CareNoteItem): string {
 
                     <div
                         v-if="nextAppointment"
-                        class="mt-4 rounded-xl bg-brand-50 p-4 ring-1 ring-brand-100 sm:p-5"
+                        class="mt-4 rounded-lg bg-brand-50 p-4 ring-1 ring-brand-100 sm:p-5"
                     >
                         <div
                             class="flex flex-wrap items-start justify-between gap-3"
@@ -315,19 +317,7 @@ function describeItem(item: CareNoteItem): string {
                                     }}
                                 </p>
                             </div>
-                            <span
-                                class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                                :class="{
-                                    'bg-amber-100 text-amber-700':
-                                        nextAppointment.status === 'pending' ||
-                                        nextAppointment.status ===
-                                            'rescheduled',
-                                    'bg-green-100 text-green-700':
-                                        nextAppointment.status === 'approved',
-                                }"
-                            >
-                                {{ nextAppointment.status }}
-                            </span>
+                            <StatusBadge class="capitalize" :tone="statusTone(nextAppointment.status)">{{ nextAppointment.status }}</StatusBadge>
                         </div>
 
                         <p
@@ -341,7 +331,7 @@ function describeItem(item: CareNoteItem): string {
 
                     <div
                         v-else
-                        class="mt-4 rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center"
+                        class="mt-4 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center"
                     >
                         <p class="text-sm text-slate-600">
                             You have no upcoming appointments.
@@ -406,7 +396,7 @@ function describeItem(item: CareNoteItem): string {
 
                 <!-- Notes from the clinic: medication and aftercare -->
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <h2 class="text-base font-semibold text-slate-900">
                         Notes from your clinic
@@ -488,7 +478,7 @@ function describeItem(item: CareNoteItem): string {
 
                 <!-- Recent notifications -->
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <div class="flex items-center justify-between gap-3">
                         <h2 class="text-base font-semibold text-slate-900">

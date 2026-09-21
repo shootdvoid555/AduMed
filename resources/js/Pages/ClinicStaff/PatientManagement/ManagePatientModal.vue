@@ -129,8 +129,8 @@ const resetPassword = (): void => {
 <template>
     <Modal :show="show" max-width="2xl" @close="emit('close')">
         <div v-if="patient" class="max-h-[85vh] overflow-y-auto p-6">
-            <h2 class="text-lg font-medium text-gray-900">Manage — {{ patient.name }}</h2>
-            <p class="mt-1 text-sm capitalize text-gray-500">
+            <h2 class="text-lg font-medium text-slate-900">Manage — {{ patient.name }}</h2>
+            <p class="mt-1 text-sm capitalize text-slate-500">
                 {{ patient.type }} · ID {{ patient.id }}
             </p>
 
@@ -140,7 +140,7 @@ const resetPassword = (): void => {
                     <select
                         id="manage_status"
                         v-model="form.is_active"
-                        class="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        class="mt-1 block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option :value="true">Active</option>
                         <option :value="false">Deactivated</option>
@@ -209,7 +209,7 @@ const resetPassword = (): void => {
                     </div>
 
                     <div>
-                        <p class="mb-2 text-sm font-medium text-gray-700">Student athlete / student assistant</p>
+                        <p class="mb-2 text-sm font-medium text-slate-700">Student athlete / student assistant</p>
                         <StudentRoleFields :form="form" />
                     </div>
                 </template>
@@ -229,10 +229,10 @@ const resetPassword = (): void => {
                 </div>
             </form>
 
-            <form @submit.prevent="resetPassword" class="mt-8 space-y-4 border-t border-gray-100 pt-6">
+            <form @submit.prevent="resetPassword" class="mt-8 space-y-4 border-t border-slate-100 pt-6">
                 <div>
-                    <h3 class="text-sm font-medium text-gray-900">Change password</h3>
-                    <p class="mt-1 text-xs text-gray-500">
+                    <h3 class="text-sm font-medium text-slate-900">Change password</h3>
+                    <p class="mt-1 text-xs text-slate-500">
                         Sets a new password immediately, without email verification. Use this when the patient cannot
                         complete the normal password reset.
                     </p>

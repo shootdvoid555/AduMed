@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { statusTone } from '@/statusTones';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
@@ -99,17 +101,6 @@ const maxTrend = computed(() =>
     Math.max(1, ...props.usedSuppliesTrend.map((row) => row.total)),
 );
 
-function statusBadge(status: string) {
-    return (
-        {
-            in_stock: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            low_stock: 'bg-amber-50 text-amber-700 border-amber-200',
-            critical: 'bg-red-50 text-red-700 border-red-200',
-            out_of_stock: 'bg-red-100 text-red-800 border-red-300',
-        }[status] ?? 'bg-slate-50 text-slate-700 border-slate-200'
-    );
-}
-
 function statusLabel(status: string) {
     return (
         {
@@ -127,7 +118,7 @@ function statusLabel(status: string) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-[28px] font-black tracking-tight text-[#18181B]"
+            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
         >
             Inventory Dashboard
         </h1>
@@ -140,7 +131,7 @@ function statusLabel(status: string) {
                     v-for="card in cards"
                     :key="card.label"
                     :class="[
-                        'rounded-2xl border p-4 shadow-sm',
+                        'rounded-lg border p-4 shadow-sm',
                         card.cardBg,
                         card.cardBorder,
                     ]"
@@ -162,7 +153,7 @@ function statusLabel(status: string) {
                             </p>
                         </div>
                         <div
-                            class="rounded-xl bg-white p-3 shadow-sm"
+                            class="rounded-lg bg-white p-3 shadow-sm"
                             :class="card.iconColor"
                         >
                             <AppIcon :name="card.glyph" class="h-6 w-6" />
@@ -173,7 +164,7 @@ function statusLabel(status: string) {
 
             <section class="grid gap-4 lg:grid-cols-2">
                 <article
-                    class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
                 >
                     <div class="mb-4 flex items-center justify-between">
                         <div>
@@ -219,7 +210,7 @@ function statusLabel(status: string) {
                 </article>
 
                 <article
-                    class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
                 >
                     <div class="mb-4 flex items-center justify-between">
                         <h2 class="text-base font-semibold text-slate-900">
@@ -247,12 +238,7 @@ function statusLabel(status: string) {
                                 <span class="font-medium text-slate-700">{{
                                     alert.name
                                 }}</span>
-                                <span
-                                    class="rounded-full border px-2 py-0.5 text-xs font-semibold"
-                                    :class="statusBadge(alert.status)"
-                                >
-                                    {{ statusLabel(alert.status) }}
-                                </span>
+                                <StatusBadge :tone="statusTone(alert.status)">{{ statusLabel(alert.status) }}</StatusBadge>
                             </div>
                             <p class="text-xs text-slate-500">
                                 {{ alert.quantity }} /
@@ -278,7 +264,7 @@ function statusLabel(status: string) {
             </section>
 
             <section
-                class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
             >
                 <div class="mb-4 flex items-center justify-between">
                     <h2 class="text-base font-semibold text-slate-900">

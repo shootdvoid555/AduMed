@@ -96,12 +96,12 @@ const handleEnter = () => {
                         :aria-expanded="showDropdown"
                         :aria-activedescendant="highlightedIndex >= 0 ? `patient-suggestion-${highlightedIndex}` : undefined"
                         placeholder="Search by name, student number, or employee number…"
-                        class="w-full rounded-md border border-gray-300 py-2 pl-10 pr-10 text-sm shadow-sm placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        class="w-full rounded-md border border-slate-300 py-2 pl-10 pr-10 text-sm shadow-sm placeholder-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
                     />
-                    <AppIcon name="magnifying-glass" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <AppIcon name="magnifying-glass" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
                     <div v-if="isSuggesting" class="absolute inset-y-0 right-3 flex items-center">
-                        <svg class="h-4 w-4 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">
+                        <svg class="h-4 w-4 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                         </svg>
@@ -110,7 +110,7 @@ const handleEnter = () => {
                     <!-- Suggestions -->
                     <div
                         v-if="showDropdown && suggestions.length > 0"
-                        class="absolute z-20 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg"
+                        class="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg"
                     >
                         <ul id="patient-search-listbox" role="listbox" class="max-h-48 overflow-y-auto py-1">
                             <li
@@ -123,11 +123,11 @@ const handleEnter = () => {
                                 @mousemove="highlightedIndex = index"
                                 :class="[
                                     'cursor-pointer px-4 py-2 text-sm',
-                                    index === highlightedIndex ? 'bg-indigo-50' : 'hover:bg-gray-50',
+                                    index === highlightedIndex ? 'bg-brand-50' : 'hover:bg-slate-50',
                                 ]"
                             >
-                                <span class="font-medium text-gray-800">{{ suggestion.name }}</span>
-                                <span class="ml-2 text-xs text-gray-500">{{ suggestion.id }}</span>
+                                <span class="font-medium text-slate-800">{{ suggestion.name }}</span>
+                                <span class="ml-2 text-xs text-slate-500">{{ suggestion.id }}</span>
                                 <span
                                     :class="[
                                         'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
@@ -143,9 +143,9 @@ const handleEnter = () => {
                     <!-- No matches -->
                     <div
                         v-else-if="showDropdown && !isSuggesting && modelValue.trim().length >= 2"
-                        class="absolute z-20 mt-1 w-full rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-lg"
+                        class="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-lg"
                     >
-                        <p class="text-sm text-gray-500">No matches found.</p>
+                        <p class="text-sm text-slate-500">No matches found.</p>
                     </div>
                 </div>
             </div>
@@ -154,12 +154,12 @@ const handleEnter = () => {
                 v-if="hasPatient"
                 type="button"
                 @click="emit('clear')"
-                class="shrink-0 self-end rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50"
+                class="shrink-0 self-end rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
             >
                 Clear
             </button>
 
-            <span v-if="isLoading" class="shrink-0 self-end py-2 text-sm text-gray-500">Fetching…</span>
+            <span v-if="isLoading" class="shrink-0 self-end py-2 text-sm text-slate-500">Fetching…</span>
         </div>
     </div>
 </template>

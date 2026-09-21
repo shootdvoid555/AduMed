@@ -69,7 +69,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
 </script>
 
 <template>
-    <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex items-center justify-between">
             <div>
                 <p class="text-sm font-bold text-slate-900">Master Schedule: Week View</p>
@@ -99,7 +99,7 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
             </button>
         </div>
 
-        <div class="mt-3 overflow-x-auto overflow-y-hidden rounded-xl border border-slate-200 bg-white">
+        <div class="mt-3 overflow-x-auto overflow-y-hidden rounded-lg border border-slate-200 bg-white">
             <table class="w-full min-w-[880px] table-fixed border-collapse">
                 <thead>
                     <tr>

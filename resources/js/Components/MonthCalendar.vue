@@ -117,7 +117,7 @@ function changeMonth(delta: number): void {
 
         <!-- Calendar grid -->
         <div
-            class="relative grid grid-cols-7 overflow-hidden rounded-xl border border-slate-200"
+            class="relative grid grid-cols-7 overflow-hidden rounded-lg border border-slate-200"
             :class="isLoading ? 'pointer-events-none opacity-60' : ''"
         >
             <!-- Loading overlay -->
@@ -125,7 +125,7 @@ function changeMonth(delta: number): void {
                 v-if="isLoading"
                 class="absolute inset-0 z-10 flex items-center justify-center bg-white/70"
             >
-                <svg class="h-5 w-5 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+                <svg class="h-5 w-5 animate-spin text-brand-700" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                     <path
                         class="opacity-75"
@@ -142,7 +142,7 @@ function changeMonth(delta: number): void {
                 class="relative flex min-h-[4.5rem] flex-col items-center justify-start border-b border-r border-slate-200 p-1 pt-2 text-sm transition"
                 :class="[
                     isSelected(day)
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-brand-700 text-white'
                         : isToday(day)
                         ? 'bg-white'
                         : isCurrentMonth(day)
@@ -159,7 +159,7 @@ function changeMonth(delta: number): void {
                         isSelected(day)
                             ? 'bg-white/20 text-white ring-1 ring-white/50'
                             : isToday(day) && !isSelected(day)
-                            ? 'ring-2 ring-blue-500 text-blue-600'
+                            ? 'ring-2 ring-brand-600 text-brand-700'
                             : isCurrentMonth(day)
                             ? 'text-slate-700'
                             : 'text-slate-300',

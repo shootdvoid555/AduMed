@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { statusTone } from '@/statusTones';
 import { computed, ref } from 'vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
@@ -137,8 +139,8 @@ const confirmCancelAppointment = async () => {
             </header>
 
             <div class="p-4 sm:p-6 lg:p-8">
-                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                    <div class="flex items-center justify-between mb-4">
+                <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <h3 class="text-base font-semibold text-slate-900">Appointment History</h3>
                     </div>
 
@@ -178,16 +180,7 @@ const confirmCancelAppointment = async () => {
                                 </div>
 
                                 <div class="flex items-center gap-2">
-                                    <span
-                                        class="rounded-full px-2 py-1 text-xs font-semibold"
-                                        :class="{
-                                            'bg-red-100 text-red-700': appointment.status === 'cancelled' || appointment.status === 'rejected',
-                                            'bg-amber-100 text-amber-700': appointment.status === 'pending' || appointment.status === 'rescheduled',
-                                            'bg-green-100 text-green-700': appointment.status === 'approved' || appointment.status === 'completed',
-                                        }"
-                                    >
-                                        {{ appointment.status }}
-                                    </span>
+                                    <StatusBadge class="capitalize" :tone="statusTone(appointment.status)">{{ appointment.status }}</StatusBadge>
 
                                     <button
                                         v-if="appointment.status === 'pending'"

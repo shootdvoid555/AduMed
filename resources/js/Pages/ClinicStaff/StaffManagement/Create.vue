@@ -36,11 +36,11 @@ const submit = (): void => {
     <Head title="Add Staff Member" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Add Staff Member</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Add Staff Member</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-xl space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="mx-auto max-w-xl space-y-4">
             <form @submit.prevent="submit" class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
                 <div>
                     <InputLabel for="name" value="Full name" />
@@ -52,7 +52,7 @@ const submit = (): void => {
                     <InputLabel for="email" value="Email" />
                     <TextInput id="email" v-model="form.email" type="email" class="mt-1 block w-full" required />
                     <InputError :message="form.errors.email" class="mt-1" />
-                    <p class="mt-1 text-xs text-gray-500">Initial password will be "password" — have them change it after first login.</p>
+                    <p class="mt-1 text-xs text-slate-500">Initial password will be "password" — have them change it after first login.</p>
                 </div>
 
                 <div>
@@ -66,7 +66,7 @@ const submit = (): void => {
                     <select
                         id="role"
                         v-model="form.role"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         required
                     >
                         <option value="" disabled>Select a role</option>

@@ -143,20 +143,20 @@ const submitVisit = () => {
 <template>
     <div class="flex min-h-0 flex-col lg:h-full">
         <!-- Header -->
-        <div class="flex items-start justify-between border-b border-gray-200 pb-4">
+        <div class="flex items-start justify-between border-b border-slate-200 pb-4">
             <div>
                 <div class="flex items-center gap-2">
-                    <h3 class="text-lg font-semibold text-gray-900">{{ record.condition_name }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">{{ record.condition_name }}</h3>
                     <span :class="['inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium', getStatusBadgeClass(record.status)]">
                         {{ record.status.charAt(0).toUpperCase() + record.status.slice(1) }}
                     </span>
                 </div>
-                <p class="mt-1 text-sm text-gray-500">
+                <p class="mt-1 text-sm text-slate-500">
                     {{ formatDate(record.date) }} &nbsp;·&nbsp; Dr. {{ record.doctor_name }}
                 </p>
             </div>
             <button type="button" @click="$emit('close')"
-                class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
+                class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
                 <AppIcon name="arrow-left" class="h-4 w-4" /> Back
             </button>
         </div>
@@ -165,20 +165,20 @@ const submitVisit = () => {
         <div data-triage-scroll class="min-h-0 flex-1 space-y-4 overflow-y-auto py-4">
             <!-- Vitals -->
             <div>
-                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Vitals</h4>
+                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Vitals</h4>
                 <div class="grid grid-cols-2 gap-4">
-                    <div class="rounded-lg border border-gray-100 bg-gray-50 p-3">
-                        <p class="text-xs text-gray-500">Blood Pressure</p>
-                        <p class="mt-1 font-semibold text-gray-900">
+                    <div class="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                        <p class="text-xs text-slate-500">Blood Pressure</p>
+                        <p class="mt-1 font-semibold text-slate-900">
                             {{ record.vitals?.blood_pressure || '—' }}
-                            <span v-if="record.vitals?.blood_pressure" class="text-xs font-normal text-gray-500">mmHg</span>
+                            <span v-if="record.vitals?.blood_pressure" class="text-xs font-normal text-slate-500">mmHg</span>
                         </p>
                     </div>
-                    <div class="rounded-lg border border-gray-100 bg-gray-50 p-3">
-                        <p class="text-xs text-gray-500">Temperature</p>
-                        <p class="mt-1 font-semibold text-gray-900">
+                    <div class="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                        <p class="text-xs text-slate-500">Temperature</p>
+                        <p class="mt-1 font-semibold text-slate-900">
                             {{ record.vitals?.temperature ?? '—' }}
-                            <span v-if="record.vitals?.temperature != null" class="text-xs font-normal text-gray-500">°C</span>
+                            <span v-if="record.vitals?.temperature != null" class="text-xs font-normal text-slate-500">°C</span>
                         </p>
                     </div>
                 </div>
@@ -186,13 +186,13 @@ const submitVisit = () => {
 
             <!-- Symptoms -->
             <div v-if="record.symptoms && record.symptoms.length > 0">
-                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Symptoms</h4>
+                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Symptoms</h4>
                 <div class="space-y-2">
                     <div v-for="assessment in record.symptoms" :key="assessment.body_region">
-                        <p class="text-sm font-medium text-gray-700">{{ assessment.body_region }}</p>
+                        <p class="text-sm font-medium text-slate-700">{{ assessment.body_region }}</p>
                         <div class="mt-1 flex flex-wrap gap-1">
                             <span v-for="symptom in assessment.symptoms" :key="symptom"
-                                class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-700">
+                                class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-brand-700">
                                 {{ symptom }}
                             </span>
                         </div>
@@ -202,38 +202,38 @@ const submitVisit = () => {
 
             <!-- Notes -->
             <div v-if="record.additional_notes">
-                <h4 class="mb-2 text-sm font-bold uppercase tracking-wide text-gray-500">Clinical Notes</h4>
-                <p class="text-sm text-gray-700">{{ record.additional_notes }}</p>
+                <h4 class="mb-2 text-sm font-bold uppercase tracking-wide text-slate-500">Clinical Notes</h4>
+                <p class="text-sm text-slate-700">{{ record.additional_notes }}</p>
             </div>
 
             <!-- Medicines Dispensed -->
             <div>
-                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Medicines Dispensed</h4>
+                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Medicines Dispensed</h4>
                 <div v-if="record.dispensed_medicines && record.dispensed_medicines.length > 0"
-                    class="overflow-hidden rounded-lg border border-gray-200">
+                    class="overflow-hidden rounded-lg border border-slate-200">
                     <table class="w-full text-sm">
-                        <thead class="bg-gray-50">
+                        <thead class="bg-slate-50">
                             <tr>
-                                <th class="px-4 py-2 text-left font-medium text-gray-600">Medicine</th>
-                                <th class="px-4 py-2 text-right font-medium text-gray-600">Qty</th>
-                                <th class="px-4 py-2 text-left font-medium text-gray-600">Unit</th>
+                                <th class="px-4 py-2 text-left font-medium text-slate-600">Medicine</th>
+                                <th class="px-4 py-2 text-right font-medium text-slate-600">Qty</th>
+                                <th class="px-4 py-2 text-left font-medium text-slate-600">Unit</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100">
+                        <tbody class="divide-y divide-slate-100">
                             <tr v-for="med in record.dispensed_medicines" :key="med.name">
-                                <td class="px-4 py-2 text-gray-900">{{ med.name }}</td>
-                                <td class="px-4 py-2 text-right text-gray-900">{{ med.quantity }}</td>
-                                <td class="px-4 py-2 text-gray-500">{{ med.unit }}</td>
+                                <td class="px-4 py-2 text-slate-900">{{ med.name }}</td>
+                                <td class="px-4 py-2 text-right text-slate-900">{{ med.quantity }}</td>
+                                <td class="px-4 py-2 text-slate-500">{{ med.unit }}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <p v-else class="text-sm text-gray-500">None dispensed during this visit.</p>
+                <p v-else class="text-sm text-slate-500">None dispensed during this visit.</p>
             </div>
 
             <!-- Follow-up -->
             <div>
-                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Follow-up</h4>
+                <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Follow-up</h4>
                 <div v-if="record.follow_up?.requires_follow_up"
                     class="rounded-lg border border-blue-100 bg-blue-50 p-4">
                     <div class="flex items-start justify-between gap-3">
@@ -260,16 +260,16 @@ const submitVisit = () => {
                         </button>
                     </div>
                 </div>
-                <p v-else class="text-sm text-gray-500">No follow-up scheduled.</p>
+                <p v-else class="text-sm text-slate-500">No follow-up scheduled.</p>
             </div>
 
             <!-- ── Follow-up Visit Form (shown when appointment has pending follow-up) ── -->
             <div v-if="record.status === 'follow-up' || record.status === 'no-show'"
-                class="border-t border-gray-200 pt-6">
+                class="border-t border-slate-200 pt-6">
 
                 <!-- Toggle button -->
                 <button type="button" @click="showVisitForm = !showVisitForm"
-                    class="flex w-full items-center justify-between rounded-lg border border-dashed border-blue-300 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700 hover:bg-blue-100 transition">
+                    class="flex w-full items-center justify-between rounded-lg border border-dashed border-blue-300 bg-blue-50 px-4 py-3 text-sm font-medium text-brand-700 hover:bg-blue-100 transition">
                     <span>Record Follow-up Visit</span>
                     <span>{{ showVisitForm ? '▲' : '▼' }}</span>
                 </button>
@@ -286,17 +286,17 @@ const submitVisit = () => {
 
                     <!-- Symptoms toggle -->
                     <div>
-                        <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
-                            <input type="checkbox" v-model="hasSymptoms" class="rounded border-gray-300 text-blue-600" />
+                        <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+                            <input type="checkbox" v-model="hasSymptoms" class="rounded border-slate-300 text-brand-700" />
                             Patient has new / ongoing symptoms
                         </label>
 
                         <div v-if="hasSymptoms" class="mt-3 space-y-3">
                             <div v-for="(region, ri) in symptomRegions" :key="ri"
-                                class="rounded-lg border border-gray-200 p-3">
+                                class="rounded-lg border border-slate-200 p-3">
                                 <div class="flex items-center gap-2">
                                     <select v-model="region.body_region"
-                                        class="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+                                        class="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none">
                                         <option value="" disabled>Select body region</option>
                                         <option v-for="opt in bodyRegionOptions" :key="opt" :value="opt">{{ opt }}</option>
                                     </select>
@@ -306,46 +306,46 @@ const submitVisit = () => {
                                 </div>
                                 <div class="mt-2 flex flex-wrap gap-1">
                                     <span v-for="(s, si) in region.symptoms" :key="si"
-                                        class="flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700">
+                                        class="flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-brand-700">
                                         {{ s }}
                                         <button type="button" @click="removeSymptomTag(ri, si)"
-                                            class="text-blue-400 hover:text-blue-700">×</button>
+                                            class="text-blue-400 hover:text-brand-800">×</button>
                                     </span>
                                 </div>
                                 <div class="mt-2 flex gap-2">
                                     <input v-model="region.input" type="text" placeholder="Add symptom…"
-                                        class="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+                                        class="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
                                         @keydown.enter.prevent="addSymptomTag(ri)" />
                                     <button type="button" @click="addSymptomTag(ri)"
-                                        class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">Add</button>
+                                        class="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-800">Add</button>
                                 </div>
                             </div>
                             <button type="button" @click="addSymptomRegion"
-                                class="text-sm text-blue-600 hover:underline">+ Add body region</button>
+                                class="text-sm text-brand-700 hover:underline">+ Add body region</button>
                         </div>
                     </div>
 
                     <!-- Clinical notes -->
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Clinical Notes <span class="text-gray-400">(optional)</span></label>
+                        <label class="block text-sm font-medium text-slate-700">Clinical Notes <span class="text-slate-400">(optional)</span></label>
                         <textarea v-model="nurseRemarks" rows="2" placeholder="Nurse remarks…"
-                            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none" />
+                            class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none" />
                     </div>
 
                     <!-- Medicine dispensing -->
                     <div>
-                        <p class="text-sm font-medium text-gray-700">Dispense Medicine <span class="text-gray-400">(optional)</span></p>
+                        <p class="text-sm font-medium text-slate-700">Dispense Medicine <span class="text-slate-400">(optional)</span></p>
                         <div class="relative mt-1">
                             <input :value="dispenseSearch" type="text" placeholder="Search medicine…"
-                                class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none"
+                                class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none"
                                 @input="handleDispenseSearch(($event.target as HTMLInputElement).value)"
                                 @blur="handleDispenseBlur" />
                             <div v-if="showDispenseDropdown && inventoryResults.length > 0"
-                                class="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
-                                <div v-if="isSearchingInventory" class="px-3 py-2 text-sm text-gray-500">Searching…</div>
+                                class="absolute z-10 mt-1 w-full rounded-md border border-slate-200 bg-white shadow-lg">
+                                <div v-if="isSearchingInventory" class="px-3 py-2 text-sm text-slate-500">Searching…</div>
                                 <button v-else v-for="item in inventoryResults" :key="item.id" type="button"
                                     @click="handleSelectItem(item)"
-                                    class="flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-gray-50">
+                                    class="flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-slate-50">
                                     <span>{{ item.name }}</span>
                                     <span :class="item.quantity > 10 ? 'text-green-600' : item.quantity > 0 ? 'text-amber-600' : 'text-red-600'"
                                         class="text-xs">{{ item.quantity }} in stock</span>
@@ -355,25 +355,25 @@ const submitVisit = () => {
                     </div>
 
                     <!-- Selected dispense items -->
-                    <div v-if="props.followUpDispenseItems.length > 0" class="overflow-hidden rounded-lg border border-gray-200">
+                    <div v-if="props.followUpDispenseItems.length > 0" class="overflow-hidden rounded-lg border border-slate-200">
                         <table class="w-full text-sm">
-                            <thead class="bg-gray-50">
+                            <thead class="bg-slate-50">
                                 <tr>
-                                    <th class="px-3 py-2 text-left font-medium text-gray-600">Medicine</th>
-                                    <th class="px-3 py-2 text-center font-medium text-gray-600">Qty</th>
+                                    <th class="px-3 py-2 text-left font-medium text-slate-600">Medicine</th>
+                                    <th class="px-3 py-2 text-center font-medium text-slate-600">Qty</th>
                                     <th class="px-3 py-2"></th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100">
+                            <tbody class="divide-y divide-slate-100">
                                 <tr v-for="item in props.followUpDispenseItems" :key="item.id">
-                                    <td class="px-3 py-2 text-gray-900">{{ item.name }} <span class="text-xs text-gray-400">{{ item.unit }}</span></td>
+                                    <td class="px-3 py-2 text-slate-900">{{ item.name }} <span class="text-xs text-slate-400">{{ item.unit }}</span></td>
                                     <td class="px-3 py-2">
                                         <div class="flex items-center justify-center gap-1">
                                             <button type="button" @click="$emit('update-follow-up-qty', item.id, item.quantity - 1)"
-                                                class="rounded border px-1.5 py-0.5 text-xs hover:bg-gray-100">−</button>
+                                                class="rounded border px-1.5 py-0.5 text-xs hover:bg-slate-100">−</button>
                                             <span class="w-6 text-center text-sm">{{ item.quantity }}</span>
                                             <button type="button" @click="$emit('update-follow-up-qty', item.id, item.quantity + 1)"
-                                                class="rounded border px-1.5 py-0.5 text-xs hover:bg-gray-100">+</button>
+                                                class="rounded border px-1.5 py-0.5 text-xs hover:bg-slate-100">+</button>
                                         </div>
                                     </td>
                                     <td class="px-3 py-2 text-right">
@@ -387,28 +387,28 @@ const submitVisit = () => {
 
                     <!-- Another follow-up toggle -->
                     <div>
-                        <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
-                            <input type="checkbox" v-model="requiresAnotherFollowUp" class="rounded border-gray-300 text-blue-600" />
+                        <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+                            <input type="checkbox" v-model="requiresAnotherFollowUp" class="rounded border-slate-300 text-brand-700" />
                             Schedule another follow-up
                         </label>
                         <div v-if="requiresAnotherFollowUp" class="mt-3 grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-gray-600">Date</label>
+                                <label class="block text-xs font-medium text-slate-600">Date</label>
                                 <input v-model="nextFollowUp.preferred_date" type="date"
-                                    class="mt-1 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none" />
+                                    class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none" />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-600">Time</label>
+                                <label class="block text-xs font-medium text-slate-600">Time</label>
                                 <select v-model="nextFollowUp.preferred_time"
-                                    class="mt-1 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+                                    class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none">
                                     <option value="">-- Select time --</option>
                                     <option v-for="t in timeOptions" :key="t" :value="t">{{ t }}</option>
                                 </select>
                             </div>
                             <div class="col-span-2">
-                                <label class="block text-xs font-medium text-gray-600">Reason</label>
+                                <label class="block text-xs font-medium text-slate-600">Reason</label>
                                 <input v-model="nextFollowUp.reason" type="text" placeholder="Reason for follow-up…"
-                                    class="mt-1 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none" />
+                                    class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none" />
                             </div>
                         </div>
                     </div>
@@ -417,7 +417,7 @@ const submitVisit = () => {
                     <button type="button"
                         :disabled="isSubmittingFollowUp"
                         @click="submitVisit()"
-                        class="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition">
+                        class="w-full rounded-lg bg-brand-700 px-4 py-2.5 font-medium text-white hover:bg-brand-800 disabled:opacity-50 transition">
                         {{ isSubmittingFollowUp ? 'Saving…' : 'Save Follow-up Visit' }}
                     </button>
                 </div>

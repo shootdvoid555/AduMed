@@ -169,14 +169,14 @@ function submitPreferences() {
             <div class="space-y-6 p-4 sm:p-6 lg:p-8">
                 <div
                     v-if="status"
-                    class="rounded-2xl bg-green-50 px-4 py-3 text-sm font-medium text-green-800 ring-1 ring-green-200"
+                    class="rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-green-800 ring-1 ring-green-200"
                 >
                     {{ status }}
                 </div>
 
                 <!-- Clinic-owned details -->
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <h2 class="text-base font-semibold text-slate-900">
                         Your details
@@ -202,7 +202,7 @@ function submitPreferences() {
 
                 <!-- Contact details -->
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <h2 class="text-base font-semibold text-slate-900">
                         Contact details
@@ -270,7 +270,7 @@ function submitPreferences() {
 
                 <!-- Password -->
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <h2 class="text-base font-semibold text-slate-900">
                         Password
@@ -334,7 +334,7 @@ function submitPreferences() {
                                         type="button"
                                         @click="resendPasswordResetCode"
                                         :disabled="passwordCodeForm.processing"
-                                        class="text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50"
+                                        class="text-sm text-brand-700 hover:text-brand-800 disabled:opacity-50"
                                     >
                                         Resend code
                                     </button>
@@ -428,7 +428,7 @@ function submitPreferences() {
 
                 <!-- Delivery preferences -->
                 <section
-                    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <h2 class="text-base font-semibold text-slate-900">
                         Notification preferences

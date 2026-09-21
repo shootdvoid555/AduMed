@@ -56,11 +56,11 @@ function runReport(): void {
     <Head title="APE (Annual Physical Exam) Compliance Report" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Reports</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="mx-auto max-w-5xl space-y-4">
             <ReportFilterBar
                 :academic-terms="[]"
                 :clinics="[]"
@@ -71,10 +71,10 @@ function runReport(): void {
             >
                 <template #filters>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500">Academic Year</label>
+                        <label class="block text-xs font-medium text-slate-500">Academic Year</label>
                         <select
                             v-model="selectedYear"
-                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
                             <option value="">Select year</option>
                             <option v-for="year in academic_years" :key="year" :value="year">
@@ -83,10 +83,10 @@ function runReport(): void {
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500">College</label>
+                        <label class="block text-xs font-medium text-slate-500">College</label>
                         <select
                             v-model="selectedCollege"
-                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
                             <option value="">All Colleges</option>
                             <option v-for="college in colleges" :key="college" :value="college">
@@ -95,10 +95,10 @@ function runReport(): void {
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500">Status</label>
+                        <label class="block text-xs font-medium text-slate-500">Status</label>
                         <select
                             v-model="selectedStatus"
-                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
                             <option value="all">All</option>
                             <option value="pending">Pending</option>

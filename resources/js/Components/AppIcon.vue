@@ -6,6 +6,7 @@ export type IconName =
     | 'users'
     | 'hourglass'
     | 'x-mark'
+    | 'bars-3'
     | 'check-circle'
     | 'x-circle'
     | 'exclamation-triangle'
@@ -74,6 +75,7 @@ defineProps<{
             d="M6 3h12M6 21h12M7 3c0 4 4 6 5 8-1 2-5 4-5 8M17 3c0 4-4 6-5 8 1 2 5 4 5 8"
         />
         <path v-else-if="name === 'x-mark'" d="M6 6l12 12M18 6 6 18" />
+        <path v-else-if="name === 'bars-3'" d="M4 6h16M4 12h16M4 18h16" />
         <template v-else-if="name === 'check-circle'">
             <circle cx="12" cy="12" r="8.5" />
             <path d="m8.5 12.3 2.3 2.3 4.7-5" />

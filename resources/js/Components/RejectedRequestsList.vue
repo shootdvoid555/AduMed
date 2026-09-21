@@ -32,7 +32,7 @@ const formatDateTime = (value: string | null) => {
 </script>
 
 <template>
-    <div class="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <div class="mt-8 rounded-lg border border-slate-200 bg-slate-50 p-4">
         <h3 class="text-sm font-semibold text-slate-900">Rejected Requests</h3>
         <p class="mt-1 text-sm text-slate-500">These patients were notified with the staff remark.</p>
 
@@ -44,7 +44,7 @@ const formatDateTime = (value: string | null) => {
             <div
                 v-for="request in rejectedRequests"
                 :key="request.id"
-                class="rounded-2xl border border-rose-200 bg-white p-3"
+                class="rounded-lg border border-rose-200 bg-white p-3"
             >
                 <div class="flex items-center justify-between gap-3">
                     <div>
@@ -53,7 +53,7 @@ const formatDateTime = (value: string | null) => {
                     </div>
                     <IconPlaceholder icon="no-symbol" custom-class="bg-rose-200 text-rose-700" />
                 </div>
-                <p class="mt-3 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700">
+                <p class="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
                     {{ request.rejection_note || 'No remark provided.' }}
                 </p>
             </div>

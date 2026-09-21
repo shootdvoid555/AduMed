@@ -199,7 +199,7 @@ const previewUrl = computed(() =>
 
                     <p
                         v-if="requiredTests.length === 0"
-                        class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500"
+                        class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500"
                     >
                         No required tests assigned yet.
                     </p>

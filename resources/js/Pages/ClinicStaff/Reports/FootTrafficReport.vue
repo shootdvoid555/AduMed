@@ -51,11 +51,11 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
     <Head title="Daily Clinic Foot Traffic" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Reports</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="mx-auto max-w-5xl space-y-4">
             <ReportFilterBar
                 :academic-terms="academicTerms"
                 :clinics="clinics"

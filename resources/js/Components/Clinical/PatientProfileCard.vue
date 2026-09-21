@@ -7,7 +7,7 @@ defineProps<{
 </script>
 
 <template>
-    <div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+    <div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <!-- Header with Avatar and Name -->
         <div class="flex items-start gap-4">
             <!-- Avatar -->
@@ -19,8 +19,8 @@ defineProps<{
                 />
             </div>
             <div v-else class="flex-shrink-0">
-                <div class="flex h-16 w-16 items-center justify-center rounded-full bg-gray-200">
-                    <span class="text-sm font-medium text-gray-600">
+                <div class="flex h-16 w-16 items-center justify-center rounded-full bg-slate-200">
+                    <span class="text-sm font-medium text-slate-600">
                         {{ patient.user.name.charAt(0).toUpperCase() }}
                     </span>
                 </div>
@@ -28,10 +28,10 @@ defineProps<{
 
             <!-- Patient Info -->
             <div class="flex-1">
-                <h3 class="text-lg font-semibold text-gray-900">
+                <h3 class="text-lg font-semibold text-slate-900">
                     {{ patient.user.name }}
                 </h3>
-                <p class="text-sm text-gray-500">ID: {{ patient.user.student_id || patient.id }}</p>
+                <p class="text-sm text-slate-500">ID: {{ patient.user.student_id || patient.id }}</p>
 
                 <!-- Status Badges -->
                 <div class="mt-2 flex flex-wrap gap-2">
@@ -43,7 +43,7 @@ defineProps<{
                     </span>
                     <span
                         v-else
-                        class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500"
+                        class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500"
                     >
                         Age not yet provided
                     </span>
@@ -62,7 +62,7 @@ defineProps<{
                 </div>
 
                 <!-- Year & College -->
-                <p v-if="patient.year_level || patient.college" class="mt-2 text-sm text-gray-600">
+                <p v-if="patient.year_level || patient.college" class="mt-2 text-sm text-slate-600">
                     <span v-if="patient.year_level">{{ patient.year_level }}</span>
                     <span v-if="patient.year_level && patient.college"> • </span>
                     <span v-if="patient.college">{{ patient.college }}</span>
@@ -72,10 +72,10 @@ defineProps<{
             <!-- Summary Stats -->
             <div class="flex-shrink-0 text-right">
                 <div>
-                    <p class="text-2xl font-bold text-gray-900">
+                    <p class="text-2xl font-bold text-slate-900">
                         {{ patient.total_visits ?? 0 }}
                     </p>
-                    <p class="text-xs text-gray-500">Total Visits</p>
+                    <p class="text-xs text-slate-500">Total Visits</p>
                 </div>
             </div>
         </div>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { statusTone } from '@/statusTones';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import InputError from '@/Components/InputError.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
@@ -454,8 +456,8 @@ const confirmCancelAppointment = () => {
             </header>
 
             <div class="p-4 sm:p-6 lg:p-8">
-                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                    <div class="flex items-center justify-between">
+                <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h3 class="text-base font-semibold text-slate-900">My Appointments</h3>
                         <span class="text-xs uppercase tracking-wide text-slate-500">Recent</span>
                     </div>
@@ -480,12 +482,7 @@ const confirmCancelAppointment = () => {
                                 </div>
 
                                 <div class="flex items-center gap-2">
-                                    <span
-                                        class="rounded-full px-2 py-1 text-xs font-semibold"
-                                        :class="appointment.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'"
-                                    >
-                                        {{ appointment.status }}
-                                    </span>
+                                    <StatusBadge class="capitalize" :tone="statusTone(appointment.status)">{{ appointment.status }}</StatusBadge>
 
                                     <button
                                         v-if="appointment.status === 'pending'"
@@ -508,7 +505,7 @@ const confirmCancelAppointment = () => {
                     {{ status }}
                 </div>
 
-                <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                <section class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                     <!-- Type of Appointment: selected first, drives which satellites are pickable -->
                     <div>
                         <p class="mb-2 text-sm font-semibold text-slate-700">Type of Appointment</p>
@@ -518,7 +515,7 @@ const confirmCancelAppointment = () => {
                                 :key="type"
                                 type="button"
                                 class="rounded-lg border px-3 py-2 text-sm font-semibold transition"
-                                :class="selectedType === type ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                                :class="selectedType === type ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
                                 @click="selectedType = type"
                             >
                                 {{ type }}
@@ -541,7 +538,7 @@ const confirmCancelAppointment = () => {
                                     !isBranchAvailableForType(branch)
                                         ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-50'
                                         : selectedBranch === branch.name
-                                        ? 'border-blue-700 bg-blue-700 text-white'
+                                        ? 'border-brand-700 bg-brand-700 text-white'
                                         : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                                 ]"
                                 :title="!isBranchAvailableForType(branch) ? `${branch.name} does not offer ${selectedType}` : branch.name"
@@ -568,7 +565,7 @@ const confirmCancelAppointment = () => {
                             <span class="h-3 w-3 rounded-full bg-red-300 ring-1 ring-red-400"></span> Fully booked
                         </span>
                         <span class="flex items-center gap-1.5">
-                            <span class="h-3 w-3 rounded-full bg-blue-700"></span> Selected
+                            <span class="h-3 w-3 rounded-full bg-brand-700"></span> Selected
                         </span>
                     </div>
 
@@ -601,14 +598,14 @@ const confirmCancelAppointment = () => {
                             </div>
 
                             <div
-                                class="relative mt-2 grid grid-cols-5 overflow-hidden rounded-xl border border-slate-300"
+                                class="relative mt-2 grid grid-cols-5 overflow-hidden rounded-lg border border-slate-300"
                                 :class="availabilityLoadPending ? 'pointer-events-none opacity-60' : ''"
                             >
                                 <div
                                     v-if="availabilityLoadPending"
                                     class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/60 text-sm font-medium text-slate-700"
                                 >
-                                    <svg class="mb-2 h-6 w-6 animate-spin text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <svg class="mb-2 h-6 w-6 animate-spin text-brand-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                     </svg>
@@ -621,7 +618,7 @@ const confirmCancelAppointment = () => {
                                     class="flex min-h-[5rem] flex-col items-center justify-center border-b border-r border-slate-300 p-1.5 text-sm transition relative"
                                     :class="[
                                         isSelectedDate(day)
-                                            ? 'bg-blue-700 text-white hover:bg-blue-700'
+                                            ? 'bg-brand-700 text-white hover:bg-brand-800'
                                             : isToday(day) && !isSelectedDate(day)
                                             ? 'font-semibold text-red-500'
                                             : !isCurrentMonth(day)
@@ -679,7 +676,7 @@ const confirmCancelAppointment = () => {
 
                         <button
                             type="button"
-                            class="h-fit w-full self-end rounded-lg bg-blue-700 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:opacity-40"
+                            class="h-fit w-full self-end rounded-lg bg-brand-700 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:opacity-40"
                             :disabled="form.processing || !canSubmit"
                             @click="submit"
                         >
@@ -692,7 +689,7 @@ const confirmCancelAppointment = () => {
 
         <!-- Time Slot Modal: opened by picking a date on the calendar -->
         <div v-if="isTimeModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-            <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+            <div class="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
                 <div class="flex items-start justify-between">
                     <div>
                         <h3 class="text-base font-semibold text-slate-900">Select Time</h3>
@@ -719,12 +716,12 @@ const confirmCancelAppointment = () => {
                             !isTimeSelectable(slot)
                                 ? 'border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed'
                                 : modalSelectedTime === slot
-                                ? 'border-blue-700 bg-blue-700 text-white'
+                                ? 'border-brand-700 bg-brand-700 text-white'
                                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                         ]"
                         @click="modalSelectedTime = slot"
                     >
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <span>{{ formatSlotLabel(slot) }}</span>
                             <span v-if="isTimeBooked(slot)" class="text-xs">Booked</span>
                         </div>
@@ -742,7 +739,7 @@ const confirmCancelAppointment = () => {
                     </button>
                     <button
                         type="button"
-                        class="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-40"
+                        class="rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-40"
                         :disabled="!modalSelectedTime"
                         @click="saveTimeModal"
                     >

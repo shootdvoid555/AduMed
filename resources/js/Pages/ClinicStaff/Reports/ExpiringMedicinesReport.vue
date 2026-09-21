@@ -54,11 +54,11 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
     <Head title="Expiring Medicines List (Batches)" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-[28px] font-black tracking-tight text-[#18181B]">Reports</h1>
+        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
     </LayoutTeleport>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="p-4 sm:p-6 lg:p-8">
+        <div class="mx-auto max-w-5xl space-y-4">
             <ReportFilterBar
                 :academic-terms="[]"
                 :clinics="clinics"
@@ -68,10 +68,10 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             >
                 <template #filters>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500">Time to Expiry</label>
+                        <label class="block text-xs font-medium text-slate-500">Time to Expiry</label>
                         <select
                             v-model.number="selectedWindow"
-                            class="mt-1 rounded-md border-gray-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
                             <option :value="3">3 months</option>
                             <option :value="6">6 months</option>
