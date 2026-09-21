@@ -75,8 +75,7 @@ function goToConsultation(appointment: ScheduledAppointment): void {
                         <AppIcon :name="specialtyIcon" class="h-7 w-7" />
                     </div>
                     <div>
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Adamson University Health Services</p>
-                        <h1 class="mt-1 text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">{{ specialtyLabel }}</h1>
+                        <h1 class="text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">{{ specialtyLabel }}</h1>
                         <p v-if="props.clinicBranch" class="mt-1 text-xs font-semibold text-slate-500">Viewing: {{ props.clinicBranch }} Clinic</p>
                     </div>
                 </div>
