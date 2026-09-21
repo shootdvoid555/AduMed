@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import ApeFilePreviewModal from '@/Components/Ape/ApeFilePreviewModal.vue';
 import ApeLabTestCard from '@/Components/Ape/ApeLabTestCard.vue';
 import { useApeCompliance } from '@/composables/useApeCompliance';
@@ -145,25 +146,10 @@ const previewUrl = computed(() =>
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
-        <main class="min-w-0 flex-1">
-            <header
-                class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8"
-            >
-                <div class="flex items-center justify-between gap-4">
-                    <p class="text-sm text-slate-500">
-                        Patient Portal <span class="mx-2">&gt;</span>
-                        <span class="font-semibold text-slate-700"
-                            >APE Compliance</span
-                        >
-                    </p>
-                    <div class="text-sm text-slate-600">
-                        ID {{ studentNumber }}
-                    </div>
-                </div>
-                <p class="mt-2 text-lg font-semibold text-slate-800">
-                    Annual Physical Exam &mdash; AY {{ record.academic_year }}
-                </p>
-            </header>
+        <PortalPageTitle icon="check-circle" title="APE Compliance" />
+        <div class="min-w-0 flex-1">
+
+            <p class="px-4 pt-4 text-sm font-medium text-slate-600 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">Annual Physical Exam &mdash; AY {{ record.academic_year }}</p>
 
             <div class="p-4 sm:p-6 lg:p-8">
                 <section
@@ -247,7 +233,7 @@ const previewUrl = computed(() =>
                     </div>
                 </section>
             </div>
-        </main>
+        </div>
     </ClinicPortalLayout>
 
     <ApeFilePreviewModal

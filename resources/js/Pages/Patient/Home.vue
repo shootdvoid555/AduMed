@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
 import AppIcon from '@/Components/AppIcon.vue';
@@ -80,16 +81,9 @@ const navigationItems = usePatientNavigation(
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
 const greeting = computed(() => {
-    const hour = new Date().getHours();
-    const partOfDay =
-        hour < 12
-            ? 'Good morning'
-            : hour < 18
-              ? 'Good afternoon'
-              : 'Good evening';
     const firstName = props.studentName?.split(' ')[0];
 
-    return firstName ? `${partOfDay}, ${firstName}.` : `${partOfDay}.`;
+    return firstName ? `Hello, ${firstName}.` : 'Hello.';
 });
 
 // Everything after the hero card, so the next appointment is never listed twice.
@@ -174,23 +168,10 @@ function describeItem(item: CareNoteItem): string {
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
-        <main class="min-w-0 flex-1">
-            <header
-                class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8"
-            >
-                <div class="flex items-center justify-between gap-4">
-                    <p class="text-sm text-slate-500">
-                        Patient Portal <span class="mx-2">></span>
-                        <span class="font-semibold text-slate-700">Home</span>
-                    </p>
-                    <div class="text-sm text-slate-600">
-                        ID {{ studentNumber }}
-                    </div>
-                </div>
-                <p class="mt-2 text-lg font-semibold text-slate-800">
-                    {{ greeting }}
-                </p>
-            </header>
+        <PortalPageTitle icon="home" title="Home" />
+        <div class="min-w-0 flex-1">
+
+            <p class="px-4 pt-4 text-lg font-semibold text-slate-800 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">{{ greeting }}</p>
 
             <div class="space-y-6 p-4 sm:p-6 lg:p-8">
                 <div
@@ -527,6 +508,6 @@ function describeItem(item: CareNoteItem): string {
                     </ul>
                 </section>
             </div>
-        </main>
+        </div>
     </ClinicPortalLayout>
 </template>
