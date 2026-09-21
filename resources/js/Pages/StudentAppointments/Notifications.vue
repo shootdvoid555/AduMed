@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
 import { ref } from 'vue';
@@ -103,17 +104,8 @@ const confirmDismiss = () => {
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
-        <main class="min-w-0 flex-1">
-            <header class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
-                <div class="flex items-center justify-between gap-4">
-                    <p class="text-sm text-slate-500">
-                        Patient Portal <span class="mx-2">></span>
-                        <span class="font-semibold text-slate-700">Notifications</span>
-                    </p>
-                    <div class="text-sm text-slate-600">ID {{ studentNumber }}</div>
-                </div>
-                <p class="mt-2 text-lg font-semibold text-slate-800">Clinic Notifications</p>
-            </header>
+        <PortalPageTitle icon="bell" title="Notifications" />
+        <div class="min-w-0 flex-1">
 
             <div class="p-4 sm:p-6 lg:p-8">
                 <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
@@ -174,7 +166,7 @@ const confirmDismiss = () => {
                     </ul>
                 </section>
             </div>
-        </main>
+        </div>
 
         <ConfirmDialog
             :show="confirmingDismissId !== null"

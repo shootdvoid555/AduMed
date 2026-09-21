@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import {
     usePatientLinks,
@@ -146,25 +148,8 @@ function submitPreferences() {
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
-        <main class="min-w-0 flex-1">
-            <header
-                class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8"
-            >
-                <div class="flex items-center justify-between gap-4">
-                    <p class="text-sm text-slate-500">
-                        Patient Portal <span class="mx-2">></span>
-                        <span class="font-semibold text-slate-700"
-                            >Account</span
-                        >
-                    </p>
-                    <div class="text-sm text-slate-600">
-                        ID {{ studentNumber }}
-                    </div>
-                </div>
-                <p class="mt-2 text-lg font-semibold text-slate-800">
-                    Manage your account.
-                </p>
-            </header>
+        <PortalPageTitle icon="user-circle" title="Account" />
+        <div class="min-w-0 flex-1">
 
             <div class="space-y-6 p-4 sm:p-6 lg:p-8">
                 <div
@@ -282,13 +267,13 @@ function submitPreferences() {
                     <div class="mt-6 max-w-lg">
                         <!-- Step 1: Request code -->
                         <template v-if="passwordResetState === 'idle'">
-                            <div class="flex items-center gap-4">
-                                <PrimaryButton
+                            <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+                                <SecondaryButton
                                     :disabled="passwordCodeForm.processing"
                                     @click="sendPasswordResetCode"
                                 >
-                                    Request password reset
-                                </PrimaryButton>
+                                    Reset password
+                                </SecondaryButton>
                                 <p class="text-sm text-slate-600">
                                     We'll send a verification code to your email.
                                 </p>
@@ -500,6 +485,6 @@ function submitPreferences() {
                     </form>
                 </section>
             </div>
-        </main>
+        </div>
     </ClinicPortalLayout>
 </template>

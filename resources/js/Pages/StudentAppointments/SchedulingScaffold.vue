@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -447,13 +448,8 @@ const confirmCancelAppointment = () => {
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
-        <main class="min-w-0 flex-1">
-            <header class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
-                <p class="text-sm text-slate-500">
-                    Patient Portal <span class="mx-2">></span> <span class="font-semibold text-slate-700">Book Appointment</span>
-                </p>
-                <p class="mt-2 text-lg font-semibold text-slate-800">Hello, {{ studentName || (patientType === 'employee' ? 'Employee' : 'Student') }}.</p>
-            </header>
+        <PortalPageTitle icon="calendar" title="Book Appointment" />
+        <div class="min-w-0 flex-1">
 
             <div class="p-4 sm:p-6 lg:p-8">
                 <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
@@ -685,7 +681,7 @@ const confirmCancelAppointment = () => {
                     </div>
                 </section>
             </div>
-        </main>
+        </div>
 
         <!-- Time Slot Modal: opened by picking a date on the calendar -->
         <div v-if="isTimeModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">

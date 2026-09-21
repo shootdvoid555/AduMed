@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SelectInput from '@/Components/SelectInput.vue';
+import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
 import { computed, ref } from 'vue';
@@ -127,24 +129,22 @@ const confirmCancelAppointment = async () => {
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
-        <main class="min-w-0 flex-1">
-            <header class="border-b border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
-                <div class="flex items-center justify-between gap-4">
-                    <p class="text-sm text-slate-500">
-                        Patient Portal <span class="mx-2">></span> <span class="font-semibold text-slate-700">Appointment History</span>
-                    </p>
-                    <div class="text-sm text-slate-600">ID {{ studentNumber }}</div>
-                </div>
-                <p class="mt-2 text-lg font-semibold text-slate-800">Your Appointments.</p>
-            </header>
+        <PortalPageTitle icon="hourglass" title="Appointment History" />
+        <div class="min-w-0 flex-1">
 
             <div class="p-4 sm:p-6 lg:p-8">
                 <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                        <h3 class="text-base font-semibold text-slate-900">Appointment History</h3>
+                    <!-- Compact filter on phones -->
+                    <div class="mb-4 flex items-center gap-3 sm:hidden">
+                        <label for="history-status-filter" class="text-sm font-medium text-slate-700">Filter</label>
+                        <SelectInput id="history-status-filter" v-model="selectedStatus" class="min-w-0 flex-1">
+                            <option v-for="status in statuses" :key="status" :value="status">
+                                {{ statusLabels[status] || status }}
+                            </option>
+                        </SelectInput>
                     </div>
 
-                    <div class="flex flex-wrap gap-2 mb-6">
+                    <div class="mb-6 hidden flex-wrap gap-2 sm:flex">
                         <button
                             v-for="status in statuses"
                             :key="status"
@@ -205,7 +205,7 @@ const confirmCancelAppointment = async () => {
                     </ul>
                 </section>
             </div>
-        </main>
+        </div>
 
         <ConfirmDialog
             :show="confirmingCancelId !== null"

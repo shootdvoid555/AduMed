@@ -4,6 +4,7 @@ import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import SidebarNavList from '@/Components/SidebarNavList.vue';
+import { useUnreadIndicator } from '@/composables/useUnreadIndicator';
 import { Link, router } from '@inertiajs/vue3';
 
 export type NavigationChild = {
@@ -83,6 +84,14 @@ function handleNavScroll() {
 }
 
 onBeforeUnmount(() => clearTimeout(navScrollTimer));
+
+// The unread marker that already sits on nav items (`count`) also shows on the
+// menu button, so unread items stay visible while the drawer is closed.
+const hasUnread = computed(() =>
+    props.navigationItems.some((item) => (item.count ?? 0) > 0),
+);
+
+const { pulsing } = useUnreadIndicator(hasUnread);
 
 // Mobile navigation drawer (below `lg`). It slides in from the right over the
 // page, with a backdrop that closes it, and locks page scroll while open.
@@ -171,9 +180,6 @@ onBeforeUnmount(() => {
             <div class="min-w-0 flex-1">
                 <div class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-4 sm:px-6 lg:px-8">
                     <div class="flex min-w-0 items-center gap-3">
-                        <Link :href="homeHref" class="shrink-0 lg:hidden" aria-label="Home">
-                            <ApplicationLogo class="block h-8 w-8 fill-current text-brand-700" />
-                        </Link>
                         <div id="layout-topbar-title" class="flex min-w-0 items-center"></div>
                     </div>
 
@@ -183,13 +189,17 @@ onBeforeUnmount(() => {
                         <button
                             ref="drawerToggleRef"
                             type="button"
-                            class="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
-                            aria-label="Open navigation menu"
+                            class="relative -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
+                            :aria-label="hasUnread ? 'Open navigation menu, you have unread notifications' : 'Open navigation menu'"
                             aria-controls="mobile-navigation"
                             :aria-expanded="drawerOpen"
                             @click="drawerOpen = true"
                         >
                             <AppIcon name="bars-3" class="h-6 w-6" />
+                            <span v-if="hasUnread" class="absolute right-1 top-1 flex h-2.5 w-2.5" aria-hidden="true">
+                                <span v-if="pulsing" class="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400" />
+                                <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+                            </span>
                         </button>
 
                         <div ref="accountMenuRef" class="relative hidden shrink-0 lg:block">
