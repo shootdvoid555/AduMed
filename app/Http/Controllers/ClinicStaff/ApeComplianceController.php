@@ -12,9 +12,12 @@ use App\Services\Ape\ApeDocumentUploader;
 use App\Services\Ape\ApeRecordProvisioner;
 use App\Support\AcademicYear;
 use App\Support\Rbac\Role;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,6 +31,8 @@ use Inertia\Response;
  */
 class ApeComplianceController extends Controller
 {
+    public const PER_PAGE = 15;
+
     public function __construct(
         private readonly ApeRecordProvisioner $provisioner,
         private readonly ApeDocumentUploader $uploader,
@@ -35,39 +40,110 @@ class ApeComplianceController extends Controller
 
     public function index(Request $request): Response
     {
+        $filters = $request->validate([
+            'tab' => ['nullable', Rule::in(['employee', 'student'])],
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::in(['all', 'pending', 'cleared'])],
+        ]);
+        $filters['tab'] ??= 'employee';
+        $filters['status'] ??= 'all';
+
         $academicYear = $request->string('academic_year')->toString() ?: AcademicYear::current();
 
+        $isEmployeeTab = $filters['tab'] === 'employee';
+        $numberColumn = $isEmployeeTab ? 'employee_number' : 'student_number';
+        $query = $isEmployeeTab ? $this->employeePopulation() : $this->studentAssistantPopulation();
+
+        if ($filters['status'] !== 'all') {
+            $this->whereCleared($query, $numberColumn, $academicYear, $filters['status'] === 'cleared');
+        }
+
+        if (filled($filters['search'] ?? null)) {
+            $like = '%'.addcslashes(Str::lower(trim($filters['search'])), '%_\\').'%';
+            $query->where(function (Builder $q) use ($like, $isEmployeeTab, $numberColumn) {
+                $q->whereRaw("LOWER(COALESCE(first_name || ' ' || COALESCE(middle_initial || '. ', '') || last_name || COALESCE(' ' || suffix, ''), '')) LIKE ? ESCAPE '\\'", [$like])
+                    ->orWhereRaw("CAST($numberColumn AS VARCHAR(20)) LIKE ? ESCAPE '\\'", [$like]);
+
+                if ($isEmployeeTab) {
+                    $q->orWhereHas('department', fn (Builder $d) => $d->whereRaw("LOWER(name) LIKE ? ESCAPE '\\'", [$like]));
+                } else {
+                    $q->orWhereRaw("LOWER(COALESCE(student_assistant_department, '')) LIKE ? ESCAPE '\\'", [$like]);
+                }
+            });
+        }
+
+        $page = $query
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->orderBy($numberColumn)
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
+
+        // Only this page's records are loaded, not the whole academic year.
+        $type = $isEmployeeTab ? 'employee' : 'student';
         $records = ApeRecord::query()
             ->forAcademicYear($academicYear)
+            ->whereIn($numberColumn, $page->getCollection()->pluck($numberColumn))
             ->with('requiredTests.document')
             ->get()
-            ->keyBy(fn (ApeRecord $record) => $record->employee_number ? "employee-{$record->employee_number}" : "student-{$record->student_number}");
+            ->keyBy(fn (ApeRecord $record) => "{$type}-{$record->{$numberColumn}}");
 
-        $employees = Employee::query()
-            ->with('department')
-            ->orderBy('last_name')
-            ->get()
-            ->map(fn (Employee $employee) => $this->rowFor('employee', $employee->employee_number, $employee->name, $employee->department?->name, $records));
+        $page->through(fn (Employee|Student $patient) => $this->rowFor(
+            $type,
+            $patient->{$numberColumn},
+            $patient->name,
+            $isEmployeeTab ? $patient->department?->name : $patient->student_assistant_department,
+            $records,
+        ));
 
-        $studentAssistants = Student::query()
-            ->where('is_student_assistant', true)
-            ->orderBy('last_name')
-            ->get()
-            ->map(fn (Student $student) => $this->rowFor('student', $student->student_number, $student->name, $student->student_assistant_department, $records));
-
-        $all = $employees->concat($studentAssistants)->values();
+        // Stats cover the whole population, independent of tab, filters and page.
+        $total = $this->employeePopulation()->count() + $this->studentAssistantPopulation()->count();
+        $cleared = $this->whereCleared($this->employeePopulation(), 'employee_number', $academicYear, true)->count()
+            + $this->whereCleared($this->studentAssistantPopulation(), 'student_number', $academicYear, true)->count();
 
         return Inertia::render('ClinicStaff/ApeCompliance/Index', [
             'academicYear' => $academicYear,
-            'employeeRecords' => $employees->values(),
-            'studentAssistantRecords' => $studentAssistants->values(),
+            'records' => $page,
+            'filters' => [
+                'tab' => $filters['tab'],
+                'search' => $filters['search'] ?? '',
+                'status' => $filters['status'],
+            ],
             'stats' => [
-                'total' => $all->count(),
-                'cleared' => $all->where('status', ApeRecord::STATUS_CLEARED)->count(),
-                'pending' => $all->where('status', '!=', ApeRecord::STATUS_CLEARED)->count(),
+                'total' => $total,
+                'cleared' => $cleared,
+                'pending' => $total - $cleared,
             ],
             'testLabels' => ApeRequiredTest::TEST_LABELS,
         ]);
+    }
+
+    private function employeePopulation(): Builder
+    {
+        return Employee::query()->with('department');
+    }
+
+    private function studentAssistantPopulation(): Builder
+    {
+        return Student::query()->where('is_student_assistant', true);
+    }
+
+    /**
+     * Restrict to people whose APE record for the year is cleared, or, when
+     * $cleared is false, everyone else (including those with no record yet).
+     */
+    private function whereCleared(Builder $query, string $numberColumn, string $academicYear, bool $cleared): Builder
+    {
+        $table = $query->getModel()->getTable();
+
+        return $query->whereExists(
+            fn ($sub) => $sub->selectRaw('1')
+                ->from('ape_records')
+                ->whereColumn("ape_records.$numberColumn", "$table.$numberColumn")
+                ->where('ape_records.academic_year', $academicYear)
+                ->where('ape_records.status', ApeRecord::STATUS_CLEARED),
+            not: ! $cleared,
+        );
     }
 
     private function rowFor(string $type, int $number, string $name, ?string $department, $records): array
