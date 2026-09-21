@@ -74,7 +74,12 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
 
     <div class="py-12">
         <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
-            <ReportFilterBar :academic-terms="academicTerms" :clinics="clinics" @run="runReport" />
+            <ReportFilterBar
+                :academic-terms="academicTerms"
+                :clinics="clinics"
+                current-report-key="disease-trend"
+                @run="runReport"
+            />
 
             <ReportCanvas title="Annual Disease Trend Summary" :timeframe="timeframe">
                 <DataTable :columns="columns" :rows="rows" />
