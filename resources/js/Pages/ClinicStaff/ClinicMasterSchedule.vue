@@ -263,6 +263,11 @@ const toggleSlot = async (dateKey: string, time: string) => {
         return;
     }
 
+    if (!selectedBranch.value) {
+        toastError('Select a Clinic Satellite first.');
+        return;
+    }
+
     await updateSlotAvailability(dateKey, time, currentWeekStart.value, ['09:00', '11:00', '13:00', '15:00']);
     await refreshScheduleSnapshot();
 };

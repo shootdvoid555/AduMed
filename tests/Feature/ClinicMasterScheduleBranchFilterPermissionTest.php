@@ -116,22 +116,29 @@ it('defaults a permitted branch-scoped staff member to their own branch when no 
 it('lets a global-access staff member with the permission scope availability writes to a branch', function () {
     $user = globalStaffUser(Role::DIRECTOR);
 
-    $this->actingAs($user)
-        ->postJson('/clinic/availabilities', [
-            'date' => now()->addDay()->toDateString(),
-            'is_open' => true,
-            'slots' => ['09:00'],
-        ] + [])
-        ->assertOk();
-
-    // Explicit branch param, scoped write.
-    $this->postJson('/clinic/availabilities?branch=ST', [
+    $this->actingAs($user)->postJson('/clinic/availabilities?branch=ST', [
         'date' => now()->addDays(2)->toDateString(),
         'is_open' => true,
         'slots' => ['09:00'],
-    ]);
+    ])->assertOk();
 
     expect(ClinicAvailability::query()->where('clinic_branch', 'ST')->exists())->toBeTrue();
+});
+
+it('rejects opening slots without a selected Clinic Satellite', function () {
+    $user = globalStaffUser(Role::DIRECTOR);
+
+    $this->actingAs($user)->postJson('/clinic/availabilities', [
+        'date' => now()->addDay()->toDateString(),
+        'is_open' => true,
+        'slots' => ['09:00'],
+    ])->assertStatus(422);
+
+    $this->postJson('/clinic/availabilities/bulk', [
+        'updates' => [['date' => now()->addDay()->toDateString(), 'is_open' => true, 'slots' => ['09:00']]],
+    ])->assertStatus(422);
+
+    expect(ClinicAvailability::query()->count())->toBe(0);
 });
 
 it('ignores the branch query param on availability writes for a global-access staff member without the permission', function () {
@@ -142,10 +149,9 @@ it('ignores the branch query param on availability writes for a global-access st
         'date' => now()->addDay()->toDateString(),
         'is_open' => true,
         'slots' => ['09:00'],
-    ])->assertOk();
+    ])->assertStatus(422);
 
-    expect(ClinicAvailability::query()->where('clinic_branch', 'ST')->exists())->toBeFalse();
-    expect(ClinicAvailability::query()->whereNull('clinic_branch')->exists())->toBeTrue();
+    expect(ClinicAvailability::query()->count())->toBe(0);
 });
 
 it('lets a branch-scoped staff member with the permission write availability to another branch', function () {
