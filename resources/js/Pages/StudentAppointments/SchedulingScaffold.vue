@@ -140,7 +140,11 @@ const monthLabel = computed(() => {
 
 const weekdayLabels = ['Mo', 'Tu', 'We', 'Th', 'Fr'];
 
-/** Monday-Friday grid only: build full weeks from the API, then drop Sat/Sun (day 0 and 6). */
+/**
+ * Monday-Friday grid only: build full weeks from the API, drop Sat/Sun (day 0 and 6),
+ * then null-out any cell outside the selected month so only that month's dates render
+ * (leading/trailing weeks show as blank cells instead of adjacent-month dates).
+ */
 const calendarDays = computed(() => {
     const startOfMonth = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
     const startOffset = startOfMonth.getDay();
@@ -152,7 +156,9 @@ const calendarDays = computed(() => {
         const date = new Date(gridStart);
         date.setDate(gridStart.getDate() + index);
         return date;
-    }).filter((date) => date.getDay() !== 0 && date.getDay() !== 6);
+    })
+        .filter((date) => date.getDay() !== 0 && date.getDay() !== 6)
+        .map((date) => (isCurrentMonth(date) ? date : null));
 });
 
 /** Poll interval while this page is open — picks up staff opening slots without a manual refresh. */
@@ -173,7 +179,7 @@ let availabilityRequestToken = 0;
 
 async function refreshAvailability(showFullSpinner: boolean) {
     if (!selectedBranch.value) return;
-    const days = calendarDays.value;
+    const days = calendarDays.value.filter((d): d is Date => d !== null);
     if (!days.length) return;
 
     const startKey = formatDateInput(days[0]);
@@ -607,49 +613,49 @@ const confirmCancelAppointment = () => {
                                     </svg>
                                     Loading clinic availability…
                                 </div>
-                                <button
-                                    v-for="day in calendarDays"
-                                    :key="day.toISOString()"
-                                    type="button"
-                                    class="flex min-h-[5rem] flex-col items-center justify-center border-b border-r border-slate-300 p-1.5 text-sm transition relative"
-                                    :class="[
-                                        isSelectedDate(day)
-                                            ? 'bg-brand-700 text-white hover:bg-brand-800'
-                                            : isToday(day) && !isSelectedDate(day)
-                                            ? 'font-semibold text-red-500'
-                                            : !isCurrentMonth(day)
-                                            ? 'bg-white text-slate-300'
-                                            : dayBookingState(day) === 'full'
-                                            ? 'bg-red-50 text-slate-700'
-                                            : dayBookingState(day) === 'partial'
-                                            ? 'bg-amber-50 text-slate-700'
-                                            : isDaySelectable(day)
-                                            ? 'bg-blue-50/50 text-slate-700'
-                                            : 'bg-white text-slate-700',
-                                        !isDaySelectable(day)
-                                            ? 'cursor-not-allowed opacity-60'
-                                            : 'hover:bg-slate-50',
-                                    ]"
-                                    :disabled="!isDaySelectable(day)"
-                                    @click="selectDate(day)"
-                                >
-                                    <span
-                                        class="inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold"
+                                <template v-for="(day, index) in calendarDays" :key="day ? day.toISOString() : `blank-${index}`">
+                                    <button
+                                        v-if="day"
+                                        type="button"
+                                        class="flex min-h-[5rem] flex-col items-center justify-center border-b border-r border-slate-300 p-1.5 text-sm transition relative"
                                         :class="[
                                             isSelectedDate(day)
-                                                ? 'bg-white/20 text-white ring-2 ring-white/40'
-                                                : isFullDayBooked(day)
-                                                ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
-                                                : !isDaySelectable(day)
-                                                ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'
-                                                : isPartiallyBookedDay(day)
-                                                ? 'bg-amber-200 text-amber-800 ring-1 ring-amber-300'
-                                                : 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
+                                                ? 'bg-brand-700 text-white hover:bg-brand-800'
+                                                : isToday(day) && !isSelectedDate(day)
+                                                ? 'font-semibold text-red-500'
+                                                : dayBookingState(day) === 'full'
+                                                ? 'bg-red-50 text-slate-700'
+                                                : dayBookingState(day) === 'partial'
+                                                ? 'bg-amber-50 text-slate-700'
+                                                : isDaySelectable(day)
+                                                ? 'bg-blue-50/50 text-slate-700'
+                                                : 'bg-white text-slate-700',
+                                            !isDaySelectable(day)
+                                                ? 'cursor-not-allowed opacity-60'
+                                                : 'hover:bg-slate-50',
                                         ]"
+                                        :disabled="!isDaySelectable(day)"
+                                        @click="selectDate(day)"
                                     >
-                                        {{ day.getDate() }}
-                                    </span>
-                                </button>
+                                        <span
+                                            class="inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold"
+                                            :class="[
+                                                isSelectedDate(day)
+                                                    ? 'bg-white/20 text-white ring-2 ring-white/40'
+                                                    : isFullDayBooked(day)
+                                                    ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
+                                                    : !isDaySelectable(day)
+                                                    ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'
+                                                    : isPartiallyBookedDay(day)
+                                                    ? 'bg-amber-200 text-amber-800 ring-1 ring-amber-300'
+                                                    : 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
+                                            ]"
+                                        >
+                                            {{ day.getDate() }}
+                                        </span>
+                                    </button>
+                                    <div v-else class="min-h-[5rem] border-b border-r border-slate-300 bg-white"></div>
+                                </template>
                             </div>
 
                             <p v-if="availabilityLoadError" class="mt-2 text-xs font-medium text-amber-800">
