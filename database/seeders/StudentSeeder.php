@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\Hash;
 
 class StudentSeeder extends Seeder
 {
-    public const DUMMY_RANGE_START = 900000001;
+    // Student numbers are YYYY + 5 digits (9 total). The 99xxx tail sits above the real 2026 roster.
+    public const DUMMY_RANGE_START = 202699901;
 
-    public const DUMMY_RANGE_END = 900000050;
+    public const DUMMY_RANGE_END = 202699950;
 
     private const COLLEGES = [
         'College of Architecture',

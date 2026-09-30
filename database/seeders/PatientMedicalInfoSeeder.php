@@ -28,8 +28,11 @@ class PatientMedicalInfoSeeder extends Seeder
             ['condition' => 'Dental Abscess', 'severity' => 'moderate', 'symptoms' => 'Tooth pain, swelling, sensitivity to bite'],
         ];
 
-        // Seed patient medical info using actual Student student_numbers to satisfy FK constraints
-        $students = Student::query()->orderBy('student_number')->get();
+        // Seed patient medical info for the dummy students only, so real patients' records are never touched.
+        $students = Student::query()
+            ->whereBetween('student_number', [StudentSeeder::DUMMY_RANGE_START, StudentSeeder::DUMMY_RANGE_END])
+            ->orderBy('student_number')
+            ->get();
         if ($students->isEmpty()) {
             return;
         }

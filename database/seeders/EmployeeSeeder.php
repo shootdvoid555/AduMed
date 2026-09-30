@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\Hash;
 
 class EmployeeSeeder extends Seeder
 {
-    public const DUMMY_RANGE_START = 900000001;
+    // Employee numbers are YYYY + 6 digits (10 total). The 9999xx tail sits above the real 2026 roster.
+    public const DUMMY_RANGE_START = 2026999901;
 
-    public const DUMMY_RANGE_END = 900000050;
+    public const DUMMY_RANGE_END = 2026999950;
 
     private const DEPARTMENTS = [
         'Cultural Affairs Office (CAO)',

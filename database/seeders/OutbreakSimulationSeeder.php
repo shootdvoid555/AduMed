@@ -45,7 +45,7 @@ class OutbreakSimulationSeeder extends Seeder
             return;
         }
 
-        $clinicId = Clinic::query()->value('id');
+        $clinic = Clinic::query()->first();
 
         // Phase A: baseline, days -14 to -1
         for ($daysAgo = 14; $daysAgo >= 1; $daysAgo--) {
@@ -54,11 +54,13 @@ class OutbreakSimulationSeeder extends Seeder
 
             for ($i = 0; $i < $count; $i++) {
                 $student = $dummyStudents->random();
+                // Sequential slots keep scheduled_at unique per branch (active-appointment unique index).
+                $slot = $day->copy()->setTime(8, 0)->addMinutes($i * 15);
 
                 StudentAppointment::create([
                     'student_number' => $student->student_number,
-                    'appointment_date' => $day->copy()->addHours(random_int(8, 16)),
-                    'scheduled_at' => $day->copy()->addHours(random_int(8, 16)),
+                    'appointment_date' => $slot,
+                    'scheduled_at' => $slot,
                     'reason' => 'Routine consultation',
                     'chief_complaint' => 'General consultation',
                     'appointment_type' => 'consultation',
@@ -66,7 +68,8 @@ class OutbreakSimulationSeeder extends Seeder
                     'consultation_type' => 'general',
                     'status' => 'completed',
                     'consultation_symptoms' => self::NORMAL_SYMPTOM_SETS[array_rand(self::NORMAL_SYMPTOM_SETS)],
-                    'clinic_id' => $clinicId,
+                    'clinic_id' => $clinic?->id,
+                    'clinic_branch' => $clinic?->name,
                 ]);
             }
         }
@@ -84,11 +87,12 @@ class OutbreakSimulationSeeder extends Seeder
 
         for ($i = 0; $i < 25; $i++) {
             $student = $engineeringStudents[$i % $engineeringStudents->count()];
+            $slot = $today->copy()->setTime(8, 0)->addMinutes($i * 15);
 
             StudentAppointment::create([
                 'student_number' => $student->student_number,
-                'appointment_date' => $today->copy()->addHours(random_int(8, 16))->addMinutes(random_int(0, 59)),
-                'scheduled_at' => $today->copy()->addHours(random_int(8, 16))->addMinutes(random_int(0, 59)),
+                'appointment_date' => $slot,
+                'scheduled_at' => $slot,
                 'reason' => 'Fever and body pain',
                 'chief_complaint' => 'Fever with muscle pain and red eyes',
                 'appointment_type' => 'consultation',
@@ -96,7 +100,8 @@ class OutbreakSimulationSeeder extends Seeder
                 'consultation_type' => 'general',
                 'status' => 'completed',
                 'consultation_symptoms' => self::LEPTOSPIROSIS_SYMPTOMS,
-                'clinic_id' => $clinicId,
+                'clinic_id' => $clinic?->id,
+                'clinic_branch' => $clinic?->name,
             ]);
         }
     }
