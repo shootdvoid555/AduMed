@@ -238,6 +238,35 @@ it('refuses the offer when the patient already holds another appointment of that
         ->and($appointment->proposed_scheduled_at)->not->toBeNull();
 });
 
+it('refuses the offer when the patient already holds a dental appointment of a different type', function () {
+    $student = offerStudent();
+    $appointment = pendingFor($student);
+    $appointment->update(['type_semester' => '2026-1']);
+    offerSlot($appointment, $student);
+
+    // Booked while the Cleaning offer sat unanswered: accepting it would put
+    // the patient over the one-dental-service-per-semester rule, even though
+    // Pasta is a different appointment_type and a different branch.
+    StudentAppointment::query()->create([
+        'student_number' => $student->student_number,
+        'full_name' => $student->name,
+        'id_number' => (string) $student->student_number,
+        'scheduled_at' => now()->addDays(3)->setTime(15, 0),
+        'appointment_type' => 'Pasta',
+        'type_semester' => '2026-1',
+        'clinic_branch' => 'SV Clinic',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($student, 'student')
+        ->patch("/student/appointments/{$appointment->id}/accept-reschedule")
+        ->assertRedirect(route('student.home'))
+        ->assertSessionHas('status', fn (string $message) => str_contains($message, 'already have another appointment'));
+
+    expect($appointment->refresh()->status)->toBe('rescheduled')
+        ->and($appointment->proposed_scheduled_at)->not->toBeNull();
+});
+
 it('lets an employee accept an offer for a slot another appointment was rejected from', function () {
     $employee = \App\Models\Employee::query()->create([
         'employee_number' => 2026007001,

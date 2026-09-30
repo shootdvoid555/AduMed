@@ -266,6 +266,168 @@ test('student can only book pasta once per semester', function () {
     ])->assertInvalid(['appointment_type']);
 });
 
+test('student cannot book pasta after cleaning in the same semester at the same branch', function () {
+    $student = Student::query()->create([
+        'student_number' => 202602111,
+        'first_name' => 'Dental',
+        'last_name' => 'Student',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602111',
+        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'Cleaning first',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602111',
+        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Pasta',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'Pasta same semester, same branch',
+    ])->assertInvalid(['appointment_type']);
+
+    $this->assertDatabaseCount('student_appointments', 1);
+});
+
+test('student cannot book pasta after cleaning in the same semester at a different branch', function () {
+    $student = Student::query()->create([
+        'student_number' => 202602112,
+        'first_name' => 'Dental',
+        'last_name' => 'Student',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602112',
+        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'Cleaning at CS',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602112',
+        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Pasta',
+        'clinic_branch' => 'SV Clinic',
+        'reason' => 'Pasta at a different branch, same semester',
+    ])->assertInvalid(['appointment_type']);
+
+    $this->assertDatabaseCount('student_appointments', 1);
+});
+
+test('student cannot book cleaning after pasta in the same semester at a different branch', function () {
+    $student = Student::query()->create([
+        'student_number' => 202602113,
+        'first_name' => 'Dental',
+        'last_name' => 'Student',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602113',
+        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Pasta',
+        'clinic_branch' => 'SV Clinic',
+        'reason' => 'Pasta at SV',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602113',
+        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'Cleaning at a different branch, same semester',
+    ])->assertInvalid(['appointment_type']);
+
+    $this->assertDatabaseCount('student_appointments', 1);
+});
+
+test('student can book cleaning and pasta in different semesters at different branches', function () {
+    $student = Student::query()->create([
+        'student_number' => 202602114,
+        'first_name' => 'Dental',
+        'last_name' => 'Student',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    // month <= 6 is S1; the next date is pushed into S2 of the same year.
+    $firstSemesterDate = Carbon::now()->year(Carbon::now()->year + 1)->month(3)->day(15)->setTime(10, 0);
+    $secondSemesterDate = Carbon::now()->year(Carbon::now()->year + 1)->month(9)->day(15)->setTime(10, 0);
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602114',
+        'scheduled_at' => $firstSemesterDate->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Cleaning',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'Cleaning in S1',
+    ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->actingAs($student, 'student')->post('/student/appointments', [
+        'full_name' => 'Dental Student',
+        'id_number' => '202602114',
+        'scheduled_at' => $secondSemesterDate->format('Y-m-d H:i:s'),
+        'appointment_type' => 'Pasta',
+        'clinic_branch' => 'SV Clinic',
+        'reason' => 'Pasta in S2',
+    ])->assertSessionHasNoErrors();
+
+    $this->assertDatabaseCount('student_appointments', 2);
+});
+
+test('student can book general appointments at different branches without the dental restriction', function () {
+    $firstStudent = Student::query()->create([
+        'student_number' => 202602115,
+        'first_name' => 'General',
+        'last_name' => 'Student',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    $secondStudent = Student::query()->create([
+        'student_number' => 202602116,
+        'first_name' => 'General',
+        'last_name' => 'StudentTwo',
+        'password' => Hash::make('student-password'),
+        'birthdate' => '2000-01-01',
+    ]);
+
+    $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
+        'full_name' => 'General Student',
+        'id_number' => '202602115',
+        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'General',
+        'clinic_branch' => 'CS Clinic',
+        'reason' => 'General checkup at CS',
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
+        'full_name' => 'General Student',
+        'id_number' => '202602115',
+        'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
+        'appointment_type' => 'General',
+        'clinic_branch' => 'SV Clinic',
+        'reason' => 'General checkup at SV, same semester',
+    ])->assertSessionHasNoErrors();
+
+    $this->assertDatabaseCount('student_appointments', 2);
+});
+
 test('guest cannot schedule an appointment', function () {
     $this->post('/student/appointments', [
         'full_name' => 'Guest Student',

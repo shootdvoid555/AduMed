@@ -151,6 +151,11 @@ class StudentAppointment extends Model
     public const SLOT_RELEASING_STATUSES = ['cancelled', 'rejected', 'rescheduled'];
 
     /**
+     * Appointment types that share a single "one per semester" allowance.
+     */
+    public const DENTAL_SERVICE_TYPES = ['Cleaning', 'Pasta'];
+
+    /**
      * A reschedule offer the patient can still answer.
      */
     public function scopeWithOutstandingOffer(Builder $query): Builder
@@ -224,10 +229,16 @@ class StudentAppointment extends Model
             return false;
         }
 
+        // Cleaning and Pasta share one semester allowance, so a conflict on
+        // either type counts against both. Other types keep an exact match.
+        $types = in_array($this->appointment_type, self::DENTAL_SERVICE_TYPES, true)
+            ? self::DENTAL_SERVICE_TYPES
+            : [$this->appointment_type];
+
         return static::query()
             ->whereKeyNot($this->getKey())
             ->where($column, $identifier)
-            ->where('appointment_type', $this->appointment_type)
+            ->whereIn('appointment_type', $types)
             ->where('type_semester', $this->type_semester)
             ->whereNotIn('status', self::SLOT_RELEASING_STATUSES)
             ->exists();

@@ -72,7 +72,7 @@ class StoreStudentAppointmentRequest extends FormRequest
 
             $alreadyBooked = StudentAppointment::query()
                 ->where($numberColumn, $patient->getKey())
-                ->where('appointment_type', $this->input('appointment_type'))
+                ->whereIn('appointment_type', StudentAppointment::DENTAL_SERVICE_TYPES)
                 ->where('type_semester', $semesterKey)
                 ->whereNotIn('status', ['cancelled', 'rejected', 'rescheduled'])
                 ->exists();
@@ -80,7 +80,7 @@ class StoreStudentAppointmentRequest extends FormRequest
             if ($alreadyBooked) {
                 $validator->errors()->add(
                     'appointment_type',
-                    sprintf('You can only book one %s appointment per semester.', $this->input('appointment_type')),
+                    'You already have a dental appointment booked for this semester. Cancel it first if you need to reschedule.',
                 );
             }
         });
@@ -122,6 +122,6 @@ class StoreStudentAppointmentRequest extends FormRequest
      */
     public function isSemesterLimitedAppointment(): bool
     {
-        return in_array($this->input('appointment_type'), ['Cleaning', 'Pasta'], true);
+        return in_array($this->input('appointment_type'), StudentAppointment::DENTAL_SERVICE_TYPES, true);
     }
 }
