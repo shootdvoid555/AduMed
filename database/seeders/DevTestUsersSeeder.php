@@ -49,7 +49,7 @@ class DevTestUsersSeeder extends Seeder
         ]);
 
         $student = Student::create([
-            'student_number' => 193277777,
+            'student_number' => 202600001,
             'first_name' => 'Dev',
             'last_name' => 'Student',
             'password' => Hash::make('student-password'),
@@ -69,7 +69,7 @@ class DevTestUsersSeeder extends Seeder
         ]);
 
         $employee = Employee::create([
-            'employee_number' => 1932555555,
+            'employee_number' => 2026000001,
             'first_name' => 'Dev',
             'last_name' => 'Employee',
             'password' => Hash::make('password'),
@@ -83,7 +83,7 @@ class DevTestUsersSeeder extends Seeder
 
         $this->command?->info('Dev test users created:');
         $this->command?->info('  Clinic staff: admin@clinic.test / password');
-        $this->command?->info('  Student:      193277777 / student-password');
-        $this->command?->info('  Employee:     1932555555 / password');
+        $this->command?->info('  Student:      202600001 / student-password');
+        $this->command?->info('  Employee:     2026000001 / password');
     }
 }
