@@ -1,0 +1,171 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: scenarios/patient-booking-opening-day.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 3m30s max duration (incl. graceful stop):
+              * opening_day: 1 iterations for each of 1 VUs (maxDuration: 3m0s, gracefulStop: 30s)
+
+
+running (0m01.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m01.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m02.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m02.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m03.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m03.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m04.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m04.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m05.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m05.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m06.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m06.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m07.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m07.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m08.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m08.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m09.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m09.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m10.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m10.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m11.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m11.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m12.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m12.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m13.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m13.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m14.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m14.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m15.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m15.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m16.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m16.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m17.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m17.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m18.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m18.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m19.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m19.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m20.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m20.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m21.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m21.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m22.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m22.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m23.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m23.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m24.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m24.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m25.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m25.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m26.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m26.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m27.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m27.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m28.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m28.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m29.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m29.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m30.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m30.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m31.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m31.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m32.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m32.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m33.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m33.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m34.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m34.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m35.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m35.0s/3m0s  0/1 iters, 1 per VU
+
+running (0m36.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m36.0s/3m0s  0/1 iters, 1 per VU
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 6       0.16603/s
+    checks_succeeded...: 100.00% 6 out of 6
+    checks_failed......: 0.00%   0 out of 6
+
+    ✓ got csrf token (patient login page)
+    ✓ patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)
+    ✓ got csrf token (post-login page)
+    ✓ availability calendar loaded
+    ✓ got csrf token (refresh (/student/appointments))
+    ✓ opening-day booking: succeeded or a recognized slot conflict
+
+    CUSTOM
+    auth_get_duration.................: avg=8.65s    min=434.8ms  med=515.01ms max=25.02s   p(90)=20.12s   p(95)=22.57s  
+    auth_get_status...................: 3      0.083015/s
+    auth_login_get_count..............: 1      0.027672/s
+    auth_login_post_count.............: 1      0.027672/s
+    auth_login_post_duration..........: avg=2.04s    min=2.04s    med=2.04s    max=2.04s    p(90)=2.04s    p(95)=2.04s   
+    auth_login_post_status............: 1      0.027672/s
+    opening_day_booking_duration......: avg=331.74ms min=331.74ms med=331.74ms max=331.74ms p(90)=331.74ms p(95)=331.74ms
+    opening_day_booking_status........: 1      0.027672/s
+    opening_day_booking_success.......: 1      0.027672/s
+    opening_day_workflows_completed...: 1      0.027672/s
+
+    HTTP
+    http_req_duration.................: avg=4.16s    min=241.55ms med=515.01ms max=25.02s   p(90)=11.23s   p(95)=18.13s  
+      { expected_response:true }......: avg=4.16s    min=241.55ms med=515.01ms max=25.02s   p(90)=11.23s   p(95)=18.13s  
+    http_req_failed...................: 0.00%  0 out of 7
+    http_reqs.........................: 7      0.193702/s
+
+    EXECUTION
+    iteration_duration................: avg=36.13s   min=36.13s   med=36.13s   max=36.13s   p(90)=36.13s   p(95)=36.13s  
+    iterations........................: 1      0.027672/s
+    vus...............................: 1      min=1      max=1
+    vus_max...........................: 1      min=1      max=1
+
+    NETWORK
+    data_received.....................: 351 kB 9.7 kB/s
+    data_sent.........................: 7.5 kB 208 B/s
+
+
+
+
+running (0m36.1s), 0/1 VUs, 1 complete and 0 interrupted iterations
+opening_day ✓ [ 100% ] 1 VUs  0m36.1s/3m0s  1/1 iters, 1 per VU

@@ -1,0 +1,336 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: scenarios/patient-booking.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 30 max VUs, 2m0s max duration (incl. graceful stop):
+              * booking: 30 looping VUs for 1m30s (gracefulStop: 30s)
+
+
+running (0m01.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   1% ] 30 VUs  0m01.0s/1m30s
+
+running (0m02.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   2% ] 30 VUs  0m02.0s/1m30s
+
+running (0m03.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   3% ] 30 VUs  0m03.0s/1m30s
+
+running (0m04.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   4% ] 30 VUs  0m04.0s/1m30s
+
+running (0m05.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   6% ] 30 VUs  0m05.0s/1m30s
+
+running (0m06.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   7% ] 30 VUs  0m06.0s/1m30s
+
+running (0m07.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   8% ] 30 VUs  0m07.0s/1m30s
+
+running (0m08.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [   9% ] 30 VUs  0m08.0s/1m30s
+
+running (0m09.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  10% ] 30 VUs  0m09.0s/1m30s
+
+running (0m10.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  11% ] 30 VUs  0m10.0s/1m30s
+
+running (0m11.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  12% ] 30 VUs  0m11.0s/1m30s
+
+running (0m12.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  13% ] 30 VUs  0m12.0s/1m30s
+
+running (0m13.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  14% ] 30 VUs  0m13.0s/1m30s
+
+running (0m14.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  16% ] 30 VUs  0m14.0s/1m30s
+
+running (0m15.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  17% ] 30 VUs  0m15.0s/1m30s
+
+running (0m16.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  18% ] 30 VUs  0m16.0s/1m30s
+
+running (0m17.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  19% ] 30 VUs  0m17.0s/1m30s
+
+running (0m18.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  20% ] 30 VUs  0m18.0s/1m30s
+
+running (0m19.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+booking   [  21% ] 30 VUs  0m19.0s/1m30s
+
+running (0m20.0s), 30/30 VUs, 4 complete and 0 interrupted iterations
+booking   [  22% ] 30 VUs  0m20.0s/1m30s
+
+running (0m21.0s), 30/30 VUs, 43 complete and 0 interrupted iterations
+booking   [  23% ] 30 VUs  0m21.0s/1m30s
+
+running (0m22.0s), 30/30 VUs, 85 complete and 0 interrupted iterations
+booking   [  24% ] 30 VUs  0m22.0s/1m30s
+
+running (0m23.0s), 30/30 VUs, 104 complete and 0 interrupted iterations
+booking   [  26% ] 30 VUs  0m23.0s/1m30s
+
+running (0m24.0s), 30/30 VUs, 135 complete and 0 interrupted iterations
+booking   [  27% ] 30 VUs  0m24.0s/1m30s
+
+running (0m25.0s), 30/30 VUs, 175 complete and 0 interrupted iterations
+booking   [  28% ] 30 VUs  0m25.0s/1m30s
+
+running (0m26.0s), 30/30 VUs, 229 complete and 0 interrupted iterations
+booking   [  29% ] 30 VUs  0m26.0s/1m30s
+
+running (0m27.0s), 30/30 VUs, 273 complete and 0 interrupted iterations
+booking   [  30% ] 30 VUs  0m27.0s/1m30s
+
+running (0m28.0s), 30/30 VUs, 298 complete and 0 interrupted iterations
+booking   [  31% ] 30 VUs  0m28.0s/1m30s
+
+running (0m29.0s), 30/30 VUs, 323 complete and 0 interrupted iterations
+booking   [  32% ] 30 VUs  0m29.0s/1m30s
+
+running (0m30.0s), 30/30 VUs, 362 complete and 0 interrupted iterations
+booking   [  33% ] 30 VUs  0m30.0s/1m30s
+
+running (0m31.0s), 30/30 VUs, 423 complete and 0 interrupted iterations
+booking   [  34% ] 30 VUs  0m31.0s/1m30s
+
+running (0m32.0s), 30/30 VUs, 500 complete and 0 interrupted iterations
+booking   [  36% ] 30 VUs  0m32.0s/1m30s
+
+running (0m33.0s), 30/30 VUs, 541 complete and 0 interrupted iterations
+booking   [  37% ] 30 VUs  0m33.0s/1m30s
+
+running (0m34.0s), 30/30 VUs, 614 complete and 0 interrupted iterations
+booking   [  38% ] 30 VUs  0m34.0s/1m30s
+
+running (0m35.0s), 30/30 VUs, 708 complete and 0 interrupted iterations
+booking   [  39% ] 30 VUs  0m35.0s/1m30s
+
+running (0m36.0s), 30/30 VUs, 763 complete and 0 interrupted iterations
+booking   [  40% ] 30 VUs  0m36.0s/1m30s
+
+running (0m37.0s), 30/30 VUs, 846 complete and 0 interrupted iterations
+booking   [  41% ] 30 VUs  0m37.0s/1m30s
+
+running (0m38.0s), 30/30 VUs, 919 complete and 0 interrupted iterations
+booking   [  42% ] 30 VUs  0m38.0s/1m30s
+
+running (0m39.0s), 30/30 VUs, 1002 complete and 0 interrupted iterations
+booking   [  43% ] 30 VUs  0m39.0s/1m30s
+
+running (0m40.0s), 30/30 VUs, 1115 complete and 0 interrupted iterations
+booking   [  44% ] 30 VUs  0m40.0s/1m30s
+
+running (0m41.0s), 30/30 VUs, 1290 complete and 0 interrupted iterations
+booking   [  46% ] 30 VUs  0m41.0s/1m30s
+
+running (0m42.0s), 30/30 VUs, 1447 complete and 0 interrupted iterations
+booking   [  47% ] 30 VUs  0m42.0s/1m30s
+
+running (0m43.0s), 30/30 VUs, 1592 complete and 0 interrupted iterations
+booking   [  48% ] 30 VUs  0m43.0s/1m30s
+
+running (0m44.0s), 30/30 VUs, 1724 complete and 0 interrupted iterations
+booking   [  49% ] 30 VUs  0m44.0s/1m30s
+
+running (0m45.0s), 30/30 VUs, 1902 complete and 0 interrupted iterations
+booking   [  50% ] 30 VUs  0m45.0s/1m30s
+
+running (0m46.0s), 30/30 VUs, 2052 complete and 0 interrupted iterations
+booking   [  51% ] 30 VUs  0m46.0s/1m30s
+
+running (0m47.0s), 30/30 VUs, 2202 complete and 0 interrupted iterations
+booking   [  52% ] 30 VUs  0m47.0s/1m30s
+
+running (0m48.0s), 30/30 VUs, 2386 complete and 0 interrupted iterations
+booking   [  53% ] 30 VUs  0m48.0s/1m30s
+
+running (0m49.0s), 30/30 VUs, 2670 complete and 0 interrupted iterations
+booking   [  54% ] 30 VUs  0m49.0s/1m30s
+
+running (0m50.0s), 30/30 VUs, 2970 complete and 0 interrupted iterations
+booking   [  56% ] 30 VUs  0m50.0s/1m30s
+
+running (0m51.0s), 30/30 VUs, 3275 complete and 0 interrupted iterations
+booking   [  57% ] 30 VUs  0m51.0s/1m30s
+
+running (0m52.0s), 30/30 VUs, 3526 complete and 0 interrupted iterations
+booking   [  58% ] 30 VUs  0m52.0s/1m30s
+
+running (0m53.0s), 30/30 VUs, 3803 complete and 0 interrupted iterations
+booking   [  59% ] 30 VUs  0m53.0s/1m30s
+
+running (0m54.0s), 30/30 VUs, 4126 complete and 0 interrupted iterations
+booking   [  60% ] 30 VUs  0m54.0s/1m30s
+
+running (0m55.0s), 30/30 VUs, 4426 complete and 0 interrupted iterations
+booking   [  61% ] 30 VUs  0m55.0s/1m30s
+
+running (0m56.0s), 30/30 VUs, 4586 complete and 0 interrupted iterations
+booking   [  62% ] 30 VUs  0m56.0s/1m30s
+
+running (0m57.0s), 30/30 VUs, 4922 complete and 0 interrupted iterations
+booking   [  63% ] 30 VUs  0m57.0s/1m30s
+
+running (0m58.0s), 30/30 VUs, 5248 complete and 0 interrupted iterations
+booking   [  64% ] 30 VUs  0m58.0s/1m30s
+
+running (0m59.0s), 30/30 VUs, 5660 complete and 0 interrupted iterations
+booking   [  66% ] 30 VUs  0m59.0s/1m30s
+
+running (1m00.0s), 30/30 VUs, 5871 complete and 0 interrupted iterations
+booking   [  67% ] 30 VUs  1m00.0s/1m30s
+
+running (1m01.0s), 30/30 VUs, 6072 complete and 0 interrupted iterations
+booking   [  68% ] 30 VUs  1m01.0s/1m30s
+
+running (1m02.0s), 30/30 VUs, 6148 complete and 0 interrupted iterations
+booking   [  69% ] 30 VUs  1m02.0s/1m30s
+
+running (1m03.0s), 30/30 VUs, 6473 complete and 0 interrupted iterations
+booking   [  70% ] 30 VUs  1m03.0s/1m30s
+
+running (1m04.0s), 30/30 VUs, 6667 complete and 0 interrupted iterations
+booking   [  71% ] 30 VUs  1m04.0s/1m30s
+
+running (1m05.0s), 30/30 VUs, 6875 complete and 0 interrupted iterations
+booking   [  72% ] 30 VUs  1m05.0s/1m30s
+
+running (1m06.0s), 30/30 VUs, 7081 complete and 0 interrupted iterations
+booking   [  73% ] 30 VUs  1m06.0s/1m30s
+
+running (1m07.0s), 30/30 VUs, 7217 complete and 0 interrupted iterations
+booking   [  74% ] 30 VUs  1m07.0s/1m30s
+
+running (1m08.0s), 30/30 VUs, 7475 complete and 0 interrupted iterations
+booking   [  76% ] 30 VUs  1m08.0s/1m30s
+
+running (1m09.0s), 30/30 VUs, 7639 complete and 0 interrupted iterations
+booking   [  77% ] 30 VUs  1m09.0s/1m30s
+
+running (1m10.0s), 30/30 VUs, 7762 complete and 0 interrupted iterations
+booking   [  78% ] 30 VUs  1m10.0s/1m30s
+
+running (1m11.0s), 30/30 VUs, 7941 complete and 0 interrupted iterations
+booking   [  79% ] 30 VUs  1m11.0s/1m30s
+
+running (1m12.0s), 30/30 VUs, 8179 complete and 0 interrupted iterations
+booking   [  80% ] 30 VUs  1m12.0s/1m30s
+
+running (1m13.0s), 30/30 VUs, 8301 complete and 0 interrupted iterations
+booking   [  81% ] 30 VUs  1m13.0s/1m30s
+
+running (1m14.0s), 30/30 VUs, 8396 complete and 0 interrupted iterations
+booking   [  82% ] 30 VUs  1m14.0s/1m30s
+
+running (1m15.0s), 30/30 VUs, 8573 complete and 0 interrupted iterations
+booking   [  83% ] 30 VUs  1m15.0s/1m30s
+
+running (1m16.0s), 30/30 VUs, 8689 complete and 0 interrupted iterations
+booking   [  84% ] 30 VUs  1m16.0s/1m30s
+
+running (1m17.0s), 30/30 VUs, 8909 complete and 0 interrupted iterations
+booking   [  86% ] 30 VUs  1m17.0s/1m30s
+
+running (1m18.0s), 30/30 VUs, 9155 complete and 0 interrupted iterations
+booking   [  87% ] 30 VUs  1m18.0s/1m30s
+
+running (1m19.0s), 30/30 VUs, 9387 complete and 0 interrupted iterations
+booking   [  88% ] 30 VUs  1m19.0s/1m30s
+
+running (1m20.0s), 30/30 VUs, 9663 complete and 0 interrupted iterations
+booking   [  89% ] 30 VUs  1m20.0s/1m30s
+
+running (1m21.0s), 30/30 VUs, 10004 complete and 0 interrupted iterations
+booking   [  90% ] 30 VUs  1m21.0s/1m30s
+
+running (1m22.0s), 30/30 VUs, 10162 complete and 0 interrupted iterations
+booking   [  91% ] 30 VUs  1m22.0s/1m30s
+
+running (1m23.0s), 30/30 VUs, 10428 complete and 0 interrupted iterations
+booking   [  92% ] 30 VUs  1m23.0s/1m30s
+
+running (1m24.0s), 30/30 VUs, 10687 complete and 0 interrupted iterations
+booking   [  93% ] 30 VUs  1m24.0s/1m30s
+
+running (1m25.0s), 30/30 VUs, 10845 complete and 0 interrupted iterations
+booking   [  94% ] 30 VUs  1m25.0s/1m30s
+
+running (1m26.0s), 30/30 VUs, 11014 complete and 0 interrupted iterations
+booking   [  96% ] 30 VUs  1m26.0s/1m30s
+
+running (1m27.0s), 30/30 VUs, 11222 complete and 0 interrupted iterations
+booking   [  97% ] 30 VUs  1m27.0s/1m30s
+
+running (1m28.0s), 30/30 VUs, 11362 complete and 0 interrupted iterations
+booking   [  98% ] 30 VUs  1m28.0s/1m30s
+
+running (1m29.0s), 30/30 VUs, 11523 complete and 0 interrupted iterations
+booking   [  99% ] 30 VUs  1m29.0s/1m30s
+
+running (1m30.0s), 30/30 VUs, 11674 complete and 0 interrupted iterations
+booking   [ 100% ] 30 VUs  1m30.0s/1m30s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 23522  260.951158/s
+    checks_succeeded...: 0.22%  54 out of 23522
+    checks_failed......: 99.77% 23468 out of 23522
+
+    ✗ got csrf token (patient login page)
+      ↳  0% — ✓ 30 / ✗ 11683
+    ✗ patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)
+      ↳  0% — ✓ 24 / ✗ 11689
+    ✗ got csrf token (post-login page)
+      ↳  0% — ✓ 0 / ✗ 24
+    ✗ got csrf token (refresh (/student/appointments))
+      ↳  0% — ✓ 0 / ✗ 24
+    ✗ booking returned a redirect to appointments (not login/500/422)
+      ↳  0% — ✓ 0 / ✗ 24
+    ✗ booking business check: pending appointment actually created
+      ↳  0% — ✓ 0 / ✗ 24
+
+    CUSTOM
+    auth_login_failures............: 11689  129.676817/s
+    auth_login_get_count...........: 11713  129.943071/s
+    auth_login_post_count..........: 11713  129.943071/s
+    auth_login_post_duration.......: avg=132.49ms min=10.06ms  med=37.91ms max=42.46s   p(90)=127.97ms p(95)=190.51ms
+    booking_business_check_rate....: 0.00%  0 out of 24
+    booking_duration...............: avg=52.15ms  min=16.04ms  med=37.63ms max=198.46ms p(90)=89.67ms  p(95)=155.4ms 
+    booking_http_failure...........: 24     0.266254/s
+
+    HTTP
+    http_req_duration..............: avg=114.79ms min=10.06ms  med=42.17ms max=42.46s   p(90)=142.44ms p(95)=206.19ms
+      { expected_response:true }...: avg=12.63s   min=452.96ms med=4.88s   max=40.75s   p(90)=34.69s   p(95)=37.64s  
+    http_req_failed................: 99.77% 23444 out of 23498
+    http_reqs......................: 23498  260.684904/s
+
+    EXECUTION
+    iteration_duration.............: avg=230.75ms min=24.16ms  med=98.9ms  max=47.23s   p(90)=262.56ms p(95)=352.33ms
+    iterations.....................: 11713  129.943071/s
+    vus............................: 30     min=30             max=30
+    vus_max........................: 30     min=30             max=30
+
+    NETWORK
+    data_received..................: 147 MB 1.6 MB/s
+    data_sent......................: 3.0 MB 33 kB/s
+
+
+
+
+running (1m30.1s), 00/30 VUs, 11713 complete and 0 interrupted iterations
+booking ✓ [ 100% ] 30 VUs  1m30s

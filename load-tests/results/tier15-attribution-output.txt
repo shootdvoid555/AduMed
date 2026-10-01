@@ -1,0 +1,385 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: scenarios/patient-booking.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 15 max VUs, 1m30s max duration (incl. graceful stop):
+              * booking: 15 looping VUs for 1m0s (gracefulStop: 30s)
+
+
+running (0m01.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [   2% ] 15 VUs  0m01.0s/1m0s
+
+running (0m02.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [   3% ] 15 VUs  0m02.0s/1m0s
+
+running (0m03.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [   5% ] 15 VUs  0m03.0s/1m0s
+
+running (0m04.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [   7% ] 15 VUs  0m04.0s/1m0s
+
+running (0m05.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [   8% ] 15 VUs  0m05.0s/1m0s
+
+running (0m06.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  10% ] 15 VUs  0m06.0s/1m0s
+
+running (0m07.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  12% ] 15 VUs  0m07.0s/1m0s
+
+running (0m08.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  13% ] 15 VUs  0m08.0s/1m0s
+
+running (0m09.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  15% ] 15 VUs  0m09.0s/1m0s
+
+running (0m10.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  17% ] 15 VUs  0m10.0s/1m0s
+
+running (0m11.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  18% ] 15 VUs  0m11.0s/1m0s
+
+running (0m12.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  20% ] 15 VUs  0m12.0s/1m0s
+
+running (0m13.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  22% ] 15 VUs  0m13.0s/1m0s
+
+running (0m14.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  23% ] 15 VUs  0m14.0s/1m0s
+
+running (0m15.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  25% ] 15 VUs  0m15.0s/1m0s
+
+running (0m16.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  27% ] 15 VUs  0m16.0s/1m0s
+
+running (0m17.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  28% ] 15 VUs  0m17.0s/1m0s
+time="2026-09-30T22:32:38+08:00" level=info msg="[attribution] {\"vu\":11,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":503,\"duration_ms\":52,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f00eaff607f1-MNL\",\"Content-Length\":\"0\",\"X-Render-Routing\":\"hibernate-wake-error\",\"Cf-Cache-Status\":\"DYNAMIC\"},\"body_snippet\":null}" source=console
+time="2026-09-30T22:32:38+08:00" level=info msg="[attribution] {\"vu\":11,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":503,\"duration_ms\":79,\"headers\":{\"Cf-Ray\":\"a433f00ef98d07f1-MNL\",\"Content-Length\":\"0\",\"X-Render-Routing\":\"hibernate-wake-error\",\"Cf-Cache-Status\":\"DYNAMIC\",\"Server\":\"cloudflare\"},\"body_snippet\":null}" source=console
+time="2026-09-30T22:32:38+08:00" level=info msg="[attribution] {\"vu\":11,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":503,\"duration_ms\":65,\"headers\":{\"Content-Length\":\"0\",\"X-Render-Routing\":\"hibernate-wake-error\",\"Cf-Cache-Status\":\"DYNAMIC\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f00f7b7b07f1-MNL\"},\"body_snippet\":null}" source=console
+time="2026-09-30T22:32:38+08:00" level=info msg="[attribution] {\"vu\":11,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":13,\"headers\":{\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f00fdcfd07f1-MNL\",\"Content-Length\":\"5444\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:38+08:00" level=info msg="[attribution] {\"vu\":11,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":12,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f00ffd5407f1-MNL\",\"Server\":\"cloudflare\",\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5742\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m18.0s), 15/15 VUs, 0 complete and 0 interrupted iterations
+booking   [  30% ] 15 VUs  0m18.0s/1m0s
+time="2026-09-30T22:32:39+08:00" level=info msg="[attribution] {\"vu\":11,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f016bdc807f1-MNL\",\"Content-Length\":\"5423\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:39+08:00" level=info msg="[attribution] {\"vu\":11,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":13,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5551\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f016cdfa07f1-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m19.0s), 15/15 VUs, 1 complete and 0 interrupted iterations
+booking   [  32% ] 15 VUs  0m19.0s/1m0s
+
+running (0m20.0s), 15/15 VUs, 1 complete and 0 interrupted iterations
+booking   [  33% ] 15 VUs  0m20.0s/1m0s
+
+running (0m21.0s), 15/15 VUs, 1 complete and 0 interrupted iterations
+booking   [  35% ] 15 VUs  0m21.0s/1m0s
+time="2026-09-30T22:32:42+08:00" level=info msg="[attribution] {\"vu\":13,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":21,\"headers\":{\"Content-Length\":\"5420\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f0293d85bc40-MNL\",\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:42+08:00" level=info msg="[attribution] {\"vu\":13,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":14,\"headers\":{\"Cf-Ray\":\"a433f0295da2bc40-MNL\",\"Server\":\"cloudflare\",\"Content-Length\":\"5444\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:42+08:00" level=info msg="[attribution] {\"vu\":13,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":12,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f0297dadbc40-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5742\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m22.0s), 15/15 VUs, 1 complete and 0 interrupted iterations
+booking   [  37% ] 15 VUs  0m22.0s/1m0s
+time="2026-09-30T22:32:43+08:00" level=info msg="[attribution] {\"vu\":6,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":16,\"headers\":{\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5420\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f02b3e534995-MNL\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:43+08:00" level=info msg="[attribution] {\"vu\":6,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5444\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f02b5e984995-MNL\",\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:43+08:00" level=info msg="[attribution] {\"vu\":6,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5721\",\"Cf-Ray\":\"a433f02b6ed04995-MNL\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:43+08:00" level=info msg="[attribution] {\"vu\":12,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":21,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f02d1e33d9a5-MNL\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5420\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:43+08:00" level=info msg="[attribution] {\"vu\":12,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":21,\"headers\":{\"Content-Length\":\"5444\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f02d3eb1d9a5-MNL\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:43+08:00" level=info msg="[attribution] {\"vu\":12,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":15,\"headers\":{\"Content-Length\":\"5742\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f02d5f58d9a5-MNL\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m23.0s), 15/15 VUs, 1 complete and 0 interrupted iterations
+booking   [  38% ] 15 VUs  0m23.0s/1m0s
+time="2026-09-30T22:32:44+08:00" level=info msg="[attribution] {\"vu\":13,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":14,\"headers\":{\"Content-Length\":\"5423\",\"Cf-Ray\":\"a433f030ccdabc40-MNL\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:44+08:00" level=info msg="[attribution] {\"vu\":13,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":13,\"headers\":{\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f030eceabc40-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5551\",\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:44+08:00" level=info msg="[attribution] {\"vu\":6,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5423\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f0324fe34995-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:44+08:00" level=info msg="[attribution] {\"vu\":6,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"Content-Length\":\"5551\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f03258214995-MNL\",\"Server\":\"cloudflare\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:44+08:00" level=info msg="[attribution] {\"vu\":12,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":17,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f0346a5cd9a5-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5423\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:44+08:00" level=info msg="[attribution] {\"vu\":12,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f0347aaed9a5-MNL\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5551\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m24.0s), 15/15 VUs, 5 complete and 0 interrupted iterations
+booking   [  40% ] 15 VUs  0m24.0s/1m0s
+
+running (0m25.0s), 15/15 VUs, 5 complete and 0 interrupted iterations
+booking   [  42% ] 15 VUs  0m25.0s/1m0s
+
+running (0m26.0s), 15/15 VUs, 5 complete and 0 interrupted iterations
+booking   [  43% ] 15 VUs  0m26.0s/1m0s
+
+running (0m27.0s), 15/15 VUs, 5 complete and 0 interrupted iterations
+booking   [  45% ] 15 VUs  0m27.0s/1m0s
+time="2026-09-30T22:32:47+08:00" level=info msg="[attribution] {\"vu\":1,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":15,\"headers\":{\"Cf-Ray\":\"a433f0492ced6977-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5420\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:47+08:00" level=info msg="[attribution] {\"vu\":1,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":11,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f0493d346977-MNL\",\"Server\":\"cloudflare\",\"Content-Length\":\"5444\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:47+08:00" level=info msg="[attribution] {\"vu\":1,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":11,\"headers\":{\"Cf-Ray\":\"a433f0494d876977-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5721\",\"Server\":\"cloudflare\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":9,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":26,\"headers\":{\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5420\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f049ba210694-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":9,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":15,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\",\"Content-Length\":\"5444\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f049ead50694-MNL\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":9,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":12,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5721\",\"Cf-Ray\":\"a433f04a0b490694-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":2,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":20,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\",\"Content-Length\":\"5420\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f04bdbeef332-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":2,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":30,\"headers\":{\"Content-Length\":\"5444\",\"Cf-Ray\":\"a433f04bfc59f332-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":2,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":22,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Ray\":\"a433f04c2d3bf332-MNL\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5721\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":10,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":13,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5444\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f04e7d2107f1-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":10,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Ray\":\"a433f04e8d5f07f1-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5742\",\"Server\":\"cloudflare\",\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":3,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":18,\"headers\":{\"Cf-Ray\":\"a433f04f0a320726-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5444\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:48+08:00" level=info msg="[attribution] {\"vu\":3,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":17,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f04f1aa50726-MNL\",\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5721\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m28.0s), 15/15 VUs, 5 complete and 0 interrupted iterations
+booking   [  47% ] 15 VUs  0m28.0s/1m0s
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":1,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Ray\":\"a433f0503f506977-MNL\",\"Content-Length\":\"5423\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":1,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"Content-Length\":\"5551\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f0505fa46977-MNL\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":4,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":13,\"headers\":{\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f050ed7bfe6d-MNL\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5444\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":4,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":12,\"headers\":{\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5721\",\"Cf-Mitigated\":\"challenge\",\"Cf-Ray\":\"a433f050fdbefe6d-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":9,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\",\"Cf-Ray\":\"a433f050fd020694-MNL\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5423\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":9,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Cf-Ray\":\"a433f0510d410694-MNL\",\"Server\":\"cloudflare\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5551\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":8,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":11,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5444\",\"Cf-Ray\":\"a433f052cf2aa9a1-MNL\",\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":8,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":16,\"headers\":{\"Content-Length\":\"5721\",\"Cf-Ray\":\"a433f052df6ca9a1-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":2,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":15,\"headers\":{\"Content-Length\":\"5423\",\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f0538941f332-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":2,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":13,\"headers\":{\"Content-Length\":\"5551\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f053a9a6f332-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":7,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":14,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5444\",\"Server\":\"cloudflare\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f053ec8656e6-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":7,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Content-Length\":\"5721\",\"Cf-Mitigated\":\"challenge\",\"Cf-Ray\":\"a433f0540cc656e6-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":15,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":15,\"headers\":{\"Cf-Ray\":\"a433f0545a61fc72-MNL\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5444\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":15,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":9,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5742\",\"Cf-Mitigated\":\"challenge\",\"Cf-Ray\":\"a433f0547aaefc72-MNL\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":10,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Cf-Ray\":\"a433f0557cd307f1-MNL\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5423\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\",\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:49+08:00" level=info msg="[attribution] {\"vu\":10,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Cf-Ray\":\"a433f0558d1207f1-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5551\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m29.0s), 15/15 VUs, 13 complete and 0 interrupted iterations
+booking   [  48% ] 15 VUs  0m29.0s/1m0s
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":3,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":14,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5423\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f0565c5d0726-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":3,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":13,\"headers\":{\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f0567c900726-MNL\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5551\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":5,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":16,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5444\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Ray\":\"a433f0571aa01657-MNL\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":5,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":10,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Ray\":\"a433f0572ae71657-MNL\",\"Content-Length\":\"5721\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":14,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":18,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f057b965fc70-MNL\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5444\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":14,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":429,\"duration_ms\":12,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Ray\":\"a433f057d9d4fc70-MNL\",\"Content-Length\":\"5742\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":4,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":12,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5423\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f057ea35fe6d-MNL\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":4,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":10,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f057fa81fe6d-MNL\",\"Content-Length\":\"5551\",\"Cf-Mitigated\":\"challenge\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":8,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":14,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f059d977a9a1-MNL\",\"Content-Length\":\"5423\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":8,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":15,\"headers\":{\"Content-Length\":\"5551\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f059f9eca9a1-MNL\",\"Server\":\"cloudflare\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":7,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":9,\"headers\":{\"Server\":\"cloudflare\",\"Content-Length\":\"5423\",\"Cf-Mitigated\":\"challenge\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Frame-Options\":\"SAMEORIGIN\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f05aeaff56e6-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":7,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5551\",\"Cf-Ray\":\"a433f05aeb3d56e6-MNL\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":15,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":11,\"headers\":{\"Content-Length\":\"5423\",\"Cf-Ray\":\"a433f05b4b01fc72-MNL\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:50+08:00" level=info msg="[attribution] {\"vu\":15,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":9,\"headers\":{\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"Cf-Ray\":\"a433f05b6b41fc72-MNL\",\"Server\":\"cloudflare\",\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5551\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m30.0s), 15/15 VUs, 18 complete and 0 interrupted iterations
+booking   [  50% ] 15 VUs  0m30.0s/1m0s
+time="2026-09-30T22:32:51+08:00" level=info msg="[attribution] {\"vu\":5,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":13,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f05e2a3f1657-MNL\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Content-Length\":\"5423\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:51+08:00" level=info msg="[attribution] {\"vu\":5,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":17,\"headers\":{\"Content-Length\":\"5551\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"Cf-Ray\":\"a433f05e3a7a1657-MNL\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:51+08:00" level=info msg="[attribution] {\"vu\":14,\"method\":\"GET\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":14,\"headers\":{\"Cf-Mitigated\":\"challenge\",\"Content-Length\":\"5423\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"X-Content-Type-Options\":\"nosniff\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f05f095efc70-MNL\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+time="2026-09-30T22:32:51+08:00" level=info msg="[attribution] {\"vu\":14,\"method\":\"POST\",\"path\":\"/patient/login\",\"status\":429,\"duration_ms\":10,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Content-Length\":\"5551\",\"Cf-Ray\":\"a433f05f29b0fc70-MNL\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (0m31.0s), 15/15 VUs, 20 complete and 0 interrupted iterations
+booking   [  52% ] 15 VUs  0m31.0s/1m0s
+
+running (0m32.0s), 15/15 VUs, 20 complete and 0 interrupted iterations
+booking   [  53% ] 15 VUs  0m32.0s/1m0s
+
+running (0m33.0s), 15/15 VUs, 20 complete and 0 interrupted iterations
+booking   [  55% ] 15 VUs  0m33.0s/1m0s
+
+running (0m34.0s), 15/15 VUs, 28 complete and 0 interrupted iterations
+booking   [  57% ] 15 VUs  0m34.0s/1m0s
+
+running (0m35.0s), 15/15 VUs, 33 complete and 0 interrupted iterations
+booking   [  58% ] 15 VUs  0m35.0s/1m0s
+
+running (0m36.0s), 15/15 VUs, 35 complete and 0 interrupted iterations
+booking   [  60% ] 15 VUs  0m36.0s/1m0s
+
+running (0m37.0s), 15/15 VUs, 35 complete and 0 interrupted iterations
+booking   [  62% ] 15 VUs  0m37.0s/1m0s
+
+running (0m38.0s), 15/15 VUs, 35 complete and 0 interrupted iterations
+booking   [  63% ] 15 VUs  0m38.0s/1m0s
+
+running (0m39.0s), 15/15 VUs, 41 complete and 0 interrupted iterations
+booking   [  65% ] 15 VUs  0m39.0s/1m0s
+
+running (0m40.0s), 15/15 VUs, 48 complete and 0 interrupted iterations
+booking   [  67% ] 15 VUs  0m40.0s/1m0s
+
+running (0m41.0s), 15/15 VUs, 50 complete and 0 interrupted iterations
+booking   [  68% ] 15 VUs  0m41.0s/1m0s
+
+running (0m42.0s), 15/15 VUs, 50 complete and 0 interrupted iterations
+booking   [  70% ] 15 VUs  0m42.0s/1m0s
+
+running (0m43.0s), 15/15 VUs, 50 complete and 0 interrupted iterations
+booking   [  72% ] 15 VUs  0m43.0s/1m0s
+
+running (0m44.0s), 15/15 VUs, 56 complete and 0 interrupted iterations
+booking   [  73% ] 15 VUs  0m44.0s/1m0s
+
+running (0m45.0s), 15/15 VUs, 63 complete and 0 interrupted iterations
+booking   [  75% ] 15 VUs  0m45.0s/1m0s
+
+running (0m46.0s), 15/15 VUs, 65 complete and 0 interrupted iterations
+booking   [  77% ] 15 VUs  0m46.0s/1m0s
+
+running (0m47.0s), 15/15 VUs, 65 complete and 0 interrupted iterations
+booking   [  78% ] 15 VUs  0m47.0s/1m0s
+
+running (0m48.0s), 15/15 VUs, 65 complete and 0 interrupted iterations
+booking   [  80% ] 15 VUs  0m48.0s/1m0s
+
+running (0m49.0s), 15/15 VUs, 71 complete and 0 interrupted iterations
+booking   [  82% ] 15 VUs  0m49.0s/1m0s
+
+running (0m50.0s), 15/15 VUs, 78 complete and 0 interrupted iterations
+booking   [  83% ] 15 VUs  0m50.0s/1m0s
+
+running (0m51.0s), 15/15 VUs, 80 complete and 0 interrupted iterations
+booking   [  85% ] 15 VUs  0m51.0s/1m0s
+
+running (0m52.0s), 15/15 VUs, 80 complete and 0 interrupted iterations
+booking   [  87% ] 15 VUs  0m52.0s/1m0s
+
+running (0m53.0s), 15/15 VUs, 80 complete and 0 interrupted iterations
+booking   [  88% ] 15 VUs  0m53.0s/1m0s
+
+running (0m54.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking   [  90% ] 15 VUs  0m54.0s/1m0s
+
+running (0m55.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking   [  92% ] 15 VUs  0m55.0s/1m0s
+
+running (0m56.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking   [  93% ] 15 VUs  0m56.0s/1m0s
+
+running (0m57.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking   [  95% ] 15 VUs  0m57.0s/1m0s
+
+running (0m58.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking   [  97% ] 15 VUs  0m58.0s/1m0s
+
+running (0m59.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking   [  98% ] 15 VUs  0m59.0s/1m0s
+
+running (1m00.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking   [ 100% ] 15 VUs  1m00.0s/1m0s
+
+running (1m01.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m02.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m03.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m04.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m05.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m06.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m07.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m08.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m09.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+time="2026-09-30T22:33:30+08:00" level=info msg="[attribution] {\"vu\":7,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":503,\"duration_ms\":47,\"headers\":{\"Content-Length\":\"0\",\"X-Render-Routing\":\"hibernate-wake-error\",\"Cf-Cache-Status\":\"DYNAMIC\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f152bc0456e6-MNL\"},\"body_snippet\":null}" source=console
+time="2026-09-30T22:33:30+08:00" level=info msg="[attribution] {\"vu\":7,\"method\":\"GET\",\"path\":\"/student/appointments\",\"status\":503,\"duration_ms\":51,\"headers\":{\"Content-Length\":\"0\",\"X-Render-Routing\":\"hibernate-wake-error\",\"Cf-Cache-Status\":\"DYNAMIC\",\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f1530d4056e6-MNL\"},\"body_snippet\":null}" source=console
+time="2026-09-30T22:33:30+08:00" level=info msg="[attribution] {\"vu\":7,\"method\":\"POST\",\"path\":\"/student/appointments\",\"status\":503,\"duration_ms\":53,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Ray\":\"a433f1535ea056e6-MNL\",\"Content-Length\":\"0\",\"X-Render-Routing\":\"hibernate-wake-error\",\"Cf-Cache-Status\":\"DYNAMIC\"},\"body_snippet\":null}" source=console
+
+running (1m10.0s), 15/15 VUs, 82 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m11.0s), 14/15 VUs, 83 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+time="2026-09-30T22:33:32+08:00" level=info msg="[attribution] {\"vu\":4,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":14,\"headers\":{\"X-Content-Type-Options\":\"nosniff\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Cf-Mitigated\":\"challenge\",\"Server\":\"cloudflare\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Cf-Ray\":\"a433f15cdde0fe6d-MNL\",\"Content-Length\":\"5420\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (1m12.0s), 14/15 VUs, 83 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+time="2026-09-30T22:33:33+08:00" level=info msg="[attribution] {\"vu\":5,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":18,\"headers\":{\"Server\":\"cloudflare\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5420\",\"Cf-Ray\":\"a433f16319e61657-MNL\",\"Content-Type\":\"text/html; charset=UTF-8\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (1m13.0s), 12/15 VUs, 85 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m14.0s), 10/15 VUs, 87 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m15.0s), 10/15 VUs, 87 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+time="2026-09-30T22:33:36+08:00" level=info msg="[attribution] {\"vu\":14,\"method\":\"GET\",\"path\":\"/student/home\",\"status\":429,\"duration_ms\":14,\"headers\":{\"Cf-Ray\":\"a433f1766e5ffc70-MNL\",\"Cf-Mitigated\":\"challenge\",\"X-Content-Type-Options\":\"nosniff\",\"X-Frame-Options\":\"SAMEORIGIN\",\"Content-Length\":\"5420\",\"Content-Type\":\"text/html; charset=UTF-8\",\"Server\":\"cloudflare\"},\"body_snippet\":\"<!DOCTYPE html><html lang=\\\"en-US\\\"><head><title>Just a moment...</title><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=UTF-8\\\"><meta http-equiv=\\\"X-UA-Compatible\\\" content=\\\"IE=Edge\\\"><meta nam\"}" source=console
+
+running (1m16.0s), 09/15 VUs, 88 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m17.0s), 07/15 VUs, 90 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m18.0s), 04/15 VUs, 93 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m19.0s), 03/15 VUs, 94 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+running (1m20.0s), 01/15 VUs, 96 complete and 0 interrupted iterations
+booking ↓ [ 100% ] 15 VUs  1m0s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 674    8.414496/s
+    checks_succeeded...: 11.72% 79 out of 674
+    checks_failed......: 88.27% 595 out of 674
+
+    ✗ got csrf token (patient login page)
+      ↳  30% — ✓ 30 / ✗ 67
+    ✗ patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)
+      ↳  30% — ✓ 30 / ✗ 67
+    ✗ got csrf token (post-login page)
+      ↳  56% — ✓ 17 / ✗ 13
+    ✗ got csrf token (refresh (/student/appointments))
+      ↳  1% — ✓ 2 / ✗ 148
+    ✗ booking returned a redirect to appointments (not login/500/422)
+      ↳  0% — ✓ 0 / ✗ 150
+    ✗ booking business check: pending appointment actually created
+      ↳  0% — ✓ 0 / ✗ 150
+
+    CUSTOM
+    auth_get_duration..............: avg=1.3s    min=8.08ms   med=14.02ms max=20.62s  p(90)=3.06s   p(95)=12.13s 
+    auth_get_status................: 277    3.458183/s
+    auth_login_failures............: 67     0.836456/s
+    auth_login_get_count...........: 97     1.210988/s
+    auth_login_post_count..........: 97     1.210988/s
+    auth_login_post_duration.......: avg=4.22s   min=8.09ms   med=14.55ms max=24.52s  p(90)=15.65s  p(95)=19.67s 
+    auth_login_post_status.........: 97     1.210988/s
+    booking_business_check_rate....: 0.00%  0 out of 150
+    booking_duration...............: avg=14.18ms min=8.44ms   med=12.67ms max=65.26ms p(90)=18.73ms p(95)=19.91ms
+    booking_http_failure...........: 150    1.872662/s
+    booking_status.................: 150    1.872662/s
+
+    HTTP
+    http_req_duration..............: avg=1.47s   min=8.08ms   med=13.54ms max=24.52s  p(90)=4.16s   p(95)=13.22s 
+      { expected_response:true }...: avg=9.7s    min=228.91ms med=9.88s   max=24.52s  p(90)=19.67s  p(95)=20.45s 
+    http_req_failed................: 84.92% 445 out of 524
+    http_reqs......................: 524    6.541834/s
+
+    EXECUTION
+    iteration_duration.............: avg=11.76s  min=5.01s    med=5.03s   max=30.47s  p(90)=28.99s  p(95)=29.81s 
+    iterations.....................: 97     1.210988/s
+    vus............................: 1      min=1          max=15
+    vus_max........................: 15     min=15         max=15
+
+    NETWORK
+    data_received..................: 5.9 MB 74 kB/s
+    data_sent......................: 167 kB 2.1 kB/s
+
+
+
+
+running (1m20.1s), 00/15 VUs, 97 complete and 0 interrupted iterations
+booking ✓ [ 100% ] 15 VUs  1m0s

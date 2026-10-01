@@ -1,0 +1,100 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: scenarios/patient-booking-opening-day.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 3m30s max duration (incl. graceful stop):
+              * opening_day: 1 iterations for each of 1 VUs (maxDuration: 3m0s, gracefulStop: 30s)
+
+
+Run           [ 100% ] setup()
+opening_day   [   0% ]
+
+Run           [ 100% ] setup()
+opening_day   [   0% ]
+
+running (0m03.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m00.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m04.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m01.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m05.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m02.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m06.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m03.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m07.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m04.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m08.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m05.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m09.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m06.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m10.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m07.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m11.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m08.4s/3m0s  0/1 iters, 1 per VU
+
+running (0m12.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m09.4s/3m0s  0/1 iters, 1 per VU
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 9      0.733737/s
+    checks_succeeded...: 88.88% 8 out of 9
+    checks_failed......: 11.11% 1 out of 9
+
+    ✓ got csrf token (patient login page)
+    ✓ patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)
+    ✓ got csrf token (post-login page)
+    ✓ availability calendar loaded
+    ✓ got csrf token (refresh (/student/appointments))
+    ✗ opening-day booking: succeeded or a recognized slot conflict
+      ↳  0% — ✓ 0 / ✗ 1
+
+    CUSTOM
+    auth_get_duration.........................: avg=350.94ms min=221.53ms med=306.63ms max=602.61ms p(90)=492.82ms p(95)=547.71ms
+    auth_get_status...........................: 5      0.407632/s
+    auth_login_get_count......................: 2      0.163053/s
+    auth_login_post_count.....................: 2      0.163053/s
+    auth_login_post_duration..................: avg=1.63s    min=1.58s    med=1.63s    max=1.68s    p(90)=1.67s    p(95)=1.68s   
+    auth_login_post_status....................: 2      0.163053/s
+    opening_day_booking_duration..............: avg=190.41ms min=190.41ms med=190.41ms max=190.41ms p(90)=190.41ms p(95)=190.41ms
+    opening_day_booking_status................: 1      0.081526/s
+    opening_day_booking_unexpected_redirect...: 1      0.081526/s
+    opening_day_workflows_completed...........: 1      0.081526/s
+
+    HTTP
+    http_req_duration.........................: avg=562.72ms min=190.41ms med=306.63ms max=1.68s    p(90)=1.58s    p(95)=1.63s   
+      { expected_response:true }..............: avg=562.72ms min=190.41ms med=306.63ms max=1.68s    p(90)=1.58s    p(95)=1.63s   
+    http_req_failed...........................: 0.00%  0 out of 11
+    http_reqs.................................: 11     0.89679/s
+
+    EXECUTION
+    iteration_duration........................: avg=9.64s    min=9.64s    med=9.64s    max=9.64s    p(90)=9.64s    p(95)=9.64s   
+    iterations................................: 1      0.081526/s
+    vus.......................................: 1      min=0       max=1
+    vus_max...................................: 1      min=1       max=1
+
+    NETWORK
+    data_received.............................: 488 kB 40 kB/s
+    data_sent.................................: 12 kB  967 B/s
+
+
+
+
+running (0m12.3s), 0/1 VUs, 1 complete and 0 interrupted iterations
+opening_day ✓ [ 100% ] 1 VUs  0m09.6s/3m0s  1/1 iters, 1 per VU

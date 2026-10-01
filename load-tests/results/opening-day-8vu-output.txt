@@ -1,0 +1,145 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: scenarios/patient-booking-opening-day.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 8 max VUs, 3m30s max duration (incl. graceful stop):
+              * opening_day: 1 iterations for each of 8 VUs (maxDuration: 3m0s, gracefulStop: 30s)
+
+
+running (0m01.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m01.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m02.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m02.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m03.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m03.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m04.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m04.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m05.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m05.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m06.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m06.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m07.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m07.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m08.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m08.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m09.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m09.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m10.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m10.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m11.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m11.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m12.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m12.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m13.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m13.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m14.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m14.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m15.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m15.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m16.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m16.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m17.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m17.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m18.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m18.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m19.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m19.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m20.0s), 8/8 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 8 VUs  0m20.0s/3m0s  0/8 iters, 1 per VU
+
+running (0m21.0s), 7/8 VUs, 1 complete and 0 interrupted iterations
+opening_day   [  12% ] 8 VUs  0m21.0s/3m0s  1/8 iters, 1 per VU
+
+running (0m22.0s), 7/8 VUs, 1 complete and 0 interrupted iterations
+opening_day   [  12% ] 8 VUs  0m22.0s/3m0s  1/8 iters, 1 per VU
+
+running (0m23.0s), 7/8 VUs, 1 complete and 0 interrupted iterations
+opening_day   [  12% ] 8 VUs  0m23.0s/3m0s  1/8 iters, 1 per VU
+
+running (0m24.0s), 7/8 VUs, 1 complete and 0 interrupted iterations
+opening_day   [  12% ] 8 VUs  0m24.0s/3m0s  1/8 iters, 1 per VU
+
+running (0m25.0s), 6/8 VUs, 2 complete and 0 interrupted iterations
+opening_day   [  25% ] 8 VUs  0m25.0s/3m0s  2/8 iters, 1 per VU
+
+running (0m26.0s), 5/8 VUs, 3 complete and 0 interrupted iterations
+opening_day   [  38% ] 8 VUs  0m26.0s/3m0s  3/8 iters, 1 per VU
+
+running (0m27.0s), 3/8 VUs, 5 complete and 0 interrupted iterations
+opening_day   [  62% ] 8 VUs  0m27.0s/3m0s  5/8 iters, 1 per VU
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 48      1.738512/s
+    checks_succeeded...: 100.00% 48 out of 48
+    checks_failed......: 0.00%   0 out of 48
+
+    ✓ got csrf token (patient login page)
+    ✓ patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)
+    ✓ got csrf token (post-login page)
+    ✓ availability calendar loaded
+    ✓ got csrf token (refresh (/student/appointments))
+    ✓ opening-day booking: succeeded or a recognized slot conflict
+
+    CUSTOM
+    auth_get_duration.......................: avg=2.78s  min=439.74ms med=1.76s  max=9.99s p(90)=6.03s  p(95)=9.36s 
+    auth_get_status.........................: 24     0.869256/s
+    auth_login_get_count....................: 8      0.289752/s
+    auth_login_post_count...................: 8      0.289752/s
+    auth_login_post_duration................: avg=9.36s  min=5.57s    med=9.98s  max=13.8s p(90)=13.66s p(95)=13.73s
+    auth_login_post_status..................: 8      0.289752/s
+    opening_day_booking_duration............: avg=1.7s   min=456.78ms med=1.47s  max=2.72s p(90)=2.69s  p(95)=2.7s  
+    opening_day_booking_expected_conflict...: 5      0.181095/s
+    opening_day_booking_status..............: 8      0.289752/s
+    opening_day_booking_success.............: 3      0.108657/s
+    opening_day_workflows_completed.........: 8      0.289752/s
+
+    HTTP
+    http_req_duration.......................: avg=3.23s  min=149.59ms med=2.08s  max=13.8s p(90)=9.74s  p(95)=10.36s
+      { expected_response:true }............: avg=3.23s  min=149.59ms med=2.08s  max=13.8s p(90)=9.74s  p(95)=10.36s
+    http_req_failed.........................: 0.00%  0 out of 56
+    http_reqs...............................: 56     2.028264/s
+
+    EXECUTION
+    iteration_duration......................: avg=25.71s min=20.77s   med=26.17s max=27.6s p(90)=27.48s p(95)=27.54s
+    iterations..............................: 8      0.289752/s
+    vus.....................................: 3      min=3       max=8
+    vus_max.................................: 8      min=8       max=8
+
+    NETWORK
+    data_received...........................: 2.5 MB 90 kB/s
+    data_sent...............................: 56 kB  2.0 kB/s
+
+
+
+
+running (0m27.6s), 0/8 VUs, 8 complete and 0 interrupted iterations
+opening_day ✓ [ 100% ] 8 VUs  0m27.6s/3m0s  8/8 iters, 1 per VU
