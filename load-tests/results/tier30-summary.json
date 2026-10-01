@@ -1,0 +1,199 @@
+{
+    "root_group": {
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "got csrf token (patient login page)": {
+                    "fails": 11683,
+                    "name": "got csrf token (patient login page)",
+                    "path": "::got csrf token (patient login page)",
+                    "id": "d0c67412b420049b2c8227624c781754",
+                    "passes": 30
+                },
+                "patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)": {
+                    "name": "patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)",
+                    "path": "::patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)",
+                    "id": "7fc13a17b52a77474fa4a25b7733a280",
+                    "passes": 24,
+                    "fails": 11689
+                },
+                "got csrf token (post-login page)": {
+                    "name": "got csrf token (post-login page)",
+                    "path": "::got csrf token (post-login page)",
+                    "id": "49a8b190d77169f0e722ffd74ecaff5b",
+                    "passes": 0,
+                    "fails": 24
+                },
+                "got csrf token (refresh (/student/appointments))": {
+                    "name": "got csrf token (refresh (/student/appointments))",
+                    "path": "::got csrf token (refresh (/student/appointments))",
+                    "id": "979bbbf2e46cd2f490b8a9719a5d2dcb",
+                    "passes": 0,
+                    "fails": 24
+                },
+                "booking returned a redirect to appointments (not login/500/422)": {
+                    "passes": 0,
+                    "fails": 24,
+                    "name": "booking returned a redirect to appointments (not login/500/422)",
+                    "path": "::booking returned a redirect to appointments (not login/500/422)",
+                    "id": "a79c8873849955e8bd5620e3f8215cbd"
+                },
+                "booking business check: pending appointment actually created": {
+                    "passes": 0,
+                    "fails": 24,
+                    "name": "booking business check: pending appointment actually created",
+                    "path": "::booking business check: pending appointment actually created",
+                    "id": "e18fb719232bfde2c78c43d725361d44"
+                }
+            },
+        "name": "",
+        "path": ""
+    },
+    "metrics": {
+        "data_received": {
+            "count": 147202829,
+            "rate": 1633056.2292392096
+        },
+        "http_req_waiting": {
+            "p(90)": 139.0938076,
+            "p(95)": 202.99011419999985,
+            "avg": 112.69106567622703,
+            "min": 9.091095,
+            "med": 40.5578745,
+            "max": 42461.140975
+        },
+        "auth_login_get_count": {
+            "count": 11713,
+            "rate": 129.94307068024395
+        },
+        "iterations": {
+            "count": 11713,
+            "rate": 129.94307068024395
+        },
+        "http_req_blocked": {
+            "p(90)": 0.00052,
+            "p(95)": 0.000585,
+            "avg": 0.11025819861264682,
+            "min": 0.000152,
+            "med": 0.000338,
+            "max": 117.939829
+        },
+        "http_req_failed": {
+            "passes": 23444,
+            "fails": 54,
+            "value": 0.9977019320793259
+        },
+        "http_reqs": {
+            "rate": 260.68490351271,
+            "count": 23498
+        },
+        "data_sent": {
+            "count": 3006138,
+            "rate": 33349.85081606481
+        },
+        "iteration_duration": {
+            "p(95)": 352.3302162,
+            "avg": 230.75493197284987,
+            "min": 24.16462,
+            "med": 98.902783,
+            "max": 47236.136688,
+            "p(90)": 262.56834880000014
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0.07203148957358074,
+            "min": 0,
+            "med": 0,
+            "max": 87.886034,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_sending": {
+            "avg": 0.028479313133032605,
+            "min": 0.009492,
+            "med": 0.026776,
+            "max": 2.484128,
+            "p(90)": 0.0436759,
+            "p(95)": 0.049066149999999996
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 40755.164568,
+            "p(90)": 34690.65955960001,
+            "p(95)": 37648.13112674998,
+            "avg": 12630.571755555558,
+            "min": 452.969716,
+            "med": 4889.20162
+        },
+        "auth_login_post_count": {
+            "count": 11713,
+            "rate": 129.94307068024395
+        },
+        "auth_login_failures": {
+            "count": 11689,
+            "rate": 129.67681662950324
+        },
+        "checks": {
+            "passes": 54,
+            "fails": 23468,
+            "value": 0.0022957231527931297
+        },
+        "booking_http_failure": {
+            "count": 24,
+            "rate": 0.266254050740703
+        },
+        "vus_max": {
+            "value": 30,
+            "min": 30,
+            "max": 30
+        },
+        "auth_login_post_duration": {
+            "avg": 132.49577048322396,
+            "min": 10.061498,
+            "med": 37.911617,
+            "max": 42461.226872,
+            "p(90)": 127.97464380000002,
+            "p(95)": 190.51209339999997
+        },
+        "http_req_receiving": {
+            "med": 0.2779635,
+            "max": 612.923713,
+            "p(90)": 3.7975537,
+            "p(95)": 8.3813779,
+            "avg": 2.0740778850966177,
+            "min": 0.01632
+        },
+        "booking_duration": {
+            "med": 37.631253,
+            "max": 198.464339,
+            "p(90)": 89.67924449999998,
+            "p(95)": 155.40050824999986,
+            "avg": 52.15686695833333,
+            "min": 16.048671
+        },
+        "vus": {
+            "value": 30,
+            "min": 30,
+            "max": 30
+        },
+        "http_req_connecting": {
+            "avg": 0.035154817771725244,
+            "min": 0,
+            "med": 0,
+            "max": 28.578692,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "booking_business_check_rate": {
+            "passes": 0,
+            "fails": 24,
+            "value": 0
+        },
+        "http_req_duration": {
+            "avg": 114.79362287445626,
+            "min": 10.061498,
+            "med": 42.1748915,
+            "max": 42461.226872,
+            "p(90)": 142.44954569999996,
+            "p(95)": 206.1934848499999
+        }
+    }
+}

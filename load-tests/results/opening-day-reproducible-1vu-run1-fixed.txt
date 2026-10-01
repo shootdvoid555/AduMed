@@ -1,0 +1,96 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: scenarios/patient-booking-opening-day.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 3m30s max duration (incl. graceful stop):
+              * opening_day: 1 iterations for each of 1 VUs (maxDuration: 3m0s, gracefulStop: 30s)
+
+
+Run           [ 100% ] setup()
+opening_day   [   0% ]
+
+Run           [ 100% ] setup()
+opening_day   [   0% ]
+
+running (0m03.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m00.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m04.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m01.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m05.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m02.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m06.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m03.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m07.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m04.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m08.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m05.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m09.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m06.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m10.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m07.5s/3m0s  0/1 iters, 1 per VU
+
+running (0m11.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+opening_day   [   0% ] 1 VUs  0m08.5s/3m0s  0/1 iters, 1 per VU
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 9       0.755726/s
+    checks_succeeded...: 100.00% 9 out of 9
+    checks_failed......: 0.00%   0 out of 9
+
+    ✓ got csrf token (patient login page)
+    ✓ patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)
+    ✓ got csrf token (post-login page)
+    ✓ availability calendar loaded
+    ✓ got csrf token (refresh (/student/appointments))
+    ✓ opening-day booking: succeeded or a recognized slot conflict
+
+    CUSTOM
+    auth_get_duration.......................: avg=299.51ms min=159.28ms med=277.89ms max=543.95ms p(90)=444.97ms p(95)=494.46ms
+    auth_get_status.........................: 5      0.419848/s
+    auth_login_get_count....................: 2      0.167939/s
+    auth_login_post_count...................: 2      0.167939/s
+    auth_login_post_duration................: avg=1.65s    min=1.59s    med=1.65s    max=1.71s    p(90)=1.7s     p(95)=1.71s   
+    auth_login_post_status..................: 2      0.167939/s
+    opening_day_booking_duration............: avg=225.37ms min=225.37ms med=225.37ms max=225.37ms p(90)=225.37ms p(95)=225.37ms
+    opening_day_booking_expected_conflict...: 1      0.08397/s
+    opening_day_booking_status..............: 1      0.08397/s
+    opening_day_workflows_completed.........: 1      0.08397/s
+
+    HTTP
+    http_req_duration.......................: avg=531.44ms min=159.28ms med=277.89ms max=1.71s    p(90)=1.59s    p(95)=1.65s   
+      { expected_response:true }............: avg=531.44ms min=159.28ms med=277.89ms max=1.71s    p(90)=1.59s    p(95)=1.65s   
+    http_req_failed.........................: 0.00%  0 out of 11
+    http_reqs...............................: 11     0.923665/s
+
+    EXECUTION
+    iteration_duration......................: avg=9.43s    min=9.43s    med=9.43s    max=9.43s    p(90)=9.43s    p(95)=9.43s   
+    iterations..............................: 1      0.08397/s
+    vus.....................................: 1      min=0       max=1
+    vus_max.................................: 1      min=1       max=1
+
+    NETWORK
+    data_received...........................: 488 kB 41 kB/s
+    data_sent...............................: 12 kB  1.0 kB/s
+
+
+
+
+running (0m11.9s), 0/1 VUs, 1 complete and 0 interrupted iterations
+opening_day ✓ [ 100% ] 1 VUs  0m09.4s/3m0s  1/1 iters, 1 per VU
