@@ -163,7 +163,7 @@ class InventoryController extends Controller
     public function itemsUpdate(Request $request, InventoryItem $item): RedirectResponse
     {
         $validated = $request->validate([
-            'item_code' => 'required|string|max:50|unique:inventory_items,item_code,' . $item->id,
+            'item_code' => ['required', 'string', 'max:50', $this->itemCodeRule($item->clinic_id, $item->id)],
             'category' => 'required|string|max:50',
             'name' => 'required|string|max:255',
             'unit' => 'nullable|string|max:50',
@@ -437,13 +437,19 @@ class InventoryController extends Controller
         return back()->with('success', 'Transfer confirmed. Stock added to this branch.');
     }
 
+    private function itemCodeRule(?int $clinicId, ?int $ignoreId = null): \Illuminate\Validation\Rules\Unique
+    {
+        return Rule::unique('inventory_items', 'item_code')
+            ->ignore($ignoreId)
+            ->where(fn ($query) => $clinicId === null
+                ? $query->whereNull('clinic_id')
+                : $query->where('clinic_id', $clinicId));
+    }
+
     private function validateItem(Request $request): array
     {
         return $request->validate([
-            'item_code' => ['required', 'string', 'max:50', Rule::unique('inventory_items', 'item_code')
-                ->where(fn ($query) => $this->currentClinicId() === null
-                    ? $query->whereNull('clinic_id')
-                    : $query->where('clinic_id', $this->currentClinicId()))],
+            'item_code' => ['required', 'string', 'max:50', $this->itemCodeRule($this->currentClinicId())],
             'category' => 'required|string|max:50',
             'name' => 'required|string|max:255',
             'unit' => 'nullable|string|max:50',
