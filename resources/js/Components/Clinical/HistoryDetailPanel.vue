@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import type { MedicalHistoryRecord, InventoryItem, DispensedItem } from '@/types/clinical';
 import AppIcon from '@/Components/AppIcon.vue';
+import DentalHistoryDetail from '@/Components/Clinical/DentalHistoryDetail.vue';
+import { summarizeDentalChart, servicesPerformedLabel } from '@/dentalChartSummary';
 
 interface Props {
     record: MedicalHistoryRecord;
@@ -41,6 +43,16 @@ interface FollowUpFormData {
 }
 
 const emit = defineEmits<Emits>();
+
+// Dental records carry none of the consultation fields below (vitals, symptoms,
+// dispensing, follow-up) — they're a different kind of visit, rendered via the
+// same DentalHistoryDetail body the Odontogram history modal uses.
+const isDental = computed(() => props.record.category === 'dental');
+
+const dentalTitle = computed(() => {
+    const { servicesPerformed } = summarizeDentalChart(props.record.dental_chart);
+    return servicesPerformedLabel(servicesPerformed, props.record.condition_name);
+});
 
 const getStatusBadgeClass = (status: string): string => {
     switch (status) {
@@ -146,7 +158,7 @@ const submitVisit = () => {
         <div class="flex items-start justify-between border-b border-slate-200 pb-4">
             <div>
                 <div class="flex items-center gap-2">
-                    <h3 class="text-lg font-semibold text-slate-900">{{ record.condition_name }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">{{ isDental ? dentalTitle : record.condition_name }}</h3>
                     <span :class="['inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium', getStatusBadgeClass(record.status)]">
                         {{ record.status.charAt(0).toUpperCase() + record.status.slice(1) }}
                     </span>
@@ -163,6 +175,9 @@ const submitVisit = () => {
 
         <!-- Scrolling detail area -->
         <div data-triage-scroll class="min-h-0 flex-1 space-y-4 overflow-y-auto py-4">
+            <DentalHistoryDetail v-if="isDental" :record="record" />
+
+            <template v-else>
             <!-- Vitals -->
             <div>
                 <h4 class="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Vitals</h4>
@@ -422,6 +437,7 @@ const submitVisit = () => {
                     </button>
                 </div>
             </div>
+            </template>
         </div>
     </div>
 </template>

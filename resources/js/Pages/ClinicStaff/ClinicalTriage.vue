@@ -117,7 +117,6 @@ const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
 const isResolvingFollowUp = ref(false);
 
 const handleHistoryCardClick = (record: MedicalHistoryRecord): void => {
-    if (record.category === 'dental') return;
     selectedHistoryRecord.value = record;
     resetFollowUpForm();
     activeTab.value = 'history';
