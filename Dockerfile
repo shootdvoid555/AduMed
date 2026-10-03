@@ -48,6 +48,8 @@ COPY --from=assets /app/public/build ./public/build
 
 RUN chmod -R a+rwX storage bootstrap/cache
 
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
