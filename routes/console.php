@@ -35,6 +35,11 @@ Schedule::command('appointments:expire-reschedule-offers')
     ->onOneServer()
     ->runInBackground();
 
+Schedule::command('appointments:mark-missed')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 Schedule::command('queue:prune-failed --hours=168')
     ->weekly()
     ->timezone('Asia/Manila');

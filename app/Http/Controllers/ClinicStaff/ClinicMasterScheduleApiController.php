@@ -65,6 +65,19 @@ class ClinicMasterScheduleApiController extends Controller
         return $ownBranch;
     }
 
+    public function updateStatus(Request $request, StudentAppointment $studentAppointment)
+    {
+        Gate::forUser($request->user())->authorize('manage', $studentAppointment);
+
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:approved,completed,missed'],
+        ]);
+
+        $studentAppointment->update(['status' => $validated['status']]);
+
+        return response()->json(['ok' => true, 'status' => $studentAppointment->status]);
+    }
+
     public function approve(Request $request, StudentAppointment $studentAppointment)
     {
         Gate::forUser($request->user())->authorize('manage', $studentAppointment);

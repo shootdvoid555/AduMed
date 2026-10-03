@@ -71,6 +71,7 @@ final class Role
         self::NURSE => [
             Permission::INVENTORY,
             Permission::CLINICAL_TRIAGE,
+            Permission::DISPENSING,
             Permission::OVERVIEW,
             Permission::REGISTER_PATIENT,
             Permission::CLINIC_MASTER_SCHEDULE,

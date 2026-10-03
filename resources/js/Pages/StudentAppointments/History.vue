@@ -41,7 +41,7 @@ const navigationItems = usePatientNavigation(
 );
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
-const statuses = ['all', 'pending', 'approved', 'rejected', 'rescheduled', 'cancelled', 'completed'] as const;
+const statuses = ['all', 'pending', 'approved', 'rejected', 'rescheduled', 'cancelled', 'completed', 'missed'] as const;
 const statusLabels: Record<string, string> = {
     all: 'All',
     pending: 'Pending',

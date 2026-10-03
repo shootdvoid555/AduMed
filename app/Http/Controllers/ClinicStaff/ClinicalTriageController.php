@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\DentalRecord;
 use App\Models\DispensingRecord;
 use App\Models\Employee;
 use App\Models\InventoryItem;
@@ -194,7 +195,7 @@ class ClinicalTriageController extends Controller
 
             $staffName = auth()->user()?->name ?? 'Staff';
 
-            $history = StudentAppointment::query()
+            $appointments = StudentAppointment::query()
                 ->where($numberColumn, $numberValue)
                 ->whereNull('parent_appointment_id')
                 ->with(['dispensingRecord', 'followUpVisits.dispensingRecord'])
@@ -209,8 +210,40 @@ class ClinicalTriageController extends Controller
                         ->values()
                         ->toArray();
                     return $mapped;
-                })
-                ->toArray();
+                });
+
+            $dentalCharts = DentalRecord::query()
+                ->where($numberColumn, $numberValue)
+                ->latest('id')
+                ->limit(10)
+                ->get()
+                ->map(fn (DentalRecord $record) => [
+                    // Negative so a chart id never collides with an appointment id in the same list.
+                    'id' => -$record->id,
+                    'parent_id' => null,
+                    'condition_name' => 'Dental chart',
+                    'consultation_type' => 'dental',
+                    'source' => null,
+                    'status' => 'completed',
+                    'category' => 'dental',
+                    'date' => $record->created_at?->toIso8601String(),
+                    'doctor_name' => $record->submitted_by ?? 'Staff',
+                    'notes' => null,
+                    'additional_notes' => null,
+                    'vitals' => null,
+                    'symptoms' => null,
+                    'follow_up' => null,
+                    'dispensed_medicines' => [],
+                    'dental_chart' => $record->chart,
+                    'children' => [],
+                ]);
+
+            $history = $appointments
+                ->concat($dentalCharts)
+                ->sortByDesc('date')
+                ->take(10)
+                ->values()
+                ->all();
 
             return response()->json($history);
         } catch (\Exception $e) {
@@ -240,6 +273,7 @@ class ClinicalTriageController extends Controller
             'condition_name' => $appointment->chief_complaint ?? 'General Consultation',
             'consultation_type' => $appointment->consultation_type,
             'source' => $appointment->source,
+            'category' => in_array($appointment->appointment_type, StudentAppointment::DENTAL_SERVICE_TYPES, true) ? 'dental' : 'general',
             'status' => $this->getAppointmentStatus($appointment),
             'date' => ($appointment->appointment_date ?? $appointment->scheduled_at ?? $appointment->created_at)?->toIso8601String(),
             'doctor_name' => $staffName,

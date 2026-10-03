@@ -34,7 +34,6 @@ const {
     odontogram,
     selectedCategory,
     assignmentMessage,
-    isLoadingChart,
     lastSavedAt,
     pastaToothNumber,
     isSubmitting,
@@ -58,7 +57,7 @@ const { medicalHistory, isLoadingHistory, fetchMedicalHistory } = usePatientHist
 // The history endpoint needs triage or consultation access; odontogram-only staff don't get the card.
 const canViewHistory = computed(() => {
     const permissions = page.props.auth.permissions ?? [];
-    return permissions.includes('clinical_triage') || permissions.includes('consultation_dispensing');
+    return permissions.includes('clinical_triage') || permissions.includes('consultation_dispensing') || permissions.includes('odontogram');
 });
 
 watch(currentPatient, (patient) => {
@@ -258,7 +257,6 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                     {{ assignmentMessage }}
                 </p>
 
-                <p v-if="isLoadingChart" class="mb-4 text-xs text-slate-500">Loading existing chart...</p>
 
                 <div
                     class="rounded-lg border border-slate-100 bg-slate-50 p-4"
@@ -428,6 +426,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                 <PatientHistoryCard
                     v-else
                     has-patient
+                    default-filter="dental"
                     :is-loading="isLoadingHistory"
                     :records="medicalHistory"
                 >

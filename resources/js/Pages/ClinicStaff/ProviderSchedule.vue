@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import MonthCalendar from '@/Components/MonthCalendar.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { useProviderSchedule } from '@/composables/useProviderSchedule';
-import type { ProviderSummary, ScheduledAppointment, Specialty } from '@/types/schedule';
+import type { AppointmentStatus, ProviderSummary, ScheduledAppointment, Specialty } from '@/types/schedule';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -61,6 +61,48 @@ function goToConsultation(appointment: ScheduledAppointment): void {
         student_number: appointment.student_number,
         appointment_id: appointment.id,
     }));
+}
+
+const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
+    { value: 'approved', label: 'Approved' },
+    { value: 'completed', label: 'Done' },
+    { value: 'missed', label: 'Missed' },
+];
+
+const statusSaving = ref<number | null>(null);
+
+function statusClass(status: AppointmentStatus): string {
+    if (status === 'completed') return 'border-emerald-300 bg-emerald-100 text-emerald-800';
+    if (status === 'missed') return 'border-rose-300 bg-rose-100 text-rose-800';
+    return 'border-brand-700 bg-brand-700 text-white';
+}
+
+async function onStatusChange(appointment: ScheduledAppointment, event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement;
+    const next = select.value as AppointmentStatus;
+    const previous = appointment.status;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
+    statusSaving.value = appointment.id;
+    try {
+        const res = await fetch(route('clinic.appointments.status', { studentAppointment: appointment.id }), {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrf,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({ status: next }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        appointment.status = next;
+    } catch {
+        select.value = previous;
+    } finally {
+        statusSaving.value = null;
+    }
 }
 </script>
 
@@ -137,11 +179,14 @@ function goToConsultation(appointment: ScheduledAppointment): void {
                         <p class="mb-1.5 text-xs font-semibold text-slate-500">{{ formatSlotTime(slot) }}</p>
 
                         <!-- Appointment card -->
-                        <button
+                        <div
                             v-if="appointmentAtSlot(slot)"
-                            type="button"
-                            class="w-full rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-left transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-                            @click="goToConsultation(appointmentAtSlot(slot)!)"
+                            role="button"
+                            tabindex="0"
+                            class="w-full rounded-lg border px-4 py-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                            :class="appointmentAtSlot(slot)!.status === 'approved' ? 'cursor-pointer border-blue-200 bg-blue-50 hover:border-blue-300 hover:bg-blue-100' : 'border-slate-200 bg-slate-50'"
+                            @click="appointmentAtSlot(slot)!.status === 'approved' && goToConsultation(appointmentAtSlot(slot)!)"
+                            @keydown.enter="appointmentAtSlot(slot)!.status === 'approved' && goToConsultation(appointmentAtSlot(slot)!)"
                         >
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
@@ -159,11 +204,22 @@ function goToConsultation(appointment: ScheduledAppointment): void {
                                         {{ appointmentAtSlot(slot)!.reason }}
                                     </p>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-brand-700 px-2.5 py-0.5 text-xs font-semibold text-white">
-                                    Approved
-                                </span>
+                                <select
+                                    :value="appointmentAtSlot(slot)!.status"
+                                    :disabled="statusSaving === appointmentAtSlot(slot)!.id"
+                                    class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                                    :class="statusClass(appointmentAtSlot(slot)!.status)"
+                                    :aria-label="`Status for ${appointmentAtSlot(slot)!.full_name}`"
+                                    @click.stop
+                                    @keydown.stop
+                                    @change="onStatusChange(appointmentAtSlot(slot)!, $event)"
+                                >
+                                    <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">
+                                        {{ option.label }}
+                                    </option>
+                                </select>
                             </div>
-                        </button>
+                        </div>
 
                         <!-- Empty slot -->
                         <div

@@ -4,13 +4,14 @@ namespace App\Services;
 
 use App\Models\InventoryBatch;
 use App\Models\InventoryItem;
+use Illuminate\Validation\ValidationException;
 
 class InventoryStockService
 {
     /**
      * Draw down `quantity` units from an item's batches, earliest-expiry-first (FEFO),
-     * splitting across batches when one alone isn't enough. Aborts with a 422 if the
-     * item doesn't have enough stock across all its batches combined.
+     * splitting across batches when one alone isn't enough. Fails validation on the
+     * quantity field if the item doesn't have enough stock across all its batches combined.
      *
      * @return array<int, array{batch_id:int, batch_number:?string, expiry_date:?string, quantity:int}>
      */
@@ -21,7 +22,9 @@ class InventoryStockService
         $available = (int) $item->batches()->where('quantity_remaining', '>', 0)->sum('quantity_remaining');
 
         if ($available < $quantity) {
-            abort(422, "Insufficient stock for {$item->name}.");
+            throw ValidationException::withMessages([
+                'quantity' => "Insufficient stock for {$item->name}. Available: {$available}.",
+            ]);
         }
 
         $remaining = $quantity;

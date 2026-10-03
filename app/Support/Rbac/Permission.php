@@ -10,6 +10,8 @@ final class Permission
 
     public const CONSULTATION_DISPENSING = 'consultation_dispensing';
 
+    public const DISPENSING = 'dispensing';
+
     public const OVERVIEW = 'overview';
 
     public const REGISTER_PATIENT = 'register_patient';
@@ -48,6 +50,7 @@ final class Permission
         self::INVENTORY,
         self::CLINICAL_TRIAGE,
         self::CONSULTATION_DISPENSING,
+        self::DISPENSING,
         self::OVERVIEW,
         self::REGISTER_PATIENT,
         self::CLINIC_MASTER_SCHEDULE,
@@ -97,6 +100,7 @@ final class Permission
         self::INVENTORY => 'Inventory',
         self::CLINICAL_TRIAGE => 'Clinical Triage',
         self::CONSULTATION_DISPENSING => 'Consultation / Dispensing',
+        self::DISPENSING => 'Dispensing',
         self::OVERVIEW => 'Overview',
         self::REGISTER_PATIENT => 'Register Patient',
         self::CLINIC_MASTER_SCHEDULE => 'Master Schedule',
