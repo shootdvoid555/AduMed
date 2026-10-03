@@ -12,13 +12,13 @@ import { usePatientHistory } from '@/composables/usePatientHistory';
 import {
     useOdontogram,
     categories,
-    surfaces,
     teeth,
-    toothPaths,
     type ToothCategory,
-    type ToothSurface,
 } from '@/composables/useOdontogram';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
+import OdontogramChart from '@/Components/Clinical/OdontogramChart.vue';
+import PatientHistoryRecordModal from '@/Components/Clinical/PatientHistoryRecordModal.vue';
+import type { MedicalHistoryRecord } from '@/types/clinical';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -65,6 +65,18 @@ watch(currentPatient, (patient) => {
     if (patient && canViewHistory.value) fetchMedicalHistory(patient.id);
 });
 
+const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
+const isHistoryModalOpen = ref(false);
+
+function handleHistorySelect(record: MedicalHistoryRecord) {
+    selectedHistoryRecord.value = record;
+    isHistoryModalOpen.value = true;
+}
+
+function closeHistoryModal() {
+    isHistoryModalOpen.value = false;
+}
+
 function handleFetchRecord() {
     if (searchQuery.value.trim()) {
         fetchPatientRecord(searchQuery.value.trim());
@@ -86,33 +98,10 @@ onMounted(() => {
     }
 });
 
-const upperTeeth = computed(() => teeth.slice(0, 16));
-const lowerTeeth = computed(() => teeth.slice(16));
-
-const surfacePolygons: Record<ToothSurface, string> = {
-    top: '26,6 38,6 44,20 20,20',
-    left: '6,20 20,20 20,44 6,38',
-    right: '44,20 58,20 58,38 44,44',
-    front: '20,44 44,44 38,58 26,58',
-    back: '20,20 44,20 44,44 20,44',
-};
-
-// The stored keys are legacy names kept so saved charts stay valid; they map to
-// the diagram positions top = facial, bottom (`front`) = lingual, center (`back`) = occlusal.
-const surfaceLabels: Record<ToothSurface, string> = {
-    top: 'Facial',
-    left: 'Left',
-    right: 'Right',
-    front: 'Lingual',
-    back: 'Occlusal',
-};
-
 const categoryClassMap: Record<ToothCategory, string> = {
     Cleaning: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     Pasta: 'border-sky-200 bg-sky-50 text-sky-800',
 };
-
-const isCleaningMode = computed(() => selectedCategory.value === 'Cleaning');
 
 const pastaToothLabel = computed(() => {
     if (pastaToothNumber.value === null) {
@@ -124,36 +113,6 @@ const pastaToothLabel = computed(() => {
 
 function categoryClass(category: ToothCategory): string {
     return categoryClassMap[category];
-}
-
-function toothClass(): string {
-    if (isChartLocked.value) {
-        return 'fill-slate-100 stroke-slate-300';
-    }
-
-    return isCleaningMode.value ? 'fill-emerald-100 stroke-emerald-600' : 'fill-slate-50 stroke-slate-400';
-}
-
-function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): string {
-    if (isChartLocked.value) {
-        return 'fill-white stroke-slate-300';
-    }
-
-    if (isCleaningMode.value) {
-        return 'fill-emerald-200 stroke-emerald-700';
-    }
-
-    const value = odontogram[toothNumber][surface];
-
-    if (value === null) {
-        return 'fill-white stroke-slate-700 hover:fill-slate-100';
-    }
-
-    if (value === 'Cleaning') {
-        return 'fill-emerald-200 stroke-emerald-700';
-    }
-
-    return 'fill-sky-300 stroke-sky-700';
 }
 </script>
 
@@ -258,123 +217,12 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                 </p>
 
 
-                <div
-                    class="rounded-lg border border-slate-100 bg-slate-50 p-4"
-                    :class="isChartLocked && 'pointer-events-none select-none opacity-60'"
-                    :inert="isChartLocked"
-                >
-                    <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Upper Arch
-                    </p>
-                    <div class="overflow-x-auto pb-2">
-                        <div
-                            class="grid min-w-[1200px] gap-2"
-                            style="grid-template-columns: repeat(16, minmax(0, 1fr));"
-                        >
-                            <div
-                                v-for="tooth in upperTeeth"
-                                :key="`upper-${tooth.number}`"
-                                class="flex min-w-[70px] flex-col items-center gap-1"
-                            >
-                                <span class="text-xs text-slate-500">{{ tooth.label }}</span>
-                                <svg
-                                    viewBox="0 0 70 95"
-                                    class="h-20 w-14"
-                                    role="img"
-                                    :aria-label="`Tooth ${tooth.number}`"
-                                >
-                                    <path
-                                        :d="toothPaths[tooth.shape]"
-                                        :class="toothClass()"
-                                    />
-                                </svg>
-                                <svg
-                                    viewBox="0 0 64 64"
-                                    class="h-16 w-16"
-                                    role="img"
-                                    :aria-label="`Surface selector for tooth ${tooth.number}`"
-                                >
-                                    <polygon
-                                        v-for="surface in surfaces"
-                                        :key="`upper-control-${tooth.number}-${surface}`"
-                                        :points="surfacePolygons[surface]"
-                                        class="stroke-[1.5] transition"
-                                        :class="[
-                                            selectorSurfaceClass(tooth.number, surface),
-                                            isChartLocked ? '' : 'cursor-pointer',
-                                        ]"
-                                        @click="assignSurface(tooth.number, surface)"
-                                    >
-                                        <title>{{ surfaceLabels[surface] }}</title>
-                                    </polygon>
-                                    <path
-                                        d="M27 27 L37 37 M37 27 L27 37"
-                                        class="pointer-events-none fill-none stroke-slate-500"
-                                        stroke-width="1.5"
-                                        stroke-linecap="round"
-                                    />
-                                </svg>
-                                <span class="text-xs font-medium text-slate-700">{{ tooth.number }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <p class="mb-3 mt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Lower Arch
-                    </p>
-                    <div class="overflow-x-auto pb-2">
-                        <div
-                            class="grid min-w-[1200px] gap-2"
-                            style="grid-template-columns: repeat(16, minmax(0, 1fr));"
-                        >
-                            <div
-                                v-for="tooth in lowerTeeth"
-                                :key="`lower-${tooth.number}`"
-                                class="flex min-w-[70px] flex-col items-center gap-1"
-                            >
-                                <span class="text-xs text-slate-500">{{ tooth.label }}</span>
-                                <svg
-                                    viewBox="0 0 70 95"
-                                    class="h-20 w-14 -scale-y-100"
-                                    role="img"
-                                    :aria-label="`Tooth ${tooth.number}`"
-                                >
-                                    <path
-                                        :d="toothPaths[tooth.shape]"
-                                        :class="toothClass()"
-                                    />
-                                </svg>
-                                <svg
-                                    viewBox="0 0 64 64"
-                                    class="h-16 w-16"
-                                    role="img"
-                                    :aria-label="`Surface selector for tooth ${tooth.number}`"
-                                >
-                                    <polygon
-                                        v-for="surface in surfaces"
-                                        :key="`lower-control-${tooth.number}-${surface}`"
-                                        :points="surfacePolygons[surface]"
-                                        class="stroke-[1.5] transition"
-                                        :class="[
-                                            selectorSurfaceClass(tooth.number, surface),
-                                            isChartLocked ? '' : 'cursor-pointer',
-                                        ]"
-                                        @click="assignSurface(tooth.number, surface)"
-                                    >
-                                        <title>{{ surfaceLabels[surface] }}</title>
-                                    </polygon>
-                                    <path
-                                        d="M27 27 L37 37 M37 27 L27 37"
-                                        class="pointer-events-none fill-none stroke-slate-500"
-                                        stroke-width="1.5"
-                                        stroke-linecap="round"
-                                    />
-                                </svg>
-                                <span class="text-xs font-medium text-slate-700">{{ tooth.number }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <OdontogramChart
+                    :chart="odontogram"
+                    :selected-category="selectedCategory"
+                    :is-chart-locked="isChartLocked"
+                    @assign="assignSurface"
+                />
 
                 <!-- Save: final step of the odontogram workflow -->
                 <div
@@ -429,6 +277,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                     default-filter="dental"
                     :is-loading="isLoadingHistory"
                     :records="medicalHistory"
+                    @select="handleHistorySelect"
                 >
                     <template #actions>
                         <button
@@ -447,4 +296,10 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
             </div>
         </div>
     </div>
+
+    <PatientHistoryRecordModal
+        :show="isHistoryModalOpen"
+        :record="selectedHistoryRecord"
+        @close="closeHistoryModal"
+    />
 </template>

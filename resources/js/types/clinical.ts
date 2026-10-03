@@ -2,6 +2,8 @@
  * Clinical Triage Domain Types & Interfaces
  */
 
+import type { SurfaceState } from '@/composables/useOdontogram';
+
 export interface User {
     id: number;  // student_number
     name: string;
@@ -43,7 +45,7 @@ export interface MedicalHistoryRecord {
     id: number;
     parent_id?: number;
     category?: 'dental' | 'general';
-    dental_chart?: Record<string, unknown>;
+    dental_chart?: Record<number, SurfaceState>;
     condition_name: string;
     status: 'active' | 'resolved' | 'pending' | 'follow-up' | 'no-show';
     date: string;
