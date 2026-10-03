@@ -56,12 +56,19 @@ export const teeth: ToothDefinition[] = toothLabels.map(([number, label]) => ({
 
 const toothNumbers = teeth.map((tooth) => tooth.number);
 
-function emptySurfaceState(): SurfaceState {
-    return { top: null, left: null, right: null, front: null, back: null };
+// Cleaning is a whole-mouth service, so a fresh chart (or an explicit reset)
+// starts every tooth already marked Cleaning on every surface. This is a real
+// entry in `odontogram`, not just a rendering hint, so it already satisfies
+// "at least one surface marked" without the user touching anything. Staff can
+// deselect individual teeth/surfaces (click toggles a Cleaning surface back to
+// null — see assignSurface), or switch to Pasta and mark the one tooth that
+// needs a filling, which overwrites the Cleaning default on that tooth only.
+function cleaningDefaultSurfaceState(): SurfaceState {
+    return { top: 'Cleaning', left: 'Cleaning', right: 'Cleaning', front: 'Cleaning', back: 'Cleaning' };
 }
 
-function emptyChart(): Record<number, SurfaceState> {
-    return Object.fromEntries(toothNumbers.map((number) => [number, emptySurfaceState()]));
+function defaultChart(): Record<number, SurfaceState> {
+    return Object.fromEntries(toothNumbers.map((number) => [number, cleaningDefaultSurfaceState()]));
 }
 
 export function useOdontogram() {
@@ -76,7 +83,7 @@ export function useOdontogram() {
         usePatientSuggestions();
 
     // Chart State
-    const odontogram = reactive<Record<number, SurfaceState>>(emptyChart());
+    const odontogram = reactive<Record<number, SurfaceState>>(defaultChart());
     const selectedCategory = ref<ToothCategory>('Cleaning');
     const assignmentMessage = ref<string>('');
     const lastSavedAt = ref<string | null>(null);
@@ -112,7 +119,7 @@ export function useOdontogram() {
 
     const resetChart = (): void => {
         toothNumbers.forEach((number) => {
-            odontogram[number] = emptySurfaceState();
+            odontogram[number] = cleaningDefaultSurfaceState();
         });
         assignmentMessage.value = '';
         lastSavedAt.value = null;

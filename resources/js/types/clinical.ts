@@ -46,6 +46,8 @@ export interface MedicalHistoryRecord {
     parent_id?: number;
     category?: 'dental' | 'general';
     dental_chart?: Record<number, SurfaceState>;
+    /** Clinic satellite the dental visit was recorded at (dental records only). */
+    clinic_branch?: string | null;
     condition_name: string;
     status: 'active' | 'resolved' | 'pending' | 'follow-up' | 'no-show';
     date: string;
