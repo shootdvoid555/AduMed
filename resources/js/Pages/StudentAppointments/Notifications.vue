@@ -7,6 +7,7 @@ import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type NotificationItem = {
     // A notifications-table UUID, or "legacy-<appointment id>" for a remark
@@ -138,7 +139,7 @@ const confirmDismiss = () => {
                                         {{ formatAppointmentDate(notif.scheduled_at) }}
                                     </p>
                                     <p v-if="notif.appointment_type || notif.clinic_branch" class="mt-0.5 text-xs text-slate-500">
-                                        {{ notif.appointment_type || 'General' }} &middot; {{ notif.clinic_branch || 'Clinic' }}
+                                        {{ appointmentTypeLabel(notif.appointment_type || 'General') }} &middot; {{ notif.clinic_branch || 'Clinic' }}
                                     </p>
                                 </div>
                                 <div class="flex shrink-0 items-center gap-2">

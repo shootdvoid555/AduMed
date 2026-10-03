@@ -1,7 +1,14 @@
 import axios from 'axios';
 import { reactive, ref } from 'vue';
+import { checkFile, type FileRule } from '@/fileValidation';
 
 export type UploadProgress = { loaded: number; total: number };
+
+// Mirrors the server rule in ApeComplianceController / ClinicStaff ApeComplianceController (max:10240 KB).
+const APE_DOCUMENT_RULE: FileRule = {
+    extensions: ['pdf', 'jpg', 'jpeg', 'png'],
+    maxBytes: 10 * 1024 * 1024,
+};
 
 /**
  * Fetch helpers shared by the clinic-staff and patient sides of APE
@@ -90,6 +97,12 @@ export function useApeCompliance() {
         file: File,
         requiredTestId: number,
     ): Promise<T | null> => {
+        const check = checkFile(file, APE_DOCUMENT_RULE);
+        if (!check.ok) {
+            error.value = check.message;
+            return null;
+        }
+
         isSubmitting.value = true;
         error.value = null;
         uploadProgress[requiredTestId] = { loaded: 0, total: file.size };
@@ -120,8 +133,10 @@ export function useApeCompliance() {
         } catch (err: any) {
             if (!axios.isCancel(err)) {
                 error.value =
-                    err?.response?.data?.message ??
-                    'Upload failed. Please try again.';
+                    err?.response?.status === 413
+                        ? 'File is too large. Maximum size is 10.0 MB.'
+                        : (err?.response?.data?.message ??
+                          'Upload failed. Please try again.');
             }
             return null;
         } finally {

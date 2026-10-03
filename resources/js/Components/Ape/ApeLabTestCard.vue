@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
 import Checkbox from '@/Components/Checkbox.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import type { UploadProgress } from '@/composables/useApeCompliance';
+import type { CardFeedback } from '@/composables/useApeFeedback';
 import { computed, ref, watch } from 'vue';
 
 type RequiredTestDocument = {
@@ -23,6 +25,7 @@ type RequiredTest = {
 const props = defineProps<{
     test: RequiredTest;
     progress?: UploadProgress;
+    feedback?: CardFeedback | null;
     canReview: boolean;
     defaultOpen?: boolean;
 }>();
@@ -39,6 +42,15 @@ const open = ref(props.defaultOpen ?? false);
 const replacing = ref(false);
 const dragActive = ref(false);
 const savingReview = ref(false);
+const pendingAction = ref<{ kind: 'delete' } | { kind: 'replace'; file: File } | null>(null);
+
+// Feedback is for an action on this card, so the card must be open to show it.
+watch(
+    () => props.feedback,
+    (feedback) => {
+        if (feedback) open.value = true;
+    },
+);
 
 // Once a fresh document lands (upload finished), drop back out of the
 // "replace" dropzone view so the newly uploaded file's card shows instead.
@@ -80,7 +92,38 @@ const fileInput = ref<HTMLInputElement>();
 
 const selectFile = (file: File | undefined | null) => {
     if (!file) return;
+    if (props.test.document) {
+        pendingAction.value = { kind: 'replace', file };
+        return;
+    }
     emit('upload', file);
+};
+
+const confirmMessage = computed(() => {
+    const action = pendingAction.value;
+    if (!action) return '';
+    const review = props.canReview
+        ? ' The clinic review will be reset and the new file must be reviewed again.'
+        : '';
+    if (action.kind === 'delete') {
+        return `"${props.test.document?.original_filename}" will be permanently removed.${review}`;
+    }
+    return `"${props.test.document?.original_filename}" will be permanently replaced by "${action.file.name}".${review}`;
+});
+
+const confirmTitle = computed(() =>
+    pendingAction.value?.kind === 'delete' ? 'Delete this document?' : 'Replace this document?',
+);
+
+const confirmPendingAction = () => {
+    const action = pendingAction.value;
+    pendingAction.value = null;
+    if (!action) return;
+    if (action.kind === 'delete') {
+        emit('delete');
+    } else {
+        emit('upload', action.file);
+    }
 };
 
 const onFileChange = (event: Event) => {
@@ -172,6 +215,23 @@ watch(
         </button>
 
         <div v-if="open" class="border-t border-slate-200 px-3 pb-3 pt-3">
+            <p
+                v-if="feedback"
+                role="status"
+                class="mb-3 flex items-start gap-2 rounded-md px-3 py-2 text-xs font-medium"
+                :class="
+                    feedback.type === 'success'
+                        ? 'bg-emerald-50 text-emerald-800'
+                        : 'bg-red-50 text-red-700'
+                "
+            >
+                <AppIcon
+                    :name="feedback.type === 'success' ? 'check-circle' : 'x-mark'"
+                    class="mt-0.5 h-3.5 w-3.5 shrink-0"
+                />
+                {{ feedback.message }}
+            </p>
+
             <!-- State: no file / replacing -->
             <div
                 v-if="showDropzone"
@@ -304,7 +364,7 @@ watch(
                             type="button"
                             class="rounded-md p-1.5 text-slate-500 hover:bg-red-100 hover:text-red-600"
                             title="Delete"
-                            @click="emit('delete')"
+                            @click="pendingAction = { kind: 'delete' }"
                         >
                             <AppIcon name="trash" class="h-4 w-4" />
                         </button>
@@ -343,5 +403,15 @@ watch(
                 </p>
             </div>
         </div>
+
+        <ConfirmDialog
+            :show="pendingAction !== null"
+            :title="confirmTitle"
+            :message="confirmMessage"
+            :confirm-label="pendingAction?.kind === 'delete' ? 'Yes, delete' : 'Yes, replace'"
+            :danger="true"
+            @confirm="confirmPendingAction"
+            @cancel="pendingAction = null"
+        />
     </div>
 </template>

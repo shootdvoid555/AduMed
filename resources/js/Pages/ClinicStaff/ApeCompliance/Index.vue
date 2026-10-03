@@ -7,7 +7,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { statusTone } from '@/statusTones';
 import { useApeCompliance } from '@/composables/useApeCompliance';
-import { useToast } from '@/composables/useToast';
+import { useApeFeedback } from '@/composables/useApeFeedback';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -192,7 +192,7 @@ type DetailPayload = {
 const showModal = ref(false);
 const detail = ref<DetailPayload | null>(null);
 const modalRef = ref<InstanceType<typeof ApeDetailModal>>();
-const { success: toastSuccess, error: toastError } = useToast();
+const { feedbackByTest, setFeedback } = useApeFeedback();
 
 // Guards refreshDetail() against out-of-order responses: if a physician
 // marks two tests reviewed in quick succession, two overlapping requests can
@@ -265,9 +265,10 @@ const onUpload = async (requiredTestId: number, file: File) => {
     );
 
     if (result) {
-        toastSuccess(`${label} uploaded successfully.`);
+        setFeedback(requiredTestId, 'success', `${label} uploaded successfully.`);
     } else {
-        toastError(error.value ?? 'Upload failed. Please try again.');
+        setFeedback(requiredTestId, 'error', error.value ?? 'Upload failed. Please try again.');
+        error.value = null;
     }
 
     await refreshDetail();
@@ -278,9 +279,21 @@ const onCancelUpload = (requiredTestId: number) => {
 };
 
 const onDelete = async (documentId: number) => {
-    await deleteJson(
+    const test = detail.value?.requiredTests.find((t) => t.document?.id === documentId);
+    const label = test?.label ?? 'Document';
+
+    const result = await deleteJson(
         route('ape.compliance.documents.destroy', { apeDocument: documentId }),
     );
+
+    if (test) {
+        if (result) {
+            setFeedback(test.id, 'success', `${label} document deleted.`);
+        } else {
+            setFeedback(test.id, 'error', error.value ?? 'Delete failed. Please try again.');
+            error.value = null;
+        }
+    }
     await refreshDetail();
 };
 
@@ -503,6 +516,7 @@ const onClear = async () => {
         :past-records="detail?.pastRecords ?? []"
         :is-submitting="isSubmitting"
         :upload-progress="uploadProgress"
+        :feedback-by-test="feedbackByTest"
         :error="error"
         @close="closeModal"
         @upload="onUpload"

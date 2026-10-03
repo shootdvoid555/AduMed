@@ -11,6 +11,7 @@ import {
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type Appointment = {
     id: number;
@@ -205,7 +206,7 @@ function describeItem(item: CareNoteItem): string {
                         </p>
                         <p class="mt-1 text-sm text-slate-600">
                             {{ formatTime(rescheduleOffer.proposed_scheduled_at) }} ·
-                            {{ rescheduleOffer.appointment_type || 'General' }} ·
+                            {{ appointmentTypeLabel(rescheduleOffer.appointment_type || 'General') }} ·
                             {{ rescheduleOffer.clinic_branch || 'Clinic' }}
                         </p>
                     </div>
@@ -288,8 +289,10 @@ function describeItem(item: CareNoteItem): string {
                                     }}
                                     ·
                                     {{
-                                        nextAppointment.appointment_type ||
-                                        'General'
+                                        appointmentTypeLabel(
+                                            nextAppointment.appointment_type ||
+                                            'General'
+                                        )
                                     }}
                                     ·
                                     {{
@@ -354,8 +357,10 @@ function describeItem(item: CareNoteItem): string {
                                     </p>
                                     <p class="text-xs text-slate-600">
                                         {{
-                                            appointment.appointment_type ||
-                                            'General'
+                                            appointmentTypeLabel(
+                                                appointment.appointment_type ||
+                                                'General'
+                                            )
                                         }}
                                         ·
                                         {{

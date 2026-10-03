@@ -6,6 +6,7 @@ import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import type { UploadProgress } from '@/composables/useApeCompliance';
+import type { CardFeedback } from '@/composables/useApeFeedback';
 import { computed, ref } from 'vue';
 
 type RequiredTestDocument = {
@@ -57,6 +58,7 @@ const props = defineProps<{
     pastRecords: PastRecord[];
     isSubmitting: boolean;
     uploadProgress: Record<number, UploadProgress>;
+    feedbackByTest: Record<number, CardFeedback>;
     error: string | null;
 }>();
 
@@ -186,6 +188,7 @@ const previewUrl = computed(() =>
                         :key="test.id"
                         :test="test"
                         :progress="uploadProgress[test.id]"
+                        :feedback="feedbackByTest[test.id] ?? null"
                         :can-review="true"
                         @upload="(file) => emit('upload', test.id, file)"
                         @cancel-upload="emit('cancel-upload', test.id)"

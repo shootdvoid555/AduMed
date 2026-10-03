@@ -1,6 +1,7 @@
 import { ref, computed, reactive } from 'vue';
 import type { PatientSearchResult, PatientSuggestion } from '@/types/clinical';
 import { usePatientSuggestions } from '@/composables/usePatientSuggestions';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 export type ToothCategory = 'Cleaning' | 'Pasta';
 export type ToothSurface = 'top' | 'left' | 'right' | 'front' | 'back';
@@ -229,7 +230,8 @@ export function useOdontogram() {
 
             if (existingPastaTooth !== null && existingPastaTooth !== toothNumber) {
                 const lockedTooth = teeth.find((tooth) => tooth.number === existingPastaTooth);
-                assignmentMessage.value = `Only one tooth can be tagged as Pasta per semester. Current Pasta tooth: ${lockedTooth?.label ?? existingPastaTooth}.`;
+                const pastaLabel = appointmentTypeLabel('Pasta');
+                assignmentMessage.value = `Only one tooth can be tagged as ${pastaLabel} per semester. Current ${pastaLabel} tooth: ${lockedTooth?.label ?? existingPastaTooth}.`;
                 return;
             }
         }

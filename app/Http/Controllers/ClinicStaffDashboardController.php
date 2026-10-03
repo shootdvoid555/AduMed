@@ -17,25 +17,18 @@ class ClinicStaffDashboardController extends Controller
      */
     public function __invoke(OutbreakAnalyticsService $outbreakService, OutbreakDetectionService $detectionService): Response
     {
-        // Global-access staff (SuperAdmin, Director) have clinic_branch = null and
-        // see aggregated data across all branches; everyone else is scoped to theirs.
+        // The overview dashboard is always university-wide: every role (SuperAdmin,
+        // Director, Nurse, Physician, Dentist) sees the exact same stat cards and
+        // trend data, regardless of which branch they're staffed to.
         $staff = auth()->user()?->clinicStaff;
-        $branch = $staff?->clinic_branch;
 
-        // Get outbreak analytics data, scoped to the staff member's branch
-        $outbreakSummary = $outbreakService->getOutbreakSummary(branch: $branch);
+        $outbreakSummary = $outbreakService->getOutbreakSummary(branch: null);
 
-        // Real case counts per affiliation, sourced from completed clinic visits — strictly
-        // scoped to the staff member's branch (or all branches for global-access staff)
-        $casesByAffiliation = $outbreakService->getCasesByAffiliation(branch: $branch);
+        $casesByAffiliation = $outbreakService->getCasesByAffiliation(branch: null);
 
-        // Daily, per-condition case trend for the epidemic curve. Kept global by default so the
-        // curve always shows the full picture; the frontend can re-request scoped to a branch.
         $epidemicCurve = $outbreakService->getConditionTrend();
 
-        // Active staff = staff currently logged in (heartbeat within the last 5 minutes),
-        // scoped to the same branch as the stat cards above.
-        $activeStaffCount = ClinicStaff::forBranch($branch)
+        $activeStaffCount = ClinicStaff::forBranch(null)
             ->where('last_seen_at', '>=', now()->subMinutes(5))
             ->count();
 
@@ -54,20 +47,17 @@ class ClinicStaffDashboardController extends Controller
             'casesByAffiliation' => $casesByAffiliation,
             'anomalies' => $anomalies,
             'epidemicCurve' => $epidemicCurve,
-            // Lets the frontend default the epidemic-curve branch toggle to the staff
-            // member's own branch, while still offering "All Branches" (null) as an option.
-            'clinicBranch' => $branch,
+            // Informational only — the dashboard data itself is always global.
+            'clinicBranch' => $staff?->clinic_branch,
         ]);
     }
 
     /**
-     * Re-fetch the epidemic curve scoped to a branch the frontend toggled to.
-     * Pass no `branch` (or an empty value) to go back to the global view.
+     * Re-fetch the epidemic curve. The dashboard is always university-wide, so this
+     * ignores any branch the frontend might pass and always returns the global curve.
      */
     public function epidemicCurve(Request $request, OutbreakAnalyticsService $outbreakService): JsonResponse
     {
-        $branch = $request->string('branch')->trim()->value() ?: null;
-
-        return response()->json($outbreakService->getConditionTrend(branch: $branch));
+        return response()->json($outbreakService->getConditionTrend(branch: null));
     }
 }
