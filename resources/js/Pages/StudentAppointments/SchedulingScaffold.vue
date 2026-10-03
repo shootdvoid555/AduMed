@@ -10,6 +10,7 @@ import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
 import { useToast } from '@/composables/useToast';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type Appointment = {
     id: number;
@@ -179,6 +180,12 @@ let availabilityRequestToken = 0;
 
 async function refreshAvailability(showFullSpinner: boolean) {
     if (!selectedBranch.value) return;
+    // A silent background refresh (poll/focus/visibility) must never cut in front of
+    // an in-flight foreground load — bumping the token here would orphan that load's
+    // own token check below, leaving availabilityLoadPending stuck true forever (the
+    // calendar stays hidden under the spinner overlay until something else, like the
+    // user changing months, happens to resolve with an uncontested token).
+    if (!showFullSpinner && availabilityLoadPending.value) return;
     const days = calendarDays.value.filter((d): d is Date => d !== null);
     if (!days.length) return;
 
@@ -479,7 +486,7 @@ const confirmCancelAppointment = () => {
                                     <p class="text-sm font-semibold text-slate-800">
                                         {{ formatLongDate(appointment.scheduled_at) }} at {{ formatTime(appointment.scheduled_at) }}
                                     </p>
-                                    <p class="text-xs text-slate-600">{{ appointment.appointment_type || 'General' }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
+                                    <p class="text-xs text-slate-600">{{ appointmentTypeLabel(appointment.appointment_type || 'General') }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
                                     <p v-if="appointment.full_name" class="text-xs text-slate-500">{{ appointment.full_name }} ({{ appointment.id_number || studentNumber }})</p>
                                 </div>
 
@@ -520,7 +527,7 @@ const confirmCancelAppointment = () => {
                                 :class="selectedType === type ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
                                 @click="selectedType = type"
                             >
-                                {{ type }}
+                                {{ appointmentTypeLabel(type) }}
                             </button>
                         </div>
                         <InputError class="mt-2" :message="form.errors.appointment_type" />
@@ -580,7 +587,8 @@ const confirmCancelAppointment = () => {
                             <div class="mb-2 flex items-center justify-between">
                                 <button
                                     type="button"
-                                    class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                                    class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    :disabled="availabilityLoadPending"
                                     @click="changeMonth(-1)"
                                 >
                                     <
@@ -588,7 +596,8 @@ const confirmCancelAppointment = () => {
                                 <p class="text-sm font-semibold text-slate-700">{{ monthLabel }}</p>
                                 <button
                                     type="button"
-                                    class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                                    class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    :disabled="availabilityLoadPending"
                                     @click="changeMonth(1)"
                                 >
                                     >
@@ -672,7 +681,7 @@ const confirmCancelAppointment = () => {
                             <p class="font-semibold text-slate-700">Appointed Schedule</p>
                             <p class="mt-1 text-slate-600">Date: {{ selectedDate || 'Not selected' }}</p>
                             <p class="text-slate-600">Time: {{ selectedDate ? selectedTime : 'Not selected' }}</p>
-                            <p class="text-slate-600">Type: {{ selectedType }}</p>
+                            <p class="text-slate-600">Type: {{ appointmentTypeLabel(selectedType) }}</p>
                             <p class="text-slate-600">Satellite: {{ selectedBranch || 'Not selected' }}</p>
                         </div>
 

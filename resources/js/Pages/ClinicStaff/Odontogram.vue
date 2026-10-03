@@ -18,6 +18,7 @@ import {
     type ToothCategory,
     type ToothSurface,
 } from '@/composables/useOdontogram';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -222,7 +223,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                             ]"
                             @click="selectedCategory = category"
                         >
-                            {{ category }}
+                            {{ appointmentTypeLabel(category) }}
                         </button>
                     </div>
 
@@ -247,7 +248,7 @@ function selectorSurfaceClass(toothNumber: number, surface: ToothSurface): strin
                     v-if="pastaToothNumber !== null"
                     class="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-800"
                 >
-                    Pasta lock active on tooth {{ pastaToothLabel }} ({{ pastaToothNumber }}).
+                    {{ appointmentTypeLabel('Pasta') }} lock active on tooth {{ pastaToothLabel }} ({{ pastaToothNumber }}).
                 </p>
 
                 <p

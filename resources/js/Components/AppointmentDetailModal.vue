@@ -7,6 +7,7 @@ import HistoryGroupCard from '@/Components/Clinical/HistoryGroupCard.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
 import type { MedicalHistoryRecord } from '@/types/clinical';
 import type { ScheduledAppointment } from '@/types/schedule';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type FollowUpFormData = {
     symptoms: Array<{ body_region: string; symptoms: string[] }>;
@@ -186,7 +187,7 @@ function formatDateTime(iso: string): string {
                                         Approved
                                     </span>
                                     <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                                        {{ appointment.appointment_type }}
+                                        {{ appointmentTypeLabel(appointment.appointment_type) }}
                                     </span>
                                 </div>
                                 <p class="mt-0.5 text-sm text-slate-500">

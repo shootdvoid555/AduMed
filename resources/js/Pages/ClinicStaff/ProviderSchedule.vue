@@ -6,6 +6,7 @@ import MonthCalendar from '@/Components/MonthCalendar.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { useProviderSchedule } from '@/composables/useProviderSchedule';
 import type { ProviderSummary, ScheduledAppointment, Specialty } from '@/types/schedule';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -152,7 +153,7 @@ function goToConsultation(appointment: ScheduledAppointment): void {
                                     </p>
                                     <p class="mt-0.5 text-xs text-slate-500">
                                         {{ appointmentAtSlot(slot)!.clinic_branch }} ·
-                                        {{ appointmentAtSlot(slot)!.appointment_type }}
+                                        {{ appointmentTypeLabel(appointmentAtSlot(slot)!.appointment_type) }}
                                     </p>
                                     <p v-if="appointmentAtSlot(slot)!.reason" class="mt-1 truncate text-xs text-slate-400 italic">
                                         {{ appointmentAtSlot(slot)!.reason }}

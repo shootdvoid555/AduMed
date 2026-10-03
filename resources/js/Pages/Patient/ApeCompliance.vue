@@ -7,7 +7,7 @@ import {
     usePatientLinks,
     usePatientNavigation,
 } from '@/composables/usePatientNavigation';
-import { useToast } from '@/composables/useToast';
+import { useApeFeedback } from '@/composables/useApeFeedback';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -61,7 +61,7 @@ const { error, uploadProgress, uploadFile, cancelUpload, deleteJson } =
     useApeCompliance();
 const requiredTests = ref<RequiredTest[]>(props.requiredTests);
 const showPastRecords = ref(false);
-const { success: toastSuccess, error: toastError } = useToast();
+const { feedbackByTest, setFeedback } = useApeFeedback();
 
 const cleared = computed(() => props.record.status === 'cleared');
 const clearedCount = computed(
@@ -92,9 +92,10 @@ const onUpload = async (test: RequiredTest, file: File) => {
             uploaded_at: result.uploaded_at,
             reviewed_at: null,
         };
-        toastSuccess(`${test.label} uploaded successfully.`);
+        setFeedback(test.id, 'success', `${test.label} uploaded successfully.`);
     } else if (error.value) {
-        toastError(error.value);
+        setFeedback(test.id, 'error', error.value);
+        error.value = null;
     }
 };
 
@@ -107,9 +108,10 @@ const onDelete = async (test: RequiredTest) => {
     );
     if (result) {
         test.document = null;
-        toastSuccess(`${test.label} document deleted.`);
+        setFeedback(test.id, 'success', `${test.label} document deleted.`);
     } else {
-        toastError(error.value ?? 'Delete failed. Please try again.');
+        setFeedback(test.id, 'error', error.value ?? 'Delete failed. Please try again.');
+        error.value = null;
     }
 };
 
@@ -192,6 +194,7 @@ const previewUrl = computed(() =>
                             :key="test.id"
                             :test="test"
                             :progress="uploadProgress[test.id]"
+                            :feedback="feedbackByTest[test.id] ?? null"
                             :can-review="false"
                             @upload="(file) => onUpload(test, file)"
                             @cancel-upload="cancelUpload(test.id)"

@@ -9,6 +9,7 @@ import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientN
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useToast } from '@/composables/useToast';
+import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type Appointment = {
     id: number;
@@ -176,7 +177,7 @@ const confirmCancelAppointment = async () => {
                                     <p class="text-sm font-semibold text-slate-800">
                                         {{ formatLongDate(appointment.scheduled_at) }} at {{ formatTime(appointment.scheduled_at) }}
                                     </p>
-                                    <p class="text-xs text-slate-600">{{ appointment.appointment_type || 'General' }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
+                                    <p class="text-xs text-slate-600">{{ appointmentTypeLabel(appointment.appointment_type || 'General') }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
                                 </div>
 
                                 <div class="flex items-center gap-2">
