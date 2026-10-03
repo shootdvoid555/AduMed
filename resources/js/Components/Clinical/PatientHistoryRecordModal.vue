@@ -2,18 +2,15 @@
 import { computed } from 'vue';
 import Modal from '@/Components/Modal.vue';
 import HistoryDetailPanel from '@/Components/Clinical/HistoryDetailPanel.vue';
-import OdontogramChart from '@/Components/Clinical/OdontogramChart.vue';
-import { teeth, type ToothCategory } from '@/composables/useOdontogram';
-import { appointmentTypeLabel } from '@/appointmentTypeLabels';
+import DentalHistoryDetail from '@/Components/Clinical/DentalHistoryDetail.vue';
+import { summarizeDentalChart, servicesPerformedLabel } from '@/dentalChartSummary';
 import type { MedicalHistoryRecord } from '@/types/clinical';
 
 /**
  * Odontogram-page-only viewer for a single Patient History record. Medical
  * records reuse HistoryDetailPanel (same component Clinical Triage uses);
- * dental records render the chart exactly as it was saved for that visit via
- * OdontogramChart in readonly mode — never the patient's current live chart —
- * plus the visit details (service, branch, provider, teeth) derived from the
- * saved chart and the stored dental_records columns.
+ * dental records reuse DentalHistoryDetail (same body Clinical Triage's
+ * HistoryDetailPanel uses for dental records) under a modal-specific header.
  */
 const props = defineProps<{
     show: boolean;
@@ -38,44 +35,10 @@ const formattedDate = computed(() => {
           });
 });
 
-const toothLabel = (number: number): string => teeth.find((tooth) => tooth.number === number)?.label ?? String(number);
-
-// A dental record has no "service" column of its own — the service performed
-// (and which teeth it covers) only exists as the categories saved on each
-// tooth's surfaces in `dental_chart`. Derive both from there rather than
-// inventing fields that aren't actually stored.
-const teethByCategory = computed<Record<ToothCategory, number[]>>(() => {
-    const result: Record<ToothCategory, number[]> = { Cleaning: [], Pasta: [] };
-    const chart = props.record?.dental_chart;
-    if (!chart) return result;
-
-    Object.entries(chart).forEach(([toothNumber, surfaceState]) => {
-        const categoriesOnTooth = new Set(
-            Object.values(surfaceState ?? {}).filter((value): value is ToothCategory => value !== null),
-        );
-        categoriesOnTooth.forEach((category) => result[category].push(Number(toothNumber)));
-    });
-
-    (Object.keys(result) as ToothCategory[]).forEach((category) => result[category].sort((a, b) => a - b));
-    return result;
+const visitTitle = computed(() => {
+    const { servicesPerformed } = summarizeDentalChart(props.record?.dental_chart);
+    return servicesPerformedLabel(servicesPerformed, props.record?.condition_name ?? 'Dental chart');
 });
-
-const servicesPerformed = computed(() =>
-    (Object.keys(teethByCategory.value) as ToothCategory[]).filter((category) => teethByCategory.value[category].length > 0),
-);
-
-const visitTitle = computed(() =>
-    servicesPerformed.value.length > 0
-        ? servicesPerformed.value.map(appointmentTypeLabel).join(' + ')
-        : props.record?.condition_name ?? 'Dental chart',
-);
-
-function teethSummary(category: ToothCategory): string {
-    const numbers = teethByCategory.value[category];
-    if (numbers.length === 0) return 'None';
-    if (numbers.length === teeth.length) return `All teeth (${teeth.length})`;
-    return numbers.map((number) => `${toothLabel(number)} (${number})`).join(', ');
-}
 </script>
 
 <template>
@@ -96,25 +59,7 @@ function teethSummary(category: ToothCategory): string {
                     </button>
                 </div>
 
-                <dl class="mb-4 grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Clinic Branch</dt>
-                        <dd class="mt-0.5 text-slate-900">{{ record.clinic_branch ?? 'Not recorded' }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Provider</dt>
-                        <dd class="mt-0.5 text-slate-900">{{ record.doctor_name }}</dd>
-                    </div>
-                    <div v-for="category in servicesPerformed" :key="category" class="col-span-2">
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            {{ appointmentTypeLabel(category) }} — Teeth
-                        </dt>
-                        <dd class="mt-0.5 text-slate-900">{{ teethSummary(category) }}</dd>
-                    </div>
-                </dl>
-
-                <p v-if="!record.dental_chart" class="text-sm text-slate-500">No chart data was saved for this visit.</p>
-                <OdontogramChart v-else :chart="record.dental_chart" readonly />
+                <DentalHistoryDetail :record="record" />
             </template>
 
             <HistoryDetailPanel v-else :record="record" @close="$emit('close')" />
