@@ -239,6 +239,7 @@ class ClinicalTriageController extends Controller
                     'category' => 'dental',
                     'date' => $record->created_at?->toIso8601String(),
                     'doctor_name' => $record->submitted_by ?? 'Staff',
+                    'clinic_branch' => $record->clinic_branch,
                     'notes' => null,
                     'additional_notes' => null,
                     'vitals' => null,
