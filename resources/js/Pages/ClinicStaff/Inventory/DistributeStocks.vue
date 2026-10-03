@@ -28,12 +28,13 @@ type Batch = {
     quantity_remaining: number;
 };
 
-type IncomingTransfer = {
+type PendingTransfer = {
     id: number;
     item_name: string;
     unit: string | null;
     quantity: number;
     source_branch: string | null;
+    destination_branch: string | null;
     authorized_by: string | null;
     occurred_on: string | null;
 };
@@ -47,7 +48,7 @@ type HistoryRow = {
     occurred_on: string | null;
 };
 
-const props = defineProps<{ items: Item[]; history: HistoryRow[]; clinics: { id: number; name: string }[]; incomingTransfers: IncomingTransfer[] }>();
+const props = defineProps<{ items: Item[]; history: HistoryRow[]; clinics: { id: number; name: string }[]; transfers: PendingTransfer[]; transferMode: 'incoming' | 'outgoing' }>();
 
 const form = useForm({
     inventory_item_id: '' as number | '',
@@ -335,40 +336,6 @@ function confirmTransfer(id: number) {
             </form>
 
             <aside
-                v-if="incomingTransfers.length"
-                class="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-5 shadow-sm"
-            >
-                <h2 class="mb-3 text-sm font-semibold text-slate-900">
-                    Incoming Transfers
-                </h2>
-                <p v-if="transferError" class="mb-2 text-xs text-red-600">{{ transferError }}</p>
-                <ul class="space-y-3">
-                    <li
-                        v-for="transfer in incomingTransfers"
-                        :key="transfer.id"
-                        class="flex items-center justify-between gap-3"
-                    >
-                        <div>
-                            <p class="text-sm font-semibold text-slate-800">
-                                {{ transfer.item_name }} · {{ transfer.quantity }} {{ transfer.unit }}
-                            </p>
-                            <p class="text-xs text-slate-500">
-                                From {{ transfer.source_branch ?? "Shared stock" }} · {{ transfer.occurred_on }} · {{ transfer.authorized_by }}
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            class="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
-                            :disabled="confirmingTransferId === transfer.id"
-                            @click="confirmTransfer(transfer.id)"
-                        >
-                            Confirm received
-                        </button>
-                    </li>
-                </ul>
-            </aside>
-
-            <aside
                 class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
             >
                 <div class="mb-3 flex items-center justify-between">
@@ -410,5 +377,71 @@ function confirmTransfer(id: number) {
                 </div>
             </aside>
         </div>
+
+        <section
+            class="mt-6 rounded-lg border border-dashed bg-white p-5"
+            :class="transfers.length ? 'border-amber-300 bg-amber-50' : 'border-slate-200'"
+        >
+            <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-900">
+                    {{ transferMode === 'incoming' ? 'Incoming Transfers' : 'Pending Distributions' }}
+                </h2>
+                <span
+                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500"
+                    >{{ transfers.length }} pending</span
+                >
+            </div>
+            <p v-if="transferError" class="mb-2 text-xs text-red-600">{{ transferError }}</p>
+
+            <div
+                v-if="!transfers.length"
+                class="flex flex-col items-center gap-2 py-6 text-center"
+            >
+                <AppIcon
+                    :name="transferMode === 'incoming' ? 'inbox-arrow-down' : 'truck'"
+                    class="h-8 w-8 text-slate-300"
+                />
+                <p class="text-sm text-slate-500">
+                    {{ transferMode === 'incoming'
+                        ? 'No incoming transfers right now.'
+                        : 'No distributions waiting for confirmation.' }}
+                </p>
+            </div>
+
+            <ul v-else class="space-y-3">
+                <li
+                    v-for="transfer in transfers"
+                    :key="transfer.id"
+                    class="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-semibold text-slate-900">
+                                {{ transfer.item_name }} · {{ transfer.quantity }} {{ transfer.unit }}
+                            </h4>
+                            <span
+                                class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700"
+                            >
+                                {{ transferMode === 'incoming' ? 'Pending' : 'Awaiting receipt' }}
+                            </span>
+                        </div>
+                        <div class="mt-2 flex flex-wrap items-center gap-4 text-sm text-slate-600">
+                            <span>{{ transfer.source_branch ?? 'Shared stock' }} → {{ transfer.destination_branch }}</span>
+                            <span>{{ transfer.authorized_by }}</span>
+                            <span>{{ transfer.occurred_on }}</span>
+                        </div>
+                    </div>
+                    <button
+                        v-if="transferMode === 'incoming'"
+                        type="button"
+                        class="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                        :disabled="confirmingTransferId === transfer.id"
+                        @click="confirmTransfer(transfer.id)"
+                    >
+                        Confirm received
+                    </button>
+                </li>
+            </ul>
+        </section>
     </div>
 </template>
