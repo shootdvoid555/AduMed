@@ -1,4 +1,4 @@
-import { ref, computed, reactive } from 'vue';
+import { ref, computed, reactive, watch } from 'vue';
 import type { PatientSearchResult, PatientSuggestion } from '@/types/clinical';
 import { usePatientSuggestions } from '@/composables/usePatientSuggestions';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
@@ -67,6 +67,16 @@ function cleaningDefaultSurfaceState(): SurfaceState {
     return { top: 'Cleaning', left: 'Cleaning', right: 'Cleaning', front: 'Cleaning', back: 'Cleaning' };
 }
 
+/** Pasta is a single-tooth service, so it has no default selection — the user must pick one. */
+function emptySurfaceState(): SurfaceState {
+    return { top: null, left: null, right: null, front: null, back: null };
+}
+
+/** Each service has its own default chart state; switching services must not carry the other's over. */
+function defaultStateForCategory(category: ToothCategory): SurfaceState {
+    return category === 'Cleaning' ? cleaningDefaultSurfaceState() : emptySurfaceState();
+}
+
 function defaultChart(): Record<number, SurfaceState> {
     return Object.fromEntries(toothNumbers.map((number) => [number, cleaningDefaultSurfaceState()]));
 }
@@ -119,11 +129,20 @@ export function useOdontogram() {
 
     const resetChart = (): void => {
         toothNumbers.forEach((number) => {
-            odontogram[number] = cleaningDefaultSurfaceState();
+            odontogram[number] = defaultStateForCategory(selectedCategory.value);
         });
         assignmentMessage.value = '';
         lastSavedAt.value = null;
     };
+
+    // Switching services must not reuse the previous service's state: Cleaning's
+    // all-teeth default and Pasta's single-tooth selection are mutually exclusive.
+    watch(selectedCategory, (category) => {
+        toothNumbers.forEach((number) => {
+            odontogram[number] = defaultStateForCategory(category);
+        });
+        assignmentMessage.value = '';
+    });
 
     // Fetch patient (reuses the same lookup as Clinical Triage) and its chart
     const fetchPatientRecord = async (patientId: string | number): Promise<boolean> => {
