@@ -105,6 +105,15 @@ class StudentAppointment extends Model
      * reached only for ->student silently skipped every employee-booked
      * appointment. Call this instead of either relation.
      */
+    protected static function booted(): void
+    {
+        static::saving(function (StudentAppointment $appointment) {
+            if ($appointment->clinic_branch !== null) {
+                $appointment->clinic_id = Clinic::idForBranch($appointment->clinic_branch);
+            }
+        });
+    }
+
     public function patient(): Student|Employee|null
     {
         return $this->student ?? $this->employee;

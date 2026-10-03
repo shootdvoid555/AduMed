@@ -232,7 +232,7 @@ class ReportController extends Controller
                 ->select('dispensed_items')
                 ->get();
 
-            $categoryMap = InventoryItem::distinct()->pluck('category', 'name')->toArray();
+            $categoryMap = InventoryItem::withoutGlobalScope(ClinicScope::class)->distinct()->pluck('category', 'name')->toArray();
 
             $summary = [];
             foreach ($records as $record) {
@@ -280,11 +280,11 @@ class ReportController extends Controller
         $months_window = (int) ($filters['months_window'] ?? 3);
 
         $query = InventoryBatch::query()
-            ->with('item')
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope(ClinicScope::class)])
             ->where('expiry_date', '<=', now()->addMonths($months_window));
 
         if (! empty($filters['clinic_id'])) {
-            $query->whereHas('item', fn ($q) => $q->where('clinic_id', $filters['clinic_id']));
+            $query->whereHas('item', fn ($q) => $q->withoutGlobalScope(ClinicScope::class)->where('clinic_id', $filters['clinic_id']));
         }
 
         $batches = $query->orderBy('expiry_date')->get();
@@ -431,13 +431,13 @@ class ReportController extends Controller
                 $types = $staff->role === 'physician' ? $physicianTypes : $dentistTypes;
 
                 $total = StudentAppointment::query()
-                    ->where('clinic_branch', $staff->clinic_branch)
+                    ->where('clinic_id', $staff->clinic_id)
                     ->whereIn('appointment_type', $types)
                     ->whereBetween('scheduled_at', [$startDate, $endDate])
                     ->count();
 
                 $completed = StudentAppointment::query()
-                    ->where('clinic_branch', $staff->clinic_branch)
+                    ->where('clinic_id', $staff->clinic_id)
                     ->whereIn('appointment_type', $types)
                     ->where('status', 'completed')
                     ->whereBetween('scheduled_at', [$startDate, $endDate])
