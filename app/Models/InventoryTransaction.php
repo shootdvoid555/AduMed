@@ -50,5 +50,11 @@ class InventoryTransaction extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new ClinicScope);
+
+        static::saving(function (InventoryTransaction $transaction) {
+            if ($transaction->clinic_branch !== null) {
+                $transaction->clinic_id = Clinic::idForBranch($transaction->clinic_branch);
+            }
+        });
     }
 }

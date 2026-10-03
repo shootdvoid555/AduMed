@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Clinic;
 use App\Models\StudentAppointment;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\Rbac\Role;
