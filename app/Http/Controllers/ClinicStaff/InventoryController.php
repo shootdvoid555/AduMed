@@ -303,6 +303,35 @@ class InventoryController extends Controller
         return back()->with('success', 'Stock received and logged as a new batch.');
     }
 
+    private function isMainOrGlobal(?int $clinicId): bool
+    {
+        return $clinicId === null || $clinicId === Clinic::mainBranchId();
+    }
+
+    private function distributionTransfers(?int $clinicId)
+    {
+        $mainOrGlobal = $this->isMainOrGlobal($clinicId);
+
+        return InventoryTransfer::query()
+            ->where('status', InventoryTransfer::PENDING)
+            ->when($mainOrGlobal && $clinicId !== null, fn ($query) => $query->where('source_clinic_id', $clinicId))
+            ->when(! $mainOrGlobal, fn ($query) => $query->where('destination_clinic_id', $clinicId))
+            ->with(['sourceItem:id,name,unit', 'sourceClinic:id,name', 'destinationClinic:id,name'])
+            ->orderBy('occurred_on')
+            ->get()
+            ->map(fn (InventoryTransfer $transfer) => [
+                'id' => $transfer->id,
+                'item_name' => $transfer->sourceItem?->name ?? 'Unknown item',
+                'unit' => $transfer->sourceItem?->unit,
+                'quantity' => $transfer->quantity,
+                'source_branch' => $transfer->sourceClinic?->name,
+                'destination_branch' => $transfer->destinationClinic?->name,
+                'authorized_by' => $transfer->authorized_by,
+                'occurred_on' => $transfer->occurred_on?->toDateString(),
+            ])
+            ->values();
+    }
+
     public function distributeIndex(): Response
     {
         $clinicId = $this->currentClinicId();
@@ -311,22 +340,8 @@ class InventoryController extends Controller
             'items' => $this->serializedItems(),
             'history' => $this->transactionHistory('distribute'),
             'clinics' => Clinic::orderBy('id')->get(['id', 'name']),
-            'incomingTransfers' => InventoryTransfer::query()
-                ->where('status', InventoryTransfer::PENDING)
-                ->when($clinicId !== null, fn ($query) => $query->where('destination_clinic_id', $clinicId))
-                ->with(['sourceItem:id,name,unit', 'sourceClinic:id,name'])
-                ->orderBy('occurred_on')
-                ->get()
-                ->map(fn (InventoryTransfer $transfer) => [
-                    'id' => $transfer->id,
-                    'item_name' => $transfer->sourceItem?->name ?? 'Unknown item',
-                    'unit' => $transfer->sourceItem?->unit,
-                    'quantity' => $transfer->quantity,
-                    'source_branch' => $transfer->sourceClinic?->name,
-                    'authorized_by' => $transfer->authorized_by,
-                    'occurred_on' => $transfer->occurred_on?->toDateString(),
-                ])
-                ->values(),
+            'transfers' => $this->distributionTransfers($clinicId),
+            'transferMode' => $this->isMainOrGlobal($clinicId) ? 'outgoing' : 'incoming',
         ]);
     }
 
