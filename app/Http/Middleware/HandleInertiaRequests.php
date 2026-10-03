@@ -58,6 +58,7 @@ class HandleInertiaRequests extends Middleware
                     'role_label' => Role::LABELS[$staff->role] ?? null,
                     'role' => $staff->role,
                     'employee_id' => $staff->employee_id,
+                    'clinic_branch' => $staff->clinic_branch,
                 ] : null,
                 'permissions' => $this->permissionResolver->resolve($staff),
                 // Not every role has the "overview" permission /dashboard

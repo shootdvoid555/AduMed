@@ -10,6 +10,7 @@ export interface ClinicStaffSummary {
     role: string | null;
     role_label: string | null;
     employee_id: string | null;
+    clinic_branch: string | null;
 }
 
 export type PageProps<

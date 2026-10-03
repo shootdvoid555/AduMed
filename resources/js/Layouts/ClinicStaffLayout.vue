@@ -37,6 +37,11 @@ const pendingAppointments = computed(
 
 const permissions = computed(() => page.props.auth.permissions ?? []);
 
+const canReceiveStock = computed(() => {
+    const branch = page.props.auth.staff?.clinic_branch ?? null;
+    return branch === null || branch === 'ST Clinic';
+});
+
 const has = (permission: string | string[]): boolean => {
     const granted = permissions.value;
     return Array.isArray(permission)
@@ -48,6 +53,7 @@ type RawNavigationChild = NavigationChild & { permission: string | string[] };
 
 type RawNavigationItem = Omit<NavigationItem, 'children'> & {
     permission: string | string[];
+    mainBranchOnly?: boolean;
     children?: RawNavigationChild[];
 };
 
@@ -164,6 +170,7 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
                     active: route().current('inventory.receive.*'),
                     icon: 'inbox-arrow-down',
                     permission: 'inventory',
+                    mainBranchOnly: true,
                 },
                 {
                     label: 'Distribute Items',
@@ -210,7 +217,7 @@ const navigationItems = computed<NavigationItem[]>(() => {
     const items: NavigationItem[] = [];
 
     for (const item of rawNavigationItems.value) {
-        const parentAllowed = has(item.permission);
+        const parentAllowed = has(item.permission) && (!item.mainBranchOnly || canReceiveStock.value);
         const visibleChildren = (item.children ?? []).filter((child) => has(child.permission));
 
         if (parentAllowed) {
