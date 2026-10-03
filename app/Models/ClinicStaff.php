@@ -54,6 +54,13 @@ class ClinicStaff extends Model
         return $this->hasMany(ClinicStaffPermission::class);
     }
 
+    protected static function booted(): void
+    {
+        static::saving(function (ClinicStaff $staff) {
+            $staff->clinic_id = Clinic::idForBranch($staff->clinic_branch);
+        });
+    }
+
     public function clinic(): BelongsTo
     {
         return $this->belongsTo(Clinic::class);

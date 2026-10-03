@@ -47,11 +47,11 @@ type HistoryRow = {
     occurred_on: string | null;
 };
 
-const props = defineProps<{ items: Item[]; history: HistoryRow[]; clinics: string[]; incomingTransfers: IncomingTransfer[] }>();
+const props = defineProps<{ items: Item[]; history: HistoryRow[]; clinics: { id: number; name: string }[]; incomingTransfers: IncomingTransfer[] }>();
 
 const form = useForm({
     inventory_item_id: '' as number | '',
-    destination_clinic: '',
+    destination_clinic_id: '' as number | '',
     occurred_on: new Date().toISOString().slice(0, 10),
     quantity: '' as number | '',
     authorized_by: '',
@@ -126,7 +126,7 @@ const fefoPreview = computed(() => {
 function submit() {
     form.post(route('inventory.distribute.store'), {
         onSuccess: () =>
-            form.reset('quantity', 'destination_clinic', 'authorized_by'),
+            form.reset('quantity', 'destination_clinic_id', 'authorized_by'),
     });
 }
 
@@ -175,19 +175,19 @@ function confirmTransfer(id: number) {
                         <div>
                             <InputLabel value="Destination Clinic *" />
                             <select
-                                v-model="form.destination_clinic"
+                                v-model="form.destination_clinic_id"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             >
                                 <option value="" disabled>
                                     Choose a clinic
                                 </option>
-                                <option v-for="clinic in clinics" :key="clinic" :value="clinic">
-                                    {{ clinic }}
+                                <option v-for="clinic in clinics" :key="clinic.id" :value="clinic.id">
+                                    {{ clinic.name }}
                                 </option>
                             </select>
                             <InputError
                                 class="mt-1"
-                                :message="form.errors.destination_clinic"
+                                :message="form.errors.destination_clinic_id"
                             />
                         </div>
                         <div>

@@ -11,6 +11,7 @@ export interface ClinicStaffSummary {
     role_label: string | null;
     employee_id: string | null;
     clinic_branch: string | null;
+    can_receive_stock: boolean;
 }
 
 export type PageProps<

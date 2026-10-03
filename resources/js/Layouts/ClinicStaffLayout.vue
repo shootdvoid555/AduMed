@@ -37,10 +37,7 @@ const pendingAppointments = computed(
 
 const permissions = computed(() => page.props.auth.permissions ?? []);
 
-const canReceiveStock = computed(() => {
-    const branch = page.props.auth.staff?.clinic_branch ?? null;
-    return branch === null || branch === 'ST Clinic';
-});
+const canReceiveStock = computed(() => page.props.auth.staff?.can_receive_stock ?? false);
 
 const has = (permission: string | string[]): boolean => {
     const granted = permissions.value;

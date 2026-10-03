@@ -35,6 +35,25 @@ class Clinic extends Model
         ];
     }
 
+    /**
+     * Resolve a stored branch label ("ST" or "ST Clinic") to its clinics.id.
+     */
+    public static function idForBranch(?string $branch): ?int
+    {
+        if ($branch === null || $branch === '') {
+            return null;
+        }
+
+        $name = str_ends_with($branch, ' Clinic') ? $branch : $branch.' Clinic';
+
+        return static::where('name', $name)->value('id');
+    }
+
+    public static function mainBranchId(): ?int
+    {
+        return static::where('name', 'ST Clinic')->value('id');
+    }
+
     public function inventoryItems(): HasMany
     {
         return $this->hasMany(InventoryItem::class);
