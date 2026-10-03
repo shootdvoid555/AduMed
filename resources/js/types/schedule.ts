@@ -7,8 +7,10 @@ export interface ScheduledAppointment {
     appointment_type: string;
     clinic_branch: string;
     reason: string | null;
-    status: 'approved';
+    status: AppointmentStatus;
 }
+
+export type AppointmentStatus = 'approved' | 'completed' | 'missed';
 
 export type Specialty = 'physician' | 'dentist';
 

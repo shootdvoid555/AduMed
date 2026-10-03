@@ -67,7 +67,7 @@ class ProviderScheduleController extends Controller
         // Strictly scoped to the logged-in physician/dentist's own branch — an SV
         // dentist only ever sees SV slots/appointments here, never ST or CS.
         $appointments = StudentAppointment::query()
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'completed', 'missed'])
             ->whereIn('appointment_type', $types)
             ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
             ->whereBetween('scheduled_at', [$start, $end])

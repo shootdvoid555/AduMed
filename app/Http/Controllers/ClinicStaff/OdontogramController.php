@@ -25,37 +25,6 @@ class OdontogramController extends Controller
         return auth()->user()?->clinicStaff?->clinic_branch;
     }
 
-    public function show(string $studentNumber): JsonResponse
-    {
-        $student = Student::where('student_number', $studentNumber)->first();
-        $employee = $student ? null : Employee::where('employee_number', $studentNumber)->first();
-
-        if (!$student && !$employee) {
-            return response()->json(['message' => 'Patient not found.'], 404);
-        }
-
-        $branch = $this->currentClinicBranch();
-
-        // Branch-scoped staff only see their own branch's chart for this patient;
-        // global-access staff (SuperAdmin, Director) fall through to the patient's
-        // most recently updated chart across every branch — full history stays reachable.
-        $record = DentalRecord::query()
-            ->when(
-                $employee,
-                fn ($query) => $query->where('employee_number', $employee->employee_number),
-                fn ($query) => $query->where('student_number', $student->student_number),
-            )
-            ->when($branch !== null, fn ($query) => $query->where('clinic_branch', $branch))
-            ->latest('updated_at')
-            ->first();
-
-        return response()->json([
-            'chart' => $record?->chart,
-            'submitted_by' => $record?->submitted_by,
-            'updated_at' => $record?->updated_at?->toIso8601String(),
-        ]);
-    }
-
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -87,20 +56,15 @@ class OdontogramController extends Controller
                 }
             }
 
-            // Keyed by branch too, so each branch keeps its own chart for a patient
-            // rather than one branch's edits overwriting another's.
-            return DentalRecord::updateOrCreate(
-                [
-                    ...($isEmployee
-                        ? ['employee_number' => $validated['student_number']]
-                        : ['student_number' => $validated['student_number']]),
-                    'clinic_branch' => $branch,
-                ],
-                [
-                    'chart' => $validated['chart'],
-                    'submitted_by' => auth()->user()?->name ?? 'Staff',
-                ],
-            );
+            // Every save is a new dated visit, so earlier Cleaning/Pasta charts stay in the patient's history.
+            return DentalRecord::create([
+                ...($isEmployee
+                    ? ['employee_number' => $validated['student_number']]
+                    : ['student_number' => $validated['student_number']]),
+                'clinic_branch' => $branch,
+                'chart' => $validated['chart'],
+                'submitted_by' => auth()->user()?->name ?? 'Staff',
+            ]);
         });
 
         return response()->json([

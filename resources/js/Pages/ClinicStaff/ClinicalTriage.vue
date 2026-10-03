@@ -101,17 +101,23 @@ const canConsult = computed(() =>
     (page.props.auth.permissions ?? []).includes('consultation_dispensing'),
 );
 
+const canDispense = computed(() => {
+    const permissions = page.props.auth.permissions ?? [];
+    return permissions.includes('dispensing') || permissions.includes('consultation_dispensing');
+});
+
 // The disabled preview shown with no patient must never carry over data typed
 // for a previous patient (a failed search clears the patient without clearing the form).
 watch(currentPatient, (patient) => {
     if (!patient) resetForm();
 });
 
-const activeTab = ref<'consultation' | 'dispense' | 'history'>('consultation');
+const activeTab = ref<'consultation' | 'dispense' | 'history'>(canConsult.value ? 'consultation' : 'dispense');
 const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
 const isResolvingFollowUp = ref(false);
 
 const handleHistoryCardClick = (record: MedicalHistoryRecord): void => {
+    if (record.category === 'dental') return;
     selectedHistoryRecord.value = record;
     resetFollowUpForm();
     activeTab.value = 'history';
@@ -298,11 +304,12 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 <!-- LEFT COLUMN: Actions & History -->
                 <div class="space-y-4 lg:col-span-1">
                     <!-- Action Buttons -->
-                    <div v-if="canConsult" :class="['rounded-lg bg-white p-6 shadow-sm', !currentPatient && 'opacity-60']">
+                    <div v-if="canConsult || canDispense" :class="['rounded-lg bg-white p-6 shadow-sm', !currentPatient && 'opacity-60']">
                         <h4 class="mb-4 font-semibold text-slate-900">Actions</h4>
 
                         <div class="space-y-3">
                             <button
+                                v-if="canConsult"
                                 type="button"
                                 :disabled="!currentPatient"
                                 @click="activeTab = 'consultation'"
@@ -344,7 +351,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                 </div>
 
                 <!-- RIGHT COLUMN: Consultation Form OR Dispense Form -->
-                <div v-if="canConsult" :class="['lg:col-span-2', currentPatient && 'lg:sticky lg:top-6 lg:self-start']">
+                <div v-if="canConsult || canDispense" :class="['lg:col-span-2', currentPatient && 'lg:sticky lg:top-6 lg:self-start']">
                     <div ref="dataEntryCard" :class="['flex flex-col rounded-lg bg-white p-6 shadow-sm', currentPatient && 'lg:max-h-[calc(100vh-8rem)]']">
                         <!-- No patient: read-only preview of the form so staff can see what triage
                              captures. A disabled fieldset blocks every input and button (submit
@@ -360,7 +367,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
 
                         <!-- Consultation Tab -->
                         <ConsultationForm
-                            v-else-if="activeTab === 'consultation'"
+                            v-else-if="activeTab === 'consultation' && canConsult"
                             :form-data="formData"
                             :is-submitting="isSubmitting"
                             :error="submitError"

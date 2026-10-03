@@ -62,7 +62,7 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
     // Physicians search for a patient to consult/dispense to just as nurses
     // search to intake, so either permission should reach these lookups.
-    Route::middleware('permission:clinical_triage,consultation_dispensing')->group(function () {
+    Route::middleware('permission:clinical_triage,consultation_dispensing,odontogram')->group(function () {
         Route::get('/patient/search', [ClinicalTriageController::class, 'searchPatient'])
             ->name('patient.search');
 
@@ -78,13 +78,13 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
     // Medical history is read by both the intake and consultation sections of
     // the triage page, so either permission grants it.
     Route::get('/patient/{patientId}/history', [ClinicalTriageController::class, 'getMedicalHistory'])
-        ->middleware('permission:clinical_triage,consultation_dispensing')
+        ->middleware('permission:clinical_triage,consultation_dispensing,odontogram')
         ->name('patient.history');
 
-    Route::middleware('permission:consultation_dispensing')->group(function () {
-        Route::post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
-            ->name('consultation.store');
+    Route::middleware('permission:consultation_dispensing')->post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
+        ->name('consultation.store');
 
+    Route::middleware('permission:dispensing,consultation_dispensing')->group(function () {
         Route::get('/inventory/search', [ClinicalTriageController::class, 'searchInventory'])
             ->name('inventory.search');
 
@@ -129,9 +129,6 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
 // Odontogram Routes
 Route::middleware(['auth', 'permission:odontogram'])->prefix('odontogram')->name('odontogram.')->group(function () {
-    Route::get('/patient/{studentNumber}/record', [OdontogramController::class, 'show'])
-        ->name('patient.record');
-
     Route::post('/record', [OdontogramController::class, 'store'])
         ->name('record.store');
 });
@@ -188,6 +185,10 @@ Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::clas
 Route::get('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 'indexAvailabilities'])
     ->middleware('auth:web,student,employee')
     ->name('clinic.availabilities.index');
+
+Route::middleware(['auth:web', 'permission:clinic_master_schedule,physician_schedule,dentist_schedule'])
+    ->patch('/clinic/appointments/{studentAppointment}/status', [ClinicMasterScheduleApiController::class, 'updateStatus'])
+    ->name('clinic.appointments.status');
 
 // Clinic staff API for schedule management (mutating actions only — staff guard required)
 Route::middleware(['auth:web', 'permission:clinic_master_schedule'])->group(function () {

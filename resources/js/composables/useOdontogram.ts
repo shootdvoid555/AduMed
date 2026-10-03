@@ -79,7 +79,6 @@ export function useOdontogram() {
     const odontogram = reactive<Record<number, SurfaceState>>(emptyChart());
     const selectedCategory = ref<ToothCategory>('Cleaning');
     const assignmentMessage = ref<string>('');
-    const isLoadingChart = ref<boolean>(false);
     const lastSavedAt = ref<string | null>(null);
 
     const isSubmitting = ref<boolean>(false);
@@ -119,33 +118,6 @@ export function useOdontogram() {
         lastSavedAt.value = null;
     };
 
-    // Fetch the patient's existing dental chart, if any
-    const fetchChart = async (studentNumber: string | number): Promise<void> => {
-        isLoadingChart.value = true;
-        resetChart();
-
-        try {
-            const response = await fetch(route('odontogram.patient.record', { studentNumber }), {
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.chart) {
-                    Object.entries(data.chart as Record<string, SurfaceState>).forEach(([number, state]) => {
-                        odontogram[Number(number)] = state;
-                    });
-                }
-                lastSavedAt.value = data.updated_at ?? null;
-            }
-        } catch (error) {
-            console.error('Error fetching dental chart:', error);
-        } finally {
-            isLoadingChart.value = false;
-        }
-    };
-
     // Fetch patient (reuses the same lookup as Clinical Triage) and its chart
     const fetchPatientRecord = async (patientId: string | number): Promise<boolean> => {
         isLoadingSearch.value = true;
@@ -172,7 +144,7 @@ export function useOdontogram() {
             const data: PatientSearchResult = await response.json();
             currentPatient.value = data;
 
-            await fetchChart(data.id);
+            resetChart();
 
             isLoadingSearch.value = false;
             return true;
@@ -247,6 +219,23 @@ export function useOdontogram() {
             return false;
         }
 
+        // Only the surfaces marked in this session are saved, so each visit records what was done that day.
+        const visitChart = Object.fromEntries(
+            toothNumbers
+                .map((number) => [
+                    number,
+                    Object.fromEntries(
+                        Object.entries(odontogram[number]).filter(([, value]) => value !== null),
+                    ),
+                ])
+                .filter(([, surfaces]) => Object.keys(surfaces as object).length > 0),
+        );
+
+        if (Object.keys(visitChart).length === 0) {
+            submitError.value = 'Mark at least one surface before saving.';
+            return false;
+        }
+
         isSubmitting.value = true;
         submitError.value = '';
         submitSuccess.value = false;
@@ -258,7 +247,7 @@ export function useOdontogram() {
                 credentials: 'same-origin',
                 body: JSON.stringify({
                     student_number: currentPatient.value!.id,
-                    chart: odontogram,
+                    chart: visitChart,
                     appointment_id: incomingAppointmentId.value ?? undefined,
                 }),
             });
@@ -299,7 +288,6 @@ export function useOdontogram() {
         odontogram,
         selectedCategory,
         assignmentMessage,
-        isLoadingChart,
         lastSavedAt,
         pastaToothNumber,
         isChartLocked,

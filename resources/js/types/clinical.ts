@@ -42,6 +42,8 @@ export interface BasicInfo {
 export interface MedicalHistoryRecord {
     id: number;
     parent_id?: number;
+    category?: 'dental' | 'general';
+    dental_chart?: Record<string, unknown>;
     condition_name: string;
     status: 'active' | 'resolved' | 'pending' | 'follow-up' | 'no-show';
     date: string;

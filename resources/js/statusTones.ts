@@ -15,6 +15,7 @@ const tones: Record<string, StatusTone> = {
     // Appointments
     approved: 'success',
     completed: 'success',
+    missed: 'danger',
     rescheduled: 'warning',
     rejected: 'danger',
     cancelled: 'danger',
