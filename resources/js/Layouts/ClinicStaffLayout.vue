@@ -46,7 +46,7 @@ const has = (permission: string | string[]): boolean => {
         : granted.includes(permission);
 };
 
-type RawNavigationChild = NavigationChild & { permission: string | string[] };
+type RawNavigationChild = NavigationChild & { permission: string | string[]; mainBranchOnly?: boolean };
 
 type RawNavigationItem = Omit<NavigationItem, 'children'> & {
     permission: string | string[];
@@ -215,7 +215,9 @@ const navigationItems = computed<NavigationItem[]>(() => {
 
     for (const item of rawNavigationItems.value) {
         const parentAllowed = has(item.permission) && (!item.mainBranchOnly || canReceiveStock.value);
-        const visibleChildren = (item.children ?? []).filter((child) => has(child.permission));
+        const visibleChildren = (item.children ?? []).filter(
+            (child) => has(child.permission) && (!child.mainBranchOnly || canReceiveStock.value),
+        );
 
         if (parentAllowed) {
             items.push(item.children ? { ...item, children: visibleChildren } : item);
