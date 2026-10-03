@@ -13,8 +13,8 @@ class InventoryTransfer extends Model
     protected $fillable = [
         'source_item_id',
         'destination_item_id',
-        'source_branch',
-        'destination_branch',
+        'source_clinic_id',
+        'destination_clinic_id',
         'quantity',
         'batch_breakdown',
         'authorized_by',
@@ -31,6 +31,16 @@ class InventoryTransfer extends Model
             'occurred_on' => 'date',
             'received_at' => 'datetime',
         ];
+    }
+
+    public function sourceClinic(): BelongsTo
+    {
+        return $this->belongsTo(Clinic::class, 'source_clinic_id');
+    }
+
+    public function destinationClinic(): BelongsTo
+    {
+        return $this->belongsTo(Clinic::class, 'destination_clinic_id');
     }
 
     public function sourceItem(): BelongsTo

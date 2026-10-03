@@ -51,21 +51,27 @@ class InventoryItem extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new ClinicScope);
+
+        static::saving(function (InventoryItem $item) {
+            if ($item->clinic_branch !== null) {
+                $item->clinic_id = Clinic::idForBranch($item->clinic_branch);
+            }
+        });
     }
 
     /**
      * Scope items to a branch, always including shared/global stock
      * (clinic_branch = null). Passing null is a no-op (global-access staff).
      */
-    public function scopeForBranch(Builder $query, ?string $branch): Builder
+    public function scopeForBranch(Builder $query, ?int $clinicId): Builder
     {
-        if ($branch === null) {
+        if ($clinicId === null) {
             return $query;
         }
 
-        return $query->where(function (Builder $query) use ($branch) {
-            $query->where('clinic_branch', $branch)
-                ->orWhereNull('clinic_branch');
+        return $query->where(function (Builder $query) use ($clinicId) {
+            $query->where('clinic_id', $clinicId)
+                ->orWhereNull('clinic_id');
         });
     }
 

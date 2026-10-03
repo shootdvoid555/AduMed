@@ -59,6 +59,7 @@ class HandleInertiaRequests extends Middleware
                     'role' => $staff->role,
                     'employee_id' => $staff->employee_id,
                     'clinic_branch' => $staff->clinic_branch,
+                    'can_receive_stock' => $staff->clinic_branch === null || $staff->clinic_id === Clinic::mainBranchId(),
                 ] : null,
                 'permissions' => $this->permissionResolver->resolve($staff),
                 // Not every role has the "overview" permission /dashboard

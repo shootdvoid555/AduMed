@@ -37,6 +37,17 @@ class ClinicalTriageController extends Controller
         return auth()->user()?->clinicStaff?->clinic_branch;
     }
 
+    private function currentClinicId(): ?int
+    {
+        $staff = auth()->user()?->clinicStaff;
+
+        if ($staff === null || $staff->clinic_branch === null) {
+            return null;
+        }
+
+        return $staff->clinic_id ?? 0;
+    }
+
     public function searchPatient(Request $request): JsonResponse
     {
         $request->validate([
@@ -297,7 +308,7 @@ class ClinicalTriageController extends Controller
         $q = $request->input('q', '');
 
         $items = InventoryItem::query()
-            ->forBranch($this->currentClinicBranch())
+            ->forBranch($this->currentClinicId())
             ->when($q, fn($query) => $query->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($q) . '%']))
             ->orderBy('name')
             ->limit(10)
