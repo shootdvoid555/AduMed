@@ -141,6 +141,10 @@ const monthLabel = computed(() => {
 
 const weekdayLabels = ['Mo', 'Tu', 'We', 'Th', 'Fr'];
 
+const isCurrentMonth = (date: Date) => {
+    return date.getMonth() === currentMonth.value.getMonth() && date.getFullYear() === currentMonth.value.getFullYear();
+};
+
 /**
  * Monday-Friday grid only: build full weeks from the API, drop Sat/Sun (day 0 and 6),
  * then null-out any cell outside the selected month so only that month's dates render
@@ -358,10 +362,6 @@ const formatSlotLabel = (slot: string): string => {
         minute: '2-digit',
         hour12: true,
     });
-};
-
-const isCurrentMonth = (date: Date) => {
-    return date.getMonth() === currentMonth.value.getMonth() && date.getFullYear() === currentMonth.value.getFullYear();
 };
 
 const isPastDay = (date: Date): boolean => {
