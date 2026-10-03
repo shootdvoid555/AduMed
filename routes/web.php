@@ -175,6 +175,9 @@ Route::middleware(['auth', 'permission:inventory'])->prefix('inventory')->name('
         ->name('distribute.index');
     Route::post('/distribute', [InventoryController::class, 'distributeStore'])
         ->name('distribute.store');
+
+    Route::patch('/transfers/{transfer}/confirm', [InventoryController::class, 'confirmTransfer'])
+        ->name('transfers.confirm');
 });
 
 Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::class, 'scheduleSnapshot'])

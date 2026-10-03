@@ -24,6 +24,7 @@ type NearestBatch = {
 type Item = {
     id: number;
     item_code: string | null;
+    clinic_branch: string | null;
     name: string;
     category: string;
     unit: string | null;
@@ -46,7 +47,29 @@ type Batch = {
     received_on: string | null;
 };
 
-const props = defineProps<{ items: Item[] }>();
+type CatalogItem = {
+    item_code: string;
+    name: string;
+    category: string;
+    unit: string | null;
+};
+
+const props = defineProps<{ items: Item[]; catalog: CatalogItem[] }>();
+
+const isGlobal = computed(() => (page.props.auth.staff?.clinic_branch ?? null) === null);
+
+const catalogPick = ref<string>('');
+
+function pickCatalogItem(value: string) {
+    const [code, ...nameParts] = value.split('|');
+    const name = nameParts.join('|');
+    const match = props.catalog.find((entry) => entry.item_code === code && entry.name === name);
+    if (!match) return;
+    addForm.item_code = match.item_code;
+    addForm.name = match.name;
+    addForm.category = match.category;
+    addForm.unit = match.unit ?? '';
+}
 
 const categories = [
     'All',
@@ -143,6 +166,7 @@ const editForm = useForm({
 
 function openAdd() {
     addForm.reset();
+    catalogPick.value = '';
     showAddModal.value = true;
 }
 
@@ -302,6 +326,7 @@ async function openView(item: Item) {
                         >
                             <th class="py-2 pr-4">Item Code</th>
                             <th class="py-2 pr-4">Item Name</th>
+                            <th v-if="isGlobal" class="py-2 pr-4">Branch</th>
                             <th class="py-2 pr-4">Category</th>
                             <th class="py-2 pr-4">Beginning Balance</th>
                             <th class="py-2 pr-4">Current Balance</th>
@@ -334,6 +359,9 @@ async function openView(item: Item) {
                                         class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
                                         >{{ item.category }}</span
                                     >
+                                </td>
+                                <td v-if="isGlobal" class="py-3 pr-4 text-slate-600">
+                                    {{ item.clinic_branch ?? "Shared" }}
                                 </td>
                                 <td class="py-3 pr-4 text-slate-600">
                                     {{ item.beginning_balance }}
@@ -432,6 +460,23 @@ async function openView(item: Item) {
         </div>
         <form class="space-y-4 p-6" @submit.prevent="submitAdd">
             <div class="grid gap-4 sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                    <InputLabel value="Use an existing item (same code at other branches)" />
+                    <select
+                        v-model="catalogPick"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        @change="pickCatalogItem(catalogPick)"
+                    >
+                        <option value="">New item</option>
+                        <option
+                            v-for="entry in catalog"
+                            :key="entry.item_code + entry.name"
+                            :value="entry.item_code + '|' + entry.name"
+                        >
+                            [{{ entry.item_code }}] {{ entry.name }}
+                        </option>
+                    </select>
+                </div>
                 <div>
                     <InputLabel value="Item Code *" />
                     <TextInput

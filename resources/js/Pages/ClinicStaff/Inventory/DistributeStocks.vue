@@ -6,7 +6,7 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -18,6 +18,7 @@ type Item = {
     unit: string | null;
     quantity: number;
     critical_threshold: number;
+    clinic_branch: string | null;
 };
 
 type Batch = {
@@ -25,6 +26,16 @@ type Batch = {
     batch_number: string | null;
     expiry_date: string | null;
     quantity_remaining: number;
+};
+
+type IncomingTransfer = {
+    id: number;
+    item_name: string;
+    unit: string | null;
+    quantity: number;
+    source_branch: string | null;
+    authorized_by: string | null;
+    occurred_on: string | null;
 };
 
 type HistoryRow = {
@@ -36,7 +47,7 @@ type HistoryRow = {
     occurred_on: string | null;
 };
 
-const props = defineProps<{ items: Item[]; history: HistoryRow[] }>();
+const props = defineProps<{ items: Item[]; history: HistoryRow[]; clinics: string[]; incomingTransfers: IncomingTransfer[] }>();
 
 const form = useForm({
     inventory_item_id: '' as number | '',
@@ -118,6 +129,19 @@ function submit() {
             form.reset('quantity', 'destination_clinic', 'authorized_by'),
     });
 }
+
+const confirmingTransferId = ref<number | null>(null);
+const transferError = ref<string>('');
+
+function confirmTransfer(id: number) {
+    confirmingTransferId.value = id;
+    transferError.value = '';
+    router.patch(route('inventory.transfers.confirm', id), {}, {
+        preserveScroll: true,
+        onError: (errors) => (transferError.value = Object.values(errors)[0] ?? 'Could not confirm.'),
+        onFinish: () => (confirmingTransferId.value = null),
+    });
+}
 </script>
 
 <template>
@@ -157,11 +181,9 @@ function submit() {
                                 <option value="" disabled>
                                     Choose a clinic
                                 </option>
-                                <option value="ST Clinic (Main Branch)">
-                                    ST Clinic (Main Branch)
+                                <option v-for="clinic in clinics" :key="clinic" :value="clinic">
+                                    {{ clinic }}
                                 </option>
-                                <option value="SV Clinic">SV Clinic</option>
-                                <option value="CS Clinic">CS Clinic</option>
                             </select>
                             <InputError
                                 class="mt-1"
@@ -204,7 +226,7 @@ function submit() {
                                     :key="item.id"
                                     :value="item.id"
                                 >
-                                    [{{ item.item_code }}] {{ item.name }} ·
+                                    [{{ item.item_code }}] {{ item.name }} ({{ item.clinic_branch ?? "Shared" }}) ·
                                     {{ item.quantity }} {{ item.unit }} on hand
                                 </option>
                             </select>
@@ -311,6 +333,40 @@ function submit() {
                     Confirm Distribution
                 </PrimaryButton>
             </form>
+
+            <aside
+                v-if="incomingTransfers.length"
+                class="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-5 shadow-sm"
+            >
+                <h2 class="mb-3 text-sm font-semibold text-slate-900">
+                    Incoming Transfers
+                </h2>
+                <p v-if="transferError" class="mb-2 text-xs text-red-600">{{ transferError }}</p>
+                <ul class="space-y-3">
+                    <li
+                        v-for="transfer in incomingTransfers"
+                        :key="transfer.id"
+                        class="flex items-center justify-between gap-3"
+                    >
+                        <div>
+                            <p class="text-sm font-semibold text-slate-800">
+                                {{ transfer.item_name }} · {{ transfer.quantity }} {{ transfer.unit }}
+                            </p>
+                            <p class="text-xs text-slate-500">
+                                From {{ transfer.source_branch ?? "Shared stock" }} · {{ transfer.occurred_on }} · {{ transfer.authorized_by }}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            class="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                            :disabled="confirmingTransferId === transfer.id"
+                            @click="confirmTransfer(transfer.id)"
+                        >
+                            Confirm received
+                        </button>
+                    </li>
+                </ul>
+            </aside>
 
             <aside
                 class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"

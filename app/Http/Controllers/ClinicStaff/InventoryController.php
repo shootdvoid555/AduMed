@@ -4,20 +4,25 @@ namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
+use App\Models\Clinic;
 use App\Models\InventoryItem;
 use App\Enums\InventoryTransactionType;
 use App\Models\InventoryTransaction;
+use App\Models\InventoryTransfer;
 use App\Services\CsvImportService;
 use App\Services\InventoryStockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class InventoryController extends Controller
 {
+    private const MAIN_BRANCH = 'ST Clinic';
+
     public function __construct(
         private readonly InventoryStockService $stock,
         private readonly CsvImportService $csvImport,
@@ -117,8 +122,17 @@ class InventoryController extends Controller
 
     public function itemsIndex(): Response
     {
+        $catalog = InventoryItem::withoutGlobalScope(AppModelsScopesClinicScope::class)
+            ->select('item_code', 'name', 'category', 'unit')
+            ->whereNotNull('item_code')
+            ->orderBy('item_code')
+            ->get()
+            ->unique(fn (InventoryItem $item) => $item->item_code.'|'.$item->name)
+            ->values();
+
         return Inertia::render('ClinicStaff/Inventory/ItemsRecord', [
             'items' => $this->serializedItems(),
+            'catalog' => $catalog,
             'importResult' => session('importResult'),
         ]);
     }
@@ -224,8 +238,17 @@ class InventoryController extends Controller
         );
     }
 
+    private function abortUnlessMainBranch(): void
+    {
+        $branch = $this->currentClinicBranch();
+
+        abort_unless($branch === null || $branch === self::MAIN_BRANCH, 403, 'Only the main branch can receive stock.');
+    }
+
     public function receiveIndex(): Response
     {
+        $this->abortUnlessMainBranch();
+
         return Inertia::render('ClinicStaff/Inventory/ReceiveStocks', [
             'items' => $this->serializedItems(),
             'history' => $this->transactionHistory('receive'),
@@ -234,6 +257,8 @@ class InventoryController extends Controller
 
     public function receiveStore(Request $request): RedirectResponse
     {
+        $this->abortUnlessMainBranch();
+
         $validated = $request->validate([
             'inventory_item_id' => 'required|integer|exists:inventory_items,id',
             'supplier_name' => 'required|string|max:255',
@@ -270,9 +295,28 @@ class InventoryController extends Controller
 
     public function distributeIndex(): Response
     {
+        $branch = $this->currentClinicBranch();
+
         return Inertia::render('ClinicStaff/Inventory/DistributeStocks', [
             'items' => $this->serializedItems(),
             'history' => $this->transactionHistory('distribute'),
+            'clinics' => Clinic::orderBy('id')->pluck('name'),
+            'incomingTransfers' => InventoryTransfer::query()
+                ->where('status', InventoryTransfer::PENDING)
+                ->when($branch !== null, fn ($query) => $query->where('destination_branch', $branch))
+                ->with('sourceItem:id,name,unit')
+                ->orderBy('occurred_on')
+                ->get()
+                ->map(fn (InventoryTransfer $transfer) => [
+                    'id' => $transfer->id,
+                    'item_name' => $transfer->sourceItem?->name ?? 'Unknown item',
+                    'unit' => $transfer->sourceItem?->unit,
+                    'quantity' => $transfer->quantity,
+                    'source_branch' => $transfer->source_branch,
+                    'authorized_by' => $transfer->authorized_by,
+                    'occurred_on' => $transfer->occurred_on?->toDateString(),
+                ])
+                ->values(),
         ]);
     }
 
@@ -280,37 +324,115 @@ class InventoryController extends Controller
     {
         $validated = $request->validate([
             'inventory_item_id' => 'required|integer|exists:inventory_items,id',
-            'destination_clinic' => 'required|string|in:ST Clinic (Main Branch),SV Clinic,CS Clinic',
+            'destination_clinic' => ['required', 'string', Rule::in(Clinic::pluck('name')->all())],
             'authorized_by' => 'required|string|max:255',
             'occurred_on' => 'required|date',
             'quantity' => 'required|integer|min:1',
         ]);
 
-        $branch = $this->currentClinicBranch();
+        $source = InventoryItem::findOrFail($validated['inventory_item_id']);
+        $destinationBranch = $validated['destination_clinic'];
 
-        DB::transaction(function () use ($validated, $branch) {
-            $item = InventoryItem::findOrFail($validated['inventory_item_id']);
+        if ($source->clinic_branch === $destinationBranch) {
+            return back()->withErrors(['destination_clinic' => 'Choose a different clinic than the item\'s own branch.']);
+        }
 
-            $this->stock->distribute($item, $validated['quantity']);
+        DB::transaction(function () use ($validated, $source, $destinationBranch) {
+            $breakdown = $this->stock->distribute($source, $validated['quantity']);
+
+            $destination = InventoryItem::withoutGlobalScope(\App\Models\Scopes\ClinicScope::class)
+                ->firstOrCreate(
+                    ['item_code' => $source->item_code, 'clinic_branch' => $destinationBranch],
+                    [
+                        'name' => $source->name,
+                        'category' => $source->category,
+                        'unit' => $source->unit,
+                        'critical_threshold' => $source->critical_threshold,
+                        'beginning_balance' => 0,
+                        'quantity' => 0,
+                        'clinic_id' => Clinic::where('name', $destinationBranch)->value('id'),
+                    ],
+                );
+
+            InventoryTransfer::create([
+                'source_item_id' => $source->id,
+                'destination_item_id' => $destination->id,
+                'source_branch' => $source->clinic_branch,
+                'destination_branch' => $destinationBranch,
+                'quantity' => $validated['quantity'],
+                'batch_breakdown' => $breakdown,
+                'authorized_by' => $validated['authorized_by'],
+                'occurred_on' => $validated['occurred_on'],
+                'status' => InventoryTransfer::PENDING,
+            ]);
 
             InventoryTransaction::create([
-                'inventory_item_id' => $item->id,
-                'clinic_branch' => $branch,
+                'inventory_item_id' => $source->id,
+                'clinic_branch' => $source->clinic_branch,
                 'type' => 'distribute',
                 'quantity' => $validated['quantity'],
-                'destination_clinic' => $validated['destination_clinic'],
+                'destination_clinic' => $destinationBranch,
                 'authorized_by' => $validated['authorized_by'],
                 'occurred_on' => $validated['occurred_on'],
             ]);
         });
 
-        return back()->with('success', 'Distribution recorded.');
+        return back()->with('success', 'Distribution sent. It becomes available at the destination once confirmed.');
+    }
+
+    public function confirmTransfer(InventoryTransfer $transfer): RedirectResponse
+    {
+        $branch = $this->currentClinicBranch();
+        abort_unless($branch === null || $branch === $transfer->destination_branch, 403);
+
+        if ($transfer->status !== InventoryTransfer::PENDING) {
+            return back()->withErrors(['transfer' => 'This transfer was already confirmed.']);
+        }
+
+        DB::transaction(function () use ($transfer) {
+            $transfer = InventoryTransfer::lockForUpdate()->findOrFail($transfer->id);
+            $destination = InventoryItem::withoutGlobalScope(\App\Models\Scopes\ClinicScope::class)
+                ->findOrFail($transfer->destination_item_id);
+
+            foreach ($transfer->batch_breakdown as $batch) {
+                $transaction = InventoryTransaction::create([
+                    'inventory_item_id' => $destination->id,
+                    'clinic_branch' => $transfer->destination_branch,
+                    'type' => 'receive',
+                    'quantity' => $batch['quantity'],
+                    'batch_number' => $batch['batch_number'],
+                    'expiry_date' => $batch['expiry_date'],
+                    'supplier_name' => 'Transfer from '.($transfer->source_branch ?? 'shared stock'),
+                    'occurred_on' => now()->toDateString(),
+                ]);
+
+                $this->stock->receive($destination, [
+                    'batch_number' => $batch['batch_number'],
+                    'expiry_date' => $batch['expiry_date'],
+                    'quantity' => $batch['quantity'],
+                    'supplier_name' => $transaction->supplier_name,
+                    'occurred_on' => now()->toDateString(),
+                    'inventory_transaction_id' => $transaction->id,
+                ]);
+            }
+
+            $transfer->update([
+                'status' => InventoryTransfer::RECEIVED,
+                'received_by' => auth()->user()?->name ?? 'Staff',
+                'received_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Transfer confirmed. Stock added to this branch.');
     }
 
     private function validateItem(Request $request): array
     {
         return $request->validate([
-            'item_code' => 'required|string|max:50|unique:inventory_items,item_code',
+            'item_code' => ['required', 'string', 'max:50', Rule::unique('inventory_items', 'item_code')
+                ->where(fn ($query) => $this->currentClinicBranch() === null
+                    ? $query->whereNull('clinic_branch')
+                    : $query->where('clinic_branch', $this->currentClinicBranch()))],
             'category' => 'required|string|max:50',
             'name' => 'required|string|max:255',
             'unit' => 'nullable|string|max:50',
@@ -335,6 +457,7 @@ class InventoryController extends Controller
                     'item_code' => $item->item_code,
                     'name' => $item->name,
                     'category' => $item->category,
+                    'clinic_branch' => $item->clinic_branch,
                     'unit' => $item->unit,
                     'beginning_balance' => $item->beginning_balance,
                     'quantity' => $item->quantity,
