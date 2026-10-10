@@ -14,6 +14,7 @@ use App\Services\InventoryStockService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -90,7 +91,9 @@ class ClinicalTriageController extends Controller
 
             return response()->json($this->buildPatientPayload($patient));
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Error searching patient: ' . $e->getMessage()], 500);
+            Log::error('Error searching patient.', ['exception' => $e]);
+
+            return response()->json(['message' => 'Error searching patient.'], 500);
         }
     }
 
@@ -259,7 +262,9 @@ class ClinicalTriageController extends Controller
 
             return response()->json($history);
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Error fetching medical history: ' . $e->getMessage()], 500);
+            Log::error('Error fetching medical history.', ['exception' => $e]);
+
+            return response()->json(['message' => 'Error fetching medical history.'], 500);
         }
     }
 
@@ -272,7 +277,9 @@ class ClinicalTriageController extends Controller
             $appointment->save();
             return response()->json(['status' => 'resolved']);
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Error resolving follow-up: ' . $e->getMessage()], 500);
+            Log::error('Error resolving follow-up.', ['exception' => $e]);
+
+            return response()->json(['message' => 'Error resolving follow-up.'], 500);
         }
     }
 
@@ -379,7 +386,9 @@ class ClinicalTriageController extends Controller
         } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
             throw $e;
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Error dispensing items: ' . $e->getMessage()], 500);
+            Log::error('Error dispensing items.', ['exception' => $e]);
+
+            return response()->json(['message' => 'Error dispensing items.'], 500);
         }
     }
 
@@ -521,7 +530,9 @@ class ClinicalTriageController extends Controller
         } catch (\Illuminate\Http\Exceptions\HttpResponseException | \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             throw $e;
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Error submitting consultation: ' . $e->getMessage()], 500);
+            Log::error('Error submitting consultation.', ['exception' => $e]);
+
+            return response()->json(['message' => 'Error submitting consultation.'], 500);
         }
     }
 

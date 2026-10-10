@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Support\Rbac\Role;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -19,9 +20,18 @@ class DevTestUsersSeeder extends Seeder
     /**
      * Wipe all accounts and their dependent data, then create exactly one
      * clinic-staff account and one student account for dev/test use.
+     *
+     * Truncates real patient/clinical tables, so it must never run against
+     * production — refuse outright rather than relying on callers to be careful.
      */
     public function run(): void
     {
+        abort_if(
+            App::environment('production'),
+            500,
+            'DevTestUsersSeeder cannot run in the production environment — it truncates all patient and clinical data.'
+        );
+
         DB::statement('TRUNCATE TABLE
             notifications,
             dispensing_records,
