@@ -18,7 +18,7 @@ class DentalRecord extends Model
     protected function casts(): array
     {
         return [
-            'chart' => 'array',
+            'chart' => 'encrypted:array',
         ];
     }
 
