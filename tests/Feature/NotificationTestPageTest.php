@@ -5,6 +5,7 @@ use App\Notifications\AppointmentReminderNotification;
 use App\Notifications\PatientAccountCreatedNotification;
 use App\Support\NotificationSamples;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -167,6 +168,39 @@ it('fetches the Semaphore balance once across repeated page loads', function () 
     $this->actingAs($staff)->get(route('clinical.notifications.test'))->assertOk();
 
     Http::assertSentCount(1);
+});
+
+it('never leaks a raw exception message when Semaphore is unreachable', function () {
+    config()->set('services.sms.provider', 'semaphore');
+    config()->set('services.sms.api_key', 'test-key');
+    Http::fake(['https://api.semaphore.co/*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('Connection to internal-host-10.0.0.5 timed out after 5000ms')]);
+
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
+        ->get(route('clinical.notifications.test'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('delivery.sms.balance.balance', null)
+            ->where('delivery.sms.balance.error', 'could not reach Semaphore — connection error.')
+            ->etc()
+        );
+});
+
+it('never leaks a raw exception message when a notification send throws', function () {
+    Mail::shouldReceive('mailer')->andReturnSelf();
+    Mail::shouldReceive('send')->andThrow(new \Exception('SMTP connection to internal-mail-01.internal timed out'));
+
+    $this->actingAs(staffUser(\App\Support\Rbac\Role::SUPER_ADMIN))
+        ->post(route('clinical.notifications.test.send'), [
+            'email' => 'staff@example.com',
+            'sample' => 'account-created',
+            'channels' => ['mail'],
+        ])
+        ->assertSessionHas('testNotificationResult.results.0.channel', 'mail')
+        ->assertSessionHas('testNotificationResult.results.0.ok', false)
+        ->assertSessionHas(
+            'testNotificationResult.results.0.message',
+            fn (?string $m): bool => $m === 'Send failed — check the server logs for details.'
+                && ! str_contains((string) $m, 'internal-mail-01'),
+        );
 });
 
 it('reports why the balance is missing instead of a bare unavailable', function () {

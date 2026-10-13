@@ -242,10 +242,12 @@ class StudentAppointmentController extends Controller
                 throw $e;
             }
 
+            // Postgres's unique-violation detail text includes the colliding
+            // column values, so only the SQLSTATE code is logged here.
             Log::warning('Reschedule acceptance hit a unique violation.', [
                 'appointment_id' => $studentAppointment->id,
                 'proposed_scheduled_at' => $proposed?->toIso8601String(),
-                'constraint' => $e->errorInfo[2] ?? $e->getMessage(),
+                'sql_state' => $e->errorInfo[0] ?? $e->getCode(),
             ]);
 
             return redirect()

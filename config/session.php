@@ -47,7 +47,7 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    'encrypt' => env('SESSION_ENCRYPT', \App\Support\SessionSecurityDefaults::secureByDefault(env('APP_ENV', 'production'))),
 
     /*
     |--------------------------------------------------------------------------
@@ -169,7 +169,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => env('SESSION_SECURE_COOKIE', \App\Support\SessionSecurityDefaults::secureByDefault(env('APP_ENV', 'production'))),
 
     /*
     |--------------------------------------------------------------------------
