@@ -92,9 +92,13 @@ class StudentAppointment extends Model
             'reschedule_offer_expires_at' => 'datetime',
             'appointment_date' => 'datetime',
             'reminder_sent_at' => 'datetime',
-            'consultation_vitals' => 'array',
-            'consultation_symptoms' => 'array',
-            'follow_up_plan' => 'array',
+            'reason' => 'encrypted',
+            'chief_complaint' => 'encrypted',
+            'additional_notes' => 'encrypted',
+            'rejection_note' => 'encrypted',
+            'consultation_vitals' => 'encrypted:array',
+            'consultation_symptoms' => 'encrypted:array',
+            'follow_up_plan' => 'encrypted:array',
         ];
     }
 
