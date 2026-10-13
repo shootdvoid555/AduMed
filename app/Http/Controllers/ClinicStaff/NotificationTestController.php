@@ -83,7 +83,7 @@ class NotificationTestController extends Controller
                 $results[] = [
                     'channel' => $channel,
                     'ok' => false,
-                    'message' => $e->getMessage(),
+                    'message' => 'Send failed — check the server logs for details.',
                 ];
             }
         }
@@ -197,7 +197,9 @@ class NotificationTestController extends Controller
                         'apikey' => config('services.sms.api_key'),
                     ]);
             } catch (\Throwable $e) {
-                return $this->balanceError('could not reach Semaphore: '.$e->getMessage());
+                Log::warning('Notification test page: Semaphore request threw.', ['error' => $e->getMessage()]);
+
+                return $this->balanceError('could not reach Semaphore — connection error.');
             }
 
             if ($response->status() === 429) {

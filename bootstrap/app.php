@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Rbac\PermissionResolver;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+
+        $middleware->append(\App\Http\Middleware\ForceHttps::class);
+        $middleware->append(\App\Http\Middleware\AddSecurityHeaders::class);
 
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
@@ -56,5 +60,22 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Checked directly rather than via hasDebugModeEnabled(): this must
+        // hold even if APP_DEBUG is accidentally true outside local/testing,
+        // since that's exactly the gap that let a raw QueryException (e.g.
+        // StudentAppointmentController's rethrow for an unrecognized
+        // constraint violation) reach the client with a full stack trace.
+        $exceptions->render(function (QueryException $e, Request $request) {
+            if (app()->environment('local', 'testing')) {
+                return null;
+            }
+
+            report($e);
+
+            $message = 'Something went wrong. Please try again.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 500)
+                : response($message, 500);
+        });
     })->create();
