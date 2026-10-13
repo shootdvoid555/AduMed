@@ -76,15 +76,24 @@ test('authenticated student can schedule an appointment', function () {
 
     $response->assertRedirect(route('student.appointments.index', absolute: false));
 
+    // 'reason' is excluded here and checked separately below: it's encrypted
+    // at rest (see StudentAppointment::casts()), so the raw DB row no longer
+    // contains the plaintext assertDatabaseHas would match against.
     $this->assertDatabaseHas('student_appointments', [
         'student_number' => $student->student_number,
         'full_name' => 'Sample Student Two',
         'id_number' => '202602102',
-        'reason' => 'Routine cleaning',
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
         'status' => 'pending',
     ]);
+
+    $appointment = StudentAppointment::query()
+        ->where('student_number', $student->student_number)
+        ->where('full_name', 'Sample Student Two')
+        ->firstOrFail();
+
+    expect($appointment->reason)->toBe('Routine cleaning');
 });
 
 test('student cannot book a time slot already reserved at the same branch', function () {
