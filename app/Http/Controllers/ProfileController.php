@@ -31,7 +31,11 @@ class ProfileController extends Controller
     {
         $request->user()->fill($request->validated());
 
-        if ($request->user()->isDirty('email')) {
+        // Checked via email_hash, not email: EmailCast re-encrypts with a
+        // fresh random IV on every assignment, so isDirty('email') is always
+        // true even when the address itself didn't change. email_hash is
+        // deterministic — it only changes when the normalized address does.
+        if ($request->user()->isDirty('email_hash')) {
             $request->user()->email_verified_at = null;
         }
 

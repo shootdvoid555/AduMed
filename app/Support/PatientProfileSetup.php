@@ -6,10 +6,10 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Rules\PhilippineMobileNumber;
+use App\Support\EmailHash;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 /**
  * The first-login step for a patient the clinic registered on their behalf.
@@ -57,16 +57,26 @@ class PatientProfileSetup
                 'string',
                 'email',
                 'max:255',
-                // An email belongs to one patient across both rosters. Patient
-                // primary keys are student_number / employee_number, not id.
-                Rule::unique('students', 'email')->when(
-                    $patient instanceof Student,
-                    fn ($rule) => $rule->ignore($patient->getKey(), $patient->getKeyName()),
-                ),
-                Rule::unique('employees', 'email')->when(
-                    $patient instanceof Employee,
-                    fn ($rule) => $rule->ignore($patient->getKey(), $patient->getKeyName()),
-                ),
+                // An email belongs to one patient across both rosters. email
+                // is encrypted at rest, so uniqueness has to check email_hash
+                // instead of a direct column match (Rule::unique can't do
+                // that against an encrypted column — ciphertext never equals
+                // ciphertext for the same plaintext).
+                function ($attribute, $value, $fail) use ($patient) {
+                    $hash = EmailHash::hash($value);
+
+                    $takenByStudent = Student::where('email_hash', $hash)
+                        ->when($patient instanceof Student, fn ($q) => $q->whereKeyNot($patient->getKey()))
+                        ->exists();
+
+                    $takenByEmployee = Employee::where('email_hash', $hash)
+                        ->when($patient instanceof Employee, fn ($q) => $q->whereKeyNot($patient->getKey()))
+                        ->exists();
+
+                    if ($takenByStudent || $takenByEmployee) {
+                        $fail('This email is already registered to another patient.');
+                    }
+                },
             ],
             'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
         ];

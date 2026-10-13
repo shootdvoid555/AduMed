@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\EmailHash;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,8 +26,11 @@ class ConfirmablePasswordController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // email is encrypted at rest (non-deterministic ciphertext), so the
+        // credential match goes through email_hash instead — see
+        // App\Http\Requests\Auth\LoginRequest for the same fix on login.
         if (! Auth::guard('web')->validate([
-            'email' => $request->user()->email,
+            'email_hash' => EmailHash::hash($request->user()->email),
             'password' => $request->password,
         ])) {
             throw ValidationException::withMessages([

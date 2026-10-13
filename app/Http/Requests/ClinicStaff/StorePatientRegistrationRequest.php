@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\Student;
 use App\Rules\PhilippineMobileNumber;
 use App\Support\CollegeField;
+use App\Support\EmailHash;
 use App\Support\EmployeeDepartmentField;
 use App\Support\StudentRoleFields;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -62,7 +63,9 @@ class StorePatientRegistrationRequest extends FormRequest
             'suffix' => ['nullable', 'string', 'max:20'],
             'birthdate' => ['required', 'date', 'before:today'],
             'email' => ['required', 'email', 'max:255', function ($attribute, $value, $fail) {
-                if (Student::where('email', $value)->exists() || Employee::where('email', $value)->exists()) {
+                $hash = EmailHash::hash($value);
+
+                if (Student::where('email_hash', $hash)->exists() || Employee::where('email_hash', $hash)->exists()) {
                     $fail('A patient with this email is already registered.');
                 }
             }],

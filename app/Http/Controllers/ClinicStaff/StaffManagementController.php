@@ -7,6 +7,7 @@ use App\Models\Clinic;
 use App\Models\ClinicStaff;
 use App\Models\ClinicStaffPermission;
 use App\Models\User;
+use App\Support\EmailHash;
 use App\Support\Rbac\Permission;
 use App\Support\Rbac\Role;
 use Illuminate\Http\RedirectResponse;
@@ -65,7 +66,11 @@ class StaffManagementController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'email' => ['required', 'email', 'max:255', function ($attribute, $value, $fail) {
+                if (User::where('email_hash', EmailHash::hash($value))->exists()) {
+                    $fail('The email has already been taken.');
+                }
+            }],
             'employee_id' => ['required', 'string', 'max:255', Rule::unique('clinic_staff', 'employee_id')],
             'role' => ['required', Rule::in(Role::ALL)],
         ]);

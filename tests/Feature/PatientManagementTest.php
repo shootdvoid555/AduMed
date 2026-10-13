@@ -135,8 +135,14 @@ it('searches by name, number and email and rejects unknown sorts', function () {
         ->assertInertia(fn ($page) => $page->has('patients.data', 1)->where('patients.data.0.id', 202300001));
     $this->actingAs(staffUser())->get(route('patient.management.index', ['search' => '2023000002']))
         ->assertInertia(fn ($page) => $page->has('patients.data', 1));
-    $this->actingAs(staffUser())->get(route('patient.management.index', ['search' => 'clinic.person']))
+
+    // email is encrypted at rest, so only an exact match (via a keyed hash)
+    // is possible — a complete address still finds its patient, but a
+    // partial one, which used to do a substring match, no longer can.
+    $this->actingAs(staffUser())->get(route('patient.management.index', ['search' => 'clinic.person@example.com']))
         ->assertInertia(fn ($page) => $page->has('patients.data', 1));
+    $this->actingAs(staffUser())->get(route('patient.management.index', ['search' => 'clinic.person']))
+        ->assertInertia(fn ($page) => $page->has('patients.data', 0));
 
     $this->actingAs(staffUser())->get(route('patient.management.index', ['sort' => 'password']))
         ->assertSessionHasErrors('sort');
