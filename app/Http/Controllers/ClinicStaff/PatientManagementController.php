@@ -8,6 +8,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Support\CollegeField;
+use App\Support\EmailHash;
 use App\Support\PatientProfileSetup;
 use App\Support\StudentRoleFields;
 use Illuminate\Database\Query\Builder;
@@ -54,11 +55,21 @@ class PatientManagementController extends Controller
         $query = DB::query()->fromSub($this->rosterQuery(), 'patients');
 
         if (filled($filters['search'] ?? null)) {
-            $like = '%'.addcslashes(Str::lower(trim($filters['search'])), '%_\\').'%';
-            $query->where(fn (Builder $q) => $q
-                ->whereRaw("LOWER(first_name || ' ' || last_name) LIKE ? ESCAPE '\\'", [$like])
-                ->orWhereRaw("CAST(id AS VARCHAR(20)) LIKE ? ESCAPE '\\'", [$like])
-                ->orWhereRaw("LOWER(COALESCE(email, '')) LIKE ? ESCAPE '\\'", [$like]));
+            $term = trim($filters['search']);
+            $like = '%'.addcslashes(Str::lower($term), '%_\\').'%';
+
+            $query->where(function (Builder $q) use ($like, $term) {
+                $q->whereRaw("LOWER(first_name || ' ' || last_name) LIKE ? ESCAPE '\\'", [$like])
+                    ->orWhereRaw("CAST(id AS VARCHAR(20)) LIKE ? ESCAPE '\\'", [$like]);
+
+                // email is encrypted at rest, so it can no longer support a
+                // partial/substring match (LOWER(email) LIKE '%...%') — only
+                // an exact match against email_hash is possible. A complete
+                // email still finds its patient; a partial one no longer does.
+                if (str_contains($term, '@')) {
+                    $q->orWhere('email_hash', EmailHash::hash($term));
+                }
+            });
         }
 
         foreach (['type', 'department', 'college_id'] as $column) {
@@ -219,7 +230,7 @@ class PatientManagementController extends Controller
         // `colleges` / `departments` are joined on their side of the union and
         // share is_active and the timestamps with it, so those columns are
         // table-qualified.
-        $shared = ['first_name', 'last_name', 'email', 'department', 'is_active', 'created_at', 'updated_at'];
+        $shared = ['first_name', 'last_name', 'email', 'email_hash', 'department', 'is_active', 'created_at', 'updated_at'];
 
         return DB::table('students')
             ->leftJoin('colleges', 'colleges.id', '=', 'students.college_id')
@@ -235,6 +246,7 @@ class PatientManagementController extends Controller
                         'employees.first_name',
                         'employees.last_name',
                         'employees.email',
+                        'employees.email_hash',
                         'departments.name as department',
                         'employees.is_active',
                         'employees.created_at',

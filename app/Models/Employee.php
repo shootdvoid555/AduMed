@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EmailCast;
 use App\Casts\PhoneNumberCast;
 use App\Models\Concerns\RoutesSmsNotifications;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -66,6 +67,7 @@ class Employee extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'email_hash',
     ];
 
     /**
@@ -77,6 +79,7 @@ class Employee extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'email' => EmailCast::class,
             'phone' => PhoneNumberCast::class,
             'sms_opt_out' => 'boolean',
             'email_opt_out' => 'boolean',

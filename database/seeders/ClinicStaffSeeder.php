@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Clinic;
 use App\Models\ClinicStaff;
 use App\Models\User;
+use App\Support\EmailHash;
 use App\Support\Rbac\Role;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -60,11 +61,17 @@ class ClinicStaffSeeder extends Seeder
             $clinicBranch = $staff['clinic_branch'];
             unset($staff['employee_id'], $staff['role'], $staff['clinic_branch']);
 
-            // Create or update the user account
+            // Create or update the user account. Matched on email_hash, not
+            // email: email is encrypted at rest (non-deterministic
+            // ciphertext per write), so matching on the raw column would
+            // never find the existing row on a reseed, creating a duplicate
+            // user every run and eventually crashing on the email_hash
+            // unique constraint.
             $user = User::updateOrCreate(
-                ['email' => $staff['email']],
+                ['email_hash' => EmailHash::hash($staff['email'])],
                 [
                     'name' => $staff['name'],
+                    'email' => $staff['email'],
                     'password' => Hash::make('password'),
                 ]
             );

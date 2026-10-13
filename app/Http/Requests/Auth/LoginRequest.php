@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\EmailHash;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -42,7 +43,16 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'))) {
+        // email is encrypted at rest (non-deterministic ciphertext), so the
+        // credential match goes through email_hash instead — the Eloquent
+        // auth provider just does a plain `where($key, $value)` for every
+        // credential key it's given, so this needs no custom provider.
+        $credentials = [
+            'email_hash' => EmailHash::hash($this->input('email')),
+            'password' => $this->input('password'),
+        ];
+
+        if (! Auth::attempt($credentials)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

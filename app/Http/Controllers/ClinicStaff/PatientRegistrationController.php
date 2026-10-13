@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Notifications\PatientAccountCreatedNotification;
 use App\Rules\PhilippineMobileNumber;
 use App\Services\CsvImportService;
+use App\Support\EmailHash;
 use App\Support\StudentRoleFields;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -70,7 +71,9 @@ class PatientRegistrationController extends Controller
                     return "Student number {$number} already exists — skipped.";
                 }
 
-                if (isset($seen[$email]) || Student::where('email', $email)->exists() || Employee::where('email', $email)->exists()) {
+                $emailHash = EmailHash::hash($email);
+
+                if (isset($seen[$email]) || Student::where('email_hash', $emailHash)->exists() || Employee::where('email_hash', $emailHash)->exists()) {
                     return "Email {$email} is already registered — skipped.";
                 }
 
@@ -118,7 +121,9 @@ class PatientRegistrationController extends Controller
                     return "Employee number {$number} already exists — skipped.";
                 }
 
-                if (isset($seen[$email]) || Student::where('email', $email)->exists() || Employee::where('email', $email)->exists()) {
+                $emailHash = EmailHash::hash($email);
+
+                if (isset($seen[$email]) || Student::where('email_hash', $emailHash)->exists() || Employee::where('email_hash', $emailHash)->exists()) {
                     return "Email {$email} is already registered — skipped.";
                 }
 

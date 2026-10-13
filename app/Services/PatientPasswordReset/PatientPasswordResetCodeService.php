@@ -5,6 +5,7 @@ namespace App\Services\PatientPasswordReset;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Notifications\PatientPasswordResetCodeNotification;
+use App\Support\EmailHash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -92,12 +93,14 @@ class PatientPasswordResetCodeService
 
     public function findPatientByEmail(string $email): Student|Employee|null
     {
-        $student = Student::where('email', $email)->first();
+        $hash = EmailHash::hash($email);
+
+        $student = Student::where('email_hash', $hash)->first();
 
         if ($student) {
             return $student;
         }
 
-        return Employee::where('email', $email)->first();
+        return Employee::where('email_hash', $hash)->first();
     }
 }

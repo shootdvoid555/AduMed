@@ -4,9 +4,9 @@ namespace App\Http\Requests;
 
 use App\Models\User;
 use App\Rules\PhilippineMobileNumber;
+use App\Support\EmailHash;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -25,7 +25,17 @@ class ProfileUpdateRequest extends FormRequest
                 'lowercase',
                 'email',
                 'max:255',
-                Rule::unique(User::class)->ignore($this->user()->id),
+                // email is encrypted at rest, so uniqueness checks email_hash
+                // instead of a direct column match (see App\Support\EmailHash).
+                function ($attribute, $value, $fail) {
+                    $taken = User::where('email_hash', EmailHash::hash($value))
+                        ->whereKeyNot($this->user()->id)
+                        ->exists();
+
+                    if ($taken) {
+                        $fail('The email has already been taken.');
+                    }
+                },
             ],
             'phone' => ['nullable', 'string', 'max:32', new PhilippineMobileNumber],
         ];
