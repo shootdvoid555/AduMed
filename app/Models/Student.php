@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Casts\EmailCast;
-use App\Casts\PhoneNumberCast;
+use App\Casts\EncryptedPhoneCast;
 use App\Models\Concerns\RoutesSmsNotifications;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -89,7 +89,7 @@ class Student extends Authenticatable
         return [
             'password' => 'hashed',
             'email' => EmailCast::class,
-            'phone' => PhoneNumberCast::class,
+            'phone' => EncryptedPhoneCast::class,
             'sms_opt_out' => 'boolean',
             'email_opt_out' => 'boolean',
             'birthdate' => 'date',

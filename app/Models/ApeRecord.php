@@ -29,6 +29,7 @@ class ApeRecord extends Model
     {
         return [
             'cleared_at' => 'datetime',
+            'remarks' => 'encrypted',
         ];
     }
 

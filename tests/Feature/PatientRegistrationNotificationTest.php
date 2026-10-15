@@ -152,7 +152,7 @@ it('lets a patient activate their account through the signed link', function () 
     $student->refresh();
 
     expect(Hash::check('a-password-of-their-own', $student->password))->toBeTrue()
-        // Normalized on the way in by PhoneNumberCast.
+        // Normalized on the way in by EncryptedPhoneCast.
         ->and($student->phone)->toBe('09171234567')
         ->and($this->isAuthenticated('student'))->toBeTrue();
 });

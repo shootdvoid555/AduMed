@@ -22,7 +22,8 @@ class DispensingRecord extends Model
     protected function casts(): array
     {
         return [
-            'dispensed_items' => 'array',
+            'dispensed_items' => 'encrypted:array',
+            'notes' => 'encrypted',
         ];
     }
 
