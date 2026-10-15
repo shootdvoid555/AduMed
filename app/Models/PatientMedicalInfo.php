@@ -38,6 +38,7 @@ class PatientMedicalInfo extends Model
         return [
             'onset_date' => 'date',
             'is_outbreak_case' => 'boolean',
+            'symptoms' => 'encrypted',
         ];
     }
 

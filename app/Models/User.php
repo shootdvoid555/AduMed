@@ -4,7 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Casts\EmailCast;
-use App\Casts\PhoneNumberCast;
+use App\Casts\EncryptedPhoneCast;
 use App\Models\Concerns\RoutesSmsNotifications;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -32,7 +32,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'email' => EmailCast::class,
             'password' => 'hashed',
-            'phone' => PhoneNumberCast::class,
+            'phone' => EncryptedPhoneCast::class,
         ];
     }
 

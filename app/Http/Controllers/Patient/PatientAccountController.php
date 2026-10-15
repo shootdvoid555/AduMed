@@ -52,8 +52,9 @@ class PatientAccountController extends Controller
     {
         $patient = $this->resolvePatient($request);
 
-        // PhoneNumberCast normalises the number on write, so what lands in the
-        // column is already in the shape the SMS provider expects.
+        // EncryptedPhoneCast normalises the number on write (then encrypts
+        // it at rest), so what the model returns on read is already in the
+        // shape the SMS provider expects.
         $patient->update($request->validated());
 
         return $this->backToAccount($patient, 'Contact details updated.');
