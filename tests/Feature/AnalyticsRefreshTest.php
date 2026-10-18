@@ -27,7 +27,7 @@ function anVisit(int $studentNumber, int $daysAgo, array $symptoms, array $extra
 {
     return StudentAppointment::create(array_merge([
         'student_number' => $studentNumber,
-        'appointment_date' => now()->subDays($daysAgo)->setTime(9, 0),
+        'appointment_date' => $daysAgo === 0 ? now()->startOfDay() : now()->subDays($daysAgo)->setTime(9, 0),
         'chief_complaint' => 'Visit',
         'appointment_type' => 'General',
         'source' => 'walk_in',

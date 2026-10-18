@@ -2,19 +2,14 @@
 
 namespace App\Support\Analytics;
 
-use Illuminate\Support\Facades\DB;
-
 /**
- * Resolves analytics table names for the active database driver.
- *
- * Postgres (Supabase) uses a real `analytics` schema that is kept out of the
- * public API. SQLite (the test database) has no schemas, so the same tables
- * get an `analytics_` prefix instead. Always go through table() so queries
- * and migrations stay in sync.
+ * Names of the analytics tables. They live in the public schema with an
+ * `analytics_` prefix (Supabase does not allow creating a new schema). Always
+ * go through table() so queries and migrations stay in sync.
  */
 final class AnalyticsTables
 {
-    public const SCHEMA = 'analytics';
+    public const PREFIX = 'analytics_';
 
     public const DIM_DATE = 'dim_date';
 
@@ -46,13 +41,8 @@ final class AnalyticsTables
         self::DIM_DATE,
     ];
 
-    public static function usesSchema(): bool
-    {
-        return DB::connection()->getDriverName() === 'pgsql';
-    }
-
     public static function table(string $name): string
     {
-        return self::usesSchema() ? self::SCHEMA.'.'.$name : self::SCHEMA.'_'.$name;
+        return self::PREFIX.$name;
     }
 }

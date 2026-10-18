@@ -7,25 +7,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Outbreak analytics star schema. Additive only: it creates new objects and
- * never touches an existing table. Rebuildable from the live tables with
- * `php artisan analytics:rebuild`.
+ * Outbreak analytics star schema. Additive only: it creates new analytics_* tables
+ * in the public schema and never touches an existing table. Rebuildable from the
+ * live tables with `php artisan analytics:rebuild`.
  *
- * On Postgres the tables live in the `analytics` schema, which is NOT exposed
- * through the Supabase API: API roles lose all access and row level security
- * is enabled on every table (no policies, so default deny). Only the Laravel
- * backend connection reads it. SQLite (tests) uses an `analytics_` prefix.
- *
- * No names, full IDs or encrypted payloads are stored here.
+ * Row level security is enabled on every table with no policies, so the Supabase
+ * public API cannot read them. Laravel connects as the table owner and keeps full
+ * access. No names, full IDs or encrypted payloads are stored here.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        if (T::usesSchema()) {
-            DB::statement('CREATE SCHEMA IF NOT EXISTS '.T::SCHEMA);
-        }
-
         Schema::create(T::table(T::DIM_DATE), function (Blueprint $table) {
             $table->unsignedInteger('date_key')->primary(); // yyyymmdd
             $table->date('date')->unique();
@@ -129,9 +122,7 @@ return new class extends Migration
             $table->unique(['entity', 'entity_key'], 'test_data_registry_unique');
         });
 
-        if (T::usesSchema()) {
-            $this->lockDownPostgres();
-        }
+        $this->enableRowLevelSecurity();
     }
 
     public function down(): void
@@ -139,34 +130,17 @@ return new class extends Migration
         foreach (T::ALL as $name) {
             Schema::dropIfExists(T::table($name));
         }
-
-        if (T::usesSchema()) {
-            DB::statement('DROP SCHEMA IF EXISTS '.T::SCHEMA);
-        }
     }
 
-    /**
-     * Keep the schema out of the Supabase API: no API-role access and RLS on
-     * every table. The roles only exist on Supabase, so guard for plain Postgres.
-     */
-    private function lockDownPostgres(): void
+    /** RLS on, no policies: the Supabase API roles get no rows. Postgres only. */
+    private function enableRowLevelSecurity(): void
     {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            return;
+        }
+
         foreach (T::ALL as $name) {
             DB::statement('ALTER TABLE '.T::table($name).' ENABLE ROW LEVEL SECURITY');
         }
-
-        DB::unprepared(<<<'SQL'
-            DO $$
-            DECLARE r text;
-            BEGIN
-                FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
-                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-                        EXECUTE format('REVOKE ALL ON SCHEMA analytics FROM %I', r);
-                        EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA analytics FROM %I', r);
-                        EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA analytics FROM %I', r);
-                    END IF;
-                END LOOP;
-            END $$;
-        SQL);
     }
 };
