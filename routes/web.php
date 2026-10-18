@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnalyticsDrillThroughController;
 use App\Http\Controllers\ClinicStaff\ApeComplianceController;
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ClinicManagementController;
@@ -49,6 +50,16 @@ Route::get('/dashboard', ClinicStaffDashboardController::class)
 Route::get('/dashboard/epidemic-curve', [ClinicStaffDashboardController::class, 'epidemicCurve'])
     ->middleware(['auth', 'permission:overview'])
     ->name('dashboard.epidemic-curve');
+
+// Drill-through from the Outbreak Analytics widgets down to the consultations behind a number.
+Route::middleware(['auth', 'permission:overview'])->prefix('dashboard/drill-through')->name('dashboard.drill-through.')->group(function () {
+    Route::get('/', [AnalyticsDrillThroughController::class, 'index'])->name('index');
+    Route::get('/export', [AnalyticsDrillThroughController::class, 'export'])->name('export');
+    Route::get('/consultations/{consultation}/record', [AnalyticsDrillThroughController::class, 'record'])
+        ->middleware('permission:clinical_triage,consultation_dispensing')
+        ->whereNumber('consultation')
+        ->name('record');
+});
 
 Route::get('/clinic-master-schedule', ClinicStaffClinicMasterScheduleController::class)
     ->middleware(['auth', 'permission:clinic_master_schedule'])

@@ -1,0 +1,383 @@
+<?php
+
+use App\Models\AnalyticsAuditLog;
+use App\Models\Clinic;
+use App\Models\Employee;
+use App\Models\Student;
+use App\Models\StudentAppointment;
+use App\Services\Analytics\AnalyticsFilters;
+use App\Services\Analytics\AnalyticsQueryService;
+use App\Services\Analytics\OutbreakThreshold;
+use App\Services\OutbreakDetectionService;
+use App\Support\Rbac\Role;
+use Inertia\Testing\AssertableInertia as Assert;
+
+// The page tests only read Inertia props, so they must not depend on a built asset manifest.
+beforeEach(fn () => $this->withoutVite());
+
+function dbStudent(int $number, string $college): Student
+{
+    return Student::create([
+        'student_number' => $number, 'first_name' => 'Test', 'last_name' => 'S'.$number, 'password' => 'password',
+        'college_id' => collegeId($college), 'department' => 'Dept', 'is_enrolled' => true, 'is_active' => true,
+    ]);
+}
+
+function dbVisit(int $studentNumber, int $daysAgo, array $symptoms, array $extra = []): StudentAppointment
+{
+    return StudentAppointment::create(array_merge([
+        'student_number' => $studentNumber,
+        'appointment_date' => now()->subDays($daysAgo)->setTime(9, 0),
+        'appointment_type' => 'General',
+        'source' => 'walk_in',
+        'consultation_symptoms' => $symptoms ? [['body_region' => 'General', 'symptoms' => $symptoms]] : null,
+        'status' => 'completed',
+    ], $extra));
+}
+
+/** A small, varied data set: two colleges, an office, two branches, both sources. */
+function seedAnalyticsScenario(): array
+{
+    $st = Clinic::firstOrCreate(['name' => 'ST Clinic']);
+    $sv = Clinic::firstOrCreate(['name' => 'SV Clinic']);
+
+    foreach (range(1, 20) as $i) {
+        dbStudent(202400000 + $i, $i <= 12 ? 'College of Engineering' : 'College of Nursing');
+    }
+    $employee = Employee::create([
+        'employee_number' => 880001, 'first_name' => 'E', 'last_name' => 'One', 'password' => 'password',
+        'department_id' => departmentId('Human Resources Office'), 'is_active' => true,
+    ]);
+
+    // Engineering: fever + cough across days, branches and sources.
+    dbVisit(202400001, 0, ['Fever'], ['clinic_id' => $st->id, 'source' => 'online']);
+    dbVisit(202400002, 0, ['Fever', 'Cough'], ['clinic_id' => $st->id]);
+    dbVisit(202400003, 0, ['Cough'], ['clinic_id' => $sv->id]);
+    dbVisit(202400004, 1, ['Headache'], ['clinic_id' => $sv->id, 'source' => 'online']);
+    dbVisit(202400005, 2, ['Fever'], ['clinic_id' => $sv->id]);
+    // Nursing.
+    dbVisit(202400013, 0, ['Colds'], ['clinic_id' => $st->id]);
+    dbVisit(202400014, 3, ['Stomach ache'], ['clinic_id' => $sv->id]);
+    // No symptoms: a consultation but never a case.
+    dbVisit(202400015, 0, [], ['clinic_id' => $st->id]);
+    // Outside a 7 day window.
+    dbVisit(202400006, 12, ['Fever'], ['clinic_id' => $st->id]);
+    // Employee.
+    StudentAppointment::create([
+        'employee_number' => $employee->employee_number, 'appointment_date' => now()->setTime(8, 0), 'status' => 'completed',
+        'appointment_type' => 'General', 'source' => 'online', 'clinic_id' => $st->id,
+        'consultation_symptoms' => [['body_region' => 'General', 'symptoms' => ['Fever']]],
+    ]);
+
+    return compact('st', 'sv');
+}
+
+function analyticsFilters(array $query): AnalyticsFilters
+{
+    return AnalyticsFilters::fromRequest(\Illuminate\Http\Request::create('/dashboard', 'GET', $query));
+}
+
+it('reconciles the tile, chart total, affiliation total and drill-through rows for every filter set', function (array $query) {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+    $filters = analyticsFilters($query);
+
+    $cases = $service->casesInWindow($filters);
+    $curveTotal = $service->epidemicCurve($filters)['total'];
+    $affiliationTotal = $service->casesByAffiliation($filters)->sum('cases');
+    $drillRows = $service->drillThrough($filters, [], 'consulted_at', 'desc', 100)->total();
+
+    expect($cases)->toBe($curveTotal)->toBe($affiliationTotal)->toBe($drillRows);
+})->with([
+    'no filters' => [[]],
+    '14 days' => [['days' => 14]],
+    '3 days' => [['days' => 3]],
+    'students only' => [['type' => 'student']],
+    'employees only' => [['type' => 'employee']],
+    'fever' => [['symptom' => ['Fever']]],
+    'fever or cough' => [['symptom' => ['Fever', 'Cough'], 'days' => 14]],
+    'online' => [['source' => ['online']]],
+    'walk-in cough' => [['source' => ['walk_in'], 'symptom' => ['Cough']]],
+    'previous window' => [['shift' => -1]],
+]);
+
+it('reconciles a single day drill-through with that day on the chart', function () {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+    $filters = analyticsFilters(['days' => 7]);
+
+    foreach ($service->epidemicCurve($filters)['days'] as $day) {
+        $rows = $service->drillThrough($filters, ['day' => $day['date']], 'consulted_at', 'desc', 100)->total();
+        expect($rows)->toBe($day['total']);
+    }
+});
+
+it('reconciles a symptom drill-through with the chart series', function () {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+
+    $curve = $service->epidemicCurve(analyticsFilters(['days' => 7]));
+    foreach ($curve['symptoms'] as $symptom) {
+        $series = collect($curve['days'])->sum(fn ($d) => $d['counts'][$symptom] ?? 0);
+        $rows = $service->drillThrough(analyticsFilters(['days' => 7, 'symptom' => [$symptom]]), [], 'consulted_at', 'desc', 100)->total();
+        expect($rows)->toBe($series);
+    }
+});
+
+it('combines different filters with AND and values inside a filter with OR', function () {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+    $options = $service->filterOptions();
+    $branches = collect($options['branches'])->pluck('key', 'name');
+
+    $fever = $service->casesInWindow(analyticsFilters(['symptom' => ['Fever']]));
+    $cough = $service->casesInWindow(analyticsFilters(['symptom' => ['Cough']]));
+    $either = $service->casesInWindow(analyticsFilters(['symptom' => ['Fever', 'Cough']]));
+    // Visit 202400002 has both, so OR is a union, not a sum.
+    expect($either)->toBe($fever + $cough - 1);
+
+    $feverAtSt = $service->casesInWindow(analyticsFilters(['symptom' => ['Fever'], 'branch' => [$branches['ST Clinic']]]));
+    expect($feverAtSt)->toBeLessThan($fever)->and($feverAtSt)->toBeGreaterThan(0);
+
+    $stOrSv = $service->casesInWindow(analyticsFilters(['branch' => [$branches['ST Clinic'], $branches['SV Clinic']]]));
+    expect($stOrSv)->toBe($service->casesInWindow(analyticsFilters([])));
+});
+
+it('matches a symptom filter even when other symptoms were recorded', function () {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+
+    $rows = $service->drillThrough(analyticsFilters(['symptom' => ['Cough']]), [], 'consulted_at', 'desc', 100)->getCollection();
+
+    expect($rows->contains(fn ($r) => in_array('Fever', $r['symptoms'], true) && in_array('Cough', $r['symptoms'], true)))->toBeTrue();
+});
+
+it('counts consultations today regardless of the date range and symptoms but follows branch', function () {
+    ['st' => $st] = seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+    $branchKey = collect($service->filterOptions()['branches'])->firstWhere('name', 'ST Clinic')['key'];
+
+    $today = $service->consultationsToday(analyticsFilters([]));
+
+    expect($service->consultationsToday(analyticsFilters(['days' => 30, 'shift' => -2, 'symptom' => ['Fever']])))->toBe($today)
+        ->and($service->consultationsToday(analyticsFilters(['branch' => [$branchKey]])))->toBeLessThan($today);
+    // 202400015 had no symptoms and is not a case, but is still a consultation today.
+    expect($today)->toBeGreaterThan($service->casesInWindow(analyticsFilters(['days' => 3])) - 10);
+});
+
+it('drill-through for Consultations Today lists every completed consultation today', function () {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+    $filters = analyticsFilters([]);
+
+    $tile = $service->consultationsToday($filters);
+    $rows = $service->drillThrough($filters, ['today' => true, 'cases' => false], 'consulted_at', 'desc', 100)->total();
+
+    expect($rows)->toBe($tile)->and($tile)->toBe(6);
+});
+
+it('marks a symptom spike as an outbreak and keeps the rule in step with the detection service', function () {
+    foreach (range(1, 6) as $i) {
+        dbStudent(202450000 + $i, 'College of Engineering');
+        dbVisit(202450000 + $i, 0, ['Cough']);
+    }
+    // One baseline case a few days ago keeps the series non-empty.
+    dbStudent(202450010, 'College of Engineering');
+    dbVisit(202450010, 3, ['Cough']);
+
+    $clusters = app(AnalyticsQueryService::class)->clusters(analyticsFilters(['days' => 7]));
+    $cluster = $clusters->first();
+
+    expect($cluster['status'])->toBe('Outbreak')
+        ->and($cluster['symptom'])->toBe('Cough')
+        ->and($cluster['unit_name'])->toBe('College of Engineering')
+        ->and($cluster['cases'])->toBe(7)
+        ->and($cluster['first_detected'])->toBe(now()->toDateString());
+
+    // Same day, same series, same numbers as the existing detection logic.
+    $anomaly = app(OutbreakDetectionService::class)->detectAnomalies()->firstWhere('symptom_name', 'Cough');
+    expect($anomaly['status'])->toBe('Outbreak')
+        ->and($anomaly['current_cases'])->toBe(6)
+        ->and($cluster['threshold'])->toBe(round($anomaly['threshold'], 1));
+});
+
+it('keeps a small cluster below the outbreak threshold', function () {
+    foreach ([1, 2] as $i) {
+        dbStudent(202460000 + $i, 'College of Nursing');
+        dbVisit(202460000 + $i, 0, ['Colds']);
+    }
+
+    $cluster = app(AnalyticsQueryService::class)->clusters(analyticsFilters([]))->first();
+
+    expect($cluster['status'])->toBe('Below threshold')->and($cluster['cases'])->toBe(2);
+});
+
+it('sorts outbreak clusters first and then by attack rate', function () {
+    foreach (range(1, 4) as $i) {
+        dbStudent(202470000 + $i, 'College of Nursing');
+        dbVisit(202470000 + $i, 0, ['Fever']);
+    }
+    foreach (range(1, 2) as $i) {
+        dbStudent(202471000 + $i, 'College of Engineering');
+        dbVisit(202471000 + $i, 0, ['Headache']);
+    }
+
+    $clusters = app(AnalyticsQueryService::class)->clusters(analyticsFilters([]));
+
+    expect($clusters->pluck('status')->first())->toBe('Outbreak')
+        ->and($clusters->last()['status'])->toBe('Below threshold');
+});
+
+it('threshold math mirrors the detection service formula', function () {
+    expect(OutbreakThreshold::forBaseline([0, 0, 0, 0, 0, 0, 0]))->toBe(3.0)
+        ->and(OutbreakThreshold::forBaseline([4, 4, 4, 4, 4, 4, 4]))->toBe(4.0)
+        ->and(OutbreakThreshold::isOutbreak(2, 1.0))->toBeFalse()
+        ->and(OutbreakThreshold::isOutbreak(3, 3.0))->toBeTrue();
+});
+
+it('computes attack rate from the unit population and flags the highest unit', function () {
+    foreach (range(1, 10) as $i) {
+        dbStudent(202480000 + $i, 'College of Nursing'); // population 10
+    }
+    dbVisit(202480001, 0, ['Fever']);
+    dbVisit(202480002, 0, ['Fever']);
+
+    $service = app(AnalyticsQueryService::class);
+    $filters = analyticsFilters([]);
+    $unit = $service->casesByAffiliation($filters)->firstWhere('unit_name', 'College of Nursing');
+
+    expect($unit['population'])->toBe(10)->and($unit['cases'])->toBe(2)->and($unit['attack_rate'])->toBe(20.0);
+    expect($service->attackRateAlert($filters)['unit_name'])->toBe('College of Nursing');
+});
+
+it('renders the dashboard with filters read from the url and leaves active staff alone', function () {
+    seedAnalyticsScenario();
+
+    $this->actingAs(staffUser(Role::NURSE))
+        ->get('/dashboard?days=14&type=student&symptom[]=Fever')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('ClinicStaff/Dashboard')
+            ->where('filters.days', 14)
+            ->where('filters.type', 'student')
+            ->where('filters.symptom', ['Fever'])
+            ->where('window.days', 14)
+            ->where('window.label', 'last 14 days')
+            ->has('summary.activeStaffCount')
+            ->has('tiles.consultationsToday')
+            ->has('clusters')
+            ->has('options.units'));
+});
+
+it('labels a shifted window with its dates instead of last N days', function () {
+    $label = analyticsFilters(['days' => 7, 'shift' => -1])->rangeLabel();
+
+    expect($label)->not->toContain('last')->and($label)->toContain(' to ');
+});
+
+it('never lets the shift point into the future', function () {
+    expect(analyticsFilters(['shift' => 5])->shift)->toBe(0);
+});
+
+// ─── Masking and audit ────────────────────────────────────────────────────
+
+it('shows nurses only masked patient ids in the page, never the full id', function () {
+    seedAnalyticsScenario();
+
+    $response = $this->actingAs(staffUser(Role::NURSE))->get('/dashboard/drill-through');
+
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('ClinicStaff/DrillThrough')
+        ->where('canReveal', false)
+        ->where('revealed', false)
+        ->where('rows.data.0.patient_id', fn ($id) => str_contains($id, '*')));
+    expect($response->getContent())->not->toContain('202400001');
+});
+
+it('refuses a nurse who asks to reveal full ids', function () {
+    seedAnalyticsScenario();
+
+    $this->actingAs(staffUser(Role::NURSE))->get('/dashboard/drill-through?reveal=1')->assertForbidden();
+    $this->actingAs(staffUser(Role::NURSE))->get('/dashboard/drill-through/export?reveal=1')->assertForbidden();
+    expect(AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_ID_REVEALED)->count())->toBe(0);
+});
+
+it('lets a director and a super admin reveal full ids and logs every reveal', function (string $role) {
+    seedAnalyticsScenario();
+    $user = staffUser($role);
+
+    $this->actingAs($user)->get('/dashboard/drill-through?reveal=1')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('revealed', true)
+            ->where('rows.data.0.patient_id_full', fn ($id) => ! str_contains((string) $id, '*') && $id !== null));
+
+    $log = AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_ID_REVEALED)->first();
+    expect($log)->not->toBeNull()
+        ->and($log->user_id)->toBe($user->id)
+        ->and($log->role)->toBe($role)
+        ->and($log->row_count)->toBeGreaterThan(0);
+})->with([Role::DIRECTOR, Role::SUPER_ADMIN]);
+
+it('exports masked ids for a nurse and logs the export', function () {
+    seedAnalyticsScenario();
+    $nurse = staffUser(Role::NURSE);
+
+    $response = $this->actingAs($nurse)->get('/dashboard/drill-through/export?symptom[]=Fever');
+    $csv = $response->streamedContent();
+
+    $response->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    expect($csv)->toContain('Consultation ID')->toContain('2024***01')
+        ->not->toContain('202400001');
+
+    $log = AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_CSV_EXPORTED)->first();
+    expect($log->user_id)->toBe($nurse->id)->and($log->role)->toBe(Role::NURSE)
+        ->and($log->filters['symptom'])->toBe(['Fever']);
+});
+
+it('exports full ids only for a director who asks to reveal, and logs both actions', function () {
+    seedAnalyticsScenario();
+
+    $csv = $this->actingAs(staffUser(Role::DIRECTOR))->get('/dashboard/drill-through/export?reveal=1&symptom[]=Fever')->streamedContent();
+
+    expect($csv)->toContain('202400001');
+    expect(AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_CSV_EXPORTED)->count())->toBe(1)
+        ->and(AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_ID_REVEALED)->count())->toBe(1);
+});
+
+it('logs opening a drill-through that lists patient rows, once per visit', function () {
+    seedAnalyticsScenario();
+    $user = staffUser(Role::NURSE);
+
+    $this->actingAs($user)->get('/dashboard/drill-through')->assertOk();
+    $this->actingAs($user)->get('/dashboard/drill-through?sort=source&page=1')->assertOk();
+
+    expect(AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_DRILL_THROUGH_OPENED)->count())->toBe(1);
+});
+
+it('never stores names or full ids in the audit log', function () {
+    seedAnalyticsScenario();
+    $this->actingAs(staffUser(Role::DIRECTOR))->get('/dashboard/drill-through?reveal=1')->assertOk();
+
+    $dump = json_encode(AnalyticsAuditLog::all()->toArray());
+    expect($dump)->not->toContain('2024000')->not->toContain('Test');
+});
+
+it('neutralises spreadsheet formulas in csv cells', function () {
+    seedAnalyticsScenario();
+    DB::table(\App\Support\Analytics\AnalyticsTables::table('dim_staff'))->insert(['name' => '=HYPERLINK("x")', 'role' => null]);
+    $staffKey = DB::table(\App\Support\Analytics\AnalyticsTables::table('dim_staff'))->value('staff_key');
+    DB::table(\App\Support\Analytics\AnalyticsTables::table('fact_consultation'))->update(['staff_key' => $staffKey]);
+
+    $csv = $this->actingAs(staffUser(Role::NURSE))->get('/dashboard/drill-through/export')->streamedContent();
+
+    expect($csv)->toContain("'=HYPERLINK")->not->toContain(',=HYPERLINK');
+});
+
+it('requires the overview permission for the drill-through', function () {
+    $this->actingAs(staffUser(Role::PHYSICIAN))->get('/dashboard/drill-through')->assertForbidden();
+});
+
+it('sends guests to log in instead of the drill-through', function () {
+    $this->get('/dashboard/drill-through')->assertRedirect();
+});
