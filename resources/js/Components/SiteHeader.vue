@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -10,21 +10,38 @@ const isHome = computed(() => page.url === '/');
 
 const navItems = computed(() => [
     { label: 'Home', href: '/', active: isHome.value },
-    { label: 'Patient Login', href: route('patient.login'), active: route().current('patient.login*') },
-    { label: 'Staff Login', href: route('login'), active: route().current('login') },
+    {
+        label: 'Patient Login',
+        href: route('patient.login'),
+        active: route().current('patient.login*'),
+    },
+    {
+        label: 'Staff Login',
+        href: route('login'),
+        active: route().current('login'),
+    },
 ]);
 
 const mobileMenuOpen = ref(false);
 </script>
 
 <template>
-    <header class="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
-        <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+    <header
+        class="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm"
+    >
+        <div
+            class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6"
+        >
             <Link href="/" class="flex items-center gap-3">
                 <ApplicationLogo class="h-10 w-10" />
                 <span class="text-left">
-                    <span class="block text-base font-semibold leading-tight text-slate-900">AdU CMS</span>
-                    <span class="block text-[0.65rem] uppercase tracking-[0.15em] text-slate-500">
+                    <span
+                        class="block text-base font-semibold leading-tight text-slate-900"
+                        >AdU CMS</span
+                    >
+                    <span
+                        class="block text-[0.65rem] uppercase tracking-[0.15em] text-slate-500"
+                    >
                         Clinic Management System
                     </span>
                 </span>
@@ -36,9 +53,11 @@ const mobileMenuOpen = ref(false);
                     :key="item.label"
                     :href="item.href"
                     class="rounded-md px-3 py-2 text-sm font-medium transition"
-                    :class="item.active
-                        ? 'bg-brand-50 text-brand-700'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                    :class="
+                        item.active
+                            ? 'bg-brand-50 text-brand-700'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    "
                     :aria-current="item.active ? 'page' : undefined"
                 >
                     {{ item.label }}
@@ -53,7 +72,10 @@ const mobileMenuOpen = ref(false);
                 aria-label="Toggle navigation menu"
                 @click="mobileMenuOpen = !mobileMenuOpen"
             >
-                <AppIcon :name="mobileMenuOpen ? 'x-mark' : 'bars-3'" class="h-6 w-6" />
+                <AppIcon
+                    :name="mobileMenuOpen ? 'x-mark' : 'bars-3'"
+                    class="h-6 w-6"
+                />
             </button>
         </div>
 
@@ -68,9 +90,11 @@ const mobileMenuOpen = ref(false);
                 :key="item.label"
                 :href="item.href"
                 class="block rounded-md px-3 py-2 text-sm font-medium transition"
-                :class="item.active
-                    ? 'bg-brand-50 text-brand-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                :class="
+                    item.active
+                        ? 'bg-brand-50 text-brand-700'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                "
                 :aria-current="item.active ? 'page' : undefined"
                 @click="mobileMenuOpen = false"
             >
