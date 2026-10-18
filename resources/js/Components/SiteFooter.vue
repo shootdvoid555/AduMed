@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+const currentYear = computed(() => new Date().getFullYear());
+
+const services = [
+    'Medical Consultation',
+    'Dental Consultation',
+    'Online Appointment Scheduling',
+    'Annual Physical Examination (APE) Compliance',
+    'Health Monitoring and Outbreak Alerts',
+    'Medicines and Supplies Dispensing',
+];
+</script>
+
+<template>
+    <footer class="bg-brand-900 text-slate-200">
+        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+            <div>
+                <div class="flex items-center gap-3">
+                    <ApplicationLogo class="h-10 w-10" />
+                    <span class="text-base font-semibold text-white">AdU CMS</span>
+                </div>
+                <p class="mt-4 text-sm leading-6 text-slate-300">
+                    Web-based medical information and appointment scheduling system for Adamson
+                    University clinics.
+                </p>
+            </div>
+
+            <div>
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-white">Services</h3>
+                <ul class="mt-4 space-y-2 text-sm text-slate-300">
+                    <li v-for="service in services" :key="service">{{ service }}</li>
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-white">Legal</h3>
+                <ul class="mt-4 space-y-2 text-sm">
+                    <li>
+                        <Link href="/privacy-policy" class="text-slate-300 underline-offset-2 hover:text-white hover:underline">
+                            Privacy Policy
+                        </Link>
+                    </li>
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-white">Contact</h3>
+                <ul class="mt-4 space-y-2 text-sm text-slate-300">
+                    <li>[CLINIC ADDRESS]</li>
+                    <li>[CLINIC EMAIL]</li>
+                    <li>[CLINIC PHONE]</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="border-t border-white/10">
+            <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-slate-400 sm:flex-row sm:px-6">
+                <p>(c) {{ currentYear }} Adamson University Center for Health Services. All rights reserved.</p>
+                <Link href="/privacy-policy" class="hover:text-white hover:underline">Privacy Policy</Link>
+            </div>
+        </div>
+    </footer>
+</template>
