@@ -1,138 +1,396 @@
 <script setup lang="ts">
-import CasesByAffiliationCard from '@/Components/CasesByAffiliationCard.vue';
-import EpidemicCurveChart from '@/Components/EpidemicCurveChart.vue';
-import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import LayoutTeleport from '@/Components/LayoutTeleport.vue';
-import { Head } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import AnalyticsFilterBar from '@/Components/Analytics/AnalyticsFilterBar.vue';
+import SymptomClustersCard, {
+    type Cluster,
+} from '@/Components/Analytics/SymptomClustersCard.vue';
+import WidgetSource from '@/Components/Analytics/WidgetSource.vue';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
+import CasesByAffiliationCard, {
+    type AffiliationCase,
+} from '@/Components/CasesByAffiliationCard.vue';
+import EpidemicCurveChart, {
+    type CurveDay,
+} from '@/Components/EpidemicCurveChart.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
+import {
+    emptyMessage,
+    formatDay,
+    sourceLine,
+    toSearchParams,
+    visit,
+    withQuery,
+    type AnalyticsFilterState,
+    type FilterOptions,
+    type Provenance,
+    type WindowInfo,
+} from '@/composables/useAnalyticsFilters';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import { Head, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
-type MetricSummary = {
-    totalCases7d: number;
+type Tiles = {
+    consultationsToday: number;
+    cases: number;
     activeOutbreaks: number;
-    highestRiskArea: {
-        college: string;
-        department: string;
-        attack_rate: number;
-    } | null;
-    activeStaffCount: number;
-};
-
-type AffiliationCase = {
-    college: string | null;
-    department: string | null;
-    case_count: number;
+    attackRate: {
+        rate: number;
+        unit_name: string | null;
+        patient_type: string | null;
+        threshold: number;
+    };
 };
 
 const props = defineProps<{
-    summary: MetricSummary;
+    summary: { activeStaffCount: number };
+    tiles: Tiles;
+    epidemicCurve: { days: CurveDay[]; symptoms: string[]; total: number };
     casesByAffiliation: AffiliationCase[];
-    epidemicCurve: {
-        conditions: string[];
-        series: { date: string; counts: Record<string, number> }[];
-    };
+    clusters: Cluster[];
+    filters: AnalyticsFilterState;
+    options: FilterOptions;
+    window: WindowInfo;
+    provenance: Provenance;
+    attackRateThreshold: number;
 }>();
 
-// A card's note describes the figure above it, so it only makes sense while there
-// is a figure. At zero each one falls back to plainly saying there is nothing yet,
-// rather than naming a "leading" or "highest risk" area that isn't leading anything.
-const outbreakCards = computed<{ label: string; value: number; suffix?: string; note: string; cardBg: string; cardBorder: string; iconColor: string; glyph: IconName }[]>(() => {
-    const riskArea = props.summary.highestRiskArea;
-    const attackRate = riskArea ? riskArea.attack_rate : 0;
+const clusterSort = ref<'status' | 'attack_rate'>('status');
+
+// ─── Navigation ──────────────────────────────────────────────────────────────
+const changeFilters = (next: AnalyticsFilterState) => {
+    clusterSort.value = 'status';
+    visit(route('dashboard'), next);
+};
+
+const openDrill = (
+    filters: AnalyticsFilterState,
+    extras: Record<string, string | undefined> = {},
+) => {
+    router.visit(
+        withQuery(
+            route('dashboard.drill-through.index'),
+            toSearchParams(filters, extras),
+        ),
+    );
+};
+
+const showClusters = (sort: 'status' | 'attack_rate') => {
+    clusterSort.value = sort;
+    const el = document.getElementById('symptom-clusters');
+    el?.scrollIntoView({ block: 'start' });
+    el?.focus({ preventScroll: true });
+};
+
+const onCurveSelect = ({ date, symptom }: { date: string; symptom?: string }) =>
+    openDrill(
+        symptom ? { ...props.filters, symptom: [symptom] } : props.filters,
+        { day: date },
+    );
+
+const onAffiliationSelect = (item: AffiliationCase) =>
+    openDrill({ ...props.filters, unit: [item.unit_key] });
+
+const onClusterSelect = (cluster: Cluster) =>
+    openDrill({
+        ...props.filters,
+        symptom: [cluster.symptom],
+        unit: [cluster.unit_key],
+    });
+
+// ─── Provenance ──────────────────────────────────────────────────────────────
+const branchNames = computed(() =>
+    (props.filters.branch ?? []).map(
+        (key) =>
+            props.options.branches.find((b) => b.key === key)?.name ??
+            `Branch ${key}`,
+    ),
+);
+
+const periodSource = computed(() =>
+    sourceLine({
+        branchNames: branchNames.value,
+        start: props.window.start,
+        end: props.window.end,
+        updatedAt: props.provenance.updated_at,
+    }),
+);
+const periodSourceWithPopulation = computed(() =>
+    sourceLine({
+        branchNames: branchNames.value,
+        start: props.window.start,
+        end: props.window.end,
+        updatedAt: props.provenance.updated_at,
+        population: props.provenance.population_source,
+    }),
+);
+const todaySource = computed(() =>
+    sourceLine({
+        branchNames: branchNames.value,
+        start: props.window.today,
+        end: props.window.today,
+        updatedAt: props.provenance.updated_at,
+        today: true,
+    }),
+);
+
+const emptyText = computed(() =>
+    emptyMessage(props.provenance.last_consultation_at),
+);
+const rangeText = computed(
+    () => `${formatDay(props.window.start)} to ${formatDay(props.window.end)}`,
+);
+
+// ─── Tiles ───────────────────────────────────────────────────────────────────
+type MetricCard = {
+    key: string;
+    label: string;
+    value: number;
+    suffix?: string;
+    note: string;
+    source: string;
+    info: string;
+    infoLabel: string;
+    cardBg: string;
+    cardBorder: string;
+    iconColor: string;
+    glyph: IconName;
+    action: () => void;
+    actionLabel: string;
+};
+
+const metricCards = computed<MetricCard[]>(() => {
+    const topOutbreak = props.clusters.find((c) => c.status === 'Outbreak');
+    const alert = props.tiles.attackRate;
 
     return [
         {
-            label: 'Total Cases (7 Days)',
-            value: props.summary.totalCases7d,
-            note: props.summary.totalCases7d === 0
-                ? 'No completed clinic visits in the last 7 days'
-                : 'Students with a completed clinic visit',
+            key: 'today',
+            label: 'Consultations Today',
+            value: props.tiles.consultationsToday,
+            note:
+                props.tiles.consultationsToday === 0
+                    ? 'No completed consultations today'
+                    : `Completed consultations on ${formatDay(props.window.today)}`,
+            source: todaySource.value,
+            infoLabel: 'About consultations today',
+            info: 'All completed consultations today. It ignores the date range and the symptom filter, and follows the branch, patient type, college or office and source filters.',
             cardBg: 'bg-brand-50',
             cardBorder: 'border-brand-300',
             iconColor: 'text-brand-700',
-            glyph: 'activity',
+            glyph: 'stethoscope',
+            action: () => openDrill(props.filters, { metric: 'today' }),
+            actionLabel: 'Show consultations today',
         },
         {
+            key: 'cases',
+            label: `Cases, ${props.window.label}`,
+            value: props.tiles.cases,
+            note:
+                props.tiles.cases === 0
+                    ? 'No cases in this range'
+                    : 'Completed consultations with a tracked symptom',
+            source: periodSource.value,
+            infoLabel: 'About cases',
+            info: 'A case is a completed consultation with at least one tracked symptom, counted once per illness episode. The same patient with the same symptom within 7 days is one case. Follow-up visits are not new cases.',
+            cardBg: 'bg-sky-50',
+            cardBorder: 'border-sky-300',
+            iconColor: 'text-sky-700',
+            glyph: 'activity',
+            action: () => openDrill(props.filters),
+            actionLabel: 'Show cases',
+        },
+        {
+            key: 'outbreaks',
             label: 'Active Outbreaks',
-            value: props.summary.activeOutbreaks,
-            note: props.summary.activeOutbreaks === 0 || !riskArea
-                ? 'No active outbreaks right now'
-                : `${riskArea.college} ${riskArea.department} leading`,
+            value: props.tiles.activeOutbreaks,
+            note: !topOutbreak
+                ? 'No clusters at outbreak level'
+                : `${topOutbreak.symptom} in ${topOutbreak.unit_name} leading`,
+            source: periodSource.value,
+            infoLabel: 'About active outbreaks',
+            info: 'Clusters (one symptom in one college or office) that reached Outbreak status in the date range: at least 3 cases on a day and at least the mean plus 3 standard deviations of the previous seven days.',
             cardBg: 'bg-red-50',
             cardBorder: 'border-red-300',
             iconColor: 'text-red-700',
             glyph: 'exclamation-triangle',
+            action: () => showClusters('status'),
+            actionLabel: 'Show symptom clusters',
         },
         {
+            key: 'attack',
             label: 'Attack Rate Alert',
-            value: attackRate,
+            value: alert.rate,
             suffix: '%',
-            note: attackRate === 0 || !riskArea
-                ? 'No area is showing elevated risk'
-                : `${riskArea.college} highest risk area`,
+            note: !alert.unit_name
+                ? 'No college or office has cases in this range'
+                : `${alert.unit_name} highest, alert at ${alert.threshold}%`,
+            source: periodSourceWithPopulation.value,
+            infoLabel: 'About attack rate',
+            info: 'Attack rate is new cases divided by the population at risk, times 100. The population is the registered active accounts of that college or office. The tile shows the highest rate in the range.',
             cardBg: 'bg-amber-50',
             cardBorder: 'border-amber-300',
             iconColor: 'text-amber-700',
             glyph: 'trending-up',
-        },
-        {
-            label: 'Active Staff',
-            value: props.summary.activeStaffCount,
-            note: props.summary.activeStaffCount === 0
-                ? 'No staff currently logged in'
-                : 'Staff currently logged in',
-            cardBg: 'bg-slate-50',
-            cardBorder: 'border-slate-300',
-            iconColor: 'text-slate-700',
-            glyph: 'users',
+            action: () => showClusters('attack_rate'),
+            actionLabel: 'Show symptom clusters by attack rate',
         },
     ];
 });
+
+// Active Staff stays exactly as it was: it is not part of the analytics filters.
+const activeStaffCard = computed(() => ({
+    label: 'Active Staff',
+    value: props.summary.activeStaffCount,
+    note:
+        props.summary.activeStaffCount === 0
+            ? 'No staff currently logged in'
+            : 'Staff currently logged in',
+    cardBg: 'bg-slate-50',
+    cardBorder: 'border-slate-300',
+    iconColor: 'text-slate-700',
+    glyph: 'users' as IconName,
+}));
 </script>
 
 <template>
     <Head title="Outbreak Analytics" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Outbreak Analytics</h1>
+        <h1
+            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+        >
+            Outbreak Analytics
+        </h1>
     </LayoutTeleport>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <div class="flex flex-col gap-4">
-            <section class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <AnalyticsFilterBar
+                :filters="filters"
+                :options="options"
+                :window="window"
+                @change="changeFilters"
+            />
+
+            <section
+                class="grid gap-3 md:grid-cols-2 xl:grid-cols-5"
+                aria-label="Key figures"
+            >
                 <article
-                    v-for="card in outbreakCards"
-                    :key="card.label"
-                    :class="['rounded-lg border p-4 shadow-sm', card.cardBg, card.cardBorder]"
+                    v-for="card in metricCards"
+                    :key="card.key"
+                    :class="[
+                        'flex flex-col rounded-lg border shadow-sm',
+                        card.cardBg,
+                        card.cardBorder,
+                    ]"
+                >
+                    <button
+                        type="button"
+                        class="flex w-full flex-1 items-start justify-between gap-3 rounded-t-lg p-4 text-left hover:bg-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        :aria-label="`${card.label}: ${card.value}${card.suffix ?? ''}. ${card.actionLabel}`"
+                        @click="card.action()"
+                    >
+                        <div>
+                            <p
+                                class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                            >
+                                {{ card.label }}
+                            </p>
+                            <p
+                                class="mt-2 text-4xl font-semibold tracking-tight text-slate-900"
+                            >
+                                {{ card.value }}{{ card.suffix ?? '' }}
+                            </p>
+                            <p class="mt-3 text-xs text-slate-500">
+                                {{ card.note }}
+                            </p>
+                        </div>
+                        <div
+                            class="rounded-lg bg-white p-3 shadow-sm"
+                            :class="card.iconColor"
+                        >
+                            <AppIcon :name="card.glyph" class="h-6 w-6" />
+                        </div>
+                    </button>
+                    <div class="border-t border-black/5 px-4 py-2">
+                        <WidgetSource
+                            :line="card.source"
+                            :info-label="card.infoLabel"
+                            >{{ card.info }}</WidgetSource
+                        >
+                    </div>
+                </article>
+
+                <article
+                    :class="[
+                        'rounded-lg border p-4 shadow-sm',
+                        activeStaffCard.cardBg,
+                        activeStaffCard.cardBorder,
+                    ]"
                 >
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                {{ card.label }}
+                            <p
+                                class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                            >
+                                {{ activeStaffCard.label }}
                             </p>
-                            <p class="mt-2 text-4xl font-semibold tracking-tight text-slate-900">{{ card.value }}{{ card.suffix ?? '' }}</p>
-                            <p class="mt-3 text-xs text-slate-500">{{ card.note }}</p>
+                            <p
+                                class="mt-2 text-4xl font-semibold tracking-tight text-slate-900"
+                            >
+                                {{ activeStaffCard.value }}
+                            </p>
+                            <p class="mt-3 text-xs text-slate-500">
+                                {{ activeStaffCard.note }}
+                            </p>
                         </div>
-                        <div class="rounded-lg bg-white p-3 shadow-sm" :class="card.iconColor">
-                            <AppIcon :name="card.glyph" class="h-6 w-6" />
+                        <div
+                            class="rounded-lg bg-white p-3 shadow-sm"
+                            :class="activeStaffCard.iconColor"
+                        >
+                            <AppIcon
+                                :name="activeStaffCard.glyph"
+                                class="h-6 w-6"
+                            />
                         </div>
                     </div>
                 </article>
             </section>
 
             <section>
-                <EpidemicCurveChart :conditions="epidemicCurve.conditions" :series="epidemicCurve.series" />
+                <EpidemicCurveChart
+                    :days="epidemicCurve.days"
+                    :symptoms="epidemicCurve.symptoms"
+                    :total="epidemicCurve.total"
+                    :range-label="window.label"
+                    :source-text="periodSource"
+                    :empty-text="emptyText"
+                    @select="onCurveSelect"
+                />
             </section>
 
-            <section class="grid gap-4 lg:grid-cols-2">
-                <CasesByAffiliationCard :items="casesByAffiliation" />
-
-                <article class="flex min-h-[14rem] w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center shadow-sm">
-                    <h2 class="text-base font-semibold text-slate-900">Campus Cluster Map</h2>
-                    <p class="mt-1 text-sm text-slate-500">Coming soon</p>
-                </article>
+            <section class="grid gap-4 lg:grid-cols-5">
+                <div class="lg:col-span-2">
+                    <CasesByAffiliationCard
+                        :items="casesByAffiliation"
+                        :range-label="window.label"
+                        :source-text="periodSourceWithPopulation"
+                        :empty-text="emptyText"
+                        @select="onAffiliationSelect"
+                    />
+                </div>
+                <div class="min-w-0 lg:col-span-3">
+                    <SymptomClustersCard
+                        :clusters="clusters"
+                        :range-text="rangeText"
+                        :source-text="periodSourceWithPopulation"
+                        :empty-text="emptyText"
+                        :sort-by="clusterSort"
+                        @select="onClusterSelect"
+                    />
+                </div>
             </section>
         </div>
     </div>
