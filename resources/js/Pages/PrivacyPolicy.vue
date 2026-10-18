@@ -24,7 +24,8 @@ import { Head } from '@inertiajs/vue3';
                         Data Privacy Policy
                     </h1>
                     <p class="mt-2 text-sm text-slate-500">
-                        AdU Clinic Management System (AdU CMS)
+                        ACMS: Web-based Medical Information and Appointment
+                        Scheduling System with Outbreak Warning
                     </p>
                     <p class="mt-4 text-sm text-slate-500">
                         Effective date:
@@ -39,7 +40,10 @@ import { Head } from '@inertiajs/vue3';
                             :key="section.id"
                             class="scroll-mt-24"
                         >
-                            <h2 class="text-xl font-semibold text-slate-900">
+                            <h2
+                                v-if="section.heading"
+                                class="text-xl font-semibold text-slate-900"
+                            >
                                 {{ section.heading }}
                             </h2>
 
@@ -86,7 +90,9 @@ import { Head } from '@inertiajs/vue3';
                             class="mt-3 space-y-2 border-l border-slate-200 pl-3"
                         >
                             <li
-                                v-for="section in privacyPolicySections"
+                                v-for="section in privacyPolicySections.filter(
+                                    (s) => s.heading,
+                                )"
                                 :key="section.id"
                             >
                                 <a
