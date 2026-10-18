@@ -38,6 +38,10 @@ Route::get('/', function () {
     ]);
 });
 
+Route::get('/privacy-policy', function () {
+    return Inertia::render('PrivacyPolicy');
+})->name('privacy-policy');
+
 Route::get('/dashboard', ClinicStaffDashboardController::class)
     ->middleware(['auth', 'permission:overview'])
     ->name('dashboard');
