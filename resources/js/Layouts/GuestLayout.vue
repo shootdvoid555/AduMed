@@ -1,26 +1,24 @@
 <script setup lang="ts">
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
-import { Link } from '@inertiajs/vue3';
+import SiteFooter from '@/Components/SiteFooter.vue';
+import SiteHeader from '@/Components/SiteHeader.vue';
 </script>
 
 <template>
     <div
-        class="flex min-h-screen flex-col items-center bg-slate-100 pt-6 sm:justify-center sm:pt-0"
+        class="flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-sky-50 to-slate-100"
     >
-        <div>
-            <Link href="/" class="flex items-center gap-4">
-                <ApplicationLogo class="h-20 w-20" />
-                <div class="text-left">
-                    <p class="text-xl font-semibold leading-tight text-slate-900">AdU CMS</p>
-                    <p class="text-xs uppercase tracking-[0.15em] text-slate-500">Clinic Management System</p>
-                </div>
-            </Link>
-        </div>
+        <SiteHeader />
 
-        <div
-            class="mt-6 w-full overflow-hidden bg-white px-6 py-4 shadow-md sm:max-w-md sm:rounded-lg"
+        <main
+            class="flex flex-1 flex-col items-center px-4 py-10 sm:justify-center sm:py-16"
         >
-            <slot />
-        </div>
+            <div
+                class="w-full overflow-hidden bg-white px-6 py-4 shadow-md sm:max-w-md sm:rounded-lg"
+            >
+                <slot />
+            </div>
+        </main>
+
+        <SiteFooter />
     </div>
 </template>
