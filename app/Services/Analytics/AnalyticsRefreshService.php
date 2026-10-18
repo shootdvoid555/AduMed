@@ -34,15 +34,18 @@ class AnalyticsRefreshService
     /** @var array<string, int> */
     private array $cache = [];
 
-    /** Wipe the analytics tables (not the test-data registry) and rebuild from scratch. */
+    /**
+     * Wipe the facts and dimensions and rebuild from scratch. dim_symptom is kept
+     * (it is rebuilt lazily and may later carry admin choices such as is_tracked);
+     * symptoms with no facts simply stop appearing in the filters.
+     */
     public function rebuild(): int
     {
-        foreach ([T::FACT_SYMPTOM, T::FACT_CONSULTATION, T::DIM_PATIENT, T::DIM_STAFF, T::DIM_BRANCH, T::DIM_SYMPTOM, T::DIM_AFFILIATION, T::DIM_DATE] as $name) {
+        foreach ([T::FACT_SYMPTOM, T::FACT_CONSULTATION, T::DIM_PATIENT, T::DIM_STAFF, T::DIM_BRANCH, T::DIM_AFFILIATION, T::DIM_DATE] as $name) {
             DB::table(T::table($name))->delete();
         }
         $this->cache = [];
 
-        $this->syncSymptoms();
         $this->syncAffiliations();
 
         $processed = 0;
@@ -195,17 +198,20 @@ class AnalyticsRefreshService
             $at = $row['consulted_at'];
             $isFollowUp = $appointment->parent_appointment_id !== null;
 
+            // symptom_key => [is_tracked, is_case]
             $symptomCases = [];
-            foreach ($row['symptoms'] as $symptom) {
+            foreach ($row['symptoms'] as $display) {
+                [$symptomKey, $tracked] = $this->symptom($display);
                 $isCase = false;
-                if (! $isFollowUp) {
-                    $start = $episodeStart[$symptom] ?? null;
+                // Only tracked symptoms make a case, once per illness episode, never on a follow-up.
+                if ($tracked && ! $isFollowUp) {
+                    $start = $episodeStart[$symptomKey] ?? null;
                     if ($start === null || $at->greaterThanOrEqualTo($start->copy()->addDays(self::EPISODE_WINDOW_DAYS))) {
                         $isCase = true;
-                        $episodeStart[$symptom] = $at;
+                        $episodeStart[$symptomKey] = $at;
                     }
                 }
-                $symptomCases[$symptom] = $isCase;
+                $symptomCases[$symptomKey] = [$tracked, $isCase];
             }
 
             $dateKey = $this->dateKey($at);
@@ -220,8 +226,8 @@ class AnalyticsRefreshService
                     'affiliation_key' => $affiliationKey,
                     'staff_key' => $this->staffKey($appointment),
                     'source' => $appointment->source === StudentAppointment::SOURCE_WALK_IN ? 'walk_in' : 'online',
-                    'has_infectious_symptom' => count(array_filter(array_keys($symptomCases), fn ($s) => SymptomNormalizer::isNamed($s))) > 0,
-                    'is_case' => in_array(true, $symptomCases, true),
+                    'has_infectious_symptom' => in_array(true, array_column($symptomCases, 0), true),
+                    'is_case' => in_array(true, array_column($symptomCases, 1), true),
                     'is_follow_up' => $isFollowUp,
                     'refreshed_at' => $now->toDateTimeString(),
                 ]], ['consultation_id'], [
@@ -231,10 +237,10 @@ class AnalyticsRefreshService
 
                 DB::table(T::table(T::FACT_SYMPTOM))->where('consultation_id', $appointment->id)->delete();
 
-                foreach ($symptomCases as $symptom => $isCase) {
+                foreach ($symptomCases as $symptomKey => [, $isCase]) {
                     DB::table(T::table(T::FACT_SYMPTOM))->insert([
                         'consultation_id' => $appointment->id,
-                        'symptom_key' => $this->symptomKey($symptom),
+                        'symptom_key' => $symptomKey,
                         'date_key' => $dateKey,
                         'is_case' => $isCase,
                     ]);
@@ -265,9 +271,36 @@ class AnalyticsRefreshService
         ]);
     }
 
-    private function symptomKey(string $name): int
+    /**
+     * Find or create the dimension row for a symptom, matched on the normalized
+     * name so "COUGH " and "cough" are one symptom. Nothing is guessed or merged
+     * beyond case and spacing. New symptoms start tracked so they are never
+     * silently left out of case counts; a future admin screen may switch
+     * is_tracked off, and a future library_symptom_id column can point at the
+     * Clinical Triage symptom library without changing how the dashboard reads this.
+     *
+     * @return array{0: int, 1: bool} symptom_key and is_tracked
+     */
+    private function symptom(string $display): array
     {
-        return $this->cache["sy:$name"] ??= $this->ensure(T::DIM_SYMPTOM, 'symptom_key', ['name' => $name], ['is_tracked' => true]);
+        $normalized = SymptomNormalizer::normalize($display);
+
+        return $this->cache["sy:$normalized"] ??= (function () use ($display, $normalized) {
+            $table = DB::table(T::table(T::DIM_SYMPTOM));
+            $row = (clone $table)->where('normalized_name', $normalized)->first(['symptom_key', 'is_tracked']);
+            if ($row === null) {
+                $key = (int) $table->insertGetId([
+                    'name' => $display,
+                    'display_name' => $display,
+                    'normalized_name' => $normalized,
+                    'is_tracked' => true,
+                ], 'symptom_key');
+
+                return [$key, true];
+            }
+
+            return [(int) $row->symptom_key, (bool) $row->is_tracked];
+        })();
     }
 
     private function branchKey(StudentAppointment $appointment): ?int
@@ -314,7 +347,7 @@ class AnalyticsRefreshService
                 Log::warning('analytics: student has no college', ['consultation_id' => $consultationId]);
             }
 
-            return $this->affiliationRow('student', 'college', $name ?? self::UNASSIGNED);
+            return $this->affiliationRow('student', 'college', $name ?? self::UNASSIGNED, $patient?->college_id);
         }
 
         $name = $patient?->department?->name;
@@ -329,19 +362,23 @@ class AnalyticsRefreshService
             Log::warning('analytics: employee has no department', ['consultation_id' => $consultationId]);
         }
 
-        return $this->affiliationRow('employee', 'office', $name ?? self::UNASSIGNED);
+        return $this->affiliationRow('employee', 'office', $name ?? self::UNASSIGNED, null, $patient?->department_id);
     }
 
-    private function affiliationRow(string $patientType, string $unitType, string $unitName): int
+    private function affiliationRow(string $patientType, string $unitType, string $unitName, ?int $collegeId = null, ?int $departmentId = null): int
     {
-        return $this->cache["a:$patientType:$unitName"] ??= $this->ensureAffiliation($patientType, $unitType, $unitName);
+        return $this->cache["a:$patientType:$unitName"] ??= $this->ensureAffiliation($patientType, $unitType, $unitName, $collegeId, $departmentId);
     }
 
     /** A unit first seen on a consultation gets its population straight away. */
-    private function ensureAffiliation(string $patientType, string $unitType, string $unitName): int
+    private function ensureAffiliation(string $patientType, string $unitType, string $unitName, ?int $collegeId, ?int $departmentId): int
     {
         $match = ['patient_type' => $patientType, 'unit_type' => $unitType, 'unit_name' => $unitName];
         $key = $this->ensure(T::DIM_AFFILIATION, 'affiliation_key', $match, ['population' => 0, 'population_source' => self::POPULATION_SOURCE]);
+
+        // Filters use the live ids, not the text name, so a renamed unit keeps working.
+        DB::table(T::table(T::DIM_AFFILIATION))->where('affiliation_key', $key)
+            ->update(['college_id' => $collegeId, 'department_id' => $departmentId]);
 
         DB::table(T::table(T::DIM_AFFILIATION))
             ->where('affiliation_key', $key)
@@ -392,13 +429,6 @@ class AnalyticsRefreshService
         return (int) $table->insertGetId($match + $extra, $pk);
     }
 
-    private function syncSymptoms(): void
-    {
-        foreach (SymptomNormalizer::TRACKED as $name) {
-            $this->symptomKey($name);
-        }
-    }
-
     /**
      * Create a row for every college and office, and refresh registered-account
      * populations. A population whose source was changed (Registrar or HR list)
@@ -412,25 +442,25 @@ class AnalyticsRefreshService
 
         $units = collect();
         foreach (College::pluck('name', 'id') as $id => $name) {
-            $units->push(['student', 'college', $name, (clone $students)->where('college_id', $id)->count()]);
+            $units->push(['student', 'college', $name, (clone $students)->where('college_id', $id)->count(), $id, null]);
         }
         (clone $students)->whereNull('college_id')->whereNotNull('legacy_college')->where('legacy_college', '!=', '')
             ->select('legacy_college', DB::raw('COUNT(*) as c'))->groupBy('legacy_college')->get()
-            ->each(fn ($r) => $units->push(['student', 'college', trim($r->legacy_college), (int) $r->c]));
+            ->each(fn ($r) => $units->push(['student', 'college', trim($r->legacy_college), (int) $r->c, null, null]));
         $units->push(['student', 'college', self::UNASSIGNED, (clone $students)->whereNull('college_id')
-            ->where(fn ($q) => $q->whereNull('legacy_college')->orWhere('legacy_college', ''))->count()]);
+            ->where(fn ($q) => $q->whereNull('legacy_college')->orWhere('legacy_college', ''))->count(), null, null]);
 
         foreach (Department::pluck('name', 'id') as $id => $name) {
-            $units->push(['employee', 'office', $name, (clone $employees)->where('department_id', $id)->count()]);
+            $units->push(['employee', 'office', $name, (clone $employees)->where('department_id', $id)->count(), null, $id]);
         }
         (clone $employees)->whereNull('department_id')->whereNotNull('legacy_department')->where('legacy_department', '!=', '')
             ->select('legacy_department', DB::raw('COUNT(*) as c'))->groupBy('legacy_department')->get()
-            ->each(fn ($r) => $units->push(['employee', 'office', trim($r->legacy_department), (int) $r->c]));
+            ->each(fn ($r) => $units->push(['employee', 'office', trim($r->legacy_department), (int) $r->c, null, null]));
         $units->push(['employee', 'office', self::UNASSIGNED, (clone $employees)->whereNull('department_id')
-            ->where(fn ($q) => $q->whereNull('legacy_department')->orWhere('legacy_department', ''))->count()]);
+            ->where(fn ($q) => $q->whereNull('legacy_department')->orWhere('legacy_department', ''))->count(), null, null]);
 
-        foreach ($units as [$type, $unitType, $name, $population]) {
-            $key = $this->affiliationRow($type, $unitType, $name);
+        foreach ($units as [$type, $unitType, $name, $population, $collegeId, $departmentId]) {
+            $key = $this->affiliationRow($type, $unitType, $name, $collegeId, $departmentId);
             DB::table(T::table(T::DIM_AFFILIATION))
                 ->where('affiliation_key', $key)
                 ->where('population_source', self::POPULATION_SOURCE)

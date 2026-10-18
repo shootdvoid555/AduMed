@@ -61,7 +61,7 @@ class AnalyticsQueryService
                     ->from(T::table(T::FACT_SYMPTOM).' as fs')
                     ->join(T::table(T::DIM_SYMPTOM).' as s', 's.symptom_key', '=', 'fs.symptom_key')
                     ->whereColumn('fs.consultation_id', 'f.consultation_id')
-                    ->whereIn('s.name', $f->symptoms);
+                    ->whereIn('s.normalized_name', $this->normalizedSymptoms($f));
                 if ($cases) {
                     $sub->where('fs.is_case', true);
                 }
@@ -86,7 +86,7 @@ class AnalyticsQueryService
         $this->applyCommon($query, $f);
 
         if ($f->symptoms !== []) {
-            $query->whereIn('s.name', $f->symptoms);
+            $query->whereIn('s.normalized_name', $this->normalizedSymptoms($f));
         }
 
         return $query;
@@ -106,11 +106,34 @@ class AnalyticsQueryService
         }
     }
 
+    /** @return array<int, string> */
+    private function normalizedSymptoms(AnalyticsFilters $f): array
+    {
+        return array_map([SymptomNormalizer::class, 'normalize'], $f->symptoms);
+    }
+
     private function applyCommon(Builder $query, AnalyticsFilters $f): void
     {
         $query
             ->when($f->patientType !== null, fn ($q) => $q->where('a.patient_type', $f->patientType))
-            ->when($f->units !== [], fn ($q) => $q->whereIn('f.affiliation_key', $f->units))
+            ->when($f->units !== [] || $f->colleges !== [] || $f->departments !== [], function ($q) use ($f) {
+                // College or office is one filter: ids of colleges and departments (and any
+                // explicit affiliation keys) combine with OR, then AND with the other filters.
+                $q->whereIn('f.affiliation_key', function ($sub) use ($f) {
+                    $sub->select('u.affiliation_key')->from(T::table(T::DIM_AFFILIATION).' as u')
+                        ->where(function ($or) use ($f) {
+                            if ($f->colleges !== []) {
+                                $or->orWhereIn('u.college_id', $f->colleges);
+                            }
+                            if ($f->departments !== []) {
+                                $or->orWhereIn('u.department_id', $f->departments);
+                            }
+                            if ($f->units !== []) {
+                                $or->orWhereIn('u.affiliation_key', $f->units);
+                            }
+                        });
+                });
+            })
             ->when($f->branches !== [], fn ($q) => $q->whereIn('f.branch_key', $f->branches))
             ->when($f->sources !== [], fn ($q) => $q->whereIn('f.source', $f->sources));
     }
@@ -134,14 +157,16 @@ class AnalyticsQueryService
     public function casesByAffiliation(AnalyticsFilters $f): Collection
     {
         return $this->consultations($f)
-            ->select('f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.unit_type', 'a.population', 'a.population_source')
+            ->select('f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.unit_type', 'a.population', 'a.population_source', 'a.college_id', 'a.department_id')
             ->selectRaw('COUNT(*) as cases')
-            ->groupBy('f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.unit_type', 'a.population', 'a.population_source')
+            ->groupBy('f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.unit_type', 'a.population', 'a.population_source', 'a.college_id', 'a.department_id')
             ->orderByDesc('cases')
             ->orderBy('a.unit_name')
             ->get()
             ->map(fn ($row) => [
                 'unit_key' => (int) $row->affiliation_key,
+                'college_id' => $row->college_id !== null ? (int) $row->college_id : null,
+                'department_id' => $row->department_id !== null ? (int) $row->department_id : null,
                 'unit_name' => $row->unit_name,
                 'patient_type' => $row->patient_type,
                 'unit_type' => $row->unit_type,
@@ -187,9 +212,9 @@ class AnalyticsQueryService
         $baselineDays = OutbreakDetectionService::BASELINE_DAYS;
 
         $rows = $this->symptomCases($f, $start->subDays($baselineDays), $end)
-            ->select('fs.symptom_key', 's.name as symptom', 'f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.population', 'fs.date_key')
+            ->select('fs.symptom_key', 's.name as symptom', 'f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
             ->selectRaw('COUNT(*) as n')
-            ->groupBy('fs.symptom_key', 's.name', 'f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.population', 'fs.date_key')
+            ->groupBy('fs.symptom_key', 's.name', 'f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
             ->get();
 
         $dayOffset = fn (int $i) => self::dateKey($start->addDays($i));
@@ -242,7 +267,10 @@ class AnalyticsQueryService
                 return [
                     'status' => $isOutbreak ? 'Outbreak' : 'Below threshold',
                     'symptom' => $first->symptom,
+                    'symptom_key' => (int) $first->symptom_key,
                     'unit_key' => (int) $first->affiliation_key,
+                    'college_id' => $first->college_id !== null ? (int) $first->college_id : null,
+                    'department_id' => $first->department_id !== null ? (int) $first->department_id : null,
                     'unit_name' => $first->unit_name,
                     'patient_type' => $first->patient_type,
                     'cases' => $cases,
@@ -261,13 +289,18 @@ class AnalyticsQueryService
 
     // ─── Epidemic curve ────────────────────────────────────────────────────
 
+    /** Symptoms drawn as their own line; any further ones are grouped as "Other". */
+    public const CURVE_SYMPTOM_LIMIT = 8;
+
     /**
      * Daily cases for exactly the selected window. total counts distinct
-     * consultations (it adds up to the Cases tile); symptoms break the same
-     * days down per case symptom. mean and threshold apply the outbreak rule
-     * to the daily total, using the seven days before each day.
+     * consultations (it adds up to the Cases tile); counts break the same days
+     * down per case symptom, keyed by symptom_key. The most frequent symptoms
+     * (CURVE_SYMPTOM_LIMIT) get their own series and the rest are grouped under
+     * "other", with the full list returned in hidden. mean and threshold apply
+     * the outbreak rule to the daily total, using the seven days before each day.
      *
-     * @return array{days: array<int, array<string, mixed>>, symptoms: array<int, string>, total: int}
+     * @return array{days: array<int, array<string, mixed>>, symptoms: array<int, array<string, mixed>>, hidden: array<int, array<string, mixed>>, total: int}
      */
     public function epidemicCurve(AnalyticsFilters $f): array
     {
@@ -278,12 +311,21 @@ class AnalyticsQueryService
             ->select('f.date_key')->selectRaw('COUNT(*) as n')->groupBy('f.date_key')
             ->pluck('n', 'date_key')->map(fn ($n) => (int) $n);
 
-        $bySymptom = $this->symptomCases($f, $start, $end)
-            ->select('fs.date_key', 's.name')->selectRaw('COUNT(*) as n')->groupBy('fs.date_key', 's.name')
-            ->get()->groupBy('date_key');
+        $rows = $this->symptomCases($f, $start, $end)
+            ->select('fs.date_key', 'fs.symptom_key', 's.name')->selectRaw('COUNT(*) as n')
+            ->groupBy('fs.date_key', 'fs.symptom_key', 's.name')
+            ->get();
+
+        $ranked = $rows->groupBy('symptom_key')
+            ->map(fn (Collection $g) => ['key' => (int) $g->first()->symptom_key, 'name' => $g->first()->name, 'cases' => (int) $g->sum('n')])
+            ->sortBy([['cases', 'desc'], ['name', 'asc']])
+            ->values();
+        $shown = $ranked->take(self::CURVE_SYMPTOM_LIMIT)->values();
+        $hidden = $ranked->slice(self::CURVE_SYMPTOM_LIMIT)->values();
+        $shownKeys = $shown->pluck('key')->flip();
+        $byDay = $rows->groupBy('date_key');
 
         $days = [];
-        $present = [];
         for ($i = 0; $i < $f->days; $i++) {
             $date = $start->addDays($i);
             $key = self::dateKey($date);
@@ -294,9 +336,13 @@ class AnalyticsQueryService
             }
 
             $counts = [];
-            foreach ($bySymptom->get($key, collect()) as $row) {
-                $counts[$row->name] = (int) $row->n;
-                $present[$row->name] = true;
+            $other = 0;
+            foreach ($byDay->get($key, collect()) as $row) {
+                if ($shownKeys->has((int) $row->symptom_key)) {
+                    $counts[(int) $row->symptom_key] = (int) $row->n;
+                } else {
+                    $other += (int) $row->n;
+                }
             }
 
             $days[] = [
@@ -304,13 +350,15 @@ class AnalyticsQueryService
                 'total' => (int) ($totals[$key] ?? 0),
                 'mean' => round(OutbreakThreshold::mean($baseline), 2),
                 'threshold' => round(OutbreakThreshold::forBaseline($baseline), 2),
-                'counts' => $counts,
+                'counts' => (object) $counts,
+                'other' => $other,
             ];
         }
 
         return [
             'days' => $days,
-            'symptoms' => array_values(array_filter(SymptomNormalizer::TRACKED, fn ($s) => isset($present[$s]))),
+            'symptoms' => $shown->all(),
+            'hidden' => $hidden->all(),
             'total' => array_sum(array_column($days, 'total')),
         ];
     }
@@ -375,15 +423,26 @@ class AnalyticsQueryService
 
     // ─── Filter options and provenance ─────────────────────────────────────
 
-    /** @return array<string, mixed> */
+    /**
+     * Options for the filter bar. Colleges and departments come from the live
+     * tables (active rows only) so a unit with no consultations yet is still
+     * offered. Symptoms are whatever the refresh has discovered and that has
+     * facts; there is no fixed list.
+     *
+     * @return array<string, mixed>
+     */
     public function filterOptions(): array
     {
         return [
-            'units' => DB::table(T::table(T::DIM_AFFILIATION))
-                ->orderBy('patient_type')->orderBy('unit_name')
-                ->get(['affiliation_key', 'unit_name', 'patient_type'])
-                ->map(fn ($u) => ['key' => (int) $u->affiliation_key, 'name' => $u->unit_name, 'type' => $u->patient_type])->all(),
-            'symptoms' => SymptomNormalizer::TRACKED,
+            'colleges' => \App\Models\College::query()->active()->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($c) => ['id' => (int) $c->id, 'name' => $c->name])->all(),
+            'departments' => \App\Models\Department::query()->active()->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($d) => ['id' => (int) $d->id, 'name' => $d->name])->all(),
+            'symptoms' => DB::table(T::table(T::DIM_SYMPTOM).' as s')
+                ->whereExists(fn ($q) => $q->select(DB::raw(1))->from(T::table(T::FACT_SYMPTOM).' as fs')->whereColumn('fs.symptom_key', 's.symptom_key'))
+                ->orderBy('s.name')
+                ->get(['s.symptom_key', 's.name', 's.is_tracked'])
+                ->map(fn ($x) => ['key' => (int) $x->symptom_key, 'name' => $x->name, 'tracked' => (bool) $x->is_tracked])->all(),
             'branches' => DB::table(T::table(T::DIM_BRANCH))->orderBy('name')
                 ->get(['branch_key', 'name'])->map(fn ($b) => ['key' => (int) $b->branch_key, 'name' => $b->name])->all(),
         ];

@@ -109,17 +109,64 @@ it('never counts a follow-up visit as a new case', function () {
         ->and((bool) anFact($parent->id)->is_case)->toBeFalse();
 });
 
-it('groups symptoms outside the named list under Other', function () {
+it('adds a symptom it has never seen to the dimension automatically', function () {
     anStudent(202300007);
-    $visit = anVisit(202300007, 1, ['Stomach ache', 'Sore throat']);
+    $visit = anVisit(202300007, 1, ['Stomach ache', 'Skin rash']);
 
     $names = DB::table(T::table(T::FACT_SYMPTOM).' as fs')
         ->join(T::table(T::DIM_SYMPTOM).' as s', 's.symptom_key', '=', 'fs.symptom_key')
-        ->where('fs.consultation_id', $visit->id)->pluck('s.name')->all();
+        ->where('fs.consultation_id', $visit->id)->orderBy('s.name')->pluck('s.name')->all();
 
-    expect($names)->toBe(['Other'])
-        ->and((bool) anFact($visit->id)->has_infectious_symptom)->toBeFalse()
-        ->and((bool) anFact($visit->id)->is_case)->toBeTrue();
+    expect($names)->toBe(['Skin Rash', 'Stomach Ache'])
+        ->and((bool) anFact($visit->id)->is_case)->toBeTrue()
+        ->and(DB::table(T::table(T::DIM_SYMPTOM))->where('is_tracked', false)->count())->toBe(0);
+});
+
+it('normalizes symptom names so casing and spacing never create duplicates', function () {
+    anStudent(202300020);
+    anVisit(202300020, 5, ['COUGH ']);
+    anStudent(202300021);
+    anVisit(202300021, 4, ['cough']);
+    anStudent(202300022);
+    anVisit(202300022, 3, ['  Cough   ']);
+    anStudent(202300023);
+    anVisit(202300023, 2, ['Coughs']); // a different word is never merged or corrected
+
+    $rows = DB::table(T::table(T::DIM_SYMPTOM))->orderBy('normalized_name')->get(['name', 'display_name', 'normalized_name']);
+
+    expect($rows->pluck('normalized_name')->all())->toBe(['cough', 'coughs'])
+        ->and($rows->pluck('display_name')->all())->toBe(['Cough', 'Coughs']);
+});
+
+it('keeps a symptom out of case counts when it is switched to untracked', function () {
+    anStudent(202300030);
+    anVisit(202300030, 3, ['Fatigue']);
+    DB::table(T::table(T::DIM_SYMPTOM))->where('normalized_name', 'fatigue')->update(['is_tracked' => false]);
+    $visit = anVisit(202300030, 1, ['Fatigue', 'Fever']);
+
+    expect((bool) anFact($visit->id)->is_case)->toBeTrue() // Fever is tracked
+        ->and((bool) DB::table(T::table(T::FACT_SYMPTOM).' as fs')
+            ->join(T::table(T::DIM_SYMPTOM).' as s', 's.symptom_key', '=', 'fs.symptom_key')
+            ->where('fs.consultation_id', $visit->id)->where('s.normalized_name', 'fatigue')->value('fs.is_case'))->toBeFalse();
+});
+
+it('keeps the symptom dimension and its is_tracked choice across a rebuild', function () {
+    anStudent(202300031);
+    anVisit(202300031, 1, ['Fatigue']);
+    DB::table(T::table(T::DIM_SYMPTOM))->where('normalized_name', 'fatigue')->update(['is_tracked' => false]);
+
+    app(AnalyticsRefreshService::class)->rebuild();
+
+    expect((bool) DB::table(T::table(T::DIM_SYMPTOM))->where('normalized_name', 'fatigue')->value('is_tracked'))->toBeFalse();
+});
+
+it('stores the live college id on the affiliation row', function () {
+    $student = anStudent(202300032);
+    anVisit(202300032, 1, ['Fever']);
+
+    $unit = DB::table(T::table(T::DIM_AFFILIATION))->where('unit_name', 'College of Engineering')->first();
+
+    expect((int) $unit->college_id)->toBe((int) $student->college_id)->and($unit->department_id)->toBeNull();
 });
 
 it('stores a masked id and never a name or full id', function () {
