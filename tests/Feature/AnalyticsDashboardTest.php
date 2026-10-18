@@ -27,7 +27,7 @@ function dbVisit(int $studentNumber, int $daysAgo, array $symptoms, array $extra
 {
     return StudentAppointment::create(array_merge([
         'student_number' => $studentNumber,
-        'appointment_date' => now()->subDays($daysAgo)->setTime(9, 0),
+        'appointment_date' => $daysAgo === 0 ? now()->startOfDay() : now()->subDays($daysAgo)->setTime(9, 0),
         'appointment_type' => 'General',
         'source' => 'walk_in',
         'consultation_symptoms' => $symptoms ? [['body_region' => 'General', 'symptoms' => $symptoms]] : null,
