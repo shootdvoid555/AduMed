@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import WidgetSource from '@/Components/Analytics/WidgetSource.vue';
+import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { TYPE_LABELS } from '@/composables/useAnalyticsFilters';
 import { computed } from 'vue';
 
 export type AffiliationCase = {
     unit_key: number;
+    college_id: number | null;
+    department_id: number | null;
     unit_name: string;
     patient_type: 'student' | 'employee';
     unit_type: string;
@@ -37,12 +39,23 @@ const rate = (item: AffiliationCase) =>
         aria-labelledby="affiliation-title"
     >
         <div>
-            <h2
-                id="affiliation-title"
-                class="text-base font-semibold text-slate-900"
-            >
-                Cases by affiliation
-            </h2>
+            <div class="flex items-center gap-1.5">
+                <h2
+                    id="affiliation-title"
+                    class="text-base font-semibold text-slate-900"
+                >
+                    Cases by affiliation
+                </h2>
+                <WidgetInfo
+                    label="About cases by affiliation"
+                    :source="sourceText"
+                >
+                    Cases are counted per college (students) or office
+                    (employees). Attack rate is new cases divided by the
+                    population of that unit, times 100. The population is
+                    registered active accounts, not a Registrar or HR headcount.
+                </WidgetInfo>
+            </div>
             <p class="mt-1 text-xs text-slate-500">
                 Cases by college or office, {{ rangeLabel }}. Select a bar to
                 see the records.
@@ -100,17 +113,5 @@ const rate = (item: AffiliationCase) =>
                 </button>
             </li>
         </ul>
-
-        <div class="mt-3 border-t border-slate-100 pt-3">
-            <WidgetSource
-                :line="sourceText"
-                info-label="About cases by affiliation"
-            >
-                Cases are counted per college (students) or office (employees).
-                Attack rate is new cases divided by the population of that unit,
-                times 100. The population is registered active accounts, not a
-                Registrar or HR headcount.
-            </WidgetSource>
-        </div>
     </article>
 </template>

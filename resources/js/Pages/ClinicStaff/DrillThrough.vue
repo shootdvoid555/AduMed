@@ -2,11 +2,12 @@
 import FilterChips, {
     type ExtraChip,
 } from '@/Components/Analytics/FilterChips.vue';
-import WidgetSource from '@/Components/Analytics/WidgetSource.vue';
+import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import {
+    describeFilters,
     emptyMessage,
     formatDateTime,
     formatDay,
@@ -186,6 +187,12 @@ const sourceText = computed(() => {
         end: day ?? props.window.end,
         updatedAt: props.provenance.updated_at,
         today: props.drill.metric === 'today',
+        filterText: describeFilters(
+            props.drill.metric === 'today'
+                ? { ...props.filters, symptom: [] }
+                : props.filters,
+            props.options,
+        ),
     });
 });
 
@@ -232,9 +239,22 @@ const patientIdText = (row: Row) =>
                     class="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5"
                 >
                     <div>
-                        <h2 class="text-base font-semibold text-slate-900">
-                            {{ title }}
-                        </h2>
+                        <div class="flex items-center gap-1.5">
+                            <h2 class="text-base font-semibold text-slate-900">
+                                {{ title }}
+                            </h2>
+                            <WidgetInfo
+                                label="About this list"
+                                :source="sourceText"
+                            >
+                                Each row is one completed consultation behind
+                                the number you selected, using the same filters.
+                                Patient IDs are masked for most roles: first
+                                four and last two characters. Only the Director
+                                and super admin can show full IDs, and every
+                                reveal and export is logged.
+                            </WidgetInfo>
+                        </div>
                         <p class="mt-1 text-xs text-slate-500">
                             {{ rows.total }} record{{
                                 rows.total === 1 ? '' : 's'
@@ -291,7 +311,7 @@ const patientIdText = (row: Row) =>
                     </p>
                 </div>
 
-                <div v-else class="overflow-x-auto">
+                <div v-else class="relative overflow-x-auto">
                     <table class="w-full min-w-[60rem] text-left text-sm">
                         <caption class="sr-only">
                             {{
@@ -422,19 +442,6 @@ const patientIdText = (row: Row) =>
                     :last-page="rows.last_page"
                     :links="rows.links"
                 />
-
-                <div class="border-t border-slate-100 px-4 py-3 sm:px-5">
-                    <WidgetSource
-                        :line="sourceText"
-                        info-label="About this list"
-                    >
-                        Each row is one completed consultation behind the number
-                        you selected, using the same filters. Patient IDs are
-                        masked for most roles: first four and last two
-                        characters. Only the Director and super admin can show
-                        full IDs, and every reveal and export is logged.
-                    </WidgetSource>
-                </div>
             </article>
         </div>
     </div>
