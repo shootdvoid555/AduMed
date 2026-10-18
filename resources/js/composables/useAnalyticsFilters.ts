@@ -4,15 +4,19 @@ export type AnalyticsFilterState = {
     days?: number;
     shift?: number;
     type?: 'student' | 'employee';
+    /** Affiliation keys: only used by drill links for units that have no live id. */
     unit?: number[];
+    college?: number[];
+    department?: number[];
     symptom?: string[];
     branch?: number[];
     source?: ('online' | 'walk_in')[];
 };
 
 export type FilterOptions = {
-    units: { key: number; name: string; type: 'student' | 'employee' }[];
-    symptoms: string[];
+    colleges: { id: number; name: string }[];
+    departments: { id: number; name: string }[];
+    symptoms: { key: number; name: string; tracked: boolean }[];
     branches: { key: number; name: string }[];
 };
 
@@ -51,7 +55,14 @@ export function toSearchParams(
     if (filters.days) params.set('days', String(filters.days));
     if (filters.shift) params.set('shift', String(filters.shift));
     if (filters.type) params.set('type', filters.type);
-    for (const key of ['unit', 'symptom', 'branch', 'source'] as const) {
+    for (const key of [
+        'unit',
+        'college',
+        'department',
+        'symptom',
+        'branch',
+        'source',
+    ] as const) {
         for (const value of filters[key] ?? [])
             params.append(`${key}[]`, String(value));
     }
@@ -72,10 +83,17 @@ export function visit(
     extras: Record<string, string | undefined> = {},
     only?: string[],
 ): void {
+    // Never pass `only: undefined`: Inertia spreads the options over its defaults
+    // (`only: []`), so an explicit undefined replaces the default and the visit
+    // throws on `only.length`, which made every filter and date control a no-op.
     router.get(
         withQuery(url, toSearchParams(filters, extras)),
         {},
-        { preserveScroll: true, preserveState: true, only },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            ...(only ? { only } : {}),
+        },
     );
 }
 
@@ -116,7 +134,33 @@ export function formatTime(value: string | null | undefined): string {
         : '';
 }
 
-/** "Source: completed consultations, all branches, Oct 12 to Oct 18. Updated 7:02 PM." */
+/** Names of the active filters, for the info popover. */
+export function describeFilters(
+    filters: AnalyticsFilterState,
+    options: FilterOptions,
+): string {
+    const parts: string[] = [];
+    if (filters.type) parts.push(TYPE_LABELS[filters.type]);
+    for (const id of filters.college ?? [])
+        parts.push(
+            options.colleges.find((c) => c.id === id)?.name ?? `College ${id}`,
+        );
+    for (const id of filters.department ?? [])
+        parts.push(
+            options.departments.find((d) => d.id === id)?.name ??
+                `Department ${id}`,
+        );
+    for (const name of filters.symptom ?? []) parts.push(name);
+    for (const source of filters.source ?? [])
+        parts.push(SOURCE_LABELS[source]);
+    return parts.join(', ');
+}
+
+/**
+ * The provenance text shown inside a widget's info icon:
+ * "Source: completed consultations, all branches, Oct 12 to Oct 18. Population:
+ * registered accounts. Updated 7:02 PM." plus any active filters.
+ */
 export function sourceLine(opts: {
     branchNames: string[];
     start: string;
@@ -124,6 +168,7 @@ export function sourceLine(opts: {
     updatedAt: string | null;
     population?: string;
     today?: boolean;
+    filterText?: string;
 }): string {
     const branches = opts.branchNames.length
         ? opts.branchNames.join(', ')
@@ -134,11 +179,28 @@ export function sourceLine(opts: {
     const population = opts.population
         ? ` Population: ${opts.population}.`
         : '';
+    const filters = opts.filterText ? ` Filters: ${opts.filterText}.` : '';
     const updated = opts.updatedAt
         ? ` Updated ${formatTime(opts.updatedAt)}.`
-        : '';
-    return `Source: completed consultations, ${branches}, ${range}.${population}${updated}`;
+        : ' Not updated yet.';
+    return `Source: completed consultations, ${branches}, ${range}.${population}${filters}${updated}`;
 }
+
+/** Fixed palette. A symptom always gets the same colour: index = symptom_key mod palette size. */
+export const SYMPTOM_PALETTE = [
+    '#ee4444',
+    '#f59e0b',
+    '#8b5cf6',
+    '#0ea5e9',
+    '#22c55e',
+    '#ec4899',
+    '#14b8a6',
+    '#a16207',
+] as const;
+export const OTHER_COLOR = '#64748b';
+
+export const symptomColor = (symptomKey: number): string =>
+    SYMPTOM_PALETTE[symptomKey % SYMPTOM_PALETTE.length];
 
 export function emptyMessage(
     lastConsultationAt: string | null,

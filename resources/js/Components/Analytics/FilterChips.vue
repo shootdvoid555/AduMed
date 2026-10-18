@@ -31,15 +31,34 @@ const chips = computed<Chip[]>(() => {
         list.push({
             key: 'type',
             label: TYPE_LABELS[f.type],
-            remove: () => emit('change', { ...f, type: undefined, unit: [] }),
+            remove: () => emit('change', { ...f, type: undefined }),
         });
-    for (const key of f.unit ?? []) {
+    for (const id of f.college ?? []) {
         const name =
-            props.options.units.find((u) => u.key === key)?.name ??
-            `Unit ${key}`;
+            props.options.colleges.find((c) => c.id === id)?.name ??
+            `College ${id}`;
+        list.push({
+            key: `college-${id}`,
+            label: name,
+            remove: () =>
+                emit('change', { ...f, college: without(f.college, id) }),
+        });
+    }
+    for (const id of f.department ?? []) {
+        const name =
+            props.options.departments.find((d) => d.id === id)?.name ??
+            `Department ${id}`;
+        list.push({
+            key: `department-${id}`,
+            label: name,
+            remove: () =>
+                emit('change', { ...f, department: without(f.department, id) }),
+        });
+    }
+    for (const key of f.unit ?? []) {
         list.push({
             key: `unit-${key}`,
-            label: name,
+            label: 'Unassigned or older unit',
             remove: () => emit('change', { ...f, unit: without(f.unit, key) }),
         });
     }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import FilterChips from '@/Components/Analytics/FilterChips.vue';
-import FilterMultiSelect from '@/Components/Analytics/FilterMultiSelect.vue';
+import FilterMultiSelect, {
+    type MultiOption,
+} from '@/Components/Analytics/FilterMultiSelect.vue';
 import InfoTip from '@/Components/Analytics/InfoTip.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import {
     SOURCE_LABELS,
-    TYPE_LABELS,
     type AnalyticsFilterState,
     type FilterOptions,
     type WindowInfo,
@@ -25,24 +26,42 @@ const DAY_OPTIONS = [3, 7, 14, 30] as const;
 const update = (patch: Partial<AnalyticsFilterState>) =>
     emit('change', { ...props.filters, ...patch });
 
-const unitOptions = computed(() =>
-    props.options.units
-        .filter((u) => !props.filters.type || u.type === props.filters.type)
-        .map((u) => ({
-            value: u.key,
-            label: props.filters.type
-                ? u.name
-                : `${u.name} (${TYPE_LABELS[u.type]})`,
-        })),
-);
+// One list, two groups. Patient type narrows it: students show colleges only,
+// employees show departments only, anything else shows both.
+const unitOptions = computed<MultiOption[]>(() => {
+    const type = props.filters.type;
+    const colleges: MultiOption[] =
+        type === 'employee'
+            ? []
+            : props.options.colleges.map((c) => ({
+                  value: `c${c.id}`,
+                  label: c.name,
+                  group: 'Colleges (students)',
+              }));
+    const departments: MultiOption[] =
+        type === 'student'
+            ? []
+            : props.options.departments.map((d) => ({
+                  value: `d${d.id}`,
+                  label: d.name,
+                  group: 'Departments or offices (employees)',
+              }));
+    return [...colleges, ...departments];
+});
 
-const unitLabel = computed(() =>
-    props.filters.type === 'employee'
-        ? 'Office'
-        : props.filters.type === 'student'
-          ? 'College'
-          : 'College or office',
-);
+const unitSelection = computed<(string | number)[]>(() => [
+    ...(props.filters.college ?? []).map((id) => `c${id}`),
+    ...(props.filters.department ?? []).map((id) => `d${id}`),
+]);
+
+const setUnits = (values: (string | number)[]) => {
+    const ids = (prefix: string) =>
+        values
+            .map(String)
+            .filter((v) => v.startsWith(prefix))
+            .map((v) => Number(v.slice(1)));
+    update({ college: ids('c'), department: ids('d'), unit: [] });
+};
 
 const setType = (event: Event) => {
     const value = (event.target as HTMLSelectElement).value as
@@ -50,15 +69,11 @@ const setType = (event: Event) => {
         | 'student'
         | 'employee';
     const type = value === '' ? undefined : value;
-    // Units belong to one patient type, so drop any that no longer apply.
-    const allowed = new Set(
-        props.options.units
-            .filter((u) => !type || u.type === type)
-            .map((u) => u.key),
-    );
+    // Drop units that the new patient type can no longer show.
     update({
         type,
-        unit: (props.filters.unit ?? []).filter((k) => allowed.has(k)),
+        college: type === 'employee' ? [] : props.filters.college,
+        department: type === 'student' ? [] : props.filters.department,
     });
 };
 
@@ -156,17 +171,22 @@ const btnOn = 'border-slate-900 bg-slate-900 text-white';
             </label>
 
             <FilterMultiSelect
-                :label="unitLabel"
+                label="College or office"
+                search="always"
                 :options="unitOptions"
-                :model-value="filters.unit ?? []"
-                @update:model-value="update({ unit: $event as number[] })"
+                :model-value="unitSelection"
+                @update:model-value="setUnits"
             />
 
             <span class="inline-flex items-center gap-1.5">
                 <FilterMultiSelect
                     label="Symptom"
+                    search="always"
                     :options="
-                        options.symptoms.map((s) => ({ value: s, label: s }))
+                        options.symptoms.map((s) => ({
+                            value: s.name,
+                            label: s.name,
+                        }))
                     "
                     :model-value="filters.symptom ?? []"
                     @update:model-value="
@@ -181,6 +201,7 @@ const btnOn = 'border-slate-900 bg-slate-900 text-white';
 
             <FilterMultiSelect
                 label="Branch"
+                search="always"
                 :options="
                     options.branches.map((b) => ({
                         value: b.key,

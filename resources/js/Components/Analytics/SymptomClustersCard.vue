@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import WidgetSource from '@/Components/Analytics/WidgetSource.vue';
+import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { formatDay, TYPE_LABELS } from '@/composables/useAnalyticsFilters';
 import { computed, ref } from 'vue';
@@ -7,7 +7,10 @@ import { computed, ref } from 'vue';
 export type Cluster = {
     status: 'Outbreak' | 'Below threshold';
     symptom: string;
+    symptom_key: number;
     unit_key: number;
+    college_id: number | null;
+    department_id: number | null;
     unit_name: string;
     patient_type: 'student' | 'employee';
     cases: number;
@@ -64,12 +67,26 @@ const canToggle = computed(() => showAll.value || hiddenCount.value > 0);
     >
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h2
-                    id="clusters-title"
-                    class="text-base font-semibold text-slate-900"
-                >
-                    Symptom clusters
-                </h2>
+                <div class="flex items-center gap-1.5">
+                    <h2
+                        id="clusters-title"
+                        class="text-base font-semibold text-slate-900"
+                    >
+                        Symptom clusters
+                    </h2>
+                    <WidgetInfo
+                        label="About symptom clusters"
+                        :source="sourceText"
+                    >
+                        Each row is one symptom in one college or office. Status
+                        is Outbreak when, on any day in the range, there were at
+                        least 3 cases and at least the mean plus 3 standard
+                        deviations of the previous seven days. Cases are the
+                        total in the range. Threshold is the value the day was
+                        compared with. Attack rate is cases divided by the unit
+                        population, times 100.
+                    </WidgetInfo>
+                </div>
                 <p class="mt-1 text-xs text-slate-500">
                     Clusters detected from completed consultations,
                     {{ rangeText }}
@@ -94,7 +111,7 @@ const canToggle = computed(() => showAll.value || hiddenCount.value > 0);
             <p class="text-sm font-medium text-slate-500">{{ emptyText }}</p>
         </div>
 
-        <div v-else class="mt-4 overflow-x-auto">
+        <div v-else class="relative mt-4 overflow-x-auto">
             <table class="w-full min-w-[40rem] text-left text-sm">
                 <caption class="sr-only">
                     Symptom clusters by college or office. Select a row to see
@@ -183,20 +200,6 @@ const canToggle = computed(() => showAll.value || hiddenCount.value > 0);
                     </tr>
                 </tbody>
             </table>
-        </div>
-
-        <div class="mt-3 border-t border-slate-100 pt-3">
-            <WidgetSource
-                :line="sourceText"
-                info-label="About symptom clusters"
-            >
-                Each row is one symptom in one college or office. Status is
-                Outbreak when, on any day in the range, there were at least 3
-                cases and at least the mean plus 3 standard deviations of the
-                previous seven days. Cases are the total in the range. Threshold
-                is the value the day was compared with. Attack rate is cases
-                divided by the unit population, times 100.
-            </WidgetSource>
         </div>
     </article>
 </template>

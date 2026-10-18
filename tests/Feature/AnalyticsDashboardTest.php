@@ -117,11 +117,99 @@ it('reconciles a symptom drill-through with the chart series', function () {
     $service = app(AnalyticsQueryService::class);
 
     $curve = $service->epidemicCurve(analyticsFilters(['days' => 7]));
+    expect($curve['symptoms'])->not->toBeEmpty();
     foreach ($curve['symptoms'] as $symptom) {
-        $series = collect($curve['days'])->sum(fn ($d) => $d['counts'][$symptom] ?? 0);
-        $rows = $service->drillThrough(analyticsFilters(['days' => 7, 'symptom' => [$symptom]]), [], 'consulted_at', 'desc', 100)->total();
-        expect($rows)->toBe($series);
+        $series = collect($curve['days'])->sum(fn ($d) => ((array) $d['counts'])[$symptom['key']] ?? 0);
+        $rows = $service->drillThrough(analyticsFilters(['days' => 7, 'symptom' => [$symptom['name']]]), [], 'consulted_at', 'desc', 100)->total();
+        expect($rows)->toBe($series)->and($series)->toBe($symptom['cases']);
     }
+});
+
+it('groups symptoms beyond the curve limit as Other and keeps the full list', function () {
+    dbStudent(202490001, 'College of Engineering');
+    foreach (range(1, 11) as $i) {
+        dbVisit(202490001, 0, ['Symptom '.str_repeat('x', $i)], ['appointment_date' => now()->startOfDay()->addMinutes($i)]);
+    }
+
+    $curve = app(AnalyticsQueryService::class)->epidemicCurve(analyticsFilters(['days' => 3]));
+    $today = collect($curve['days'])->last();
+
+    expect($curve['symptoms'])->toHaveCount(AnalyticsQueryService::CURVE_SYMPTOM_LIMIT)
+        ->and($curve['hidden'])->toHaveCount(3)
+        ->and($today['other'])->toBe(3);
+});
+
+it('offers symptoms found in consultations and no fixed list', function () {
+    dbStudent(202490002, 'College of Nursing');
+    dbVisit(202490002, 1, ['Skin rash']);
+
+    $names = collect(app(AnalyticsQueryService::class)->filterOptions()['symptoms'])->pluck('name')->all();
+
+    expect($names)->toBe(['Skin Rash']);
+});
+
+it('offers active colleges and departments from the live tables', function () {
+    $college = \App\Models\College::create(['name' => 'College of Zoology', 'is_active' => true]);
+    $retired = \App\Models\College::create(['name' => 'College of Retired Arts', 'is_active' => false]);
+    $dept = \App\Models\Department::create(['name' => 'Zoology Office', 'is_active' => true]);
+
+    $options = app(AnalyticsQueryService::class)->filterOptions();
+
+    expect(collect($options['colleges'])->pluck('id'))->toContain($college->id)->not->toContain($retired->id)
+        ->and(collect($options['departments'])->pluck('id'))->toContain($dept->id);
+});
+
+it('filters by college and department ids with OR inside the filter and AND across filters', function () {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+    $engineering = collegeId('College of Engineering');
+    $nursing = collegeId('College of Nursing');
+    $hr = departmentId('Human Resources Office');
+
+    $eng = $service->casesInWindow(analyticsFilters(['college' => [$engineering]]));
+    $nur = $service->casesInWindow(analyticsFilters(['college' => [$nursing]]));
+    $emp = $service->casesInWindow(analyticsFilters(['department' => [$hr]]));
+
+    expect($eng)->toBeGreaterThan(0)->and($nur)->toBeGreaterThan(0)->and($emp)->toBe(1)
+        ->and($service->casesInWindow(analyticsFilters(['college' => [$engineering, $nursing]])))->toBe($eng + $nur)
+        ->and($service->casesInWindow(analyticsFilters(['college' => [$engineering], 'department' => [$hr]])))->toBe($eng + $emp)
+        ->and($service->casesInWindow(analyticsFilters(['college' => [$engineering], 'symptom' => ['Fever']])))->toBeLessThan($eng);
+});
+
+it('matches the symptom filter on the normalized name', function () {
+    seedAnalyticsScenario();
+    $service = app(AnalyticsQueryService::class);
+
+    expect($service->casesInWindow(analyticsFilters(['symptom' => ['  FEVER ']])))
+        ->toBe($service->casesInWindow(analyticsFilters(['symptom' => ['Fever']])));
+});
+
+it('renders the window for every duration and shifts back and forward', function () {
+    $user = staffUser(Role::NURSE);
+
+    foreach ([3, 7, 14, 30] as $days) {
+        $this->actingAs($user)->get("/dashboard?days={$days}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('window.days', $days)->where('window.shift', 0)->where('window.label', "last {$days} days")
+                ->where('window.end', now()->toDateString())
+                ->where('window.start', now()->subDays($days - 1)->toDateString()));
+
+        $this->actingAs($user)->get("/dashboard?days={$days}&shift=-1")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('window.shift', -1)
+                ->where('window.end', now()->subDays($days)->toDateString())
+                ->where('window.start', now()->subDays(2 * $days - 1)->toDateString()));
+    }
+
+    // Next from one window back returns to today; asking for the future is clamped to today.
+    $this->actingAs($user)->get('/dashboard?days=7&shift=1')->assertInertia(fn (Assert $page) => $page->where('window.shift', 0));
+});
+
+it('ignores an unknown duration and falls back to seven days', function () {
+    $this->actingAs(staffUser(Role::NURSE))->get('/dashboard?days=5')
+        ->assertInertia(fn (Assert $page) => $page->where('window.days', 7));
 });
 
 it('combines different filters with AND and values inside a filter with OR', function () {
@@ -266,7 +354,8 @@ it('renders the dashboard with filters read from the url and leaves active staff
             ->has('summary.activeStaffCount')
             ->has('tiles.consultationsToday')
             ->has('clusters')
-            ->has('options.units'));
+            ->has('options.colleges')
+            ->has('options.departments'));
 });
 
 it('labels a shifted window with its dates instead of last N days', function () {

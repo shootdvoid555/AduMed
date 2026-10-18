@@ -3,48 +3,39 @@
 namespace App\Services\Analytics;
 
 use App\Services\OutbreakAnalyticsService;
+use Illuminate\Support\Str;
 
 /**
- * Maps free-text symptoms from the consultation form onto the tracked list.
- * Anything that is not one of the named symptoms is grouped under "Other",
- * the same bucket the epidemic curve already uses.
+ * Cleans symptom names from the consultation form so small differences in
+ * case or spacing do not create duplicates. It trims, ignores case and
+ * collapses repeated spaces, and nothing more: spelling is never corrected and
+ * different words are never merged.
+ *
+ * There is no fixed symptom list. Symptoms are discovered from consultations
+ * and stored in the symptom dimension by the refresh.
  */
 final class SymptomNormalizer
 {
-    public const OTHER = 'Other';
-
-    /** Display names, in the order the filter lists them. */
-    public const TRACKED = ['Fever', 'Muscle Aches', 'Cough', 'Colds', 'Headache', self::OTHER];
-
-    private const ALIASES = [
-        'fever' => 'Fever',
-        'muscle aches' => 'Muscle Aches',
-        'muscle ache' => 'Muscle Aches',
-        'muscle pain' => 'Muscle Aches',
-        'body aches' => 'Muscle Aches',
-        'cough' => 'Cough',
-        'colds' => 'Colds',
-        'cold' => 'Colds',
-        'headache' => 'Headache',
-    ];
+    /** Key used for matching: trimmed, lower case, single spaces. */
+    public static function normalize(string $name): string
+    {
+        return mb_strtolower(Str::squish($name));
+    }
 
     /**
-     * @return array<int, string> distinct tracked symptom names for one visit
+     * Distinct display names for one visit. The display name is the cleaned,
+     * title-cased label already used by the existing dashboard code.
+     *
+     * @return array<int, string>
      */
     public static function fromAssessments(mixed $assessments): array
     {
-        $names = [];
+        $byKey = [];
 
         foreach (OutbreakAnalyticsService::extractSymptomLabels($assessments) as $label) {
-            $names[] = self::ALIASES[mb_strtolower($label)] ?? self::OTHER;
+            $byKey[self::normalize($label)] ??= $label;
         }
 
-        return array_values(array_unique($names));
-    }
-
-    /** True for the five named symptoms, false for the "Other" bucket. */
-    public static function isNamed(string $name): bool
-    {
-        return $name !== self::OTHER && in_array($name, self::TRACKED, true);
+        return array_values($byKey);
     }
 }

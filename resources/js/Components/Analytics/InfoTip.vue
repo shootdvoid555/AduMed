@@ -2,13 +2,17 @@
 import AppIcon from '@/Components/AppIcon.vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
-// A small info button that explains a figure. Opens on hover, focus or click and
-// closes on Escape or an outside click, so it works with a keyboard and on touch.
-defineProps<{ label: string }>();
+// A small info button that explains a figure. A mouse opens it on hover,
+// the keyboard on focus, and a tap or click toggles it. It closes on Escape,
+// blur or an outside click.
+withDefaults(defineProps<{ label: string; align?: 'start' | 'end' }>(), {
+    align: 'start',
+});
 
 const open = ref(false);
 const root = ref<HTMLElement | null>(null);
 const id = `infotip-${Math.random().toString(36).slice(2, 9)}`;
+let lastInput: 'mouse' | 'touch' | 'keyboard' = 'mouse';
 
 const onDocumentClick = (event: MouseEvent) => {
     if (root.value && !root.value.contains(event.target as Node))
@@ -16,6 +20,33 @@ const onDocumentClick = (event: MouseEvent) => {
 };
 const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') open.value = false;
+};
+
+// Touch browsers emit an emulated mouseenter before the click, so only a real
+// mouse pointer may open it on hover. Otherwise a tap would open it on
+// "hover" and the click that follows would close it again.
+const onPointerEnter = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') open.value = true;
+};
+const onPointerLeave = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') open.value = false;
+};
+const onPointerDown = (event: PointerEvent) => {
+    lastInput = event.pointerType === 'mouse' ? 'mouse' : 'touch';
+};
+const onClick = () => {
+    // A mouse click on an icon that hover already opened keeps it open.
+    if (lastInput === 'mouse' && open.value) return;
+    open.value = !open.value;
+};
+const onKeydown = () => {
+    lastInput = 'keyboard';
+};
+
+// Keyboard focus opens it; a pointer press also focuses the button, which must not.
+const onFocus = (event: FocusEvent) => {
+    if ((event.target as HTMLElement).matches(':focus-visible'))
+        open.value = true;
 };
 
 onMounted(() => {
@@ -32,8 +63,8 @@ onBeforeUnmount(() => {
     <span
         ref="root"
         class="relative inline-flex"
-        @mouseenter="open = true"
-        @mouseleave="open = false"
+        @pointerenter="onPointerEnter"
+        @pointerleave="onPointerLeave"
     >
         <button
             type="button"
@@ -41,8 +72,10 @@ onBeforeUnmount(() => {
             :aria-label="label"
             :aria-expanded="open"
             :aria-describedby="open ? id : undefined"
-            @click.stop="open = !open"
-            @focus="open = true"
+            @pointerdown="onPointerDown"
+            @keydown="onKeydown"
+            @click.stop="onClick"
+            @focus="onFocus"
             @blur="open = false"
         >
             <AppIcon name="information-circle" class="h-4 w-4" />
@@ -51,7 +84,8 @@ onBeforeUnmount(() => {
             v-if="open"
             :id="id"
             role="tooltip"
-            class="absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 rounded-md border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case leading-snug tracking-normal text-slate-600 shadow-lg"
+            class="absolute top-full z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case leading-snug tracking-normal text-slate-600 shadow-lg"
+            :class="align === 'end' ? 'right-0' : 'left-0'"
         >
             <slot />
         </span>

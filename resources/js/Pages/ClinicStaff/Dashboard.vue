@@ -3,16 +3,18 @@ import AnalyticsFilterBar from '@/Components/Analytics/AnalyticsFilterBar.vue';
 import SymptomClustersCard, {
     type Cluster,
 } from '@/Components/Analytics/SymptomClustersCard.vue';
-import WidgetSource from '@/Components/Analytics/WidgetSource.vue';
+import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import CasesByAffiliationCard, {
     type AffiliationCase,
 } from '@/Components/CasesByAffiliationCard.vue';
 import EpidemicCurveChart, {
     type CurveDay,
+    type CurveSymptom,
 } from '@/Components/EpidemicCurveChart.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import {
+    describeFilters,
     emptyMessage,
     formatDay,
     sourceLine,
@@ -45,7 +47,12 @@ type Tiles = {
 const props = defineProps<{
     summary: { activeStaffCount: number };
     tiles: Tiles;
-    epidemicCurve: { days: CurveDay[]; symptoms: string[]; total: number };
+    epidemicCurve: {
+        days: CurveDay[];
+        symptoms: CurveSymptom[];
+        hidden: CurveSymptom[];
+        total: number;
+    };
     casesByAffiliation: AffiliationCase[];
     clusters: Cluster[];
     filters: AnalyticsFilterState;
@@ -88,14 +95,27 @@ const onCurveSelect = ({ date, symptom }: { date: string; symptom?: string }) =>
         { day: date },
     );
 
+// A drill link selects exactly that unit: by its live college or department id
+// when it has one, otherwise by its analytics key (unassigned or older units).
+const unitFilter = (unit: {
+    college_id: number | null;
+    department_id: number | null;
+    unit_key: number;
+}): Pick<AnalyticsFilterState, 'college' | 'department' | 'unit'> =>
+    unit.college_id !== null
+        ? { college: [unit.college_id], department: [], unit: [] }
+        : unit.department_id !== null
+          ? { college: [], department: [unit.department_id], unit: [] }
+          : { college: [], department: [], unit: [unit.unit_key] };
+
 const onAffiliationSelect = (item: AffiliationCase) =>
-    openDrill({ ...props.filters, unit: [item.unit_key] });
+    openDrill({ ...props.filters, ...unitFilter(item) });
 
 const onClusterSelect = (cluster: Cluster) =>
     openDrill({
         ...props.filters,
         symptom: [cluster.symptom],
-        unit: [cluster.unit_key],
+        ...unitFilter(cluster),
     });
 
 // ─── Provenance ──────────────────────────────────────────────────────────────
@@ -107,8 +127,13 @@ const branchNames = computed(() =>
     ),
 );
 
+const filterText = computed(() =>
+    describeFilters(props.filters, props.options),
+);
+
 const periodSource = computed(() =>
     sourceLine({
+        filterText: filterText.value,
         branchNames: branchNames.value,
         start: props.window.start,
         end: props.window.end,
@@ -117,6 +142,7 @@ const periodSource = computed(() =>
 );
 const periodSourceWithPopulation = computed(() =>
     sourceLine({
+        filterText: filterText.value,
         branchNames: branchNames.value,
         start: props.window.start,
         end: props.window.end,
@@ -124,8 +150,13 @@ const periodSourceWithPopulation = computed(() =>
         population: props.provenance.population_source,
     }),
 );
+// Consultations Today ignores the date range and the symptom filter.
 const todaySource = computed(() =>
     sourceLine({
+        filterText: describeFilters(
+            { ...props.filters, symptom: [] },
+            props.options,
+        ),
         branchNames: branchNames.value,
         start: props.window.today,
         end: props.window.today,
@@ -286,41 +317,45 @@ const activeStaffCard = computed(() => ({
                         card.cardBorder,
                     ]"
                 >
-                    <button
-                        type="button"
-                        class="flex w-full flex-1 items-start justify-between gap-3 rounded-t-lg p-4 text-left hover:bg-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                        :aria-label="`${card.label}: ${card.value}${card.suffix ?? ''}. ${card.actionLabel}`"
-                        @click="card.action()"
+                    <div
+                        class="flex items-start justify-between gap-3 px-4 pt-4"
                     >
-                        <div>
+                        <div class="flex min-h-[2.5rem] items-start gap-1.5">
                             <p
-                                class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                                class="text-xs font-semibold uppercase leading-5 tracking-[0.1em] text-slate-500"
                             >
                                 {{ card.label }}
                             </p>
-                            <p
-                                class="mt-2 text-4xl font-semibold tracking-tight text-slate-900"
-                            >
-                                {{ card.value }}{{ card.suffix ?? '' }}
-                            </p>
-                            <p class="mt-3 text-xs text-slate-500">
-                                {{ card.note }}
-                            </p>
+                            <span class="mt-0.5">
+                                <WidgetInfo
+                                    :label="card.infoLabel"
+                                    :source="card.source"
+                                    >{{ card.info }}</WidgetInfo
+                                >
+                            </span>
                         </div>
                         <div
-                            class="rounded-lg bg-white p-3 shadow-sm"
+                            class="rounded-lg bg-white p-2.5 shadow-sm"
                             :class="card.iconColor"
                         >
-                            <AppIcon :name="card.glyph" class="h-6 w-6" />
+                            <AppIcon :name="card.glyph" class="h-5 w-5" />
                         </div>
-                    </button>
-                    <div class="border-t border-black/5 px-4 py-2">
-                        <WidgetSource
-                            :line="card.source"
-                            :info-label="card.infoLabel"
-                            >{{ card.info }}</WidgetSource
-                        >
                     </div>
+                    <button
+                        type="button"
+                        class="w-full flex-1 rounded-b-lg px-4 pb-4 pt-1 text-left hover:bg-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        :aria-label="`${card.label}: ${card.value}${card.suffix ?? ''}. ${card.actionLabel}`"
+                        @click="card.action()"
+                    >
+                        <p
+                            class="text-4xl font-semibold tracking-tight text-slate-900"
+                        >
+                            {{ card.value }}{{ card.suffix ?? '' }}
+                        </p>
+                        <p class="mt-2 text-xs text-slate-500">
+                            {{ card.note }}
+                        </p>
+                    </button>
                 </article>
 
                 <article
@@ -363,6 +398,7 @@ const activeStaffCard = computed(() => ({
                 <EpidemicCurveChart
                     :days="epidemicCurve.days"
                     :symptoms="epidemicCurve.symptoms"
+                    :hidden="epidemicCurve.hidden"
                     :total="epidemicCurve.total"
                     :range-label="window.label"
                     :source-text="periodSource"
@@ -371,8 +407,8 @@ const activeStaffCard = computed(() => ({
                 />
             </section>
 
-            <section class="grid gap-4 lg:grid-cols-5">
-                <div class="lg:col-span-2">
+            <section class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+                <div class="min-w-0 lg:col-span-2">
                     <CasesByAffiliationCard
                         :items="casesByAffiliation"
                         :range-label="window.label"
