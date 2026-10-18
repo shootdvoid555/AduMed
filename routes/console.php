@@ -8,6 +8,15 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Safety net behind the on-completion hook: re-syncs recent consultations and
+// the registered-account populations. Queued, so it rides the existing worker.
+Schedule::command('analytics:refresh')
+    ->everyThirtyMinutes()
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->runInBackground();
+
 Schedule::command('outbreak:analyze')
     ->everyThirtyMinutes()
     ->timezone('Asia/Manila')
