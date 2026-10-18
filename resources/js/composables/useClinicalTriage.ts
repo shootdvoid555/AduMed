@@ -320,8 +320,8 @@ export function useClinicalTriage() {
                 resetFollowUpForm();
                 isSubmittingFollowUp.value = false;
             } else {
-                submitSuccess.value = true;
                 resetForm();
+                submitSuccess.value = true;
                 isSubmitting.value = false;
             }
             return true;

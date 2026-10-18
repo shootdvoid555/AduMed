@@ -189,6 +189,7 @@ const scrollDataEntryToTop = (): void => {
 const handleSubmitConsultation = async (): Promise<void> => {
     const success = await submitConsultation(undefined, incomingAppointmentId.value ?? undefined);
     if (success) {
+        if (currentPatient.value) await fetchMedicalHistory(currentPatient.value.id);
         scrollDataEntryToTop();
     }
 };
