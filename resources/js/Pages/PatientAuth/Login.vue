@@ -5,7 +5,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 defineProps<{
@@ -32,8 +32,11 @@ const submit = () => {
     <GuestLayout>
         <Head title="Patient Login" />
 
-        <div class="mb-4 text-sm text-slate-600">
-            Sign in with your student or employee number to access appointment scheduling.
+        <div class="mb-6">
+            <h1 class="text-xl font-semibold text-slate-900">Patient Login</h1>
+            <p class="mt-1 text-sm text-slate-500">
+                Sign in with your student or employee number to access appointment scheduling.
+            </p>
         </div>
 
         <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
@@ -102,6 +105,13 @@ const submit = () => {
                     Log in
                 </PrimaryButton>
             </div>
+
+            <p class="mt-4 text-center text-xs text-slate-500">
+                By logging in, you agree to the
+                <Link href="/privacy-policy" class="text-brand-700 underline hover:text-brand-800">
+                    Data Privacy Policy
+                </Link>.
+            </p>
         </form>
     </GuestLayout>
 </template>
