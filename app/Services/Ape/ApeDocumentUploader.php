@@ -12,10 +12,13 @@ use Illuminate\Support\Facades\Storage;
  * and "replace resets review" rules live in exactly one place. Only one
  * document is kept per required test — a re-upload replaces the prior file
  * on disk and clears any existing review, since a physician must look at the
- * new file before clearance can proceed again.
+ * new file before clearance can proceed again. Contents are encrypted before
+ * they reach the disk (see ApeDocumentStorage).
  */
 class ApeDocumentUploader
 {
+    public function __construct(private readonly ApeDocumentStorage $storage) {}
+
     public function upload(
         ApeRequiredTest $requiredTest,
         UploadedFile $file,
@@ -29,7 +32,8 @@ class ApeDocumentUploader
             Storage::disk($disk)->delete($existing->file_path);
         }
 
-        $path = $file->store("ape/{$requiredTest->ape_record_id}", $disk);
+        $path = "ape/{$requiredTest->ape_record_id}/".$file->hashName();
+        $this->storage->put($path, $file->get());
 
         return ApeDocument::updateOrCreate(
             ['ape_required_test_id' => $requiredTest->id],
