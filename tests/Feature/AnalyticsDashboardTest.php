@@ -470,3 +470,20 @@ it('requires the overview permission for the drill-through', function () {
 it('sends guests to log in instead of the drill-through', function () {
     $this->get('/dashboard/drill-through')->assertRedirect();
 });
+
+it('renders the dashboard with an isolate parameter and leaves the data unchanged', function () {
+    seedAnalyticsScenario();
+    $user = staffUser(Role::NURSE);
+
+    $plain = $this->actingAs($user)->get('/dashboard?days=7');
+    $isolated = $this->actingAs($user)->get('/dashboard?days=7&isolate=fever');
+
+    $isolated->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('ClinicStaff/Dashboard')
+        ->where('filters.days', 7)
+        ->has('epidemicCurve.days')
+        ->has('epidemicCurve.symptoms'));
+
+    // Isolation only controls what the chart shows; the server returns the same curve either way.
+    expect($isolated->inertiaProps('epidemicCurve'))->toEqual($plain->inertiaProps('epidemicCurve'));
+});
