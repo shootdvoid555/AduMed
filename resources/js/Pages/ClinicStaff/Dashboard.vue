@@ -8,27 +8,30 @@ import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import CasesByAffiliationCard, {
     type AffiliationCase,
 } from '@/Components/CasesByAffiliationCard.vue';
-import EpidemicCurveChart, {
-    type CurveDay,
-    type CurveSymptom,
-} from '@/Components/EpidemicCurveChart.vue';
+import EpidemicCurveChart from '@/Components/EpidemicCurveChart.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import {
     describeFilters,
     emptyMessage,
+    findIsolated,
     formatDay,
+    readIsolate,
+    replaceIsolateInUrl,
     sourceLine,
+    toChartSeries,
     toSearchParams,
     visit,
     withQuery,
     type AnalyticsFilterState,
+    type CurveDay,
+    type CurveSymptom,
     type FilterOptions,
     type Provenance,
     type WindowInfo,
 } from '@/composables/useAnalyticsFilters';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import { Head, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -64,10 +67,52 @@ const props = defineProps<{
 
 const clusterSort = ref<'status' | 'attack_rate'>('status');
 
+// ─── Isolating one symptom on the epidemic curve ────────────────────────────
+// The isolated symptom lives in the URL (?isolate=cough) so a refresh or a shared
+// link keeps it. It only controls what the chart shows; the symptom filter still
+// decides which symptoms are in the data.
+const page = usePage();
+const isolate = ref<string | null>(readIsolate(page.url));
+watch(
+    () => page.url,
+    (url) => {
+        isolate.value = readIsolate(url);
+    },
+);
+
+const setIsolate = (param: string | null) => {
+    isolate.value = param;
+    replaceIsolateInUrl(param);
+};
+
+// An isolation that is not in the data is cleared (from the page and the URL).
+const dropStaleIsolate = () => {
+    if (isolate.value === null) return;
+    const curve = props.epidemicCurve;
+    const series = toChartSeries(
+        curve.days,
+        curve.symptoms,
+        curve.hidden.length > 0,
+    );
+    if (!findIsolated(isolate.value, series)) setIsolate(null);
+};
+// On first load Inertia rewrites the address bar after setup, so wait until mounted.
+onMounted(dropStaleIsolate);
+watch(() => props.epidemicCurve, dropStaleIsolate);
+
+// Shows a skeleton while a filter or date change is loading.
+const loadingCurve = ref(false);
+const stopStart = router.on('start', () => (loadingCurve.value = true));
+const stopFinish = router.on('finish', () => (loadingCurve.value = false));
+onBeforeUnmount(() => {
+    stopStart();
+    stopFinish();
+});
+
 // ─── Navigation ──────────────────────────────────────────────────────────────
 const changeFilters = (next: AnalyticsFilterState) => {
     clusterSort.value = 'status';
-    visit(route('dashboard'), next);
+    visit(route('dashboard'), next, { isolate: isolate.value ?? undefined });
 };
 
 const openDrill = (
@@ -403,6 +448,9 @@ const activeStaffCard = computed(() => ({
                     :range-label="window.label"
                     :source-text="periodSource"
                     :empty-text="emptyText"
+                    :isolate="isolate"
+                    :loading="loadingCurve"
+                    @isolate="setIsolate"
                     @select="onCurveSelect"
                 />
             </section>

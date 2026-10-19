@@ -1,3 +1,9 @@
+import {
+    OTHER_COLOR,
+    OTHER_KEY,
+    symptomColor,
+    type ChartSeries,
+} from '@/Components/Analytics/chartOptions';
 import { router } from '@inertiajs/vue3';
 
 export type AnalyticsFilterState = {
@@ -186,21 +192,15 @@ export function sourceLine(opts: {
     return `Source: completed consultations, ${branches}, ${range}.${population}${filters}${updated}`;
 }
 
-/** Fixed palette. A symptom always gets the same colour: index = symptom_key mod palette size. */
-export const SYMPTOM_PALETTE = [
-    '#ee4444',
-    '#f59e0b',
-    '#8b5cf6',
-    '#0ea5e9',
-    '#22c55e',
-    '#ec4899',
-    '#14b8a6',
-    '#a16207',
-] as const;
-export const OTHER_COLOR = '#64748b';
-
-export const symptomColor = (symptomKey: number): string =>
-    SYMPTOM_PALETTE[symptomKey % SYMPTOM_PALETTE.length];
+// The palette and symptomColor() live in the chart options file (the single
+// source of the look). Re-exported so the cluster table and drill-through use the
+// same colour for the same symptom.
+export {
+    OTHER_COLOR,
+    OTHER_KEY,
+    SYMPTOM_PALETTE,
+    symptomColor,
+} from '@/Components/Analytics/chartOptions';
 
 export function emptyMessage(
     lastConsultationAt: string | null,
@@ -210,4 +210,100 @@ export function emptyMessage(
     return last
         ? `${what} Last consultation recorded ${last}.`
         : `${what} No consultation has been recorded yet.`;
+}
+
+// ─── Epidemic curve data and isolation ─────────────────────────────────────
+
+export type CurveDay = {
+    date: string;
+    total: number;
+    mean: number;
+    threshold: number;
+    counts: Record<string, number>;
+    other: number;
+};
+
+export type CurveSymptom = { key: number; name: string; cases: number };
+
+/** Same normalisation as the server: trimmed, lower case, single spaces. */
+export const normalizeSymptom = (name: string): string =>
+    name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The isolate value in the URL for the grouped Other series. */
+export const OTHER_ISOLATE = '~other';
+
+export const isolateParamFor = (symptomKey: number, name: string): string =>
+    symptomKey === OTHER_KEY ? OTHER_ISOLATE : normalizeSymptom(name);
+
+/**
+ * Turns the query layer's curve payload into the chart's data contract:
+ * one series per shown symptom (colour stable by key), plus "Other" when the
+ * least frequent symptoms were grouped by the server.
+ */
+export function toChartSeries(
+    days: CurveDay[],
+    symptoms: CurveSymptom[],
+    hasOther: boolean,
+): ChartSeries[] {
+    const series: ChartSeries[] = symptoms.map((s) => ({
+        symptomKey: s.key,
+        label: s.name,
+        color: symptomColor(s.key),
+        counts: days.map((d) => d.counts[s.key] ?? 0),
+    }));
+
+    if (hasOther) {
+        series.push({
+            symptomKey: OTHER_KEY,
+            label: 'Other',
+            color: OTHER_COLOR,
+            counts: days.map((d) => d.other),
+        });
+    }
+
+    return series;
+}
+
+/** Finds the series an isolate URL value refers to, or null when it is not in the data. */
+export function findIsolated(
+    param: string | null | undefined,
+    series: ChartSeries[],
+): ChartSeries | null {
+    if (!param) return null;
+
+    return (
+        series.find((s) => isolateParamFor(s.symptomKey, s.label) === param) ??
+        null
+    );
+}
+
+/** Reads ?isolate= from a URL or query string. */
+export function readIsolate(search: string): string | null {
+    const value = new URLSearchParams(
+        search.includes('?') ? search.slice(search.indexOf('?')) : search,
+    ).get('isolate');
+
+    return value && value.length <= 100 ? value : null;
+}
+
+/** The address with ?isolate= set or removed; every other parameter is kept. */
+export function withIsolate(href: string, isolate: string | null): string {
+    const url = new URL(href, 'http://local.invalid');
+    if (isolate) url.searchParams.set('isolate', isolate);
+    else url.searchParams.delete('isolate');
+
+    return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * Updates ?isolate= without a request. Uses Inertia's client-side replace so the
+ * page URL Inertia tracks stays in step with the address bar (a raw
+ * history.replaceState would be undone by Inertia on the next navigation).
+ */
+export function replaceIsolateInUrl(isolate: string | null): void {
+    const next = withIsolate(
+        `${window.location.pathname}${window.location.search}${window.location.hash}`,
+        isolate,
+    );
+    router.replace({ url: next, preserveScroll: true, preserveState: true });
 }
