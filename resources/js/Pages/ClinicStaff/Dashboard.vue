@@ -343,7 +343,7 @@ const activeStaffCard = computed(() => ({
                     </div>
                     <button
                         type="button"
-                        class="w-full flex-1 rounded-b-lg px-4 pb-4 pt-1 text-left hover:bg-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        class="flex w-full flex-1 flex-col items-start justify-start rounded-b-lg px-4 pb-4 pt-1 text-left hover:bg-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                         :aria-label="`${card.label}: ${card.value}${card.suffix ?? ''}. ${card.actionLabel}`"
                         @click="card.action()"
                     >
