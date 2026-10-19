@@ -17,6 +17,7 @@ use Illuminate\Encryption\Encrypter;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +25,9 @@ use Illuminate\Support\Facades\Storage;
 use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\Flysystem\UnableToDeleteFile;
 use League\Flysystem\UnableToReadFile;
+use League\Flysystem\UnableToWriteFile;
 
 const ENC_PDF = "%PDF-1.4\n%synthetic-ape-body\n%%EOF\n";
 
@@ -462,12 +465,31 @@ class EncFlakyAdapter extends LocalFilesystemAdapter
     /** @var array<string,int> */
     public array $writes = [];
 
+    /** Every write throws, like a provider outage. */
+    public bool $failWrites = false;
+
+    /** @var string[] Paths whose deletion throws. */
+    public array $failDelete = [];
+
     public static array $roots = [];
 
     public function write(string $path, string $contents, Config $config): void
     {
+        if ($this->failWrites) {
+            throw UnableToWriteFile::atLocation($path, 'simulated provider error');
+        }
+
         $this->writes[$path] = ($this->writes[$path] ?? 0) + 1;
         parent::write($path, $contents, $config);
+    }
+
+    public function delete(string $path): void
+    {
+        if (in_array($path, $this->failDelete, true)) {
+            throw UnableToDeleteFile::atLocation($path, 'simulated provider error');
+        }
+
+        parent::delete($path);
     }
 
     public function read(string $path): string
@@ -673,3 +695,145 @@ it('parses APE_ALLOW_PLAINTEXT_DOCUMENTS strictly and fails closed on malformed 
     'typo' => ['flase', false],
     'garbage' => ['maybe', false],
 ]);
+
+// --- upload failure safety: replacement must not destroy the previous document -----
+
+/** Pass $staff when Crypt is mocked: creating a user encrypts its email. */
+function encUpload(ApeRequiredTest $test, string $name, string $body, $staff = null)
+{
+    return test()->actingAs($staff ?? staffUser(Role::DIRECTOR))
+        ->post(route('ape.compliance.required-tests.document.store', $test), [
+            'file' => UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n{$body}\n%%EOF\n"),
+        ]);
+}
+
+function encDownloadBody(ApeDocument $document): string
+{
+    return test()->actingAs(staffUser(Role::DIRECTOR))
+        ->get(route('ape.compliance.documents.download', $document))
+        ->assertOk()
+        ->getContent();
+}
+
+/** Re-resolves the real encrypter after a test replaced it with a Crypt::shouldReceive mock. */
+function encRestoreCrypt(): void
+{
+    app()->forgetInstance('encrypter');
+    Crypt::clearResolvedInstance('encrypter');
+}
+
+it('leaves nothing behind when the first upload fails during encryption', function () {
+    $test = encRequiredTestFor(encEmployee(2026100101));
+    $staff = staffUser(Role::DIRECTOR);
+    Crypt::shouldReceive('encryptString')->andThrow(new RuntimeException('boom'));
+
+    encUpload($test, 'r.pdf', '%FIRST', $staff)->assertStatus(500);
+
+    expect(ApeDocument::count())->toBe(0)
+        ->and(Storage::disk(config('ape.documents_disk'))->allFiles())->toBeEmpty();
+});
+
+it('leaves nothing behind when the first upload fails during the storage write', function () {
+    $adapter = encFlakyDisk();
+    $test = encRequiredTestFor(encEmployee(2026100102));
+    $adapter->failWrites = true;
+
+    encUpload($test, 'r.pdf', '%FIRST')->assertStatus(500);
+
+    expect(ApeDocument::count())->toBe(0)
+        ->and(Storage::disk('flaky')->allFiles())->toBeEmpty();
+});
+
+it('keeps the previous document and reference when a replacement fails during encryption', function () {
+    $test = encRequiredTestFor(encEmployee(2026100103));
+    $staff = staffUser(Role::DIRECTOR);
+    encUpload($test, 'r.pdf', '%ORIGINAL', $staff)->assertCreated();
+    $before = $test->fresh()->document;
+    $storedBefore = encStoredBytes($before);
+
+    Crypt::shouldReceive('encryptString')->andThrow(new RuntimeException('boom'));
+    encUpload($test, 'r2.pdf', '%REPLACEMENT', $staff)->assertStatus(500);
+    encRestoreCrypt();
+
+    $after = $test->fresh()->document;
+    expect($after->file_path)->toBe($before->file_path)
+        ->and($after->original_filename)->toBe('r.pdf')
+        ->and(encStoredBytes($after))->toBe($storedBefore)
+        ->and(Storage::disk(config('ape.documents_disk'))->allFiles())->toHaveCount(1)
+        ->and(encDownloadBody($after))->toContain('%ORIGINAL');
+});
+
+it('keeps the previous document and reference when a replacement fails during the storage write', function () {
+    $adapter = encFlakyDisk();
+    $test = encRequiredTestFor(encEmployee(2026100104));
+    encUpload($test, 'r.pdf', '%ORIGINAL')->assertCreated();
+    $before = $test->fresh()->document;
+
+    $adapter->failWrites = true;
+    encUpload($test, 'r2.pdf', '%REPLACEMENT')->assertStatus(500);
+    $adapter->failWrites = false;
+
+    $after = $test->fresh()->document;
+    expect($after->file_path)->toBe($before->file_path)
+        ->and(Storage::disk('flaky')->allFiles())->toHaveCount(1)
+        ->and(encDownloadBody($after))->toContain('%ORIGINAL');
+});
+
+it('keeps the previous document and removes the new file when the database update fails', function () {
+    $test = encRequiredTestFor(encEmployee(2026100105));
+    encUpload($test, 'r.pdf', '%ORIGINAL')->assertCreated();
+    $before = $test->fresh()->document;
+
+    Event::listen('eloquent.updating: '.ApeDocument::class, function () {
+        throw new RuntimeException('database down');
+    });
+
+    try {
+        encUpload($test, 'r2.pdf', '%REPLACEMENT')->assertStatus(500);
+    } finally {
+        Event::forget('eloquent.updating: '.ApeDocument::class);
+    }
+
+    $after = $test->fresh()->document;
+    expect($after->file_path)->toBe($before->file_path)
+        ->and(Storage::disk(config('ape.documents_disk'))->allFiles())->toBe([$before->file_path])
+        ->and(encDownloadBody($after))->toContain('%ORIGINAL');
+});
+
+it('downloads the new bytes after a successful replacement and leaves no obsolete file', function () {
+    $test = encRequiredTestFor(encEmployee(2026100106));
+    encUpload($test, 'r.pdf', '%ORIGINAL')->assertCreated();
+    $before = $test->fresh()->document;
+
+    encUpload($test, 'r2.pdf', '%REPLACEMENT')->assertCreated();
+
+    $after = $test->fresh()->document;
+    $files = Storage::disk(config('ape.documents_disk'))->allFiles();
+
+    expect($after->file_path)->not->toBe($before->file_path)
+        ->and($files)->toBe([$after->file_path])
+        ->and(encStoredBytes($after))->toStartWith(ApeDocumentStorage::MAGIC)
+        ->and(encDownloadBody($after))->toContain('%REPLACEMENT')->not->toContain('%ORIGINAL')
+        ->and($after->original_filename)->toBe('r2.pdf')
+        ->and($after->reviewed_at)->toBeNull();
+});
+
+it('keeps the new document live and logs only the id when the old file cannot be deleted', function () {
+    $adapter = encFlakyDisk();
+    $test = encRequiredTestFor(encEmployee(2026100107));
+    encUpload($test, 'r.pdf', '%ORIGINAL')->assertCreated();
+    $before = $test->fresh()->document;
+
+    $adapter->failDelete = [$before->file_path];
+    Log::spy();
+
+    encUpload($test, 'r2.pdf', '%REPLACEMENT')->assertCreated();
+
+    $after = $test->fresh()->document;
+    expect($after->file_path)->not->toBe($before->file_path)
+        ->and(encDownloadBody($after))->toContain('%REPLACEMENT');
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->with('APE: replaced document file could not be deleted from storage.', ['ape_document_id' => $after->id]);
+});
