@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
 import AppIcon from '@/Components/AppIcon.vue';
-import { formatDay, TYPE_LABELS } from '@/composables/useAnalyticsFilters';
+import {
+    formatDay,
+    symptomColor,
+    TYPE_LABELS,
+} from '@/composables/useAnalyticsFilters';
 import { computed, ref } from 'vue';
 
 export type Cluster = {
@@ -157,6 +161,15 @@ const canToggle = computed(() => showAll.value || hiddenCount.value > 0);
                             </span>
                         </td>
                         <td class="py-2.5 pr-3 font-medium text-slate-800">
+                            <span
+                                class="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle"
+                                :style="{
+                                    backgroundColor: symptomColor(
+                                        cluster.symptom_key,
+                                    ),
+                                }"
+                                aria-hidden="true"
+                            />
                             {{ cluster.symptom }}
                         </td>
                         <td class="py-2.5 pr-3 text-slate-700">

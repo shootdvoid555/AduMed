@@ -11,8 +11,11 @@ import {
     emptyMessage,
     formatDateTime,
     formatDay,
+    normalizeSymptom,
+    OTHER_COLOR,
     SOURCE_LABELS,
     sourceLine,
+    symptomColor,
     toSearchParams,
     TYPE_LABELS,
     withQuery,
@@ -195,6 +198,21 @@ const sourceText = computed(() => {
         ),
     });
 });
+
+// The same symptom has the same colour here as on the chart (colour comes from its key).
+const symptomKeys = computed(
+    () =>
+        new Map(
+            props.options.symptoms.map((s) => [
+                normalizeSymptom(s.name),
+                s.key,
+            ]),
+        ),
+);
+const colorFor = (name: string): string => {
+    const key = symptomKeys.value.get(normalizeSymptom(name));
+    return key === undefined ? OTHER_COLOR : symptomColor(key);
+};
 
 const patientIdText = (row: Row) =>
     props.revealed && row.patient_id_full
@@ -390,11 +408,29 @@ const patientIdText = (row: Row) =>
                                     {{ row.unit }}
                                 </td>
                                 <td class="px-4 py-2.5 text-slate-700">
-                                    {{
-                                        row.symptoms.length
-                                            ? row.symptoms.join(', ')
-                                            : 'None recorded'
-                                    }}
+                                    <template v-if="row.symptoms.length">
+                                        <span
+                                            v-for="(name, i) in row.symptoms"
+                                            :key="name"
+                                            class="whitespace-nowrap"
+                                        >
+                                            <span
+                                                class="mr-1 inline-block h-2 w-2 rounded-full align-middle"
+                                                :style="{
+                                                    backgroundColor:
+                                                        colorFor(name),
+                                                }"
+                                                aria-hidden="true"
+                                            />{{ name
+                                            }}<template
+                                                v-if="
+                                                    i < row.symptoms.length - 1
+                                                "
+                                                >,
+                                            </template>
+                                        </span>
+                                    </template>
+                                    <template v-else>None recorded</template>
                                     <span
                                         v-if="row.is_follow_up"
                                         class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500"
