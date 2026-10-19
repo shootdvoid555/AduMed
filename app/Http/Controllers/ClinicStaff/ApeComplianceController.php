@@ -8,6 +8,7 @@ use App\Models\ApeRecord;
 use App\Models\ApeRequiredTest;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Services\Ape\ApeDocumentStorage;
 use App\Services\Ape\ApeDocumentUploader;
 use App\Services\Ape\ApeRecordProvisioner;
 use App\Support\AcademicYear;
@@ -36,6 +37,7 @@ class ApeComplianceController extends Controller
     public function __construct(
         private readonly ApeRecordProvisioner $provisioner,
         private readonly ApeDocumentUploader $uploader,
+        private readonly ApeDocumentStorage $documentStorage,
     ) {}
 
     public function index(Request $request): Response
@@ -352,7 +354,7 @@ class ApeComplianceController extends Controller
 
     public function downloadDocument(ApeDocument $apeDocument)
     {
-        return Storage::disk(config('ape.documents_disk'))->response($apeDocument->file_path, $apeDocument->original_filename);
+        return $this->documentStorage->response($apeDocument);
     }
 
     public function deleteDocument(ApeDocument $apeDocument): JsonResponse
