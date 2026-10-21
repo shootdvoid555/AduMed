@@ -1,5 +1,11 @@
+// Public Supabase Storage bucket for the landing page's video and logo. Not
+// a secret, so it's a plain constant rather than a VITE_ env var: Vite bakes
+// import.meta.env.VITE_* values in at build time, but the Docker build stage
+// that runs `npm run build` (see Dockerfile) has no access to Render's env
+// vars, which are only injected at container runtime. A build-time env var
+// here would always resolve to an empty string in production.
 export const ASSETS =
-    (import.meta.env.VITE_LANDING_ASSETS_URL as string | undefined) ?? '';
+    'https://lldtryyethchgngxmpyx.supabase.co/storage/v1/object/public/Landing%20page';
 
 export type ClinicBranch = {
     name: string;
