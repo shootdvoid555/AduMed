@@ -37,7 +37,12 @@ export type IconName =
     | 'trash'
     | 'refresh'
     | 'check'
-    | 'chevron-down';
+    | 'chevron-down'
+    | 'shield'
+    | 'play'
+    | 'pause'
+    | 'map-pin'
+    | 'arrow-right';
 
 defineProps<{
     name: IconName;
@@ -193,5 +198,19 @@ defineProps<{
         />
         <path v-else-if="name === 'check'" d="m5 12.5 4.5 4.5L19 7" />
         <path v-else-if="name === 'chevron-down'" d="m5.5 9.5 6.5 7 6.5-7" />
+        <path
+            v-else-if="name === 'shield'"
+            d="M12 3.5 5 6v5.5c0 5 3 8 7 9 4-1 7-4 7-9V6l-7-2.5ZM9 12l2.2 2.2L15.5 9.5"
+        />
+        <path v-else-if="name === 'play'" d="M7 4.5v15l13-7.5-13-7.5Z" />
+        <path
+            v-else-if="name === 'pause'"
+            d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z"
+        />
+        <template v-else-if="name === 'map-pin'">
+            <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" />
+            <circle cx="12" cy="9.5" r="2.5" />
+        </template>
+        <path v-else-if="name === 'arrow-right'" d="M5 12h14M13 6l6 6-6 6" />
     </svg>
 </template>
