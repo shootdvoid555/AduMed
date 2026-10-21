@@ -26,6 +26,21 @@ final class Permission
      */
     public const CLINIC_MASTER_SCHEDULE_BRANCH_FILTER = 'clinic_master_schedule_branch_filter';
 
+    /** Base/view tier for the Master Schedule's clinic traffic status card. */
+    public const CLINIC_TRAFFIC_STATUS = 'clinic_traffic_status';
+
+    /**
+     * Elevated tier: lets a branch-scoped staff member set their own branch's
+     * traffic status. Effective view access is VIEW OR MANAGE — holding this
+     * key alone is enough to both see and change the status, an admin does
+     * not need to grant both keys. Global staff never get write access
+     * through this key regardless of whether they hold it (see
+     * ClinicTrafficStatusController), mirroring how CLINIC_MASTER_SCHEDULE_
+     * BRANCH_FILTER is a capability that only makes sense for a staff member
+     * who actually has one concrete branch to act on.
+     */
+    public const CLINIC_TRAFFIC_STATUS_MANAGE = 'clinic_traffic_status_manage';
+
     public const PHYSICIAN_SCHEDULE = 'physician_schedule';
 
     public const DENTIST_SCHEDULE = 'dentist_schedule';
@@ -55,6 +70,8 @@ final class Permission
         self::REGISTER_PATIENT,
         self::CLINIC_MASTER_SCHEDULE,
         self::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER,
+        self::CLINIC_TRAFFIC_STATUS,
+        self::CLINIC_TRAFFIC_STATUS_MANAGE,
         self::PHYSICIAN_SCHEDULE,
         self::DENTIST_SCHEDULE,
         self::ODONTOGRAM,
@@ -105,6 +122,8 @@ final class Permission
         self::REGISTER_PATIENT => 'Register Patient',
         self::CLINIC_MASTER_SCHEDULE => 'Master Schedule',
         self::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER => 'Master Schedule — Branch Filter',
+        self::CLINIC_TRAFFIC_STATUS => 'Clinic Traffic Status',
+        self::CLINIC_TRAFFIC_STATUS_MANAGE => 'Clinic Traffic Status — Manage',
         self::PHYSICIAN_SCHEDULE => 'Physician Schedule',
         self::DENTIST_SCHEDULE => 'Dentist Schedule',
         self::ODONTOGRAM => 'Odontogram',
