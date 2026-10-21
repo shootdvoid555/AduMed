@@ -28,3 +28,17 @@ const tones: Record<string, StatusTone> = {
 
 export const statusTone = (status: string | null | undefined): StatusTone =>
     tones[(status ?? '').toLowerCase()] ?? 'neutral';
+
+// For presentations that need a readable colored label without the pill
+// badge shell — same color families as StatusBadge, text-only.
+const toneTextClasses: Record<StatusTone, string> = {
+    success: 'text-emerald-700',
+    warning: 'text-amber-700',
+    orange: 'text-orange-700',
+    danger: 'text-red-700',
+    info: 'text-blue-700',
+    neutral: 'text-slate-600',
+};
+
+export const statusTextClass = (status: string | null | undefined): string =>
+    toneTextClasses[statusTone(status)];
