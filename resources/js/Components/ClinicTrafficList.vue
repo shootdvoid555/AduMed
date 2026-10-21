@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import StatusBadge from '@/Components/StatusBadge.vue';
-import { statusTone } from '@/statusTones';
+import { statusTextClass } from '@/statusTones';
 
 export type ClinicTrafficBranch = {
     id: number;
@@ -54,9 +53,9 @@ function formatUpdatedAt(value: string | null): string {
                         {{ formatUpdatedAt(branch.updatedAt) }}
                     </p>
                 </div>
-                <StatusBadge class="capitalize" :tone="statusTone(branch.status)">
+                <p class="text-sm font-semibold" :class="statusTextClass(branch.status)">
                     {{ branch.label }}
-                </StatusBadge>
+                </p>
             </li>
         </ul>
 
