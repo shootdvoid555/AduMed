@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ClinicTrafficList, {
+    type ClinicTrafficBranch,
+} from '@/Components/ClinicTrafficList.vue';
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
@@ -68,6 +71,7 @@ const props = defineProps<{
     careNotes: CareNote[];
     rescheduleOffer: RescheduleOffer | null;
     recentActivity: ActivityItem[];
+    clinicTraffic: ClinicTrafficBranch[];
     status?: string;
     apeEligible?: boolean;
 }>();
@@ -379,6 +383,8 @@ function describeItem(item: CareNoteItem): string {
                         </ul>
                     </div>
                 </section>
+
+                <ClinicTrafficList :branches="clinicTraffic" />
 
                 <!-- Notes from the clinic: medication and aftercare -->
                 <section

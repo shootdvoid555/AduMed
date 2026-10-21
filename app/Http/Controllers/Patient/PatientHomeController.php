@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Patient;
 
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
+use App\Models\Clinic;
+use App\Models\ClinicFootTrafficCounter;
 use App\Models\DispensingRecord;
 use App\Models\Employee;
 use App\Models\Student;
@@ -72,6 +74,7 @@ class PatientHomeController extends Controller
             'upcomingAppointments' => $upcoming,
             'nextAppointment' => $upcoming->first(),
             'careNotes' => $this->careNotes($patient),
+            'clinicTraffic' => $this->clinicTraffic(),
             'recentActivity' => $this->databaseNotifications($patient, 3)
                 ->merge($this->legacyNotifications($patient, 3))
                 ->sortByDesc('updated_at')
@@ -79,6 +82,30 @@ class PatientHomeController extends Controller
                 ->values(),
             'status' => session('status'),
         ]);
+    }
+
+    /**
+     * Manually reported foot traffic for every active branch, read-only.
+     * A branch without a counter row yet (nobody has reported for it) shows
+     * as a zero count rather than requiring the patient to trigger anything.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function clinicTraffic(): Collection
+    {
+        return Clinic::query()
+            ->where('is_active', true)
+            ->with('footTrafficCounter')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Clinic $branch): array => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'count' => $branch->footTrafficCounter?->current_count ?? 0,
+                'level' => ClinicFootTrafficCounter::levelFor($branch->footTrafficCounter?->current_count ?? 0),
+                'updatedAt' => $branch->footTrafficCounter?->updated_at,
+            ])
+            ->values();
     }
 
     /**
