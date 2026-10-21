@@ -19,6 +19,10 @@ const tones: Record<string, StatusTone> = {
     rescheduled: 'warning',
     rejected: 'danger',
     cancelled: 'danger',
+    // Clinic foot traffic
+    low: 'success',
+    moderate: 'warning',
+    high: 'danger',
 };
 
 export const statusTone = (status: string | null | undefined): StatusTone =>

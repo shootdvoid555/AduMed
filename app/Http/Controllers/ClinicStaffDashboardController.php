@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Clinic;
+use App\Models\ClinicFootTrafficCounter;
 use App\Models\ClinicStaff;
 use App\Services\Analytics\AnalyticsFilters;
 use App\Services\Analytics\AnalyticsQueryService;
@@ -38,6 +40,28 @@ class ClinicStaffDashboardController extends Controller
         $clusters = $analytics->clusters($filters);
         $curve = $analytics->epidemicCurve($filters);
 
+        // Branch-scoped staff only ever see/edit their own branch; global
+        // staff (and anyone without a clinic_staff row) see every active
+        // branch read-only.
+        $footTraffic = Clinic::query()
+            ->where('is_active', true)
+            ->when(
+                $staff && ! $staff->isGlobal(),
+                fn ($query) => $query->where('id', $staff->clinic_id),
+            )
+            ->with('footTrafficCounter')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Clinic $branch): array => [
+                'clinicId' => $branch->id,
+                'branchName' => $branch->name,
+                'count' => $branch->footTrafficCounter?->current_count ?? 0,
+                'level' => ClinicFootTrafficCounter::levelFor($branch->footTrafficCounter?->current_count ?? 0),
+                'updatedAt' => $branch->footTrafficCounter?->updated_at,
+                'canEdit' => $staff !== null && ! $staff->isGlobal() && $staff->clinic_id === $branch->id,
+            ])
+            ->values();
+
         return Inertia::render('ClinicStaff/Dashboard', [
             'summary' => [
                 'activeStaffCount' => $activeStaffCount,
@@ -65,6 +89,7 @@ class ClinicStaffDashboardController extends Controller
             'attackRateThreshold' => app(OutbreakAnalyticsService::class)->attackRateThreshold(),
             // Informational only — the dashboard data itself is always global.
             'clinicBranch' => $staff?->clinic_branch,
+            'footTraffic' => $footTraffic,
         ]);
     }
 

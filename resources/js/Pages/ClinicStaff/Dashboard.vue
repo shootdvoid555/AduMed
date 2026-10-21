@@ -12,6 +12,9 @@ import EpidemicCurveChart, {
     type CurveDay,
     type CurveSymptom,
 } from '@/Components/EpidemicCurveChart.vue';
+import FootTrafficCard, {
+    type FootTrafficBranch,
+} from '@/Components/FootTrafficCard.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import {
     describeFilters,
@@ -60,9 +63,22 @@ const props = defineProps<{
     window: WindowInfo;
     provenance: Provenance;
     attackRateThreshold: number;
+    footTraffic: FootTrafficBranch[];
 }>();
 
 const clusterSort = ref<'status' | 'attack_rate'>('status');
+
+const footTrafficBranches = ref<FootTrafficBranch[]>([...props.footTraffic]);
+
+function onFootTrafficChanged(updated: FootTrafficBranch) {
+    const index = footTrafficBranches.value.findIndex(
+        (branch) => branch.clinicId === updated.clinicId,
+    );
+
+    if (index !== -1) {
+        footTrafficBranches.value[index] = updated;
+    }
+}
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
 const changeFilters = (next: AnalyticsFilterState) => {
@@ -392,6 +408,13 @@ const activeStaffCard = computed(() => ({
                         </div>
                     </div>
                 </article>
+            </section>
+
+            <section>
+                <FootTrafficCard
+                    :branches="footTrafficBranches"
+                    @changed="onFootTrafficChanged"
+                />
             </section>
 
             <section>
