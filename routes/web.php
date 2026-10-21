@@ -4,8 +4,8 @@ use App\Http\Controllers\AnalyticsDrillThroughController;
 use App\Http\Controllers\ClinicStaff\ApeComplianceController;
 use App\Http\Controllers\ClinicStaff\ClinicalTriageController;
 use App\Http\Controllers\ClinicStaff\ClinicManagementController;
-use App\Http\Controllers\ClinicStaff\FootTrafficController;
 use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
+use App\Http\Controllers\ClinicStaff\ClinicTrafficStatusController;
 use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
 use App\Http\Controllers\ClinicStaff\NotificationTestController;
@@ -49,10 +49,6 @@ Route::get('/dashboard', ClinicStaffDashboardController::class)
 Route::get('/dashboard/epidemic-curve', [ClinicStaffDashboardController::class, 'epidemicCurve'])
     ->middleware(['auth', 'permission:overview'])
     ->name('dashboard.epidemic-curve');
-
-Route::patch('/dashboard/foot-traffic/{clinic}', [FootTrafficController::class, 'update'])
-    ->middleware(['auth', 'permission:overview'])
-    ->name('dashboard.foot-traffic.update');
 
 // Drill-through from the Outbreak Analytics widgets down to the consultations behind a number.
 Route::middleware(['auth', 'permission:overview'])->prefix('dashboard/drill-through')->name('dashboard.drill-through.')->group(function () {
@@ -201,6 +197,12 @@ Route::middleware(['auth', 'permission:inventory'])->prefix('inventory')->name('
 Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::class, 'scheduleSnapshot'])
     ->middleware(['auth', 'permission:clinic_master_schedule'])
     ->name('clinic.schedule.snapshot');
+
+// Gated by the dedicated manage tier, not clinic_master_schedule — a staff
+// member can see Master Schedule without being able to set a traffic status.
+Route::patch('/clinic/traffic-status', [ClinicTrafficStatusController::class, 'update'])
+    ->middleware(['auth', 'permission:clinic_traffic_status_manage'])
+    ->name('clinic.traffic-status.update');
 
 // Read-only availability lookup: students and employees need this to see open slots when booking.
 Route::get('/clinic/availabilities', [ClinicMasterScheduleApiController::class, 'indexAvailabilities'])

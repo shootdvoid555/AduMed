@@ -5,8 +5,8 @@ import { statusTone } from '@/statusTones';
 export type ClinicTrafficBranch = {
     id: number;
     name: string;
-    count: number;
-    level: 'low' | 'moderate' | 'high';
+    status: 'low' | 'moderate' | 'slightly_crowded' | 'overcrowded';
+    label: string;
     updatedAt: string | null;
 };
 
@@ -32,11 +32,11 @@ function formatUpdatedAt(value: string | null): string {
         aria-labelledby="clinic-traffic-title"
     >
         <h2 id="clinic-traffic-title" class="text-base font-semibold text-slate-900">
-            Clinic foot traffic
+            Clinic traffic status
         </h2>
         <p class="mt-1 text-sm text-slate-600">
-            Reported manually by on-site clinic staff. These are indicative
-            traffic levels, not a guaranteed real-time count or a confirmed
+            Reported manually by on-site clinic staff. This is an indicative
+            status, not a guaranteed real-time measurement or a confirmed
             capacity limit.
         </p>
 
@@ -54,14 +54,9 @@ function formatUpdatedAt(value: string | null): string {
                         {{ formatUpdatedAt(branch.updatedAt) }}
                     </p>
                 </div>
-                <div class="flex items-center gap-3">
-                    <span class="text-lg font-semibold text-slate-900">
-                        {{ branch.count }}
-                    </span>
-                    <StatusBadge class="capitalize" :tone="statusTone(branch.level)">
-                        {{ branch.level }}
-                    </StatusBadge>
-                </div>
+                <StatusBadge class="capitalize" :tone="statusTone(branch.status)">
+                    {{ branch.label }}
+                </StatusBadge>
             </li>
         </ul>
 

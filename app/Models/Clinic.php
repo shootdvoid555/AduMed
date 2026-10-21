@@ -65,8 +65,8 @@ class Clinic extends Model
         return $this->hasMany(ClinicStaff::class);
     }
 
-    public function footTrafficCounter(): HasOne
+    public function trafficStatus(): HasOne
     {
-        return $this->hasOne(ClinicFootTrafficCounter::class);
+        return $this->hasOne(ClinicTrafficStatus::class);
     }
 }

@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import ClinicTrafficStatusCard, {
+    type TrafficStatus,
+} from '@/Components/ClinicTrafficStatusCard.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
@@ -42,6 +45,7 @@ const props = defineProps<{
     clinicBranch: string | null;
     canToggleBranch: boolean;
     availableBranches: string[];
+    trafficStatus: TrafficStatus | null;
 }>();
 
 /** The branch currently in view. Scoped staff are always pinned to their own; only
@@ -56,6 +60,21 @@ const rescheduledRequestsLive = ref<RequestItem[]>([]);
 const lastSnapshotLabel = ref<string>(
     new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 );
+
+/** Re-synced whenever the branch changes (a fresh Inertia prop for the new
+ *  branch's status), and updated directly from the server's response when
+ *  the current viewer sets a new status themselves. */
+const trafficStatusLive = ref<TrafficStatus | null>(props.trafficStatus);
+watch(
+    () => props.trafficStatus,
+    (t) => {
+        trafficStatusLive.value = t;
+    },
+);
+
+function onTrafficStatusChanged(updated: TrafficStatus) {
+    trafficStatusLive.value = updated;
+}
 
 watch(
     () => props.summary,
@@ -491,6 +510,13 @@ const handleSubmitCloseRemark = async () => {
         <div class="px-4 sm:px-6 lg:px-8">
             <!-- 01 SCHEDULE METRICS / OVERVIEW -->
             <ScheduleMetrics :summary="summaryLive" />
+
+            <div class="mt-4">
+                <ClinicTrafficStatusCard
+                    :traffic-status="trafficStatusLive"
+                    @changed="onTrafficStatusChanged"
+                />
+            </div>
 
             <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
                 <!-- 02 MASTER SCHEDULE GRID -->

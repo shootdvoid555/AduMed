@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Patient;
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
 use App\Models\Clinic;
-use App\Models\ClinicFootTrafficCounter;
+use App\Models\ClinicTrafficStatus;
 use App\Models\DispensingRecord;
 use App\Models\Employee;
 use App\Models\Student;
@@ -85,9 +85,9 @@ class PatientHomeController extends Controller
     }
 
     /**
-     * Manually reported foot traffic for every active branch, read-only.
-     * A branch without a counter row yet (nobody has reported for it) shows
-     * as a zero count rather than requiring the patient to trigger anything.
+     * The manually reported traffic status for every active branch,
+     * read-only. A branch nobody has reported on yet shows as 'low' rather
+     * than requiring the patient's own page view to create anything.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -95,16 +95,20 @@ class PatientHomeController extends Controller
     {
         return Clinic::query()
             ->where('is_active', true)
-            ->with('footTrafficCounter')
+            ->with('trafficStatus')
             ->orderBy('name')
             ->get()
-            ->map(fn (Clinic $branch): array => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'count' => $branch->footTrafficCounter?->current_count ?? 0,
-                'level' => ClinicFootTrafficCounter::levelFor($branch->footTrafficCounter?->current_count ?? 0),
-                'updatedAt' => $branch->footTrafficCounter?->updated_at,
-            ])
+            ->map(function (Clinic $branch): array {
+                $status = $branch->trafficStatus?->status ?? ClinicTrafficStatus::STATUS_LOW;
+
+                return [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'status' => $status,
+                    'label' => ClinicTrafficStatus::labelFor($status),
+                    'updatedAt' => $branch->trafficStatus?->updated_at,
+                ];
+            })
             ->values();
     }
 
