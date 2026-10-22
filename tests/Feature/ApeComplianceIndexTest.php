@@ -163,6 +163,27 @@ it('keeps stats across the whole population regardless of tab, filters and page'
         ->assertInertia(fn ($page) => $page->where('stats', ['total' => 21, 'cleared' => 2, 'pending' => 19]));
 });
 
+it('does not crash when an employee number exceeds 32-bit integer range', function () {
+    // ape_records.employee_number was originally created as a 32-bit
+    // unsignedInteger while employees.employee_number is a 64-bit
+    // unsignedBigInteger. Real 10-digit employee numbers like this one
+    // exceed 2,147,483,647 and used to blow up the per-page ApeRecord
+    // lookup at the database level (Postgres: "value ... is out of range
+    // for type integer"). SQLite doesn't enforce column width the way
+    // Postgres does, so this test can't reproduce the original failure,
+    // but it locks in the expectation and guards against a future
+    // migration re-narrowing the column.
+    apeEmployee(9900000001);
+    apeClear('employee_number', 9900000001);
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('records.data.0.id', 9900000001)
+            ->where('records.data.0.status', 'cleared'));
+});
+
 it('rejects an invalid tab', function () {
     $this->actingAs(staffUser())
         ->get(route('ape.compliance.index', ['tab' => 'nope']))
