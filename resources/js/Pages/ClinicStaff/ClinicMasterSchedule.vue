@@ -564,13 +564,17 @@ const handleSubmitCloseRemark = async () => {
     <div class="py-6">
         <div class="px-4 sm:px-6 lg:px-8">
             <!-- 01 SCHEDULE METRICS / OVERVIEW -->
-            <ScheduleMetrics :summary="summaryLive" />
-
-            <div class="mt-4">
-                <ClinicTrafficStatusCard
-                    :traffic-status="trafficStatusLive"
-                    @changed="onTrafficStatusChanged"
-                />
+            <div class="flex flex-col gap-4 xl:flex-row xl:items-stretch">
+                <div class="xl:flex-1">
+                    <ScheduleMetrics :summary="summaryLive" />
+                </div>
+                <div class="xl:w-80 xl:flex-none">
+                    <ClinicTrafficStatusCard
+                        class="h-full"
+                        :traffic-status="trafficStatusLive"
+                        @changed="onTrafficStatusChanged"
+                    />
+                </div>
             </div>
 
             <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
