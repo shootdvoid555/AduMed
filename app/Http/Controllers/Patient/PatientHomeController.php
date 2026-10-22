@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -82,6 +83,16 @@ class PatientHomeController extends Controller
                 ->values(),
             'status' => session('status'),
         ]);
+    }
+
+    /**
+     * Polling counterpart to the `clinicTraffic` Inertia prop above, so the
+     * patient's home page can refresh traffic status in place without a
+     * reload. Identical query and shape — only the transport differs.
+     */
+    public function trafficStatus(Request $request): JsonResponse
+    {
+        return response()->json(['branches' => $this->clinicTraffic()]);
     }
 
     /**

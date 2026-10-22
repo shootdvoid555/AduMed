@@ -384,3 +384,82 @@ it('still renders the patient home page with its existing data intact', function
             ->has('careNotes')
             ->has('clinicTraffic'));
 });
+
+// ─── Polling endpoints ──────────────────────────────────────────────────────
+
+it('returns the current branch status from the staff polling endpoint', function () {
+    $stClinic = Clinic::where('name', 'ST Clinic')->first();
+    $staff = trafficStatusStaff('ST Clinic');
+    ClinicTrafficStatus::create(['clinic_id' => $stClinic->id, 'status' => 'overcrowded']);
+
+    $this->actingAs($staff)
+        ->getJson(route('clinic.traffic-status.show'))
+        ->assertOk()
+        ->assertJson([
+            'trafficStatus' => [
+                'clinicId' => $stClinic->id,
+                'status' => 'overcrowded',
+                'canManage' => true,
+            ],
+        ]);
+});
+
+it('reflects another staff member\'s change through the staff polling endpoint', function () {
+    $stClinic = Clinic::where('name', 'ST Clinic')->first();
+    $firstStaff = trafficStatusStaff('ST Clinic');
+    $secondStaff = trafficStatusStaff('ST Clinic');
+
+    $this->actingAs($firstStaff)
+        ->patch(route('clinic.traffic-status.update'), ['status' => 'slightly_crowded'])
+        ->assertOk();
+
+    // A different staff member's own poll request — simulating a second open
+    // tab — must see the first staff member's change without any reload.
+    $this->actingAs($secondStaff)
+        ->getJson(route('clinic.traffic-status.show'))
+        ->assertOk()
+        ->assertJson(['trafficStatus' => ['status' => 'slightly_crowded']]);
+});
+
+it('blocks the staff polling endpoint for staff with neither traffic-status permission', function () {
+    $staff = trafficStatusStaff('ST Clinic', Role::PHYSICIAN);
+
+    $this->actingAs($staff)
+        ->getJson(route('clinic.traffic-status.show'))
+        ->assertForbidden();
+});
+
+it('blocks an unauthenticated request to the staff polling endpoint', function () {
+    $this->getJson(route('clinic.traffic-status.show'))->assertUnauthorized();
+});
+
+it('returns the same patient-facing shape from the polling endpoint as the home page prop', function () {
+    $stClinic = Clinic::where('name', 'ST Clinic')->first();
+    ClinicTrafficStatus::create(['clinic_id' => $stClinic->id, 'status' => 'moderate']);
+    $student = trafficStatusStudent(202600965);
+
+    $response = $this->actingAs($student, 'student')
+        ->getJson(route('student.clinic-traffic'))
+        ->assertOk();
+
+    $branch = collect($response->json('branches'))->firstWhere('id', $stClinic->id);
+
+    expect($branch)->not->toBeNull()
+        ->and($branch['status'])->toBe('moderate')
+        ->and($branch['label'])->toBe('Moderate Traffic');
+});
+
+it('excludes inactive clinics from the patient polling endpoint', function () {
+    Clinic::where('name', 'ST Clinic')->update(['is_active' => false]);
+    $student = trafficStatusStudent(202600966);
+
+    $response = $this->actingAs($student, 'student')
+        ->getJson(route('student.clinic-traffic'))
+        ->assertOk();
+
+    expect(collect($response->json('branches'))->firstWhere('name', 'ST Clinic'))->toBeNull();
+});
+
+it('blocks an unauthenticated request to the patient polling endpoint', function () {
+    $this->getJson(route('student.clinic-traffic'))->assertUnauthorized();
+});
