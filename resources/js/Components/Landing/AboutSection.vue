@@ -10,109 +10,112 @@ const { about } = landing;
 const sectionRef = ref<HTMLElement | null>(null);
 const videoRef = ref<HTMLVideoElement | null>(null);
 const videoErrored = ref(false);
-const isPlaying = ref(false);
 
 const { isInView } = useInView(sectionRef);
-
-function play() {
-    videoRef.value?.play();
-    isPlaying.value = true;
-}
-
-function pause() {
-    videoRef.value?.pause();
-    isPlaying.value = false;
-}
-
-function togglePlayback() {
-    isPlaying.value ? pause() : play();
-}
+const reduced = prefersReducedMotion();
 
 watch(isInView, (inView) => {
-    if (inView && !prefersReducedMotion() && !videoErrored.value) {
-        play();
+    if (inView && !reduced && !videoErrored.value) {
+        videoRef.value?.play();
     }
 });
 </script>
 
 <template>
-    <section ref="sectionRef" class="bg-slate-50 py-16 sm:py-20">
+    <section
+        ref="sectionRef"
+        class="relative isolate min-h-[560px] overflow-hidden bg-brand-900 md:min-h-[520px]"
+    >
+        <div class="absolute inset-0">
+            <video
+                v-if="!videoErrored && !reduced"
+                ref="videoRef"
+                class="h-full w-full object-cover object-center"
+                :poster="about.video.poster"
+                muted
+                loop
+                playsinline
+                preload="metadata"
+                :aria-label="about.video.alt"
+                @error="videoErrored = true"
+            >
+                <source :src="about.video.src" type="video/mp4" />
+            </video>
+            <LandingImage
+                v-else
+                :src="about.video.poster"
+                :alt="about.video.alt"
+                class="h-full w-full"
+            />
+        </div>
+
+        <!-- Desktop: solid light blue on the left, fading to transparent on the right -->
         <div
-            class="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14"
+            class="absolute inset-0 hidden md:block"
+            style="
+                background: linear-gradient(
+                    to right,
+                    rgba(219, 234, 254, 0.97) 0%,
+                    rgba(96, 165, 250, 0.55) 42%,
+                    rgba(96, 165, 250, 0) 72%
+                );
+            "
+        />
+        <!-- Mobile: solid at the top where the text sits, fading to transparent toward the bottom -->
+        <div
+            class="absolute inset-0 md:hidden"
+            style="
+                background: linear-gradient(
+                    to bottom,
+                    rgba(219, 234, 254, 0.97) 0%,
+                    rgba(96, 165, 250, 0.6) 52%,
+                    rgba(96, 165, 250, 0) 76%
+                );
+            "
+        />
+
+        <div
+            class="relative mx-auto flex h-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16"
         >
-            <div class="order-1 lg:order-2">
-                <div
-                    class="relative aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-brand-100 to-sky-100 shadow-lg"
-                >
-                    <video
-                        v-if="!videoErrored"
-                        ref="videoRef"
-                        class="h-full w-full object-cover"
-                        :poster="about.video.poster"
-                        muted
-                        loop
-                        playsinline
-                        preload="metadata"
-                        :aria-label="about.video.alt"
-                        @error="videoErrored = true"
+            <div
+                class="flex max-w-[480px] flex-col justify-center text-left sm:text-justify"
+            >
+                <div class="flex items-center gap-3">
+                    <span
+                        class="text-sm font-semibold uppercase tracking-wide text-brand-800"
                     >
-                        <source :src="about.video.src" type="video/mp4" />
-                    </video>
-                    <LandingImage
-                        v-else
-                        :src="about.video.poster"
-                        :alt="about.video.alt"
-                        class="h-full w-full"
-                    />
-
-                    <button
-                        v-if="!videoErrored"
-                        type="button"
-                        class="absolute bottom-3 right-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-brand-700 shadow transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-                        :aria-label="isPlaying ? 'Pause video' : 'Play video'"
-                        @click="togglePlayback"
+                        {{ about.label }}
+                    </span>
+                    <a
+                        href="#contact"
+                        aria-label="Go to clinic locations and contact"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-brand-700/40 text-brand-800 transition hover:bg-brand-700/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
                     >
-                        <AppIcon
-                            :name="isPlaying ? 'pause' : 'play'"
-                            class="h-5 w-5"
-                        />
-                    </button>
+                        <AppIcon name="arrow-right" class="h-4 w-4" />
+                    </a>
                 </div>
-            </div>
 
-            <div class="order-2 lg:order-1">
-                <LandingImage
-                    :src="about.logo.src"
-                    :alt="about.logo.alt"
-                    :width="about.logo.width"
-                    :height="about.logo.height"
-                    class="h-[140px] w-[140px] rounded-full bg-white p-2 shadow-sm"
-                />
-
-                <h2 class="mt-5 text-2xl font-bold text-slate-900 sm:text-3xl">
-                    {{ about.title }}
-                </h2>
+                <div class="mt-4 flex items-center gap-4">
+                    <LandingImage
+                        :src="about.logo.src"
+                        :alt="about.logo.alt"
+                        :width="about.logo.width"
+                        :height="about.logo.height"
+                        class="h-[100px] w-[100px] shrink-0 sm:h-[120px] sm:w-[120px]"
+                    />
+                    <h2
+                        class="max-w-[220px] text-3xl font-light leading-tight text-brand-900 sm:text-4xl"
+                    >
+                        {{ about.title }}
+                    </h2>
+                </div>
 
                 <p
                     v-for="(paragraph, index) in about.body"
                     :key="index"
-                    class="mt-4 text-sm leading-7 text-slate-600"
+                    class="mt-6 text-sm leading-7 text-brand-900"
                 >
                     {{ paragraph }}
-                </p>
-
-                <div class="mt-6 flex flex-wrap gap-2">
-                    <span
-                        v-for="value in about.values"
-                        :key="value"
-                        class="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700"
-                    >
-                        {{ value }}
-                    </span>
-                </div>
-
-                <p class="mt-6 text-sm font-medium text-slate-700">
-                    {{ about.closing }}
                 </p>
             </div>
         </div>
