@@ -106,7 +106,7 @@ export const landing = {
 
     about: {
         label: 'About CHS',
-        title: 'Center for Health Services',
+        titleLines: ['Center for', 'Health Services'],
         body: [
             "The Adamson University Center for Health Services (CHS) espouses the University's vision-mission guided by its core values. CHS is one with the entire Adamson community in delivering to its clientele, namely students, administration, and its entire workforce, optimal health services with a strong sense of responsibility, competency, efficiency, and professional conduct. The Spirit of St. Vincent de Paul serves as the department's inspiration in giving compassionate services to patients who need health care. The enhancement and maintenance of one's health through compassionate, proficient, and timely delivery of basic health services is further bolstered by the Center's continued development efforts in medical information and health education.",
         ],
