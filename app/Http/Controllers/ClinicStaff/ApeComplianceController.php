@@ -171,7 +171,7 @@ class ApeComplianceController extends Controller
             'type' => $type,
             'id' => $number,
             'name' => $name,
-            'department' => $department,
+            'department' => $department ?? 'Unassigned',
             'status' => $record?->status ?? 'not_started',
             'documents_uploaded' => $uploadedCount,
             'documents_required' => $requiredCount,
