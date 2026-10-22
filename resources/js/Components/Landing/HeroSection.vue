@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
-import LandingImage from '@/Components/Landing/LandingImage.vue';
+import HeroCarousel from '@/Components/Landing/HeroCarousel.vue';
 import { landing } from '@/content/landing';
 import { Link } from '@inertiajs/vue3';
 
@@ -8,25 +8,18 @@ const { hero } = landing;
 </script>
 
 <template>
-    <section class="relative overflow-hidden bg-slate-950 text-white">
-        <div class="absolute inset-0">
-            <LandingImage :src="hero.image.src" :alt="hero.image.alt" eager />
-            <div
-                class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/40"
-            />
-        </div>
+    <section class="relative bg-slate-950 text-white">
+        <HeroCarousel
+            :slides="hero.slides"
+            :image-duration-ms="hero.imageDurationMs"
+            :transition-ms="hero.transitionMs"
+        />
 
         <div
             class="relative mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24"
         >
-            <p
-                class="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-4 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-sky-200"
-            >
-                {{ hero.eyebrow }}
-            </p>
-
             <h1
-                class="mt-6 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl"
+                class="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl"
             >
                 {{ hero.title }}
             </h1>
@@ -60,7 +53,7 @@ const { hero } = landing;
             </div>
         </div>
 
-        <div class="relative mx-auto -mb-10 max-w-6xl px-4 sm:px-6">
+        <div class="relative z-20 mx-auto -mb-10 max-w-6xl px-4 sm:px-6">
             <div class="grid gap-4 sm:grid-cols-3">
                 <div
                     v-for="tab in hero.tabs"

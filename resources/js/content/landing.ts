@@ -14,6 +14,10 @@ export type LandingImageData = {
     height: number;
 };
 
+export type HeroSlide =
+    | { type: 'video'; src: string; fallbackImage: string }
+    | { type: 'image'; src: string; alt: string };
+
 export type AudienceCard = {
     title: string;
     text: string;
@@ -21,14 +25,19 @@ export type AudienceCard = {
 };
 
 export type ServiceItem = {
+    id: string;
     title: string;
     text: string;
     image: LandingImageData;
+    /** True when the artwork already has the title baked in, so the card renders image-only. */
+    imageHasLabel?: boolean;
+    enabled?: boolean;
 };
 
 export type ValuePoint = {
     label: string;
     icon: IconName;
+    enabled?: boolean;
 };
 
 export type Step = {
@@ -38,7 +47,6 @@ export type Step = {
 
 export const landing = {
     hero: {
-        eyebrow: 'Adamson University Center for Health Services',
         title: 'Quality Health Care for Every Adamsonian',
         lead: 'Caring for the health and well-being of the Adamson community.',
         body: 'The health of our patients and the clinic team who care for them always comes first. Book visits, keep your records in one place, and help the clinic work from accurate, organized information.',
@@ -48,12 +56,30 @@ export const landing = {
             routeName: 'patient.login',
         },
         secondaryCta: { label: 'Clinic Personnel Login', routeName: 'login' },
-        image: {
-            src: '/images/landing/hero.jpg',
-            alt: 'Student being assisted at the Adamson University clinic',
-            width: 1600,
-            height: 1000,
-        } satisfies LandingImageData,
+        slides: [
+            {
+                type: 'video',
+                src: `${ASSETS}/Header%20Carousel/acms-st-clinic-walkthrough.mp4`,
+                fallbackImage: `${ASSETS}/Header%20Carousel/dental_room.jpg`,
+            },
+            {
+                type: 'image',
+                src: `${ASSETS}/Header%20Carousel/dental_room.jpg`,
+                alt: "A dental treatment room with a dental chair and overhead equipment, next to the clinic's Lactation Room.",
+            },
+            {
+                type: 'image',
+                src: `${ASSETS}/Header%20Carousel/inventory.jpg`,
+                alt: 'A clinic staff member reviewing the ACMS Items Record inventory list on a laptop.',
+            },
+            {
+                type: 'image',
+                src: `${ASSETS}/Header%20Carousel/wards1.jpg`,
+                alt: "Curtained hospital ward beds labeled Bed 1 and Bed 2 in the clinic's Female Ward.",
+            },
+        ] satisfies HeroSlide[],
+        imageDurationMs: 3000,
+        transitionMs: 700,
         tabs: [
             {
                 title: 'Appointments',
@@ -67,31 +93,23 @@ export const landing = {
             },
             {
                 title: 'Digital Health Records',
-                text: 'Secure records, uploads, and the dental odontogram.',
+                text: 'Secure records and document uploads.',
                 icon: 'document',
             },
         ] satisfies QuickLinkTab[],
     },
 
     intro: {
-        title: 'What is MedInfo',
-        body: "MedInfo is the Center for Health Services' web-based system for managing patient information, appointments, and clinic operations across Adamson University's campus clinics. It gives students, employees, and clinic personnel one place to book visits, keep digital medical and dental records, and stay informed.",
+        title: 'What is ACMS?',
+        body: "ACMS, the Adamson University Clinic Management System, is the Center for Health Services' web-based system for managing patient information, appointments, and clinic operations across Adamson University's campus clinics. It gives students, employees, and clinic personnel one place to book visits, keep digital medical and dental records, and stay informed.",
     },
 
     about: {
-        title: 'About the Center for Health Services',
+        label: 'About CHS',
+        title: 'Center for Health Services',
         body: [
             "The Adamson University Center for Health Services (CHS) espouses the University's vision-mission guided by its core values. CHS is one with the entire Adamson community in delivering to its clientele, namely students, administration, and its entire workforce, optimal health services with a strong sense of responsibility, competency, efficiency, and professional conduct. The Spirit of St. Vincent de Paul serves as the department's inspiration in giving compassionate services to patients who need health care. The enhancement and maintenance of one's health through compassionate, proficient, and timely delivery of basic health services is further bolstered by the Center's continued development efforts in medical information and health education.",
         ],
-        values: [
-            'Responsibility',
-            'Competency',
-            'Efficiency',
-            'Professional Conduct',
-            'Compassion',
-        ],
-        closing:
-            'MedInfo supports this mission by giving the Center a secure, web-based way to manage appointments, records, and supplies.',
         logo: {
             src: `${ASSETS}/Adamson%20University.svg`,
             alt: 'Adamson University Center for Health Services logo',
@@ -125,36 +143,47 @@ export const landing = {
 
     services: [
         {
+            id: 'medical',
             title: 'Medical Consultation',
             text: 'In-person consultations with clinic physicians, with digital records kept for every visit.',
             image: {
-                src: '/images/landing/medical.jpg',
-                alt: 'Medical consultation at the clinic',
-                width: 640,
-                height: 480,
+                src: `${ASSETS}/Services%20Images/medical-consultation-card.png`,
+                alt: 'Medical Consultation service card showing the ACMS Clinical Triage screen.',
+                width: 1024,
+                height: 768,
             },
+            imageHasLabel: true,
+            enabled: true,
         },
         {
+            id: 'dental',
             title: 'Dental Consultation',
             text: 'Dental visits with findings and treatments tracked on a digital odontogram.',
             image: {
-                src: '/images/landing/dental.jpg',
-                alt: 'Dental consultation at the clinic',
-                width: 640,
-                height: 480,
+                src: `${ASSETS}/Services%20Images/dental-consultation-card.png`,
+                alt: 'Dental Consultation service card showing the ACMS Odontogram screen.',
+                width: 1024,
+                height: 768,
             },
+            imageHasLabel: true,
+            enabled: true,
         },
         {
+            id: 'ape',
             title: 'Annual Physical Examination',
             text: 'Upload lab results and track APE clearance status online.',
             image: {
-                src: '/images/landing/ape.jpg',
-                alt: 'Annual Physical Examination documentation',
-                width: 640,
-                height: 480,
+                src: `${ASSETS}/Services%20Images/ape-card.png`,
+                alt: 'Annual Physical Examination service card showing the ACMS APE Compliance screen.',
+                width: 1024,
+                height: 768,
             },
+            imageHasLabel: true,
+            enabled: true,
         },
+        // hidden for now, may return
         {
+            id: 'odontogram',
             title: 'Digital Odontogram',
             text: 'An interactive dental chart that keeps findings and treatment history organized per patient.',
             image: {
@@ -163,8 +192,11 @@ export const landing = {
                 width: 640,
                 height: 480,
             },
+            enabled: false,
         },
+        // hidden for now, may return
         {
+            id: 'inventory',
             title: 'Inventory Monitoring',
             text: 'Clinic staff track medicine and supply stock levels, expiry dates, and distribution between branches.',
             image: {
@@ -173,8 +205,11 @@ export const landing = {
                 width: 640,
                 height: 480,
             },
+            enabled: false,
         },
+        // hidden for now, may return
         {
+            id: 'outbreak',
             title: 'Health Monitoring and Outbreak Alerts',
             text: 'A staff-facing dashboard that flags unusual symptom trends per college or department, to guide health advisories.',
             image: {
@@ -183,14 +218,17 @@ export const landing = {
                 width: 640,
                 height: 480,
             },
+            enabled: false,
         },
     ] satisfies ServiceItem[],
 
     valueStrip: [
         { label: 'Online appointments', icon: 'calendar' },
         { label: 'Secure digital records', icon: 'document' },
-        { label: 'Dental odontogram', icon: 'tooth' },
-        { label: 'Inventory monitoring', icon: 'box' },
+        // hidden for now, may return
+        { label: 'Dental odontogram', icon: 'tooth', enabled: false },
+        // hidden for now, may return
+        { label: 'Inventory monitoring', icon: 'box', enabled: false },
         { label: 'Role-based privacy', icon: 'shield' },
     ] satisfies ValuePoint[],
 

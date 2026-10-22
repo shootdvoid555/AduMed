@@ -8,7 +8,7 @@ const mapsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURICom
 </script>
 
 <template>
-    <section class="bg-white py-16 sm:py-20">
+    <section id="contact" class="bg-white py-16 sm:py-20">
         <div class="mx-auto max-w-5xl px-4 sm:px-6">
             <h2
                 class="text-center text-2xl font-bold text-slate-900 sm:text-3xl"
