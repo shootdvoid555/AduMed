@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import LandingImage from '@/Components/Landing/LandingImage.vue';
 import { landing } from '@/content/landing';
+import { computed } from 'vue';
+
+const services = computed(() =>
+    landing.services.filter((service) => service.enabled !== false),
+);
 </script>
 
 <template>
@@ -12,10 +17,10 @@ import { landing } from '@/content/landing';
                 Services and Features
             </h2>
 
-            <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
                 <div
-                    v-for="service in landing.services"
-                    :key="service.title"
+                    v-for="service in services"
+                    :key="service.id"
                     class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
                 >
                     <div class="aspect-[4/3]">
@@ -26,7 +31,7 @@ import { landing } from '@/content/landing';
                             :height="service.image.height"
                         />
                     </div>
-                    <div class="p-5">
+                    <div v-if="!service.imageHasLabel" class="p-5">
                         <h3 class="text-base font-semibold text-slate-900">
                             {{ service.title }}
                         </h3>
