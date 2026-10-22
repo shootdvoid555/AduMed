@@ -137,6 +137,52 @@ function onScheduleWindowFocus() {
     }, 300);
 }
 
+const TRAFFIC_STATUS_POLL_MS = 15000;
+
+let trafficPollTimer: ReturnType<typeof setInterval> | null = null;
+let trafficAbortController: AbortController | null = null;
+
+/** True if `candidate` reflects a state at least as recent as `current` —
+ *  guards against a slow poll response landing after a newer update (either
+ *  this viewer's own change, or a branch-prop refresh) has already applied. */
+function isAtLeastAsRecent(candidate: TrafficStatus | null, current: TrafficStatus | null): boolean {
+    if (!candidate) return false;
+    if (!current) return true;
+
+    const toTime = (value: string | null) => (value ? new Date(value.replace(' ', 'T')).getTime() : 0);
+
+    return toTime(candidate.updatedAt) >= toTime(current.updatedAt);
+}
+
+async function refreshTrafficStatus() {
+    trafficAbortController?.abort();
+    trafficAbortController = new AbortController();
+
+    try {
+        const res = await fetch(
+            route('clinic.traffic-status.show', selectedBranch.value ? { branch: selectedBranch.value } : {}),
+            {
+                signal: trafficAbortController.signal,
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            },
+        );
+        if (!res.ok) return;
+
+        const data = (await res.json()) as { trafficStatus: TrafficStatus | null };
+        if (isAtLeastAsRecent(data.trafficStatus, trafficStatusLive.value)) {
+            trafficStatusLive.value = data.trafficStatus;
+        }
+    } catch (e: unknown) {
+        if (e instanceof Error && e.name === 'AbortError') return;
+        /* keep last good data */
+    }
+}
+
+function onTrafficVisibilityChange() {
+    if (document.visibilityState === 'visible') void refreshTrafficStatus();
+}
+
 // Composable for API calls
 const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, rescheduleAppointment, approveAppointment, saveManageSelections } = useClinicApi(() => selectedBranch.value);
 
@@ -203,6 +249,11 @@ onMounted(() => {
     }, SCHEDULE_SNAPSHOT_POLL_MS);
     document.addEventListener('visibilitychange', onScheduleVisibilityChange);
     window.addEventListener('focus', onScheduleWindowFocus);
+
+    trafficPollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') void refreshTrafficStatus();
+    }, TRAFFIC_STATUS_POLL_MS);
+    document.addEventListener('visibilitychange', onTrafficVisibilityChange);
 });
 
 onUnmounted(() => {
@@ -210,6 +261,10 @@ onUnmounted(() => {
     document.removeEventListener('visibilitychange', onScheduleVisibilityChange);
     window.removeEventListener('focus', onScheduleWindowFocus);
     if (scheduleFocusDebounce) clearTimeout(scheduleFocusDebounce);
+
+    if (trafficPollTimer !== null) clearInterval(trafficPollTimer);
+    document.removeEventListener('visibilitychange', onTrafficVisibilityChange);
+    trafficAbortController?.abort();
 });
 
 // Week navigation and manage mode

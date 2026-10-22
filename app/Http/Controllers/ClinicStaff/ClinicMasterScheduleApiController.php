@@ -9,6 +9,7 @@ use App\Models\StudentAppointment;
 use App\Notifications\AppointmentStatusChangedNotification;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\ClinicScheduleSnapshot;
+use App\Support\ClinicTrafficStatusSnapshot;
 use App\Support\Rbac\Permission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -503,6 +504,21 @@ class ClinicMasterScheduleApiController extends Controller
     public function scheduleSnapshot(Request $request)
     {
         return response()->json(ClinicScheduleSnapshot::build($this->resolveBranchContext($request)));
+    }
+
+    /**
+     * Polling counterpart to the traffic-status card shown on the master
+     * schedule page's initial load — same branch resolution, same
+     * view/manage rules, so a poll tick can never show a staff member data
+     * they couldn't already see on page load.
+     */
+    public function trafficStatusSnapshot(Request $request)
+    {
+        $staff = $request->user()?->clinicStaff;
+
+        return response()->json([
+            'trafficStatus' => ClinicTrafficStatusSnapshot::build($staff, $this->resolveBranchContext($request)),
+        ]);
     }
 
     public function destroyAvailability(Request $request, ClinicAvailability $clinicAvailability)

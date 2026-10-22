@@ -198,6 +198,13 @@ Route::get('/clinic/schedule/snapshot', [ClinicMasterScheduleApiController::clas
     ->middleware(['auth', 'permission:clinic_master_schedule'])
     ->name('clinic.schedule.snapshot');
 
+// Polling counterpart to the trafficStatus Inertia prop — gated by the same
+// view-or-manage permissions as the prop itself, not clinic_master_schedule,
+// so it can never leak data the master-schedule page wouldn't already show.
+Route::get('/clinic/traffic-status', [ClinicMasterScheduleApiController::class, 'trafficStatusSnapshot'])
+    ->middleware(['auth', 'permission:clinic_traffic_status,clinic_traffic_status_manage'])
+    ->name('clinic.traffic-status.show');
+
 // Gated by the dedicated manage tier, not clinic_master_schedule — a staff
 // member can see Master Schedule without being able to set a traffic status.
 Route::patch('/clinic/traffic-status', [ClinicTrafficStatusController::class, 'update'])
@@ -368,6 +375,8 @@ Route::prefix('student')->group(function () {
     Route::middleware(['auth:student', 'profile.complete'])->group(function () {
         Route::get('/home', [PatientHomeController::class, 'show'])
             ->name('student.home');
+        Route::get('/clinic-traffic', [PatientHomeController::class, 'trafficStatus'])
+            ->name('student.clinic-traffic');
 
         Route::get('/account', [PatientAccountController::class, 'edit'])
             ->name('student.account.edit');
@@ -423,6 +432,8 @@ Route::prefix('employee')->group(function () {
     Route::middleware(['auth:employee', 'profile.complete'])->group(function () {
         Route::get('/home', [PatientHomeController::class, 'show'])
             ->name('employee.home');
+        Route::get('/clinic-traffic', [PatientHomeController::class, 'trafficStatus'])
+            ->name('employee.clinic-traffic');
 
         Route::get('/account', [PatientAccountController::class, 'edit'])
             ->name('employee.account.edit');
