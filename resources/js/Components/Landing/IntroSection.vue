@@ -5,7 +5,7 @@ const { intro } = landing;
 </script>
 
 <template>
-    <section class="bg-white pb-12 pt-24 sm:pt-28">
+    <section class="relative z-0 bg-white pb-12 pt-28 sm:pt-32">
         <div class="mx-auto max-w-3xl px-4 text-center sm:px-6">
             <h2 class="text-2xl font-bold text-slate-900 sm:text-3xl">
                 {{ intro.title }}
