@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
+import Dropdown from '@/Components/Dropdown.vue';
 import IconPlaceholder from '@/Components/IconPlaceholder.vue';
 import { useToast } from '@/composables/useToast';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
-export type TrafficStatusValue = 'low' | 'moderate' | 'slightly_crowded' | 'overcrowded';
+export type TrafficStatusValue =
+    | 'low'
+    | 'moderate'
+    | 'slightly_crowded'
+    | 'overcrowded';
 
 export type TrafficStatus = {
     clinicId: number;
@@ -17,40 +22,51 @@ export type TrafficStatus = {
 
 /**
  * Per-status visual treatment for this card only — not promoted to
- * statusTones.ts because these bg/border/icon pairs are specific to this
- * selector's own idle/selected states, not a generic badge tone.
+ * statusTones.ts because these bg/border/text/dot pairs are specific to this
+ * card's own background and dropdown option styling, not a generic badge tone.
  */
 const STATUS_STYLES: Record<
     TrafficStatusValue,
-    { label: string; bg: string; borderIdle: string; borderSelected: string; iconColor: string }
+    {
+        label: string;
+        cardBg: string;
+        cardBorder: string;
+        textColor: string;
+        iconColor: string;
+        dot: string;
+    }
 > = {
     low: {
         label: 'Low Traffic',
-        bg: 'bg-emerald-50',
-        borderIdle: 'border-emerald-200',
-        borderSelected: 'border-emerald-500',
+        cardBg: 'bg-emerald-50',
+        cardBorder: 'border-emerald-200',
+        textColor: 'text-emerald-900',
         iconColor: 'text-emerald-700',
+        dot: 'bg-emerald-500',
     },
     moderate: {
         label: 'Moderate Traffic',
-        bg: 'bg-amber-50',
-        borderIdle: 'border-amber-200',
-        borderSelected: 'border-amber-500',
+        cardBg: 'bg-amber-50',
+        cardBorder: 'border-amber-200',
+        textColor: 'text-amber-900',
         iconColor: 'text-amber-700',
+        dot: 'bg-amber-500',
     },
     slightly_crowded: {
         label: 'Slightly Crowded',
-        bg: 'bg-orange-50',
-        borderIdle: 'border-orange-200',
-        borderSelected: 'border-orange-500',
+        cardBg: 'bg-orange-50',
+        cardBorder: 'border-orange-200',
+        textColor: 'text-orange-900',
         iconColor: 'text-orange-700',
+        dot: 'bg-orange-500',
     },
     overcrowded: {
         label: 'Overcrowded',
-        bg: 'bg-red-50',
-        borderIdle: 'border-red-200',
-        borderSelected: 'border-red-500',
+        cardBg: 'bg-red-50',
+        cardBorder: 'border-red-200',
+        textColor: 'text-red-900',
         iconColor: 'text-red-700',
+        dot: 'bg-red-500',
     },
 };
 
@@ -60,6 +76,10 @@ const props = defineProps<{
     trafficStatus: TrafficStatus | null;
 }>();
 
+const otherStatusOptions = computed(() =>
+    STATUS_OPTIONS.filter((option) => option !== props.trafficStatus?.status),
+);
+
 const emit = defineEmits<{ changed: [status: TrafficStatus] }>();
 
 const { error: toastError } = useToast();
@@ -67,10 +87,16 @@ const { error: toastError } = useToast();
 const pending = ref(false);
 
 const getCsrfToken = (): string =>
-    document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+    document
+        .querySelector('meta[name="csrf-token"]')
+        ?.getAttribute('content') ?? '';
 
 async function selectStatus(value: TrafficStatusValue) {
-    if (!props.trafficStatus || pending.value || value === props.trafficStatus.status) {
+    if (
+        !props.trafficStatus ||
+        pending.value ||
+        value === props.trafficStatus.status
+    ) {
         return;
     }
 
@@ -89,7 +115,9 @@ async function selectStatus(value: TrafficStatusValue) {
         });
 
         if (!response.ok) {
-            toastError(`Couldn't update traffic status for ${props.trafficStatus.branchName}. Please try again.`);
+            toastError(
+                `Couldn't update traffic status for ${props.trafficStatus.branchName}. Please try again.`,
+            );
             return;
         }
 
@@ -104,7 +132,9 @@ async function selectStatus(value: TrafficStatusValue) {
             updatedAt: data.updated_at,
         });
     } catch {
-        toastError(`Couldn't reach the server to update ${props.trafficStatus.branchName}. Check your connection and try again.`);
+        toastError(
+            `Couldn't reach the server to update ${props.trafficStatus.branchName}. Check your connection and try again.`,
+        );
     } finally {
         pending.value = false;
     }
@@ -113,17 +143,24 @@ async function selectStatus(value: TrafficStatusValue) {
 function formatUpdatedAt(value: string | null): string {
     if (!value) return 'No reports yet';
 
-    return `Updated ${new Date(value.replace(' ', 'T')).toLocaleTimeString(undefined, {
-        hour: 'numeric',
-        minute: '2-digit',
-    })}`;
+    return `Updated ${new Date(value.replace(' ', 'T')).toLocaleTimeString(
+        undefined,
+        {
+            hour: 'numeric',
+            minute: '2-digit',
+        },
+    )}`;
 }
 </script>
 
 <template>
     <article
         v-if="trafficStatus"
-        class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
+        class="rounded-lg border p-4 shadow-sm transition-colors"
+        :class="[
+            STATUS_STYLES[trafficStatus.status].cardBg,
+            STATUS_STYLES[trafficStatus.status].cardBorder,
+        ]"
         aria-labelledby="traffic-status-title"
     >
         <div class="flex items-start justify-between gap-4">
@@ -134,50 +171,68 @@ function formatUpdatedAt(value: string | null): string {
                 >
                     Clinic Traffic Status
                 </p>
-                <p class="mt-3 text-lg font-bold text-slate-900">
+                <p
+                    class="mt-3 text-lg font-bold"
+                    :class="STATUS_STYLES[trafficStatus.status].textColor"
+                >
                     {{ trafficStatus.label }}
                 </p>
                 <p class="mt-2 text-sm text-slate-500">
                     {{ trafficStatus.branchName }} ·
-                    <span v-if="pending" class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-transparent" />
+                    <span
+                        v-if="pending"
+                        class="inline-flex items-center gap-1.5"
+                    >
+                        <span
+                            class="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-transparent"
+                        />
                         Saving…
                     </span>
-                    <span v-else>{{ formatUpdatedAt(trafficStatus.updatedAt) }}</span>
+                    <span v-else>{{
+                        formatUpdatedAt(trafficStatus.updatedAt)
+                    }}</span>
                 </p>
             </div>
-            <IconPlaceholder icon="users" :custom-class="`bg-white ${STATUS_STYLES[trafficStatus.status].iconColor}`" />
+            <IconPlaceholder
+                icon="users"
+                :custom-class="`bg-white ${STATUS_STYLES[trafficStatus.status].iconColor}`"
+            />
         </div>
 
-        <div
-            v-if="trafficStatus.canManage"
-            class="mt-4 flex flex-wrap gap-2"
-            role="group"
-            aria-label="Set traffic status"
-        >
-            <button
-                v-for="option in STATUS_OPTIONS"
-                :key="option"
-                type="button"
-                :aria-pressed="trafficStatus.status === option"
-                :disabled="pending"
-                class="flex items-center gap-1.5 rounded-md border p-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
-                :class="[
-                    STATUS_STYLES[option].bg,
-                    trafficStatus.status === option
-                        ? STATUS_STYLES[option].borderSelected
-                        : [STATUS_STYLES[option].borderIdle, 'hover:border-slate-300'],
-                    STATUS_STYLES[option].iconColor,
-                ]"
-                @click="selectStatus(option)"
-            >
-                <AppIcon
-                    v-if="trafficStatus.status === option"
-                    name="check"
-                    class="h-3.5 w-3.5"
-                />
-                {{ STATUS_STYLES[option].label }}
-            </button>
+        <div v-if="trafficStatus.canManage" class="mt-4">
+            <Dropdown align="left" width="48">
+                <template #trigger>
+                    <button
+                        type="button"
+                        :disabled="pending"
+                        aria-label="Change traffic status"
+                        class="inline-flex items-center gap-1.5 rounded-md border bg-white/70 px-3 py-1.5 text-xs font-semibold shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                        :class="[
+                            STATUS_STYLES[trafficStatus.status].cardBorder,
+                            STATUS_STYLES[trafficStatus.status].textColor,
+                        ]"
+                    >
+                        Change status
+                        <AppIcon name="chevron-down" class="h-3.5 w-3.5" />
+                    </button>
+                </template>
+                <template #content>
+                    <button
+                        v-for="option in otherStatusOptions"
+                        :key="option"
+                        type="button"
+                        :disabled="pending"
+                        class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        @click="selectStatus(option)"
+                    >
+                        <span
+                            class="h-2 w-2 rounded-full"
+                            :class="STATUS_STYLES[option].dot"
+                        />
+                        {{ STATUS_STYLES[option].label }}
+                    </button>
+                </template>
+            </Dropdown>
         </div>
     </article>
 </template>
