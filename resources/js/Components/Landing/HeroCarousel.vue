@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
             >
                 <video
                     v-if="slide.type === 'video' && !reduced"
-                    ref="videoRef"
+                    :ref="(el) => (videoRef = el as HTMLVideoElement | null)"
                     class="h-full w-full object-cover object-center"
                     muted
                     playsinline
