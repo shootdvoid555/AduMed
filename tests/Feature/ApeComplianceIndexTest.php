@@ -168,3 +168,33 @@ it('rejects an invalid tab', function () {
         ->get(route('ape.compliance.index', ['tab' => 'nope']))
         ->assertSessionHasErrors('tab');
 });
+
+it('shows a fallback label for an employee with no department assigned', function () {
+    apeEmployee(1);
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index'))
+        ->assertInertia(fn ($page) => $page->where('records.data.0.department', 'Unassigned'));
+});
+
+it('does not crash when an employee is deleted along with its cleared ape record', function () {
+    foreach (range(1, 20) as $n) {
+        apeEmployee($n);
+    }
+    apeClear('employee_number', 1);
+
+    // employee_number carries a cascadeOnDelete FK, so deleting the employee
+    // takes the ape_record with it — this is the DB-level guarantee that
+    // keeps the listing below from ever seeing a dangling reference.
+    Employee::find(1)->delete();
+    $this->assertDatabaseMissing('ape_records', ['employee_number' => 1]);
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('records.total', 19));
+
+    $this->actingAs(staffUser())
+        ->get(route('ape.compliance.index', ['page' => 2]))
+        ->assertOk();
+});
