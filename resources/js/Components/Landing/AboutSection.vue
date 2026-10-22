@@ -89,24 +89,34 @@ watch(isInView, (inView) => {
                     <a
                         href="#contact"
                         aria-label="Go to clinic locations and contact"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-brand-700/40 text-brand-800 transition hover:bg-brand-700/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+                        class="hidden h-8 w-8 items-center justify-center rounded-full border border-brand-700/40 text-brand-800 transition hover:bg-brand-700/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:inline-flex"
                     >
                         <AppIcon name="arrow-right" class="h-4 w-4" />
                     </a>
                 </div>
 
-                <div class="mt-4 flex items-center gap-4">
-                    <LandingImage
-                        :src="about.logo.src"
-                        :alt="about.logo.alt"
-                        :width="about.logo.width"
-                        :height="about.logo.height"
-                        class="h-[100px] w-[100px] shrink-0 sm:h-[120px] sm:w-[120px]"
-                    />
+                <div
+                    class="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4"
+                >
+                    <div class="h-14 w-14 shrink-0 sm:h-[110px] sm:w-[110px]">
+                        <LandingImage
+                            :src="about.logo.src"
+                            :alt="about.logo.alt"
+                            :width="about.logo.width"
+                            :height="about.logo.height"
+                            class="h-full w-full"
+                        />
+                    </div>
                     <h2
-                        class="max-w-[220px] text-3xl font-light leading-tight text-brand-900 sm:text-4xl"
+                        class="text-2xl font-light leading-tight text-brand-900 sm:text-4xl"
                     >
-                        {{ about.title }}
+                        <span
+                            v-for="line in about.titleLines"
+                            :key="line"
+                            class="block"
+                        >
+                            {{ line }}
+                        </span>
                     </h2>
                 </div>
 
