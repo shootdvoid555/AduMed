@@ -572,7 +572,10 @@ const handleSubmitCloseRemark = async () => {
                     <ClinicTrafficStatusCard
                         class="h-full"
                         :traffic-status="trafficStatusLive"
+                        :available-branches="props.availableBranches"
+                        :can-toggle-branch="props.canToggleBranch"
                         @changed="onTrafficStatusChanged"
+                        @view-branch="selectBranch"
                     />
                 </div>
             </div>
