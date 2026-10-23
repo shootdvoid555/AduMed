@@ -11,8 +11,11 @@ import HistoryDetailPanel from '@/Components/Clinical/HistoryDetailPanel.vue';
 import PatientHistoryCard from '@/Components/Clinical/PatientHistoryCard.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
+import type { BodyRegion } from '@/types/clinical';
 
 defineOptions({ layout: ClinicStaffLayout });
+
+const props = defineProps<{ bodyRegions: BodyRegion[] }>();
 
 const {
     searchQuery,
@@ -64,7 +67,7 @@ const {
     removeFollowUpItem,
     updateFollowUpQuantity,
     resetFollowUpForm,
-} = useClinicalTriage();
+} = useClinicalTriage(props.bodyRegions);
 
 import { computed, onMounted, ref, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
@@ -362,20 +365,21 @@ const handleUpdateDispenseNotes = (val: string): void => {
                             aria-disabled="true"
                             class="flex min-h-0 min-w-0 flex-1 select-none flex-col border-0 p-0 opacity-60"
                         >
-                            <ConsultationForm :form-data="formData" />
+                            <ConsultationForm :form-data="formData" :body-regions="bodyRegions" />
                         </fieldset>
 
                         <!-- Consultation Tab -->
                         <ConsultationForm
                             v-else-if="activeTab === 'consultation' && canConsult"
                             :form-data="formData"
+                            :body-regions="bodyRegions"
                             :is-submitting="isSubmitting"
                             :error="submitError"
                             :success="submitSuccess"
                             :inventory-results="inventoryResults"
                             :is-searching-inventory="isSearchingInventory"
                             @add-symptom="(idx, symptom) => addSymptomToRegion(idx, symptom)"
-                            @remove-symptom="(regionIdx, symptomIdx) => removeSymptomFromRegion(regionIdx, symptomIdx)"
+                            @remove-symptom="(regionIdx, symptomId) => removeSymptomFromRegion(regionIdx, symptomId)"
                             @add-region="addSymptomRegion"
                             @remove-region="(idx) => removeSymptomRegion(idx)"
                             @submit="handleSubmitConsultation"
@@ -389,6 +393,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                         <HistoryDetailPanel
                             v-else-if="activeTab === 'history' && selectedHistoryRecord"
                             :record="selectedHistoryRecord"
+                            :body-regions="bodyRegions"
                             :is-resolving-follow-up="isResolvingFollowUp"
                             :inventory-results="inventoryResults"
                             :is-searching-inventory="isSearchingInventory"

@@ -5,11 +5,34 @@ import type {
     InventoryItem,
     DispensedItem,
     PatientSuggestion,
+    CatalogSymptom,
+    BodyRegion,
 } from '@/types/clinical';
 import { usePatientHistory } from '@/composables/usePatientHistory';
 import { usePatientSuggestions } from '@/composables/usePatientSuggestions';
 
-export function useClinicalTriage() {
+/**
+ * Laravel's 422 JSON body carries the useful, field-specific message (e.g.
+ * "the symptom X is not applicable to region Y") under `errors`, not under
+ * the generic top-level `message` — prefer that so the user sees the actual
+ * reason instead of a boilerplate "The given data was invalid." Falls back
+ * to `message`, then a generic string, so unrelated/non-validation failures
+ * (500s, network errors) still surface something.
+ */
+function extractErrorMessage(errorData: any): string {
+    const fieldErrors = errorData?.errors as Record<string, string[]> | undefined;
+    if (fieldErrors) {
+        const symptomError = fieldErrors.symptom_assessments?.[0];
+        if (symptomError) return symptomError;
+
+        const firstField = Object.values(fieldErrors)[0];
+        if (Array.isArray(firstField) && firstField.length > 0) return firstField[0];
+    }
+
+    return errorData?.message || 'Failed to submit consultation.';
+}
+
+export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
     // Search & Patient State
     const searchQuery = ref<string>('');
     const isLoadingSearch = ref<boolean>(false);
@@ -71,11 +94,29 @@ export function useClinicalTriage() {
 
     // Computed Properties
     const hasValidPatient = computed(() => currentPatient.value !== null);
+
+    // A selected symptom is invalid once it no longer applies to its region's
+    // current value (not systemic, not linked) — e.g. after the region was
+    // changed without clearing the selection. Flagged chips must be resolved
+    // (removed, or the region changed back) before the form can submit.
+    const isSymptomValidForAssessment = (symptom: CatalogSymptom, bodyRegionName: string): boolean => {
+        if (symptom.is_systemic) return true;
+        const bodyRegion = bodyRegions.find((r) => r.name === bodyRegionName);
+        return bodyRegion !== undefined && symptom.body_region_ids.includes(bodyRegion.id);
+    };
+
+    const hasInvalidSymptomSelections = computed(() =>
+        formData.symptom_assessments.some((assessment) =>
+            assessment.symptoms.some((symptom) => !isSymptomValidForAssessment(symptom, assessment.body_region)),
+        ),
+    );
+
     const canSubmitForm = computed(() => {
         return (
             hasValidPatient.value &&
             formData.symptom_assessments.some((a) => a.body_region && a.symptoms.length > 0) &&
-            formData.nurse_remarks.trim().length > 0
+            formData.nurse_remarks.trim().length > 0 &&
+            !hasInvalidSymptomSelections.value
         );
     });
 
@@ -188,19 +229,20 @@ export function useClinicalTriage() {
     };
 
     // Add symptom to a specific region
-    const addSymptomToRegion = (regionIndex: number, symptom: string): void => {
+    const addSymptomToRegion = (regionIndex: number, symptom: CatalogSymptom): void => {
         if (regionIndex >= 0 && regionIndex < formData.symptom_assessments.length) {
             const region = formData.symptom_assessments[regionIndex];
-            if (symptom.trim() && !region.symptoms.includes(symptom.trim())) {
-                region.symptoms.push(symptom.trim());
+            if (!region.symptoms.some((s) => s.id === symptom.id)) {
+                region.symptoms.push(symptom);
             }
         }
     };
 
     // Remove symptom from a specific region
-    const removeSymptomFromRegion = (regionIndex: number, symptomIndex: number): void => {
+    const removeSymptomFromRegion = (regionIndex: number, symptomId: number): void => {
         if (regionIndex >= 0 && regionIndex < formData.symptom_assessments.length) {
-            formData.symptom_assessments[regionIndex].symptoms.splice(symptomIndex, 1);
+            const region = formData.symptom_assessments[regionIndex];
+            region.symptoms = region.symptoms.filter((s) => s.id !== symptomId);
         }
     };
 
@@ -262,6 +304,20 @@ export function useClinicalTriage() {
         }
 
         const isFollowUp = parentAppointmentId !== undefined;
+
+        // Handler-level re-check: the submit buttons in ConsultationForm.vue
+        // and HistoryDetailPanel.vue already disable themselves while a
+        // symptom selection is invalid for its region, but this is the one
+        // place both of those forms' data ultimately funnel through before
+        // hitting the network — so it's enforced again here rather than
+        // trusted to the UI, in case of a keyboard submit or another caller.
+        if (hasInvalidSymptomSelections.value) {
+            const msg = 'Resolve the symptom selections that no longer apply to their selected body region before submitting.';
+            if (isFollowUp) { followUpError.value = msg; }
+            else { submitError.value = msg; }
+            return false;
+        }
+
         if (isFollowUp) {
             isSubmittingFollowUp.value = true;
             followUpError.value = '';
@@ -273,9 +329,9 @@ export function useClinicalTriage() {
         }
 
         try {
-            const filteredSymptoms = formData.symptom_assessments.filter(
-                (a) => a.body_region && a.symptoms.length > 0,
-            );
+            const filteredSymptoms = formData.symptom_assessments
+                .filter((a) => a.body_region && a.symptoms.length > 0)
+                .map((a) => ({ body_region: a.body_region, symptoms: a.symptoms.map((s) => s.id) }));
 
             const payload: Record<string, unknown> = {
                 student_id: currentPatient.value!.id,
@@ -309,7 +365,7 @@ export function useClinicalTriage() {
 
             if (!response.ok) {
                 const errorData = await response.json();
-                const msg = errorData.message || 'Failed to submit consultation.';
+                const msg = extractErrorMessage(errorData);
                 if (isFollowUp) { followUpError.value = msg; isSubmittingFollowUp.value = false; }
                 else { submitError.value = msg; isSubmitting.value = false; }
                 return false;
@@ -551,6 +607,7 @@ export function useClinicalTriage() {
         // Computed
         hasValidPatient,
         canSubmitForm,
+        hasInvalidSymptomSelections,
 
         // Consultation Methods
         fetchPatientRecord,

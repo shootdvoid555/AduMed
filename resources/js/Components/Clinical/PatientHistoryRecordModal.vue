@@ -62,7 +62,7 @@ const visitTitle = computed(() => {
                 <DentalHistoryDetail :record="record" />
             </template>
 
-            <HistoryDetailPanel v-else :record="record" @close="$emit('close')" />
+            <HistoryDetailPanel v-else :record="record" :body-regions="[]" @close="$emit('close')" />
         </div>
     </Modal>
 </template>

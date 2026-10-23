@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
-import type { ConsultationFormData, InventoryItem } from '@/types/clinical';
+import { computed, nextTick, ref, watch } from 'vue';
+import type { BodyRegion, CatalogSymptom, ConsultationFormData, InventoryItem } from '@/types/clinical';
 import AppIcon from '@/Components/AppIcon.vue';
+import SymptomSelector from '@/Components/Clinical/SymptomSelector.vue';
 
 interface Props {
     formData: ConsultationFormData;
+    bodyRegions: BodyRegion[];
     isSubmitting?: boolean;
     error?: string;
     success?: boolean;
@@ -13,8 +15,8 @@ interface Props {
 }
 
 interface Emits {
-    (e: 'add-symptom', regionIndex: number, symptom: string): void;
-    (e: 'remove-symptom', regionIndex: number, symptomIndex: number): void;
+    (e: 'add-symptom', regionIndex: number, symptom: CatalogSymptom): void;
+    (e: 'remove-symptom', regionIndex: number, symptomId: number): void;
     (e: 'add-region'): void;
     (e: 'remove-region', regionIndex: number): void;
     (e: 'submit'): void;
@@ -32,9 +34,6 @@ const props = withDefaults(defineProps<Props>(), {
     isSearchingInventory: false,
 });
 
-// Local state for symptom input fields
-const symptomInputs = ref<Record<number, string>>({});
-
 // Blood pressure split inputs — combined into "systolic/diastolic" string on the formData
 const bpSystolic = ref<number | undefined>(undefined);
 const bpDiastolic = ref<number | undefined>(undefined);
@@ -45,23 +44,6 @@ watch([bpSystolic, bpDiastolic], ([sys, dia]) => {
         props.formData.vitals.blood_pressure = '';
     }
 });
-
-const bodyRegionOptions = [
-    'Head',
-    'Neck',
-    'Chest',
-    'Back',
-    'Left Arm',
-    'Right Arm',
-    'Left Hand',
-    'Right Hand',
-    'Abdomen',
-    'Left Leg',
-    'Right Leg',
-    'Left Foot',
-    'Right Foot',
-    'Other',
-];
 
 const timeOptions = [
     '08:00',
@@ -75,23 +57,30 @@ const timeOptions = [
     '17:00',
 ];
 
-const getSymptomInput = (regionIndex: number): string => {
-    return symptomInputs.value[regionIndex] || '';
-};
-
-const setSymptomInput = (regionIndex: number, value: string): void => {
-    symptomInputs.value[regionIndex] = value;
-};
-
-const handleAddSymptom = (regionIndex: number): void => {
-    const symptom = getSymptomInput(regionIndex);
-    if (symptom.trim()) {
-        emit('add-symptom', regionIndex, symptom);
-        setSymptomInput(regionIndex, '');
-    }
-};
-
 const emit = defineEmits<Emits>();
+
+// Symptoms selected before a body region change that no longer apply to the
+// new region (not systemic, not linked) — flagged, not silently dropped.
+const invalidSymptomIds = (regionIndex: number): number[] => {
+    const region = props.formData.symptom_assessments[regionIndex];
+    const bodyRegion = props.bodyRegions.find((r) => r.name === region.body_region);
+    return region.symptoms
+        .filter((s) => !s.is_systemic && (!bodyRegion || !s.body_region_ids.includes(bodyRegion.id)))
+        .map((s) => s.id);
+};
+
+// Aggregates invalidSymptomIds across every region block — used to disable
+// submission and to explain, inline, that flagged chips must be resolved
+// before the form can go out. Re-checked in handleSubmit (not just the
+// disabled attribute) so Enter-key submission can't slip past it.
+const hasAnyInvalidSymptoms = computed(() =>
+    props.formData.symptom_assessments.some((_, regionIndex) => invalidSymptomIds(regionIndex).length > 0),
+);
+
+const handleSubmit = (): void => {
+    if (hasAnyInvalidSymptoms.value) return;
+    emit('submit');
+};
 
 // Local state for section 04 dispense search
 const dispenseSearchInput = ref('');
@@ -127,7 +116,7 @@ watch(
 </script>
 
 <template>
-    <form @submit.prevent="$emit('submit')" class="flex min-h-0 flex-col lg:h-full">
+    <form @submit.prevent="handleSubmit" class="flex min-h-0 flex-col lg:h-full">
         <!-- CLINICAL DATA ENTRY Header (pinned) -->
         <div class="border-b border-slate-200 pb-4">
             <h3 class="text-sm font-bold uppercase tracking-wide text-slate-900">
@@ -209,55 +198,26 @@ watch(
                             class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
                         >
                             <option value="">Select a region...</option>
-                            <option v-for="opt in bodyRegionOptions" :key="opt" :value="opt">
-                                {{ opt }}
+                            <option v-for="opt in bodyRegions" :key="opt.id" :value="opt.name">
+                                {{ opt.name }}
                             </option>
                         </select>
                     </div>
 
-                    <!-- Symptoms Input & List -->
+                    <!-- Symptom Selector -->
                     <div>
-                        <label :for="`symptoms-input-${regionIndex}`" class="block text-sm font-medium text-slate-700">
+                        <label class="block text-sm font-medium text-slate-700">
                             Specific Symptoms
                         </label>
-                        <div class="mt-1 flex gap-2">
-                            <input
-                                :id="`symptoms-input-${regionIndex}`"
-                                :value="getSymptomInput(regionIndex)"
-                                @input="setSymptomInput(regionIndex, ($event.target as HTMLInputElement).value)"
-                                type="text"
-                                placeholder="Type symptom..."
-                                class="flex-1 rounded-md border border-slate-300 px-3 py-2 shadow-sm placeholder-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
-                                @keyup.enter="handleAddSymptom(regionIndex)"
+                        <div class="mt-1">
+                            <SymptomSelector
+                                :body-regions="bodyRegions"
+                                :body-region-name="region.body_region"
+                                :selected="region.symptoms"
+                                :invalid-ids="invalidSymptomIds(regionIndex)"
+                                @add="(symptom) => $emit('add-symptom', regionIndex, symptom)"
+                                @remove="(symptomId) => $emit('remove-symptom', regionIndex, symptomId)"
                             />
-                            <button
-                                type="button"
-                                @click="handleAddSymptom(regionIndex)"
-                                class="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-                            >
-                                Add (+)
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Symptoms List -->
-                    <div v-if="region.symptoms.length > 0" class="space-y-2">
-                        <p class="text-xs font-medium text-slate-600">Added Symptoms:</p>
-                        <div class="flex flex-wrap gap-2">
-                            <span
-                                v-for="(symptom, symptomIndex) in region.symptoms"
-                                :key="symptom"
-                                class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-800"
-                            >
-                                {{ symptom }}
-                                <button
-                                    type="button"
-                                    @click="$emit('remove-symptom', regionIndex, symptomIndex)"
-                                    class="text-brand-700 hover:text-brand-800"
-                                >
-                                    <AppIcon name="x-mark" class="h-3.5 w-3.5" />
-                                </button>
-                            </span>
                         </div>
                     </div>
 
@@ -544,6 +504,14 @@ watch(
                 <p class="text-sm text-red-800">{{ error }}</p>
             </div>
 
+            <!-- Invalid Symptom Selections -->
+            <div v-if="hasAnyInvalidSymptoms" class="rounded-md bg-red-50 p-4">
+                <p class="text-sm text-red-800">
+                    Resolve the symptom selections flagged in red above — they no longer apply to their
+                    selected body region. Remove them or change the region back before submitting.
+                </p>
+            </div>
+
             <!-- Success Message -->
             <div v-if="success" class="rounded-md bg-green-50 p-4">
                 <p class="text-sm text-green-800">Consultation record submitted successfully!</p>
@@ -553,7 +521,7 @@ watch(
             <div class="flex gap-4">
                 <button
                     type="submit"
-                    :disabled="isSubmitting"
+                    :disabled="isSubmitting || hasAnyInvalidSymptoms"
                     class="flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-6 py-3.5 font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {{ isSubmitting ? 'Submitting...' : 'Submit Patient Record' }}

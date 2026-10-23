@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\BodyRegion;
 use App\Models\DentalRecord;
 use App\Models\DispensingRecord;
 use App\Models\Employee;
@@ -10,11 +11,13 @@ use App\Models\InventoryItem;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Models\PatientMedicalInfo;
+use App\Models\Symptom;
 use App\Services\InventoryStockService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,7 +29,9 @@ class ClinicalTriageController extends Controller
 
     public function index(): Response
     {
-        return Inertia::render('ClinicStaff/ClinicalTriage');
+        return Inertia::render('ClinicStaff/ClinicalTriage', [
+            'bodyRegions' => BodyRegion::query()->orderBy('sort_order')->get(['id', 'key', 'name']),
+        ]);
     }
 
     /**
@@ -407,6 +412,7 @@ class ClinicalTriageController extends Controller
             'symptom_assessments' => 'nullable|array',
             'symptom_assessments.*.body_region' => 'required_with:symptom_assessments|string',
             'symptom_assessments.*.symptoms' => 'required_with:symptom_assessments|array|min:1',
+            'symptom_assessments.*.symptoms.*' => 'integer|exists:symptoms,id',
             'nurse_remarks' => 'nullable|string',
             'follow_up_plan.requires_follow_up' => 'required|boolean',
             'follow_up_plan.preferred_date' => 'nullable|date_format:Y-m-d',
@@ -428,10 +434,11 @@ class ClinicalTriageController extends Controller
 
             $clinicBranch = $this->currentClinicBranch();
 
+            $symptoms = $this->resolveSymptomAssessments($request->input('symptom_assessments', []));
+
             $alreadyCompleted = false;
 
-            $appointment = DB::transaction(function () use ($request, $student, $employee, $clinicBranch, &$alreadyCompleted) {
-                $symptoms = $request->input('symptom_assessments', []);
+            $appointment = DB::transaction(function () use ($request, $student, $employee, $clinicBranch, $symptoms, &$alreadyCompleted) {
                 $consultationData = [
                     'chief_complaint' => collect($symptoms)->pluck('body_region')->filter()->join(', ') ?: 'Follow-up Visit',
                     'additional_notes' => $request->input('nurse_remarks'),
@@ -527,6 +534,8 @@ class ClinicalTriageController extends Controller
                 'message' => 'Consultation record submitted successfully.',
                 'data' => $appointment,
             ], 201);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Illuminate\Http\Exceptions\HttpResponseException | \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             throw $e;
         } catch (\Exception $e) {
@@ -534,6 +543,60 @@ class ClinicalTriageController extends Controller
 
             return response()->json(['message' => 'Error submitting consultation.'], 500);
         }
+    }
+
+    /**
+     * Resolves each submitted symptom id against the catalog and rejects
+     * inactive symptoms or ones not applicable to the submitted body region
+     * (region match or systemic) — the UI prevents this combination, but the
+     * server is the source of truth. Returns the same
+     * [{body_region, symptoms: string[]}] shape storeConsultation has always
+     * persisted, now backed by catalog names instead of free text.
+     *
+     * @param array<int, array{body_region: string, symptoms: array<int, int>}> $assessments
+     * @return array<int, array{body_region: string, symptoms: array<int, string>}>
+     */
+    private function resolveSymptomAssessments(array $assessments): array
+    {
+        $resolved = [];
+
+        foreach ($assessments as $assessment) {
+            $bodyRegionName = $assessment['body_region'] ?? null;
+            $symptomIds = $assessment['symptoms'] ?? [];
+
+            if (!$bodyRegionName || empty($symptomIds)) {
+                continue;
+            }
+
+            $bodyRegion = BodyRegion::where('name', $bodyRegionName)->first();
+
+            $symptoms = Symptom::with('bodyRegions')->whereIn('id', $symptomIds)->get();
+
+            $names = [];
+
+            foreach ($symptoms as $symptom) {
+                if (!$symptom->is_active) {
+                    throw ValidationException::withMessages([
+                        'symptom_assessments' => "The symptom \"{$symptom->name}\" is no longer active.",
+                    ]);
+                }
+
+                if (!$symptom->isApplicableToBodyRegion($bodyRegion)) {
+                    throw ValidationException::withMessages([
+                        'symptom_assessments' => "The symptom \"{$symptom->name}\" is not applicable to the region \"{$bodyRegionName}\".",
+                    ]);
+                }
+
+                $names[] = $symptom->name;
+            }
+
+            $resolved[] = [
+                'body_region' => $bodyRegionName,
+                'symptoms' => $names,
+            ];
+        }
+
+        return $resolved;
     }
 
     private function getAppointmentStatus($appointment): string

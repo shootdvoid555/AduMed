@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\BodyRegion;
 use App\Models\ClinicStaff;
 use App\Models\DentalRecord;
 use App\Models\Student;
 use App\Models\StudentAppointment;
+use App\Models\Symptom;
 use App\Models\User;
 use App\Support\Rbac\Role;
 
@@ -42,10 +44,16 @@ function completionAppointment(string $type = 'General', array $overrides = []):
 
 function consultationPayload(int $appointmentId, $patient = 20240001): array
 {
+    $headache = Symptom::firstOrCreate(
+        ['normalized_name' => 'headache'],
+        ['name' => 'Headache'],
+    );
+    $headache->bodyRegions()->syncWithoutDetaching([BodyRegion::where('key', 'head')->first()->id]);
+
     return [
         'student_id' => $patient,
         'appointment_id' => $appointmentId,
-        'symptom_assessments' => [['body_region' => 'Head', 'symptoms' => ['Headache']]],
+        'symptom_assessments' => [['body_region' => 'Head', 'symptoms' => [$headache->id]]],
         'follow_up_plan' => ['requires_follow_up' => false],
     ];
 }

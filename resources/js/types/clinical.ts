@@ -61,9 +61,23 @@ export interface MedicalHistoryRecord {
     children?: MedicalHistoryRecord[];
 }
 
+export interface CatalogSymptom {
+    id: number;
+    name: string;
+    is_systemic: boolean;
+    body_region_ids: number[];
+}
+
+export interface BodyRegion {
+    id: number;
+    key: string;
+    name: string;
+}
+
 export interface SymptomAssessment {
     body_region: string;
-    symptoms: string[];
+    /** Selected catalog symptoms for this region block. */
+    symptoms: CatalogSymptom[];
 }
 
 export interface VitalSigns {
