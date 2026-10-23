@@ -7,8 +7,10 @@ use App\Models\Employee;
 use App\Models\Student;
 use App\Rules\PhilippineMobileNumber;
 use App\Support\EmailHash;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -107,6 +109,28 @@ class PatientProfileSetup
     }
 
     /**
+     * Reads an encrypted email/phone field, guarding against ciphertext that
+     * no longer decrypts (legacy pre-encryption data, a key rotation, or
+     * corruption) so one bad row can't 500 an entire listing page. Returns
+     * null — never a fabricated value — and logs only the model type, key,
+     * and field name, never the plaintext or ciphertext.
+     */
+    public static function safeField(Student|Employee $patient, string $field): ?string
+    {
+        try {
+            return $patient->{$field};
+        } catch (DecryptException) {
+            Log::warning('Patient profile: encrypted field failed to decrypt.', [
+                'patient_type' => $patient instanceof Student ? 'student' : 'employee',
+                'patient_id' => $patient->getKey(),
+                'field' => $field,
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
      * What the form shows: current values for review, plus the fields the
      * clinic owns that the patient can see but not change here.
      *
@@ -142,8 +166,8 @@ class PatientProfileSetup
                 'middle_initial' => $patient->middle_initial,
                 'suffix' => $patient->suffix,
                 'birthdate' => $patient->birthdate?->toDateString(),
-                'email' => $patient->email,
-                'phone' => $patient->phone,
+                'email' => self::safeField($patient, 'email'),
+                'phone' => self::safeField($patient, 'phone'),
             ],
         ];
     }
