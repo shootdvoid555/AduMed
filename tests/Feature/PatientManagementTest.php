@@ -3,7 +3,9 @@
 use App\Models\Employee;
 use App\Models\Student;
 use App\Support\Rbac\Role;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 function pmStudent(int $number, array $attributes = []): Student
@@ -70,6 +72,40 @@ it('exposes college for students and null for employees', function () {
             ->where('patients.data.1.college', null)
             ->where('filterOptions.colleges', fn ($colleges) => collect($colleges)->contains('name', 'College of Engineering'))
             ->where('filterOptions.departments', ['Registrar']));
+});
+
+it('skips a roster row whose account was removed between the roster and hydration queries, without 500ing', function () {
+    pmStudent(202300001, ['last_name' => 'Aaa']);
+    $toRemove = pmStudent(202300002, ['last_name' => 'Bbb']);
+    pmEmployee(2023000001, ['last_name' => 'Ccc']);
+
+    // Simulates the race the fix guards against: the roster snapshot query
+    // (the `union` subquery) still sees the row, but by the time the
+    // Student::whereIn(...) hydration query runs, the account is gone.
+    // paginate() runs a count query and the roster select, both containing
+    // "union" — only remove the account after the second (the roster rows
+    // themselves), so the row is still in the paginated roster but missing
+    // from the Student::whereIn(...) hydration that follows.
+    $unionQueriesSeen = 0;
+    DB::listen(function ($query) use (&$unionQueriesSeen, $toRemove) {
+        if (str_contains($query->sql, 'union') && ++$unionQueriesSeen === 2) {
+            DB::table('students')->where('student_number', $toRemove->student_number)->delete();
+        }
+    });
+
+    Log::spy();
+
+    $this->actingAs(staffUser())->get(route('patient.management.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('patients.data', 2)
+            ->where('patients.total', 3)
+            ->where('patients.data.0.id', 202300001)
+            ->where('patients.data.1.id', 2023000001));
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->withArgs(fn ($message, $context) => $context['type'] === 'student' && $context['id'] === 202300002);
 });
 
 it('filters by type, department and college, combined', function () {

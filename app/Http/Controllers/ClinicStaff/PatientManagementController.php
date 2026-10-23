@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -91,8 +92,23 @@ class PatientManagementController extends Controller
         $employees = Employee::whereIn('employee_number', $page->getCollection()->where('type', 'employee')->pluck('id'))
             ->get()->keyBy('employee_number');
 
-        $page->through(function (object $row) use ($students, $employees) {
-            $patient = $row->type === 'student' ? $students[$row->id] : $employees[$row->id];
+        // The roster row and its hydrated Student/Employee come from two
+        // separate queries, so a row can in principle be deleted in between
+        // (see patients:detect-orphaned for the equivalent FK-orphan check
+        // on dependent tables). Skip and log rather than let a missing
+        // model 500 the whole page; this can leave fewer rows on a page
+        // than PER_PAGE, but total/last_page still reflect the roster count.
+        $page->setCollection($page->getCollection()->map(function (object $row) use ($students, $employees) {
+            $patient = $row->type === 'student' ? ($students[$row->id] ?? null) : ($employees[$row->id] ?? null);
+
+            if (! $patient) {
+                Log::warning('Patient management: roster row has no matching account record.', [
+                    'type' => $row->type,
+                    'id' => $row->id,
+                ]);
+
+                return null;
+            }
 
             return [
                 'type' => $row->type,
@@ -112,7 +128,7 @@ class PatientManagementController extends Controller
                     ] : []),
                 ],
             ];
-        });
+        })->filter()->values());
 
         return Inertia::render('ClinicStaff/PatientManagement/Index', [
             'patients' => $page,
