@@ -43,6 +43,11 @@ class ApeRecord extends Model
         return $this->belongsTo(Employee::class, 'employee_number', 'employee_number');
     }
 
+    public function patient(): Student|Employee|null
+    {
+        return $this->student ?? $this->employee;
+    }
+
     public function requiredTests(): HasMany
     {
         return $this->hasMany(ApeRequiredTest::class);

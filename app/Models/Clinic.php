@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Clinic extends Model
 {
@@ -62,5 +63,10 @@ class Clinic extends Model
     public function clinicStaff(): HasMany
     {
         return $this->hasMany(ClinicStaff::class);
+    }
+
+    public function trafficStatus(): HasOne
+    {
+        return $this->hasOne(ClinicTrafficStatus::class);
     }
 }

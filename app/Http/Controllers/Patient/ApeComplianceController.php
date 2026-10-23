@@ -8,6 +8,7 @@ use App\Models\ApeDocument;
 use App\Models\ApeRequiredTest;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Services\Ape\ApeDocumentStorage;
 use App\Services\Ape\ApeDocumentUploader;
 use App\Services\Ape\ApeRecordProvisioner;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,7 @@ class ApeComplianceController extends Controller
     public function __construct(
         private readonly ApeRecordProvisioner $provisioner,
         private readonly ApeDocumentUploader $uploader,
+        private readonly ApeDocumentStorage $documentStorage,
     ) {}
 
     public function index(Request $request): Response
@@ -97,7 +99,7 @@ class ApeComplianceController extends Controller
         $patient = $this->resolvePatient($request);
         abort_unless($this->ownsRequiredTest($patient, $apeDocument->requiredTest), 403);
 
-        return Storage::disk(config('ape.documents_disk'))->response($apeDocument->file_path, $apeDocument->original_filename);
+        return $this->documentStorage->response($apeDocument);
     }
 
     public function deleteDocument(Request $request, ApeDocument $apeDocument): JsonResponse

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ClinicTrafficList, {
+    type ClinicTrafficBranch,
+} from '@/Components/ClinicTrafficList.vue';
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
@@ -10,7 +13,7 @@ import {
 } from '@/composables/usePatientNavigation';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type Appointment = {
@@ -68,6 +71,7 @@ const props = defineProps<{
     careNotes: CareNote[];
     rescheduleOffer: RescheduleOffer | null;
     recentActivity: ActivityItem[];
+    clinicTraffic: ClinicTrafficBranch[];
     status?: string;
     apeEligible?: boolean;
 }>();
@@ -80,6 +84,59 @@ const navigationItems = usePatientNavigation(
     () => props.apeEligible ?? false,
 );
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
+
+/** Live copy of the clinicTraffic prop, refreshed by polling so a status a
+ *  staff member sets elsewhere shows up here without a reload. */
+const clinicTrafficLive = ref<ClinicTrafficBranch[]>([...props.clinicTraffic]);
+watch(
+    () => props.clinicTraffic,
+    (branches) => {
+        clinicTrafficLive.value = [...branches];
+    },
+    { deep: true },
+);
+
+const TRAFFIC_STATUS_POLL_MS = 15000;
+
+let trafficPollTimer: ReturnType<typeof setInterval> | null = null;
+let trafficAbortController: AbortController | null = null;
+
+async function refreshClinicTraffic() {
+    trafficAbortController?.abort();
+    trafficAbortController = new AbortController();
+
+    try {
+        const res = await fetch(route(routeName('clinic-traffic')), {
+            signal: trafficAbortController.signal,
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (!res.ok) return;
+
+        const data = (await res.json()) as { branches: ClinicTrafficBranch[] };
+        clinicTrafficLive.value = data.branches;
+    } catch (e: unknown) {
+        if (e instanceof Error && e.name === 'AbortError') return;
+        /* keep last good data */
+    }
+}
+
+function onTrafficVisibilityChange() {
+    if (document.visibilityState === 'visible') void refreshClinicTraffic();
+}
+
+onMounted(() => {
+    trafficPollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') void refreshClinicTraffic();
+    }, TRAFFIC_STATUS_POLL_MS);
+    document.addEventListener('visibilitychange', onTrafficVisibilityChange);
+});
+
+onUnmounted(() => {
+    if (trafficPollTimer !== null) clearInterval(trafficPollTimer);
+    document.removeEventListener('visibilitychange', onTrafficVisibilityChange);
+    trafficAbortController?.abort();
+});
 
 const greeting = computed(() => {
     const firstName = props.studentName?.split(' ')[0];
@@ -379,6 +436,8 @@ function describeItem(item: CareNoteItem): string {
                         </ul>
                     </div>
                 </section>
+
+                <ClinicTrafficList :branches="clinicTrafficLive" />
 
                 <!-- Notes from the clinic: medication and aftercare -->
                 <section

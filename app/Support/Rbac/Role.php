@@ -39,6 +39,8 @@ final class Role
             Permission::REGISTER_PATIENT,
             Permission::CLINIC_MASTER_SCHEDULE,
             Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER,
+            Permission::CLINIC_TRAFFIC_STATUS,
+            Permission::CLINIC_TRAFFIC_STATUS_MANAGE,
             Permission::PHYSICIAN_SCHEDULE,
             Permission::DENTIST_SCHEDULE,
             Permission::ODONTOGRAM,
@@ -58,6 +60,8 @@ final class Role
             Permission::REGISTER_PATIENT,
             Permission::CLINIC_MASTER_SCHEDULE,
             Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER,
+            Permission::CLINIC_TRAFFIC_STATUS,
+            Permission::CLINIC_TRAFFIC_STATUS_MANAGE,
             Permission::PHYSICIAN_SCHEDULE,
             Permission::DENTIST_SCHEDULE,
             Permission::ODONTOGRAM,
@@ -75,6 +79,11 @@ final class Role
             Permission::OVERVIEW,
             Permission::REGISTER_PATIENT,
             Permission::CLINIC_MASTER_SCHEDULE,
+            // Nurses are the on-site staff actually present at a branch, so
+            // (unlike CLINIC_MASTER_SCHEDULE_BRANCH_FILTER, which nurses don't
+            // get) they're the right default holder of the elevated tier here.
+            Permission::CLINIC_TRAFFIC_STATUS,
+            Permission::CLINIC_TRAFFIC_STATUS_MANAGE,
             Permission::PHYSICIAN_SCHEDULE,
             Permission::DENTIST_SCHEDULE,
             Permission::REPORTS,

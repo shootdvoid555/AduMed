@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Clinic;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\ClinicScheduleSnapshot;
+use App\Support\ClinicTrafficStatusSnapshot;
 use App\Support\Rbac\Permission;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -45,6 +46,8 @@ class ClinicStaffClinicMasterScheduleController extends Controller
         $pendingRequests = $snapshot['pendingRequests'];
         $rejectedRequests = $snapshot['rejectedRequests'];
 
+        $trafficStatus = ClinicTrafficStatusSnapshot::build($staff, $branch);
+
         return Inertia::render('ClinicStaff/ClinicMasterSchedule', [
             'summary' => $summary,
             'pendingRequests' => $pendingRequests,
@@ -60,6 +63,7 @@ class ClinicStaffClinicMasterScheduleController extends Controller
             // must speak the same vocabulary or a staff member's own branch never
             // matches any button. Same source StaffManagementController::index() uses.
             'availableBranches' => Clinic::query()->where('is_active', true)->orderBy('name')->pluck('name'),
+            'trafficStatus' => $trafficStatus,
         ]);
     }
 }

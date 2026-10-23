@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import AppIcon from '@/Components/AppIcon.vue';
+import Dropdown from '@/Components/Dropdown.vue';
+import IconPlaceholder from '@/Components/IconPlaceholder.vue';
+import { useToast } from '@/composables/useToast';
+import { computed, ref } from 'vue';
+
+export type TrafficStatusValue =
+    | 'low'
+    | 'moderate'
+    | 'slightly_crowded'
+    | 'overcrowded';
+
+export type TrafficStatus = {
+    clinicId: number;
+    branchName: string;
+    status: TrafficStatusValue;
+    label: string;
+    updatedAt: string | null;
+    canManage: boolean;
+};
+
+/**
+ * Per-status visual treatment for this card only — not promoted to
+ * statusTones.ts because these bg/border/text/dot pairs are specific to this
+ * card's own background and dropdown option styling, not a generic badge tone.
+ */
+const STATUS_STYLES: Record<
+    TrafficStatusValue,
+    {
+        label: string;
+        cardBg: string;
+        cardBorder: string;
+        textColor: string;
+        iconColor: string;
+        dot: string;
+    }
+> = {
+    low: {
+        label: 'Low Traffic',
+        cardBg: 'bg-emerald-50',
+        cardBorder: 'border-emerald-200',
+        textColor: 'text-emerald-900',
+        iconColor: 'text-emerald-700',
+        dot: 'bg-emerald-500',
+    },
+    moderate: {
+        label: 'Moderate Traffic',
+        cardBg: 'bg-amber-50',
+        cardBorder: 'border-amber-200',
+        textColor: 'text-amber-900',
+        iconColor: 'text-amber-700',
+        dot: 'bg-amber-500',
+    },
+    slightly_crowded: {
+        label: 'Slightly Crowded',
+        cardBg: 'bg-orange-50',
+        cardBorder: 'border-orange-200',
+        textColor: 'text-orange-900',
+        iconColor: 'text-orange-700',
+        dot: 'bg-orange-500',
+    },
+    overcrowded: {
+        label: 'Overcrowded',
+        cardBg: 'bg-red-50',
+        cardBorder: 'border-red-200',
+        textColor: 'text-red-900',
+        iconColor: 'text-red-700',
+        dot: 'bg-red-500',
+    },
+};
+
+const STATUS_OPTIONS = Object.keys(STATUS_STYLES) as TrafficStatusValue[];
+
+const props = defineProps<{
+    trafficStatus: TrafficStatus | null;
+}>();
+
+const otherStatusOptions = computed(() =>
+    STATUS_OPTIONS.filter((option) => option !== props.trafficStatus?.status),
+);
+
+const emit = defineEmits<{ changed: [status: TrafficStatus] }>();
+
+const { error: toastError } = useToast();
+
+const pending = ref(false);
+
+const getCsrfToken = (): string =>
+    document
+        .querySelector('meta[name="csrf-token"]')
+        ?.getAttribute('content') ?? '';
+
+async function selectStatus(value: TrafficStatusValue) {
+    if (
+        !props.trafficStatus ||
+        pending.value ||
+        value === props.trafficStatus.status
+    ) {
+        return;
+    }
+
+    pending.value = true;
+
+    try {
+        const response = await fetch(route('clinic.traffic-status.update'), {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({ status: value }),
+        });
+
+        if (!response.ok) {
+            toastError(
+                `Couldn't update traffic status for ${props.trafficStatus.branchName}. Please try again.`,
+            );
+            return;
+        }
+
+        const data = await response.json();
+
+        // The server's response is authoritative — the displayed status only
+        // changes once it confirms the new value, never optimistically.
+        emit('changed', {
+            ...props.trafficStatus,
+            status: data.status,
+            label: data.label,
+            updatedAt: data.updated_at,
+        });
+    } catch {
+        toastError(
+            `Couldn't reach the server to update ${props.trafficStatus.branchName}. Check your connection and try again.`,
+        );
+    } finally {
+        pending.value = false;
+    }
+}
+
+function formatUpdatedAt(value: string | null): string {
+    if (!value) return 'No reports yet';
+
+    return `Updated ${new Date(value.replace(' ', 'T')).toLocaleTimeString(
+        undefined,
+        {
+            hour: 'numeric',
+            minute: '2-digit',
+        },
+    )}`;
+}
+</script>
+
+<template>
+    <article
+        v-if="trafficStatus"
+        class="rounded-lg border p-4 shadow-sm transition-colors"
+        :class="[
+            STATUS_STYLES[trafficStatus.status].cardBg,
+            STATUS_STYLES[trafficStatus.status].cardBorder,
+        ]"
+        aria-labelledby="traffic-status-title"
+    >
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <p
+                    id="traffic-status-title"
+                    class="text-xs font-semibold uppercase tracking-wide text-slate-500"
+                >
+                    Clinic Traffic Status
+                </p>
+                <p
+                    class="mt-3 text-lg font-bold"
+                    :class="STATUS_STYLES[trafficStatus.status].textColor"
+                >
+                    {{ trafficStatus.label }}
+                </p>
+                <p class="mt-2 text-sm text-slate-500">
+                    {{ trafficStatus.branchName }} ·
+                    <span
+                        v-if="pending"
+                        class="inline-flex items-center gap-1.5"
+                    >
+                        <span
+                            class="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-transparent"
+                        />
+                        Saving…
+                    </span>
+                    <span v-else>{{
+                        formatUpdatedAt(trafficStatus.updatedAt)
+                    }}</span>
+                </p>
+            </div>
+            <IconPlaceholder
+                icon="users"
+                :custom-class="`bg-white ${STATUS_STYLES[trafficStatus.status].iconColor}`"
+            />
+        </div>
+
+        <div v-if="trafficStatus.canManage" class="mt-4">
+            <Dropdown align="left" width="48">
+                <template #trigger>
+                    <button
+                        type="button"
+                        :disabled="pending"
+                        aria-label="Change traffic status"
+                        class="inline-flex items-center gap-1.5 rounded-md border bg-white/70 px-3 py-1.5 text-xs font-semibold shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                        :class="[
+                            STATUS_STYLES[trafficStatus.status].cardBorder,
+                            STATUS_STYLES[trafficStatus.status].textColor,
+                        ]"
+                    >
+                        Change status
+                        <AppIcon name="chevron-down" class="h-3.5 w-3.5" />
+                    </button>
+                </template>
+                <template #content>
+                    <button
+                        v-for="option in otherStatusOptions"
+                        :key="option"
+                        type="button"
+                        :disabled="pending"
+                        class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        @click="selectStatus(option)"
+                    >
+                        <span
+                            class="h-2 w-2 rounded-full"
+                            :class="STATUS_STYLES[option].dot"
+                        />
+                        {{ STATUS_STYLES[option].label }}
+                    </button>
+                </template>
+            </Dropdown>
+        </div>
+    </article>
+</template>

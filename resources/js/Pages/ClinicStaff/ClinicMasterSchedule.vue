@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import ClinicTrafficStatusCard, {
+    type TrafficStatus,
+} from '@/Components/ClinicTrafficStatusCard.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
@@ -42,6 +45,7 @@ const props = defineProps<{
     clinicBranch: string | null;
     canToggleBranch: boolean;
     availableBranches: string[];
+    trafficStatus: TrafficStatus | null;
 }>();
 
 /** The branch currently in view. Scoped staff are always pinned to their own; only
@@ -56,6 +60,21 @@ const rescheduledRequestsLive = ref<RequestItem[]>([]);
 const lastSnapshotLabel = ref<string>(
     new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 );
+
+/** Re-synced whenever the branch changes (a fresh Inertia prop for the new
+ *  branch's status), and updated directly from the server's response when
+ *  the current viewer sets a new status themselves. */
+const trafficStatusLive = ref<TrafficStatus | null>(props.trafficStatus);
+watch(
+    () => props.trafficStatus,
+    (t) => {
+        trafficStatusLive.value = t;
+    },
+);
+
+function onTrafficStatusChanged(updated: TrafficStatus) {
+    trafficStatusLive.value = updated;
+}
 
 watch(
     () => props.summary,
@@ -116,6 +135,52 @@ function onScheduleWindowFocus() {
     scheduleFocusDebounce = setTimeout(() => {
         if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
     }, 300);
+}
+
+const TRAFFIC_STATUS_POLL_MS = 15000;
+
+let trafficPollTimer: ReturnType<typeof setInterval> | null = null;
+let trafficAbortController: AbortController | null = null;
+
+/** True if `candidate` reflects a state at least as recent as `current` —
+ *  guards against a slow poll response landing after a newer update (either
+ *  this viewer's own change, or a branch-prop refresh) has already applied. */
+function isAtLeastAsRecent(candidate: TrafficStatus | null, current: TrafficStatus | null): boolean {
+    if (!candidate) return false;
+    if (!current) return true;
+
+    const toTime = (value: string | null) => (value ? new Date(value.replace(' ', 'T')).getTime() : 0);
+
+    return toTime(candidate.updatedAt) >= toTime(current.updatedAt);
+}
+
+async function refreshTrafficStatus() {
+    trafficAbortController?.abort();
+    trafficAbortController = new AbortController();
+
+    try {
+        const res = await fetch(
+            route('clinic.traffic-status.show', selectedBranch.value ? { branch: selectedBranch.value } : {}),
+            {
+                signal: trafficAbortController.signal,
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            },
+        );
+        if (!res.ok) return;
+
+        const data = (await res.json()) as { trafficStatus: TrafficStatus | null };
+        if (isAtLeastAsRecent(data.trafficStatus, trafficStatusLive.value)) {
+            trafficStatusLive.value = data.trafficStatus;
+        }
+    } catch (e: unknown) {
+        if (e instanceof Error && e.name === 'AbortError') return;
+        /* keep last good data */
+    }
+}
+
+function onTrafficVisibilityChange() {
+    if (document.visibilityState === 'visible') void refreshTrafficStatus();
 }
 
 // Composable for API calls
@@ -184,6 +249,11 @@ onMounted(() => {
     }, SCHEDULE_SNAPSHOT_POLL_MS);
     document.addEventListener('visibilitychange', onScheduleVisibilityChange);
     window.addEventListener('focus', onScheduleWindowFocus);
+
+    trafficPollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') void refreshTrafficStatus();
+    }, TRAFFIC_STATUS_POLL_MS);
+    document.addEventListener('visibilitychange', onTrafficVisibilityChange);
 });
 
 onUnmounted(() => {
@@ -191,6 +261,10 @@ onUnmounted(() => {
     document.removeEventListener('visibilitychange', onScheduleVisibilityChange);
     window.removeEventListener('focus', onScheduleWindowFocus);
     if (scheduleFocusDebounce) clearTimeout(scheduleFocusDebounce);
+
+    if (trafficPollTimer !== null) clearInterval(trafficPollTimer);
+    document.removeEventListener('visibilitychange', onTrafficVisibilityChange);
+    trafficAbortController?.abort();
 });
 
 // Week navigation and manage mode
@@ -490,7 +564,18 @@ const handleSubmitCloseRemark = async () => {
     <div class="py-6">
         <div class="px-4 sm:px-6 lg:px-8">
             <!-- 01 SCHEDULE METRICS / OVERVIEW -->
-            <ScheduleMetrics :summary="summaryLive" />
+            <div class="flex flex-col gap-4 xl:flex-row xl:items-stretch">
+                <div class="xl:flex-1">
+                    <ScheduleMetrics :summary="summaryLive" />
+                </div>
+                <div class="xl:w-80 xl:flex-none">
+                    <ClinicTrafficStatusCard
+                        class="h-full"
+                        :traffic-status="trafficStatusLive"
+                        @changed="onTrafficStatusChanged"
+                    />
+                </div>
+            </div>
 
             <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
                 <!-- 02 MASTER SCHEDULE GRID -->

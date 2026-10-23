@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Patient;
 
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
+use App\Models\Clinic;
+use App\Models\ClinicTrafficStatus;
 use App\Models\DispensingRecord;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -72,6 +75,7 @@ class PatientHomeController extends Controller
             'upcomingAppointments' => $upcoming,
             'nextAppointment' => $upcoming->first(),
             'careNotes' => $this->careNotes($patient),
+            'clinicTraffic' => $this->clinicTraffic(),
             'recentActivity' => $this->databaseNotifications($patient, 3)
                 ->merge($this->legacyNotifications($patient, 3))
                 ->sortByDesc('updated_at')
@@ -79,6 +83,44 @@ class PatientHomeController extends Controller
                 ->values(),
             'status' => session('status'),
         ]);
+    }
+
+    /**
+     * Polling counterpart to the `clinicTraffic` Inertia prop above, so the
+     * patient's home page can refresh traffic status in place without a
+     * reload. Identical query and shape — only the transport differs.
+     */
+    public function trafficStatus(Request $request): JsonResponse
+    {
+        return response()->json(['branches' => $this->clinicTraffic()]);
+    }
+
+    /**
+     * The manually reported traffic status for every active branch,
+     * read-only. A branch nobody has reported on yet shows as 'low' rather
+     * than requiring the patient's own page view to create anything.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function clinicTraffic(): Collection
+    {
+        return Clinic::query()
+            ->where('is_active', true)
+            ->with('trafficStatus')
+            ->orderBy('name')
+            ->get()
+            ->map(function (Clinic $branch): array {
+                $status = $branch->trafficStatus?->status ?? ClinicTrafficStatus::STATUS_LOW;
+
+                return [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'status' => $status,
+                    'label' => ClinicTrafficStatus::labelFor($status),
+                    'updatedAt' => $branch->trafficStatus?->updated_at,
+                ];
+            })
+            ->values();
     }
 
     /**

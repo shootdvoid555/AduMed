@@ -52,12 +52,17 @@ class AddSecurityHeaders
             $connectSrc .= ' ws: wss:';
         }
 
+        // The landing page's video/logo/photo assets are served from this
+        // public Supabase Storage bucket (see resources/js/content/contact.ts).
+        $supabaseStorage = 'https://lldtryyethchgngxmpyx.supabase.co';
+
         $directives = [
             "default-src 'self'",
             "script-src {$scriptSrc}",
             "style-src 'self' 'unsafe-inline' https://fonts.bunny.net",
             "font-src 'self' https://fonts.bunny.net",
-            "img-src 'self' data:",
+            "img-src 'self' data: {$supabaseStorage}",
+            "media-src 'self' {$supabaseStorage}",
             "connect-src {$connectSrc}",
             "frame-ancestors 'none'",
             "base-uri 'self'",

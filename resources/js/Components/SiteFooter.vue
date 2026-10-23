@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import { contact } from '@/content/contact';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -71,9 +72,19 @@ const services = [
                     Contact
                 </h3>
                 <ul class="mt-4 space-y-2 text-sm text-slate-300">
-                    <li>[CLINIC ADDRESS]</li>
-                    <li>[CLINIC EMAIL]</li>
-                    <li>[CLINIC PHONE]</li>
+                    <li>{{ contact.address }}</li>
+                    <li>
+                        <a
+                            :href="`mailto:${contact.email}`"
+                            class="hover:text-white hover:underline"
+                        >
+                            {{ contact.email }}
+                        </a>
+                    </li>
+                    <li>
+                        Trunkline {{ contact.trunkline }}, local
+                        {{ contact.clinicLocal }}
+                    </li>
                 </ul>
             </div>
         </div>
