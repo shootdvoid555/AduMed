@@ -235,4 +235,28 @@ function formatUpdatedAt(value: string | null): string {
             </Dropdown>
         </div>
     </article>
+
+    <article
+        v-else
+        class="rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-sm"
+        aria-labelledby="traffic-status-title"
+    >
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <p
+                    id="traffic-status-title"
+                    class="text-xs font-semibold uppercase tracking-wide text-slate-500"
+                >
+                    Clinic Traffic
+                </p>
+                <p class="mt-3 text-sm text-slate-600">
+                    No clinic-specific traffic status applies to this account.
+                </p>
+            </div>
+            <IconPlaceholder
+                icon="information-circle"
+                custom-class="bg-white text-slate-400"
+            />
+        </div>
+    </article>
 </template>
