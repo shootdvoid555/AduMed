@@ -100,11 +100,63 @@ class SymptomCatalogService
         }
     }
 
+    /**
+     * Deactivating is always allowed. Activating is not: an unclassified
+     * symptom (no region, not systemic — e.g. a freshly bulk-imported one)
+     * must never become selectable in triage just because someone clicked
+     * Activate on the management list without first assigning a
+     * classification via Edit.
+     */
     public function setActive(Symptom $symptom, bool $active): Symptom
     {
+        if ($active) {
+            $this->assertAssignable([
+                'is_systemic' => $symptom->is_systemic,
+                'body_region_ids' => $symptom->bodyRegions()->pluck('body_regions.id')->all(),
+            ]);
+        }
+
         $symptom->update(['is_active' => $active]);
 
         return $symptom;
+    }
+
+    /**
+     * Creates a symptom with no region or systemic classification, for bulk
+     * import from a trusted name source (e.g. the analytics symptom
+     * dimension) where guessing a clinical classification would be unsafe.
+     * Deliberately bypasses assertAssignable() — that rule exists to keep an
+     * interactively-added symptom immediately usable, not to block a
+     * provisional catalog row that an administrator must review before it
+     * can ever be selected. Idempotent: a normalized-name match returns the
+     * existing row untouched (its active state, classification, and region
+     * assignments are never overwritten), so reruns are always safe.
+     *
+     * @return array{symptom: Symptom, created: bool}
+     */
+    public function importUnclassified(string $name): array
+    {
+        $normalized = Symptom::normalizeName($name);
+
+        try {
+            return DB::transaction(function () use ($name, $normalized) {
+                $symptom = Symptom::firstOrCreate(
+                    ['normalized_name' => $normalized],
+                    ['name' => trim($name), 'is_systemic' => false, 'is_active' => false],
+                );
+
+                return ['symptom' => $symptom, 'created' => $symptom->wasRecentlyCreated];
+            });
+        } catch (QueryException $e) {
+            if ($this->isUniqueViolation($e)) {
+                // Lost a race with a concurrent insert of the same
+                // normalized name — the other writer's row wins; treat it
+                // as "already existing" rather than retrying or erroring.
+                return ['symptom' => Symptom::where('normalized_name', $normalized)->firstOrFail(), 'created' => false];
+            }
+
+            throw $e;
+        }
     }
 
     /**

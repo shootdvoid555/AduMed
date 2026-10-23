@@ -66,6 +66,9 @@ export interface CatalogSymptom {
     name: string;
     is_systemic: boolean;
     body_region_ids: number[];
+    /** Present only from the System Settings management endpoint, not triage search/create. */
+    is_active?: boolean;
+    body_regions?: Array<{ id: number; name: string }>;
 }
 
 export interface BodyRegion {

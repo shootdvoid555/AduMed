@@ -68,6 +68,56 @@ it('reactivates a symptom', function () {
     expect($symptom->fresh()->is_active)->toBeTrue();
 });
 
+it('refuses to activate an unclassified symptom (no region, not systemic)', function () {
+    $staff = staffUser(Role::SUPER_ADMIN);
+    $symptom = Symptom::create(['name' => 'Imported Symptom', 'normalized_name' => 'imported symptom', 'is_active' => false, 'is_systemic' => false]);
+
+    $this->actingAs($staff)
+        ->patchJson(route('system.settings.symptoms.activate', $symptom))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('body_region_ids');
+
+    expect($symptom->fresh()->is_active)->toBeFalse();
+});
+
+it('allows activation once a region is assigned', function () {
+    $staff = staffUser(Role::SUPER_ADMIN);
+    $head = BodyRegion::where('key', 'head')->first();
+    $symptom = Symptom::create(['name' => 'Imported Symptom', 'normalized_name' => 'imported symptom', 'is_active' => false, 'is_systemic' => false]);
+    $symptom->bodyRegions()->attach($head);
+
+    $this->actingAs($staff)
+        ->patchJson(route('system.settings.symptoms.activate', $symptom))
+        ->assertOk()
+        ->assertJsonPath('is_active', true);
+
+    expect($symptom->fresh()->is_active)->toBeTrue();
+});
+
+it('allows activation once marked Systemic / General, with no region required', function () {
+    $staff = staffUser(Role::SUPER_ADMIN);
+    $symptom = Symptom::create(['name' => 'Imported Symptom', 'normalized_name' => 'imported symptom', 'is_active' => false, 'is_systemic' => true]);
+
+    $this->actingAs($staff)
+        ->patchJson(route('system.settings.symptoms.activate', $symptom))
+        ->assertOk()
+        ->assertJsonPath('is_active', true);
+
+    expect($symptom->fresh()->is_active)->toBeTrue();
+});
+
+it('always allows deactivating a symptom regardless of its classification', function () {
+    $staff = staffUser(Role::SUPER_ADMIN);
+    $symptom = Symptom::create(['name' => 'Classified Symptom', 'normalized_name' => 'classified symptom', 'is_active' => true, 'is_systemic' => true]);
+
+    $this->actingAs($staff)
+        ->patchJson(route('system.settings.symptoms.deactivate', $symptom))
+        ->assertOk()
+        ->assertJsonPath('is_active', false);
+
+    expect($symptom->fresh()->is_active)->toBeFalse();
+});
+
 it('returns nothing by default without region, search, or the explicit show-all flag', function () {
     $staff = staffUser(Role::SUPER_ADMIN);
     Symptom::create(['name' => 'Fatigue', 'normalized_name' => 'fatigue', 'is_systemic' => true]);
