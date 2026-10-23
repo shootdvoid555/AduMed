@@ -13,6 +13,7 @@ A Laravel-based clinic appointment management system built with modern web techn
 - [Database Setup](#database-setup)
 - [Development](#development)
 - [Testing](#testing)
+- [Epidemic Curve Chart](#epidemic-curve-chart-outbreak-analytics)
 - [Project Structure](#project-structure)
 
 ## Prerequisites
@@ -346,6 +347,43 @@ php artisan test --coverage
 ```
 
 Tests are written using **Pest** - see `tests/` directory for examples.
+
+### Run Frontend Tests
+
+```bash
+npm test
+```
+
+Frontend unit tests use **Vitest** with jsdom (`vitest.config.ts`). Test files sit next to the code they test as `*.test.ts`. ApexCharts is replaced by a small stub in these tests.
+
+## Epidemic Curve Chart (Outbreak Analytics)
+
+The Epidemic curve on the Outbreak Analytics dashboard is an [ApexCharts](https://apexcharts.com) line chart. ApexCharts is used under its Community License (free features only, no pro features); its license and attribution must stay intact.
+
+**One options file defines the look.** `resources/js/Components/Analytics/chartOptions.ts` is the single source of truth for how dashboard line charts look: fonts, colours, the fixed symptom palette, line width, markers, data labels (and when they hide), grid, axes, tooltip, the dashed mean and threshold lines, responsive rules, and the classes around the chart. To change how the chart looks, change that file and nothing else. Do not add inline styles or one-off options in pages.
+
+**One component draws it.** `resources/js/Components/Analytics/EpidemicLineChart.vue` is the only place the chart is rendered. It takes prepared data, builds its options with `buildOptions()`, and emits events. It fetches nothing and computes no cases.
+
+| Prop | Meaning |
+| --- | --- |
+| `dates` | Dates in the window |
+| `series` | `{ symptomKey, label, color, counts }[]`, one count per date |
+| `meanLine`, `thresholdLine` | Optional values for the dashed reference lines |
+| `isolatedSymptomKey` | Symptom currently shown alone, or null |
+
+Events: `isolate` (symptom key or null) and `point-select` (date and symptom key).
+
+**Adding another chart that looks the same:** import `buildOptions` and the constants from `chartOptions.ts`, pass your data, and render with `vue3-apexcharts` registered locally (`defineAsyncComponent`) so the library only loads where it is used. If the new chart needs a different look, extend `chartOptions.ts` so every chart stays consistent.
+
+**Isolating a symptom**
+
+- Click a line or a legend item to show only that symptom. Click it again, use the Show all button, or press Escape to show all.
+- Click a point (marker) to open the records for that day and symptom. Points win over lines, so one click never does both.
+- The Y axis rescales to the visible line. The mean and the Outbreak threshold are computed on all cases, so they are hidden while one symptom is shown.
+- The state is kept in the address as `?isolate=cough` (the normalized symptom name; `~other` for the grouped Other series). It is kept when other filters or the date window change, and removed if that symptom is not in the new data.
+- Series, legend and colours come from the analytics symptom list, not from code. A symptom's colour comes from its key and is the same in the chart, the cluster table and the drill-through. When there are more symptoms than the chart shows well, the least frequent are grouped as Other.
+
+Reference screenshots of the agreed look (desktop, mobile, isolated, empty, 30 days) are in `docs/epidemic-chart/`. Compare against them when changing the chart.
 
 ## Project Structure
 
