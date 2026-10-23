@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { BodyRegion, CatalogSymptom } from '@/types/clinical';
-import { useSymptomCatalog } from '@/composables/useSymptomCatalog';
 import { useToast } from '@/composables/useToast';
 import AddSymptomModal from '@/Components/Clinical/AddSymptomModal.vue';
 
@@ -14,10 +13,21 @@ const { success, error } = useToast();
 const selectedRegionId = ref<number | null>(null);
 const query = ref('');
 const showAll = ref(false);
+const needsReviewOnly = ref(false);
 const hasSearched = ref(false);
 
 const results = ref<CatalogSymptom[]>([]);
 const isSearching = ref(false);
+
+// A freshly imported (or otherwise never-classified) symptom: inactive, not
+// marked Systemic/General, and linked to no region — it cannot be selected
+// in triage until an admin assigns a classification and activates it.
+const needsReview = (symptom: CatalogSymptom): boolean =>
+    symptom.is_active === false && !symptom.is_systemic && (symptom.body_regions ?? []).length === 0;
+
+const visibleResults = computed(() =>
+    needsReviewOnly.value ? results.value.filter((s) => needsReview(s)) : results.value,
+);
 
 const getCsrfToken = (): string =>
     document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
@@ -30,7 +40,11 @@ const jsonHeaders = (): Record<string, string> => ({
 });
 
 const runSearch = async () => {
-    if (selectedRegionId.value === null && !query.value.trim() && !showAll.value) {
+    // "Needs review" scans the whole catalog (freshly-imported symptoms can
+    // be anywhere), so it implies the same full-list fetch as "Show all".
+    const fetchAll = showAll.value || needsReviewOnly.value;
+
+    if (selectedRegionId.value === null && !query.value.trim() && !fetchAll) {
         results.value = [];
         hasSearched.value = false;
         return;
@@ -42,7 +56,7 @@ const runSearch = async () => {
     const params = new URLSearchParams();
     if (selectedRegionId.value !== null) params.set('body_region_id', String(selectedRegionId.value));
     if (query.value.trim()) params.set('q', query.value.trim());
-    if (showAll.value) params.set('all', '1');
+    if (fetchAll) params.set('all', '1');
 
     try {
         const response = await fetch(`${route('system.settings.symptoms.index')}?${params.toString()}`, {
@@ -56,7 +70,7 @@ const runSearch = async () => {
 };
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-watch([selectedRegionId, query, showAll], () => {
+watch([selectedRegionId, query, showAll, needsReviewOnly], () => {
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(runSearch, 250);
 });
@@ -79,7 +93,7 @@ const handleSaved = () => {
     runSearch();
 };
 
-const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) => {
+const toggleActive = async (symptom: CatalogSymptom) => {
     const action = symptom.is_active ? 'deactivate' : 'activate';
     try {
         const response = await fetch(route(`system.settings.symptoms.${action}`, symptom.id), {
@@ -89,7 +103,10 @@ const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) =
         });
 
         if (!response.ok) {
-            error('Failed to update symptom status.');
+            const data = await response.json().catch(() => null);
+            const fieldErrors = data?.errors as Record<string, string[]> | undefined;
+            const specific = fieldErrors ? Object.values(fieldErrors)[0]?.[0] : undefined;
+            error(specific ?? data?.message ?? 'Failed to update symptom status.');
             return;
         }
 
@@ -142,6 +159,11 @@ const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) =
             >
                 {{ showAll ? 'Hide full list' : 'Show all symptoms' }}
             </button>
+
+            <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input v-model="needsReviewOnly" type="checkbox" class="rounded border-slate-300 text-brand-700" />
+                Needs review only
+            </label>
         </div>
 
         <div v-if="!hasSearched" class="rounded-lg border-2 border-dashed border-slate-200 py-6 text-center">
@@ -150,8 +172,10 @@ const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) =
 
         <div v-else-if="isSearching" class="py-4 text-center text-sm text-slate-500">Searching...</div>
 
-        <div v-else-if="results.length === 0" class="rounded-lg border-2 border-dashed border-slate-200 py-6 text-center">
-            <p class="text-sm text-slate-400">No symptoms found.</p>
+        <div v-else-if="visibleResults.length === 0" class="rounded-lg border-2 border-dashed border-slate-200 py-6 text-center">
+            <p class="text-sm text-slate-400">
+                {{ needsReviewOnly ? 'No symptoms are awaiting review.' : 'No symptoms found.' }}
+            </p>
         </div>
 
         <div v-else class="overflow-hidden rounded-lg border border-slate-200">
@@ -165,7 +189,7 @@ const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) =
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
-                    <tr v-for="symptom in results" :key="symptom.id">
+                    <tr v-for="symptom in visibleResults" :key="symptom.id">
                         <td class="px-3 py-2.5 text-sm font-medium text-slate-800">{{ symptom.name }}</td>
                         <td class="px-3 py-2.5">
                             <div class="flex flex-wrap gap-1">
@@ -173,7 +197,7 @@ const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) =
                                     Systemic
                                 </span>
                                 <span
-                                    v-for="region in (symptom as any).body_regions ?? []"
+                                    v-for="region in symptom.body_regions ?? []"
                                     :key="region.id"
                                     class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                                 >
@@ -185,10 +209,16 @@ const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) =
                             <span
                                 :class="[
                                     'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                                    (symptom as any).is_active ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500',
+                                    symptom.is_active ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500',
                                 ]"
                             >
-                                {{ (symptom as any).is_active ? 'Active' : 'Inactive' }}
+                                {{ symptom.is_active ? 'Active' : 'Inactive' }}
+                            </span>
+                            <span
+                                v-if="needsReview(symptom)"
+                                class="ml-1 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
+                            >
+                                Needs review
                             </span>
                         </td>
                         <td class="px-3 py-2.5 text-right">
@@ -197,10 +227,10 @@ const toggleActive = async (symptom: CatalogSymptom & { is_active?: boolean }) =
                             </button>
                             <button
                                 type="button"
-                                @click="toggleActive(symptom as any)"
+                                @click="toggleActive(symptom)"
                                 class="ml-3 text-sm font-medium text-slate-600 hover:text-slate-800"
                             >
-                                {{ (symptom as any).is_active ? 'Deactivate' : 'Activate' }}
+                                {{ symptom.is_active ? 'Deactivate' : 'Activate' }}
                             </button>
                         </td>
                     </tr>
