@@ -108,6 +108,83 @@ it('skips a roster row whose account was removed between the roster and hydratio
         ->withArgs(fn ($message, $context) => $context['type'] === 'student' && $context['id'] === 202300002);
 });
 
+it('renders valid encrypted email and phone normally', function () {
+    pmStudent(202300001, ['phone' => '09171234567']);
+
+    $this->actingAs(staffUser())->get(route('patient.management.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('patients.data.0.email', 'student202300001@example.com')
+            ->where('patients.data.0.profile.email', 'student202300001@example.com')
+            ->where('patients.data.0.profile.phone', '09171234567'));
+});
+
+it('keeps a patient visible with email unavailable when its ciphertext is invalid, and logs a sanitized warning', function () {
+    $student = pmStudent(202300001);
+    DB::table('students')->where('student_number', $student->student_number)->update(['email' => 'not-valid-ciphertext']);
+
+    Log::spy();
+
+    $this->actingAs(staffUser())->get(route('patient.management.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('patients.data', 1)
+            ->where('patients.data.0.id', 202300001)
+            ->where('patients.data.0.email', null)
+            ->where('patients.data.0.profile.email', null));
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->withArgs(fn ($message, $context) => $context['patient_type'] === 'student'
+            && $context['patient_id'] === 202300001
+            && $context['field'] === 'email');
+});
+
+it('keeps a patient visible with phone unavailable when its ciphertext is invalid, and logs a sanitized warning', function () {
+    $employee = pmEmployee(2023000001);
+    DB::table('employees')->where('employee_number', $employee->employee_number)->update(['phone' => 'not-valid-ciphertext']);
+
+    Log::spy();
+
+    $this->actingAs(staffUser())->get(route('patient.management.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('patients.data', 1)
+            ->where('patients.data.0.id', 2023000001)
+            ->where('patients.data.0.profile.phone', null));
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->withArgs(fn ($message, $context) => $context['patient_type'] === 'employee'
+            && $context['patient_id'] === 2023000001
+            && $context['field'] === 'phone');
+});
+
+it('keeps valid patients visible on a page that also contains a record with corrupt ciphertext', function () {
+    pmStudent(202300001, ['last_name' => 'Aaa']);
+    $corrupt = pmStudent(202300002, ['last_name' => 'Bbb']);
+    pmEmployee(2023000001, ['last_name' => 'Ccc']);
+    DB::table('students')->where('student_number', $corrupt->student_number)->update(['email' => 'not-valid-ciphertext']);
+
+    $this->actingAs(staffUser())->get(route('patient.management.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('patients.data', 3)
+            ->where('patients.total', 3)
+            ->where('patients.data.0.email', 'student202300001@example.com')
+            ->where('patients.data.1.email', null)
+            ->where('patients.data.2.email', 'employee2023000001@example.com'));
+});
+
+it('returns a null profile email/phone instead of throwing when PatientProfileSetup::props() is used directly', function () {
+    $student = pmStudent(202300001, ['phone' => '09171234567']);
+    DB::table('students')->where('student_number', $student->student_number)->update(['email' => 'not-valid-ciphertext']);
+
+    $props = App\Support\PatientProfileSetup::props($student->fresh());
+
+    expect($props['profile']['email'])->toBeNull()
+        ->and($props['profile']['phone'])->toBe('09171234567');
+});
+
 it('filters by type, department and college, combined', function () {
     pmStudent(202300001, ['college_id' => collegeId('College of Engineering'), 'department' => 'Civil']);
     pmStudent(202300002, ['college_id' => collegeId('College of Nursing'), 'department' => 'Civil']);

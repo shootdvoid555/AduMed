@@ -110,16 +110,22 @@ class PatientManagementController extends Controller
                 return null;
             }
 
+            // email/phone are decrypted once here, via a cast whose read can
+            // throw if the ciphertext is invalid (legacy data, a key
+            // rotation, corruption) — reused below instead of decrypting
+            // $patient->email a second time, so a bad field is logged once.
+            $profile = PatientProfileSetup::props($patient)['profile'];
+
             return [
                 'type' => $row->type,
                 'id' => $row->id,
                 'name' => $patient->name,
-                'email' => $patient->email,
+                'email' => $profile['email'],
                 'college' => $row->college,
                 'department' => $row->department,
                 'is_active' => (bool) $row->is_active,
                 'profile' => [
-                    ...PatientProfileSetup::props($patient)['profile'],
+                    ...$profile,
                     'is_active' => (bool) $patient->is_active,
                     ...($patient instanceof Student ? [
                         'college_id' => $patient->college_id,
