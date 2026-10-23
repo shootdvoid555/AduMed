@@ -15,6 +15,8 @@ use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
 use App\Http\Controllers\ClinicStaff\ReportController;
 use App\Http\Controllers\ClinicStaff\StaffManagementController;
+use App\Http\Controllers\ClinicStaff\SymptomController;
+use App\Http\Controllers\ClinicStaff\SymptomManagementController;
 use App\Http\Controllers\ClinicStaff\SystemSettingsController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
@@ -97,6 +99,17 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
     Route::middleware('permission:consultation_dispensing')->post('/consultation', [ClinicalTriageController::class, 'storeConsultation'])
         ->name('consultation.store');
+
+    // Symptom catalog — reachable by anyone who can reach triage (intake or
+    // consultation side); adding a symptom to the shared catalog is not a
+    // broader permission than using the triage page itself.
+    Route::middleware('permission:clinical_triage,consultation_dispensing')->group(function () {
+        Route::get('/symptoms', [SymptomController::class, 'index'])
+            ->name('symptoms.index');
+
+        Route::post('/symptoms', [SymptomController::class, 'store'])
+            ->name('symptoms.store');
+    });
 
     Route::middleware('permission:dispensing,consultation_dispensing')->group(function () {
         Route::get('/inventory/search', [ClinicalTriageController::class, 'searchInventory'])
@@ -298,6 +311,11 @@ Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settin
     Route::patch('/academic-terms/{academicTerm}', [SystemSettingsController::class, 'updateAcademicTerm'])->name('academic-terms.update');
     Route::post('/academic-terms/{academicTerm}/periods', [SystemSettingsController::class, 'storeAcademicPeriod'])->name('academic-terms.periods.store');
     Route::delete('/academic-periods/{academicPeriod}', [SystemSettingsController::class, 'destroyAcademicPeriod'])->name('academic-periods.destroy');
+
+    Route::get('/symptoms', [SymptomManagementController::class, 'index'])->name('symptoms.index');
+    Route::patch('/symptoms/{symptom}', [SymptomManagementController::class, 'update'])->name('symptoms.update');
+    Route::patch('/symptoms/{symptom}/activate', [SymptomManagementController::class, 'activate'])->name('symptoms.activate');
+    Route::patch('/symptoms/{symptom}/deactivate', [SymptomManagementController::class, 'deactivate'])->name('symptoms.deactivate');
 });
 
 Route::middleware(['auth', 'permission:reports'])->prefix('reports')->name('reports.')->group(function () {

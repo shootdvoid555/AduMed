@@ -7,6 +7,8 @@ import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import ClinicBranchesSection from './ClinicBranchesSection.vue';
+import SymptomManagementSection from './SymptomManagementSection.vue';
+import type { BodyRegion } from '@/types/clinical';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -38,6 +40,7 @@ const props = defineProps<{
         services: string[] | null;
     }[] | null;
     clinicServices: string[];
+    bodyRegions: BodyRegion[];
 }>();
 
 const form = useForm({
@@ -209,6 +212,8 @@ const setActiveTerm = (term: AcademicTerm): void => {
             </div>
 
             <ClinicBranchesSection v-if="props.clinics" :clinics="props.clinics" :services="props.clinicServices" />
+
+            <SymptomManagementSection :body-regions="props.bodyRegions" />
         </div>
     </div>
 </template>

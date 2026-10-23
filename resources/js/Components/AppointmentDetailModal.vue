@@ -5,12 +5,12 @@ import DispenseMedicineForm from '@/Components/Clinical/DispenseMedicineForm.vue
 import HistoryDetailPanel from '@/Components/Clinical/HistoryDetailPanel.vue';
 import HistoryGroupCard from '@/Components/Clinical/HistoryGroupCard.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
-import type { MedicalHistoryRecord } from '@/types/clinical';
+import type { BodyRegion, CatalogSymptom, MedicalHistoryRecord } from '@/types/clinical';
 import type { ScheduledAppointment } from '@/types/schedule';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type FollowUpFormData = {
-    symptoms: Array<{ body_region: string; symptoms: string[] }>;
+    symptoms: Array<{ body_region: string; symptoms: CatalogSymptom[] }>;
     nurseRemarks: string;
     followUpPlan: { requires_follow_up: boolean; preferred_date?: string; preferred_time?: string; reason?: string };
 };
@@ -18,6 +18,7 @@ type FollowUpFormData = {
 const props = defineProps<{
     isOpen: boolean;
     appointment: ScheduledAppointment | null;
+    bodyRegions: BodyRegion[];
     specialty?: 'physician' | 'dentist';
 }>();
 
@@ -68,7 +69,7 @@ const {
     removeFollowUpItem,
     updateFollowUpQuantity,
     resetFollowUpForm,
-} = useClinicalTriage();
+} = useClinicalTriage(props.bodyRegions);
 
 watch(
     () => props.isOpen,
@@ -289,6 +290,7 @@ function formatDateTime(iso: string): string {
                                         </button>
                                         <HistoryDetailPanel
                                             :record="selectedHistoryRecord"
+                                            :body-regions="bodyRegions"
                                             :is-resolving-follow-up="isResolvingFollowUp"
                                             :inventory-results="inventoryResults"
                                             :is-searching-inventory="isSearchingInventory"
@@ -311,13 +313,14 @@ function formatDateTime(iso: string): string {
                                 <div v-else-if="activeTab === 'consultation'">
                                     <ConsultationForm
                                         :form-data="formData"
+                                        :body-regions="bodyRegions"
                                         :is-submitting="isSubmitting"
                                         :error="submitError"
                                         :success="submitSuccess"
                                         :inventory-results="inventoryResults"
                                         :is-searching-inventory="isSearchingInventory"
                                         @add-symptom="(idx, symptom) => addSymptomToRegion(idx, symptom)"
-                                        @remove-symptom="(regionIdx, symptomIdx) => removeSymptomFromRegion(regionIdx, symptomIdx)"
+                                        @remove-symptom="(regionIdx, symptomId) => removeSymptomFromRegion(regionIdx, symptomId)"
                                         @add-region="addSymptomRegion"
                                         @remove-region="(idx) => removeSymptomRegion(idx)"
                                         @submit="handleSubmitConsultation"

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue';
-import type { MedicalHistoryRecord, InventoryItem, DispensedItem } from '@/types/clinical';
+import type { BodyRegion, CatalogSymptom, MedicalHistoryRecord, InventoryItem, DispensedItem } from '@/types/clinical';
 import AppIcon from '@/Components/AppIcon.vue';
 import DentalHistoryDetail from '@/Components/Clinical/DentalHistoryDetail.vue';
+import SymptomSelector from '@/Components/Clinical/SymptomSelector.vue';
 import { summarizeDentalChart, servicesPerformedLabel } from '@/dentalChartSummary';
 
 interface Props {
     record: MedicalHistoryRecord;
+    bodyRegions: BodyRegion[];
     isResolvingFollowUp?: boolean;
     inventoryResults?: InventoryItem[];
     isSearchingInventory?: boolean;
@@ -17,6 +19,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+    bodyRegions: () => [],
     isResolvingFollowUp: false,
     inventoryResults: () => [],
     isSearchingInventory: false,
@@ -37,7 +40,7 @@ interface Emits {
 }
 
 interface FollowUpFormData {
-    symptoms: Array<{ body_region: string; symptoms: string[] }>;
+    symptoms: Array<{ body_region: string; symptoms: CatalogSymptom[] }>;
     nurseRemarks: string;
     followUpPlan: { requires_follow_up: boolean; preferred_date?: string; preferred_time?: string; reason?: string };
 }
@@ -84,8 +87,8 @@ const formatTime = (timeString: string | undefined): string => {
 const showVisitForm = ref(false);
 
 const hasSymptoms = ref(false);
-const symptomRegions = reactive<Array<{ body_region: string; symptoms: string[]; input: string }>>([
-    { body_region: '', symptoms: [], input: '' },
+const symptomRegions = reactive<Array<{ body_region: string; symptoms: CatalogSymptom[] }>>([
+    { body_region: '', symptoms: [] },
 ]);
 
 const nurseRemarks = ref('');
@@ -96,25 +99,35 @@ const nextFollowUp = reactive({ preferred_date: '', preferred_time: '', reason: 
 const dispenseSearch = ref('');
 const showDispenseDropdown = ref(false);
 
-const bodyRegionOptions = [
-    'Head','Neck','Chest','Back','Left Arm','Right Arm','Left Hand','Right Hand',
-    'Abdomen','Left Leg','Right Leg','Left Foot','Right Foot','Other',
-];
-
 const timeOptions = ['08:00','09:00','10:00','11:00','12:00','14:00','15:00','16:00','17:00'];
 
-const addSymptomRegion = () => symptomRegions.push({ body_region: '', symptoms: [], input: '' });
+const addSymptomRegion = () => symptomRegions.push({ body_region: '', symptoms: [] });
 const removeSymptomRegion = (i: number) => { if (symptomRegions.length > 1) symptomRegions.splice(i, 1); };
 
-const addSymptomTag = (i: number) => {
-    const val = symptomRegions[i].input.trim();
-    if (val && !symptomRegions[i].symptoms.includes(val)) {
-        symptomRegions[i].symptoms.push(val);
+const addSymptomTag = (i: number, symptom: CatalogSymptom) => {
+    if (!symptomRegions[i].symptoms.some((s) => s.id === symptom.id)) {
+        symptomRegions[i].symptoms.push(symptom);
     }
-    symptomRegions[i].input = '';
 };
 
-const removeSymptomTag = (ri: number, si: number) => symptomRegions[ri].symptoms.splice(si, 1);
+const removeSymptomTag = (ri: number, symptomId: number) => {
+    symptomRegions[ri].symptoms = symptomRegions[ri].symptoms.filter((s) => s.id !== symptomId);
+};
+
+const invalidSymptomIds = (regionIndex: number): number[] => {
+    const region = symptomRegions[regionIndex];
+    const bodyRegion = props.bodyRegions.find((r) => r.name === region.body_region);
+    return region.symptoms
+        .filter((s) => !s.is_systemic && (!bodyRegion || !s.body_region_ids.includes(bodyRegion.id)))
+        .map((s) => s.id);
+};
+
+// Aggregates invalidSymptomIds across every region block in this follow-up
+// form — used to disable submission and re-checked in submitVisit (not just
+// the disabled attribute) so Enter-key submission can't slip past it.
+const hasAnyInvalidFollowUpSymptoms = computed(() =>
+    hasSymptoms.value && symptomRegions.some((_, i) => invalidSymptomIds(i).length > 0),
+);
 
 const handleDispenseSearch = (val: string) => {
     dispenseSearch.value = val;
@@ -135,6 +148,8 @@ const handleSelectItem = (item: InventoryItem) => {
 };
 
 const submitVisit = () => {
+    if (hasAnyInvalidFollowUpSymptoms.value) return;
+
     const symptoms = hasSymptoms.value
         ? symptomRegions.filter((r) => r.body_region && r.symptoms.length > 0).map((r) => ({ body_region: r.body_region, symptoms: r.symptoms }))
         : [];
@@ -298,6 +313,10 @@ const submitVisit = () => {
                     <div v-if="followUpError" class="rounded-md bg-red-50 p-3 text-sm text-red-700">
                         {{ followUpError }}
                     </div>
+                    <div v-if="hasAnyInvalidFollowUpSymptoms" class="rounded-md bg-red-50 p-3 text-sm text-red-700">
+                        Resolve the symptom selections flagged in red below — they no longer apply to
+                        their selected body region. Remove them or change the region back before saving.
+                    </div>
 
                     <!-- Symptoms toggle -->
                     <div>
@@ -313,26 +332,21 @@ const submitVisit = () => {
                                     <select v-model="region.body_region"
                                         class="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none">
                                         <option value="" disabled>Select body region</option>
-                                        <option v-for="opt in bodyRegionOptions" :key="opt" :value="opt">{{ opt }}</option>
+                                        <option v-for="opt in bodyRegions" :key="opt.id" :value="opt.name">{{ opt.name }}</option>
                                     </select>
                                     <button v-if="symptomRegions.length > 1" type="button"
                                         @click="removeSymptomRegion(ri)"
                                         class="text-xs text-red-500 hover:text-red-700">Remove</button>
                                 </div>
-                                <div class="mt-2 flex flex-wrap gap-1">
-                                    <span v-for="(s, si) in region.symptoms" :key="si"
-                                        class="flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-brand-700">
-                                        {{ s }}
-                                        <button type="button" @click="removeSymptomTag(ri, si)"
-                                            class="text-blue-400 hover:text-brand-800">×</button>
-                                    </span>
-                                </div>
-                                <div class="mt-2 flex gap-2">
-                                    <input v-model="region.input" type="text" placeholder="Add symptom…"
-                                        class="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
-                                        @keydown.enter.prevent="addSymptomTag(ri)" />
-                                    <button type="button" @click="addSymptomTag(ri)"
-                                        class="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-800">Add</button>
+                                <div class="mt-2">
+                                    <SymptomSelector
+                                        :body-regions="bodyRegions"
+                                        :body-region-name="region.body_region"
+                                        :selected="region.symptoms"
+                                        :invalid-ids="invalidSymptomIds(ri)"
+                                        @add="(symptom) => addSymptomTag(ri, symptom)"
+                                        @remove="(symptomId) => removeSymptomTag(ri, symptomId)"
+                                    />
                                 </div>
                             </div>
                             <button type="button" @click="addSymptomRegion"
@@ -430,7 +444,7 @@ const submitVisit = () => {
 
                     <!-- Submit -->
                     <button type="button"
-                        :disabled="isSubmittingFollowUp"
+                        :disabled="isSubmittingFollowUp || hasAnyInvalidFollowUpSymptoms"
                         @click="submitVisit()"
                         class="w-full rounded-lg bg-brand-700 px-4 py-2.5 font-medium text-white hover:bg-brand-800 disabled:opacity-50 transition">
                         {{ isSubmittingFollowUp ? 'Saving…' : 'Save Follow-up Visit' }}
