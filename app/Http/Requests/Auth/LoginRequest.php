@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use App\Support\EmailHash;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -52,7 +53,12 @@ class LoginRequest extends FormRequest
             'password' => $this->input('password'),
         ];
 
-        if (! Auth::attempt($credentials)) {
+        // A deactivated staff member fails exactly like a wrong password, so
+        // the response doesn't reveal that the account exists. Users with no
+        // clinic_staff row at all are unaffected.
+        $isActiveStaff = fn (User $user) => $user->clinicStaff?->is_active !== false;
+
+        if (! Auth::attemptWhen($credentials, $isActiveStaff)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
