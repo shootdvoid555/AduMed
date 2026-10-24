@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Services\Analytics\AnalyticsRefreshService;
 use App\Services\Analytics\SymptomNormalizer;
+use App\Support\Analytics\AnalyticsTables as T;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
@@ -135,6 +136,20 @@ class AnalyticsSeedTestDataCommand extends Command
         mt_srand(2099);
         $now = CarbonImmutable::now();
 
+        // The designed outbreak clusters below only mean something on the
+        // dashboard if their symptoms are eligible. A newly-discovered
+        // symptom now defaults to untracked/unreviewed pending admin review
+        // (see AnalyticsRefreshService::symptom()), and that discovery
+        // happens as soon as a completed consultation is saved (the
+        // StudentAppointmentAnalyticsObserver runs inline, not only at
+        // rebuild() below) — so this fixed demo pool must be marked tracked
+        // and reviewed before any consultation is created, not just before
+        // rebuild(). This is a deliberate stand-in for the review a real
+        // admin would do — these are demo symptoms chosen specifically to
+        // produce the clusters this command advertises, not an unreviewed
+        // historical import.
+        $this->preApproveSeedSymptoms();
+
         $patients = $this->createPatients($studentUnits, $employeeUnits);
         $this->dayCounts = [];
         $this->slots = [];
@@ -147,6 +162,33 @@ class AnalyticsSeedTestDataCommand extends Command
         $this->report($patients, $created, $colleges, $departments, $clinics);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Pre-register SYMPTOM_POOL in the analytics dimension as tracked, so
+     * AnalyticsRefreshService::symptom() finds an existing row for each of
+     * them during rebuild() instead of discovering them fresh (which would
+     * now default them to untracked/unreviewed). reviewed_at/reviewed_by
+     * are left null, since no admin actually reviewed these demo rows. A
+     * no-op for any name already present, so a second seed run after
+     * --remove stays safe.
+     */
+    private function preApproveSeedSymptoms(): void
+    {
+        foreach (self::SYMPTOM_POOL as $name) {
+            $normalized = SymptomNormalizer::normalize($name);
+
+            if (DB::table(T::table(T::DIM_SYMPTOM))->where('normalized_name', $normalized)->exists()) {
+                continue;
+            }
+
+            DB::table(T::table(T::DIM_SYMPTOM))->insert([
+                'name' => $name,
+                'display_name' => $name,
+                'normalized_name' => $normalized,
+                'is_tracked' => true,
+            ]);
+        }
     }
 
     /**

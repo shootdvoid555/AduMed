@@ -41,7 +41,31 @@ function anFact(int $id): ?object
     return DB::table(T::table(T::FACT_CONSULTATION))->where('consultation_id', $id)->first();
 }
 
+/**
+ * Registers a symptom as already reviewed and tracked, as if an admin had
+ * done so via Outbreak Symptom Eligibility. Needed because symptoms now
+ * default to untracked/unreviewed on first discovery — tests whose actual
+ * subject is something else (episode windows, follow-up exclusion, branch
+ * combination, ...) use this to put the symptom in the "eligible" state
+ * that behavior assumes, so they keep testing what they were written to
+ * test instead of silently passing because nothing is tracked by default.
+ */
+function trackedSymptom(string $displayName): void
+{
+    $normalized = mb_strtolower(trim(preg_replace('/\s+/', ' ', $displayName)));
+
+    DB::table(T::table(T::DIM_SYMPTOM))->insertOrIgnore([
+        'name' => $displayName,
+        'display_name' => $displayName,
+        'normalized_name' => $normalized,
+        'is_tracked' => true,
+        'reviewed_at' => now(),
+    ]);
+}
+
 it('creates a fact row with a case for a completed consultation with a tracked symptom', function () {
+    trackedSymptom('Fever');
+    trackedSymptom('Cough');
     anStudent(202300001);
     $visit = anVisit(202300001, 1, ['Fever', 'cough']);
 
@@ -64,6 +88,7 @@ it('ignores consultations that are not completed or are dental', function () {
 });
 
 it('counts the same patient and symptom within seven days as one case', function () {
+    trackedSymptom('Fever');
     anStudent(202300003);
     $first = anVisit(202300003, 6, ['Fever']);
     $second = anVisit(202300003, 3, ['Fever']);
@@ -75,6 +100,7 @@ it('counts the same patient and symptom within seven days as one case', function
 });
 
 it('starts a new episode once the episode window has passed', function () {
+    trackedSymptom('Fever');
     anStudent(202300004);
     $first = anVisit(202300004, 20, ['Fever']);
     $relapse = anVisit(202300004, 5, ['Fever']);
@@ -85,6 +111,8 @@ it('starts a new episode once the episode window has passed', function () {
 });
 
 it('treats a different symptom as its own episode', function () {
+    trackedSymptom('Fever');
+    trackedSymptom('Cough');
     anStudent(202300005);
     $first = anVisit(202300005, 2, ['Fever']);
     $second = anVisit(202300005, 1, ['Fever', 'Cough']);
@@ -100,6 +128,9 @@ it('treats a different symptom as its own episode', function () {
 });
 
 it('never counts a follow-up visit as a new case', function () {
+    // Tracked up front so the assertion below demonstrates the follow-up
+    // exclusion specifically, not the untracked-by-default policy.
+    trackedSymptom('Fever');
     anStudent(202300006);
     $parent = anVisit(202300006, 1, []);
     $followUp = anVisit(202300006, 0, ['Fever'], ['parent_appointment_id' => $parent->id]);
@@ -109,17 +140,21 @@ it('never counts a follow-up visit as a new case', function () {
         ->and((bool) anFact($parent->id)->is_case)->toBeFalse();
 });
 
-it('adds a symptom it has never seen to the dimension automatically', function () {
+it('adds a symptom it has never seen to the dimension automatically, untracked and unreviewed', function () {
     anStudent(202300007);
     $visit = anVisit(202300007, 1, ['Stomach ache', 'Skin rash']);
 
-    $names = DB::table(T::table(T::FACT_SYMPTOM).' as fs')
+    $rows = DB::table(T::table(T::FACT_SYMPTOM).' as fs')
         ->join(T::table(T::DIM_SYMPTOM).' as s', 's.symptom_key', '=', 'fs.symptom_key')
-        ->where('fs.consultation_id', $visit->id)->orderBy('s.name')->pluck('s.name')->all();
+        ->where('fs.consultation_id', $visit->id)->orderBy('s.name')
+        ->get(['s.name', 's.is_tracked', 's.reviewed_at']);
 
-    expect($names)->toBe(['Skin Rash', 'Stomach Ache'])
-        ->and((bool) anFact($visit->id)->is_case)->toBeTrue()
-        ->and(DB::table(T::table(T::DIM_SYMPTOM))->where('is_tracked', false)->count())->toBe(0);
+    expect($rows->pluck('name')->all())->toBe(['Skin Rash', 'Stomach Ache'])
+        // A brand-new symptom is never automatically eligible for outbreak
+        // monitoring just because a nurse was able to record it.
+        ->and($rows->pluck('is_tracked')->map(fn ($v) => (bool) $v)->all())->toBe([false, false])
+        ->and($rows->pluck('reviewed_at')->all())->toBe([null, null])
+        ->and((bool) anFact($visit->id)->is_case)->toBeFalse();
 });
 
 it('normalizes symptom names so casing and spacing never create duplicates', function () {
@@ -139,6 +174,7 @@ it('normalizes symptom names so casing and spacing never create duplicates', fun
 });
 
 it('keeps a symptom out of case counts when it is switched to untracked', function () {
+    trackedSymptom('Fever');
     anStudent(202300030);
     anVisit(202300030, 3, ['Fatigue']);
     DB::table(T::table(T::DIM_SYMPTOM))->where('normalized_name', 'fatigue')->update(['is_tracked' => false]);

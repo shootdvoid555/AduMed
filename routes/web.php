@@ -10,6 +10,7 @@ use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
 use App\Http\Controllers\ClinicStaff\NotificationTestController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
+use App\Http\Controllers\ClinicStaff\OutbreakSymptomEligibilityController;
 use App\Http\Controllers\ClinicStaff\PatientManagementController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
 use App\Http\Controllers\ClinicStaff\ProviderScheduleController;
@@ -316,6 +317,13 @@ Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settin
     Route::patch('/symptoms/{symptom}', [SymptomManagementController::class, 'update'])->name('symptoms.update');
     Route::patch('/symptoms/{symptom}/activate', [SymptomManagementController::class, 'activate'])->name('symptoms.activate');
     Route::patch('/symptoms/{symptom}/deactivate', [SymptomManagementController::class, 'deactivate'])->name('symptoms.deactivate');
+
+    // Outbreak eligibility for the analytics symptom dimension — separate
+    // from clinical catalog activation above.
+    Route::get('/outbreak-symptom-eligibility', [OutbreakSymptomEligibilityController::class, 'index'])
+        ->name('outbreak-symptom-eligibility.index');
+    Route::patch('/outbreak-symptom-eligibility/{symptomKey}', [OutbreakSymptomEligibilityController::class, 'update'])
+        ->name('outbreak-symptom-eligibility.update');
 });
 
 Route::middleware(['auth', 'permission:reports'])->prefix('reports')->name('reports.')->group(function () {

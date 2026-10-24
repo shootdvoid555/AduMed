@@ -274,10 +274,13 @@ class AnalyticsRefreshService
     /**
      * Find or create the dimension row for a symptom, matched on the normalized
      * name so "COUGH " and "cough" are one symptom. Nothing is guessed or merged
-     * beyond case and spacing. New symptoms start tracked so they are never
-     * silently left out of case counts; a future admin screen may switch
-     * is_tracked off, and a future library_symptom_id column can point at the
-     * Clinical Triage symptom library without changing how the dashboard reads this.
+     * beyond case and spacing. New symptoms start untracked and unreviewed
+     * (reviewed_at null) — contributing to case counts, and therefore to the
+     * cluster table / epidemic curve, is something an administrator opts a
+     * symptom into via the Outbreak Symptom Eligibility screen, not something
+     * assumed just because a nurse was able to record it. A future
+     * library_symptom_id column can point at the Clinical Triage symptom
+     * library without changing how the dashboard reads this.
      *
      * @return array{0: int, 1: bool} symptom_key and is_tracked
      */
@@ -293,10 +296,10 @@ class AnalyticsRefreshService
                     'name' => $display,
                     'display_name' => $display,
                     'normalized_name' => $normalized,
-                    'is_tracked' => true,
+                    'is_tracked' => false,
                 ], 'symptom_key');
 
-                return [$key, true];
+                return [$key, false];
             }
 
             return [(int) $row->symptom_key, (bool) $row->is_tracked];

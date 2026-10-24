@@ -10,6 +10,7 @@ use App\Services\Analytics\AnalyticsQueryService;
 use App\Services\Analytics\OutbreakThreshold;
 use App\Services\OutbreakDetectionService;
 use App\Support\Rbac\Role;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // The page tests only read Inertia props, so they must not depend on a built asset manifest.
@@ -35,11 +36,36 @@ function dbVisit(int $studentNumber, int $daysAgo, array $symptoms, array $extra
     ], $extra));
 }
 
+/**
+ * A symptom now defaults to untracked/unreviewed on first discovery, so
+ * fixtures that need a visit to actually register as a case (anything this
+ * file asserts a count, cluster, or outbreak status on) pre-register the
+ * symptom as already reviewed and eligible, as if an admin had done so via
+ * Outbreak Symptom Eligibility.
+ */
+function dbTrackedSymptom(string $displayName): void
+{
+    $normalized = mb_strtolower(trim(preg_replace('/\s+/', ' ', $displayName)));
+
+    DB::table(\App\Support\Analytics\AnalyticsTables::table(\App\Support\Analytics\AnalyticsTables::DIM_SYMPTOM))
+        ->insertOrIgnore([
+            'name' => $displayName,
+            'display_name' => $displayName,
+            'normalized_name' => $normalized,
+            'is_tracked' => true,
+            'reviewed_at' => now(),
+        ]);
+}
+
 /** A small, varied data set: two colleges, an office, two branches, both sources. */
 function seedAnalyticsScenario(): array
 {
     $st = Clinic::firstOrCreate(['name' => 'ST Clinic']);
     $sv = Clinic::firstOrCreate(['name' => 'SV Clinic']);
+
+    foreach (['Fever', 'Cough', 'Headache', 'Colds', 'Stomach ache'] as $name) {
+        dbTrackedSymptom($name);
+    }
 
     foreach (range(1, 20) as $i) {
         dbStudent(202400000 + $i, $i <= 12 ? 'College of Engineering' : 'College of Nursing');
@@ -128,6 +154,7 @@ it('reconciles a symptom drill-through with the chart series', function () {
 it('groups symptoms beyond the curve limit as Other and keeps the full list', function () {
     dbStudent(202490001, 'College of Engineering');
     foreach (range(1, 11) as $i) {
+        dbTrackedSymptom('Symptom '.str_repeat('x', $i));
         dbVisit(202490001, 0, ['Symptom '.str_repeat('x', $i)], ['appointment_date' => now()->startOfDay()->addMinutes($i)]);
     }
 
@@ -265,6 +292,7 @@ it('drill-through for Consultations Today lists every completed consultation tod
 });
 
 it('marks a symptom spike as an outbreak and keeps the rule in step with the detection service', function () {
+    dbTrackedSymptom('Cough');
     foreach (range(1, 6) as $i) {
         dbStudent(202450000 + $i, 'College of Engineering');
         dbVisit(202450000 + $i, 0, ['Cough']);
@@ -290,6 +318,7 @@ it('marks a symptom spike as an outbreak and keeps the rule in step with the det
 });
 
 it('keeps a small cluster below the outbreak threshold', function () {
+    dbTrackedSymptom('Colds');
     foreach ([1, 2] as $i) {
         dbStudent(202460000 + $i, 'College of Nursing');
         dbVisit(202460000 + $i, 0, ['Colds']);
@@ -301,6 +330,8 @@ it('keeps a small cluster below the outbreak threshold', function () {
 });
 
 it('sorts outbreak clusters first and then by attack rate', function () {
+    dbTrackedSymptom('Fever');
+    dbTrackedSymptom('Headache');
     foreach (range(1, 4) as $i) {
         dbStudent(202470000 + $i, 'College of Nursing');
         dbVisit(202470000 + $i, 0, ['Fever']);
@@ -324,6 +355,7 @@ it('threshold math mirrors the detection service formula', function () {
 });
 
 it('computes attack rate from the unit population and flags the highest unit', function () {
+    dbTrackedSymptom('Fever');
     foreach (range(1, 10) as $i) {
         dbStudent(202480000 + $i, 'College of Nursing'); // population 10
     }
