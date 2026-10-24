@@ -23,14 +23,30 @@ class PermissionResolver
             return [];
         }
 
-        $defaults = Role::DEFAULT_PERMISSIONS[$staff->role] ?? [];
+        return $this->resolveFor(
+            $staff->role,
+            $staff->permissionOverrides->pluck('granted', 'permission_key')->all(),
+        );
+    }
+
+    /**
+     * Effective permission keys for a role plus overrides, without a saved
+     * staff record — lets staff management check what a change *would* grant
+     * before applying it.
+     *
+     * @param  array<string, bool>  $overrides  permission key => granted
+     * @return string[]
+     */
+    public function resolveFor(?string $role, array $overrides): array
+    {
+        $defaults = Role::DEFAULT_PERMISSIONS[$role] ?? [];
         $effective = array_fill_keys($defaults, true);
 
-        foreach ($staff->permissionOverrides as $override) {
-            if ($override->granted) {
-                $effective[$override->permission_key] = true;
+        foreach ($overrides as $permissionKey => $granted) {
+            if ($granted) {
+                $effective[$permissionKey] = true;
             } else {
-                unset($effective[$override->permission_key]);
+                unset($effective[$permissionKey]);
             }
         }
 

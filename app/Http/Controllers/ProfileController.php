@@ -49,6 +49,12 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        // Deleting the user cascades to its clinic_staff row, which would skip
+        // every staff-management safeguard (the last active Super Admin among
+        // them) and erase who held the account. Staff accounts are deactivated
+        // through Staff Management instead.
+        abort_if($request->user()->clinicStaff !== null, 403);
+
         $request->validate([
             'password' => ['required', 'current_password'],
         ]);
