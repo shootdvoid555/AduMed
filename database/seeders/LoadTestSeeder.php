@@ -59,6 +59,15 @@ class LoadTestSeeder extends Seeder
 
     public function run(): void
     {
+        // Test data with a shared, known password and must_change_password
+        // off — never in production. Mirrors AnalyticsSeedTestDataCommand's
+        // refusal, but with no override: a seeder takes no options. Throwing
+        // (rather than returning) makes `db:seed` exit non-zero and stops any
+        // seeder that calls this one.
+        if (app()->environment('production')) {
+            throw new \RuntimeException(static::class.' refuses to run in production.');
+        }
+
         $patients = $this->ensurePatients();
         $availabilityDates = $this->ensureAvailability();
         $usedTimestamps = $this->existingTimestamps();

@@ -65,12 +65,22 @@ class ActivateAccountController extends Controller
             ->with('status', 'Your account is now active.');
     }
 
+    /**
+     * The patient this link may still activate, or null. An already-activated
+     * account (must_change_password cleared, by activation, profile completion
+     * or a password reset) is treated as an invalid link: `signed` proves the
+     * URL is genuine, not that it hasn't been used, and store() would
+     * otherwise let any holder of an old link reset the password, email and
+     * phone and be signed straight in.
+     */
     private function resolvePatient(string $type, string $id): Student|Employee|null
     {
-        return match ($type) {
+        $patient = match ($type) {
             'student' => Student::find($id),
             'employee' => Employee::find($id),
             default => null,
         };
+
+        return $patient?->must_change_password ? $patient : null;
     }
 }

@@ -364,7 +364,14 @@ Route::post('/patient/logout', [PatientAuthenticatedSessionController::class, 'd
 Route::middleware('guest:student,employee,web')->group(function () {
     Route::get('/patient/forgot-password', [PatientForgotPasswordController::class, 'create'])
         ->name('patient.password.request');
+    // Code requests get their own bucket (the `patient-code-request` prefix):
+    // plain throttle:6,1 keys a guest by IP alone, shared by every route
+    // using it, so these would otherwise eat into the verify/reset budget of
+    // everyone behind the same campus NAT. The per-patient cooldown in
+    // PatientPasswordResetCodeService::issue() is what bounds mail to one
+    // inbox; this bounds how fast one client can spray requests.
     Route::post('/patient/forgot-password', [PatientForgotPasswordController::class, 'store'])
+        ->middleware('throttle:6,1,patient-code-request')
         ->name('patient.password.email');
 
     Route::get('/patient/forgot-password/verify', [PatientPasswordResetVerificationController::class, 'create'])
@@ -404,8 +411,10 @@ Route::prefix('student')->group(function () {
         Route::patch('/account', [PatientAccountController::class, 'update'])
             ->name('student.account.update');
         Route::post('/account/password/code', [PatientAccountController::class, 'sendPasswordResetCode'])
+            ->middleware('throttle:6,1,patient-code-request')
             ->name('student.account.password.code');
         Route::post('/account/password/code/resend', [PatientAccountController::class, 'resendPasswordResetCode'])
+            ->middleware('throttle:6,1,patient-code-request')
             ->name('student.account.password.code.resend');
         Route::post('/account/password/verify', [PatientAccountController::class, 'verifyPasswordResetCode'])
             ->name('student.account.password.verify');
@@ -461,8 +470,10 @@ Route::prefix('employee')->group(function () {
         Route::patch('/account', [PatientAccountController::class, 'update'])
             ->name('employee.account.update');
         Route::post('/account/password/code', [PatientAccountController::class, 'sendPasswordResetCode'])
+            ->middleware('throttle:6,1,patient-code-request')
             ->name('employee.account.password.code');
         Route::post('/account/password/code/resend', [PatientAccountController::class, 'resendPasswordResetCode'])
+            ->middleware('throttle:6,1,patient-code-request')
             ->name('employee.account.password.code.resend');
         Route::post('/account/password/verify', [PatientAccountController::class, 'verifyPasswordResetCode'])
             ->name('employee.account.password.verify');

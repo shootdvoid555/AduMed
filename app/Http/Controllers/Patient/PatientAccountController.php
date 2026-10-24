@@ -60,11 +60,17 @@ class PatientAccountController extends Controller
         return $this->backToAccount($patient, 'Contact details updated.');
     }
 
+    // The patient is signed in here, so saying a code is already on its way
+    // reveals nothing — unlike the logged-out forgot-password flow.
+    private const CODE_COOLDOWN_MESSAGE = 'A verification code was sent less than a minute ago. Check your email, or wait a minute to request another.';
+
     public function sendPasswordResetCode(Request $request): RedirectResponse
     {
         $patient = $this->resolvePatient($request);
 
-        $this->service->issue($patient);
+        if (! $this->service->issue($patient)) {
+            return $this->backToAccount($patient, self::CODE_COOLDOWN_MESSAGE);
+        }
 
         return $this->backToAccount($patient, 'A verification code has been sent to your email.');
     }
@@ -73,7 +79,9 @@ class PatientAccountController extends Controller
     {
         $patient = $this->resolvePatient($request);
 
-        $this->service->issue($patient);
+        if (! $this->service->issue($patient)) {
+            return $this->backToAccount($patient, self::CODE_COOLDOWN_MESSAGE);
+        }
 
         return $this->backToAccount($patient, 'A new verification code has been sent to your email.');
     }

@@ -62,6 +62,15 @@ class StudentSeeder extends Seeder
 
     public function run(): void
     {
+        // Test data with a shared, known password and must_change_password
+        // off — never in production. Mirrors AnalyticsSeedTestDataCommand's
+        // refusal, but with no override: a seeder takes no options. Throwing
+        // (rather than returning) makes `db:seed` exit non-zero and stops any
+        // seeder that calls this one.
+        if (app()->environment('production')) {
+            throw new \RuntimeException(static::class.' refuses to run in production.');
+        }
+
         Student::query()
             ->whereBetween('student_number', [self::DUMMY_RANGE_START, self::DUMMY_RANGE_END])
             ->delete();
