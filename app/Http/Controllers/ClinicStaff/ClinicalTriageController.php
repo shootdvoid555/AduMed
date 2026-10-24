@@ -252,7 +252,6 @@ class ClinicalTriageController extends Controller
                     'additional_notes' => null,
                     'vitals' => null,
                     'symptoms' => null,
-                    'follow_up' => null,
                     'dispensed_medicines' => [],
                     'dental_chart' => $record->chart,
                     'children' => [],
@@ -273,21 +272,6 @@ class ClinicalTriageController extends Controller
         }
     }
 
-    public function resolveFollowUp(int $id): JsonResponse
-    {
-        try {
-            $appointment = StudentAppointment::findOrFail($id);
-            $followUp = $this->decodeJsonField($appointment->follow_up_plan) ?? [];
-            $appointment->follow_up_plan = array_merge($followUp, ['requires_follow_up' => false]);
-            $appointment->save();
-            return response()->json(['status' => 'resolved']);
-        } catch (\Exception $e) {
-            Log::error('Error resolving follow-up.', ['exception' => $e]);
-
-            return response()->json(['message' => 'Error resolving follow-up.'], 500);
-        }
-    }
-
     private function mapAppointment($appointment, string $staffName): array
     {
         $dispensedItems = $appointment->dispensingRecord?->dispensed_items ?? [];
@@ -298,14 +282,13 @@ class ClinicalTriageController extends Controller
             'consultation_type' => $appointment->consultation_type,
             'source' => $appointment->source,
             'category' => in_array($appointment->appointment_type, StudentAppointment::DENTAL_SERVICE_TYPES, true) ? 'dental' : 'general',
-            'status' => $this->getAppointmentStatus($appointment),
+            'status' => 'resolved',
             'date' => ($appointment->appointment_date ?? $appointment->scheduled_at ?? $appointment->created_at)?->toIso8601String(),
             'doctor_name' => $staffName,
             'notes' => $appointment->additional_notes ?? null,
             'additional_notes' => $appointment->additional_notes ?? null,
             'vitals' => $this->decodeJsonField($appointment->consultation_vitals),
             'symptoms' => $this->decodeJsonField($appointment->consultation_symptoms),
-            'follow_up' => $this->decodeJsonField($appointment->follow_up_plan),
             'dispensed_medicines' => array_map(fn($item) => [
                 'name' => $item['name'] ?? '',
                 'quantity' => $item['quantity'] ?? 0,
@@ -414,10 +397,6 @@ class ClinicalTriageController extends Controller
             'symptom_assessments.*.symptoms' => 'required_with:symptom_assessments|array|min:1',
             'symptom_assessments.*.symptoms.*' => 'integer|exists:symptoms,id',
             'nurse_remarks' => 'nullable|string',
-            'follow_up_plan.requires_follow_up' => 'required|boolean',
-            'follow_up_plan.preferred_date' => 'nullable|date_format:Y-m-d',
-            'follow_up_plan.preferred_time' => 'nullable|string',
-            'follow_up_plan.reason' => 'nullable|string',
             'dispensed_items' => 'nullable|array',
             'dispensed_items.*.id' => 'required_with:dispensed_items|integer|exists:inventory_items,id',
             'dispensed_items.*.quantity' => 'required_with:dispensed_items|integer|min:1',
@@ -447,7 +426,6 @@ class ClinicalTriageController extends Controller
                         'temperature' => $request->input('vitals.temperature'),
                     ],
                     'consultation_symptoms' => $symptoms ?: null,
-                    'follow_up_plan' => $request->input('follow_up_plan'),
                     'status' => 'completed',
                     'consultation_type' => 'General Consultation',
                 ];
@@ -597,21 +575,6 @@ class ClinicalTriageController extends Controller
         }
 
         return $resolved;
-    }
-
-    private function getAppointmentStatus($appointment): string
-    {
-        $followUp = $this->decodeJsonField($appointment->follow_up_plan);
-
-        if (!empty($followUp['requires_follow_up'])) {
-            $preferredDate = $followUp['preferred_date'] ?? null;
-            if ($preferredDate && \Carbon\Carbon::parse($preferredDate)->startOfDay()->isPast()) {
-                return 'no-show';
-            }
-            return 'follow-up';
-        }
-
-        return 'resolved';
     }
 
     private function decodeJsonField(mixed $value): mixed

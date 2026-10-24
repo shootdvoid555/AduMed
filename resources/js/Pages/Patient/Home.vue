@@ -36,7 +36,7 @@ type CareNoteItem = {
 
 type CareNote = {
     id: string;
-    kind: 'medication' | 'follow_up';
+    kind: 'medication';
     date: string | null;
     source: string | null;
     body: string | null;
@@ -471,18 +471,10 @@ function describeItem(item: CareNoteItem): string {
                                     class="inline-flex items-center gap-2 text-sm font-semibold text-slate-800"
                                 >
                                     <AppIcon
-                                        :name="
-                                            note.kind === 'medication'
-                                                ? 'pill'
-                                                : 'corner-down-right'
-                                        "
+                                        name="pill"
                                         class="h-4 w-4 text-slate-500"
                                     />
-                                    {{
-                                        note.kind === 'medication'
-                                            ? 'Medicine dispensed'
-                                            : 'Follow-up instructions'
-                                    }}
+                                    Medicine dispensed
                                 </span>
                                 <span class="text-xs text-slate-500">{{
                                     formatShortDate(note.date)

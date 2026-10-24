@@ -64,12 +64,6 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
             },
         ],
         nurse_remarks: '',
-        follow_up_plan: {
-            requires_follow_up: false,
-            preferred_date: undefined,
-            preferred_time: undefined,
-            reason: undefined,
-        },
         dispense: {
             enabled: false,
             dispensed_items: [],
@@ -261,40 +255,7 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
         }
     };
 
-    // Follow-up visit dispense state (separate from main consultation/standalone lists)
-    const followUpDispenseItems = ref<DispensedItem[]>([]);
-    const isSubmittingFollowUp = ref<boolean>(false);
-    const followUpError = ref<string>('');
-    const followUpSuccess = ref<boolean>(false);
-
-    const addFollowUpItem = (item: InventoryItem): void => {
-        const existing = followUpDispenseItems.value.find((d) => d.id === item.id);
-        if (!existing) {
-            followUpDispenseItems.value.push({ id: item.id, name: item.name, unit: item.unit, quantity: 1, stock: item.quantity });
-        }
-        inventoryResults.value = [];
-        inventorySearchQuery.value = '';
-    };
-
-    const removeFollowUpItem = (id: number): void => {
-        const idx = followUpDispenseItems.value.findIndex((d) => d.id === id);
-        if (idx !== -1) followUpDispenseItems.value.splice(idx, 1);
-    };
-
-    const updateFollowUpQuantity = (id: number, qty: number): void => {
-        const item = followUpDispenseItems.value.find((d) => d.id === id);
-        if (item) item.quantity = Math.max(1, Math.min(qty, item.stock));
-    };
-
-    const resetFollowUpForm = (): void => {
-        followUpDispenseItems.value = [];
-        followUpError.value = '';
-        followUpSuccess.value = false;
-        inventoryResults.value = [];
-        inventorySearchQuery.value = '';
-    };
-
-    // Submit consultation record (also handles follow-up visits when parentAppointmentId is provided).
+    // Submit consultation record.
     // appointmentId, when provided, is the Approved appointment being fulfilled by this
     // consultation (came from the Provider Schedule card) — the backend marks it completed.
     const submitConsultation = async (parentAppointmentId?: number, appointmentId?: number): Promise<boolean> => {
@@ -303,30 +264,19 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
             return false;
         }
 
-        const isFollowUp = parentAppointmentId !== undefined;
-
-        // Handler-level re-check: the submit buttons in ConsultationForm.vue
-        // and HistoryDetailPanel.vue already disable themselves while a
-        // symptom selection is invalid for its region, but this is the one
-        // place both of those forms' data ultimately funnel through before
+        // Handler-level re-check: the submit button in ConsultationForm.vue
+        // already disables itself while a symptom selection is invalid for
+        // its region, but this is where the form data funnels through before
         // hitting the network — so it's enforced again here rather than
         // trusted to the UI, in case of a keyboard submit or another caller.
         if (hasInvalidSymptomSelections.value) {
-            const msg = 'Resolve the symptom selections that no longer apply to their selected body region before submitting.';
-            if (isFollowUp) { followUpError.value = msg; }
-            else { submitError.value = msg; }
+            submitError.value = 'Resolve the symptom selections that no longer apply to their selected body region before submitting.';
             return false;
         }
 
-        if (isFollowUp) {
-            isSubmittingFollowUp.value = true;
-            followUpError.value = '';
-            followUpSuccess.value = false;
-        } else {
-            isSubmitting.value = true;
-            submitError.value = '';
-            submitSuccess.value = false;
-        }
+        isSubmitting.value = true;
+        submitError.value = '';
+        submitSuccess.value = false;
 
         try {
             const filteredSymptoms = formData.symptom_assessments
@@ -338,7 +288,6 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
                 vitals: formData.vitals,
                 symptom_assessments: filteredSymptoms.length > 0 ? filteredSymptoms : undefined,
                 nurse_remarks: formData.nurse_remarks,
-                follow_up_plan: formData.follow_up_plan,
             };
 
             if (parentAppointmentId !== undefined) {
@@ -349,11 +298,10 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
                 payload.appointment_id = appointmentId;
             }
 
-            const dispenseList = isFollowUp ? followUpDispenseItems.value : formData.dispense.dispensed_items;
-            const dispenseEnabled = isFollowUp ? dispenseList.length > 0 : formData.dispense.enabled && dispenseList.length > 0;
-            if (dispenseEnabled) {
+            const dispenseList = formData.dispense.dispensed_items;
+            if (formData.dispense.enabled && dispenseList.length > 0) {
                 payload.dispensed_items = dispenseList.map((item) => ({ id: item.id, quantity: item.quantity }));
-                payload.dispensed_notes = isFollowUp ? undefined : formData.dispense.notes || undefined;
+                payload.dispensed_notes = formData.dispense.notes || undefined;
             }
 
             const response = await fetch(route('clinical.consultation.store'), {
@@ -365,27 +313,19 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
 
             if (!response.ok) {
                 const errorData = await response.json();
-                const msg = extractErrorMessage(errorData);
-                if (isFollowUp) { followUpError.value = msg; isSubmittingFollowUp.value = false; }
-                else { submitError.value = msg; isSubmitting.value = false; }
+                submitError.value = extractErrorMessage(errorData);
+                isSubmitting.value = false;
                 return false;
             }
 
-            if (isFollowUp) {
-                followUpSuccess.value = true;
-                resetFollowUpForm();
-                isSubmittingFollowUp.value = false;
-            } else {
-                resetForm();
-                submitSuccess.value = true;
-                isSubmitting.value = false;
-            }
+            resetForm();
+            submitSuccess.value = true;
+            isSubmitting.value = false;
             return true;
         } catch (error) {
             console.error('Error submitting consultation:', error);
-            const msg = 'An error occurred while submitting the consultation.';
-            if (isFollowUp) { followUpError.value = msg; isSubmittingFollowUp.value = false; }
-            else { submitError.value = msg; isSubmitting.value = false; }
+            submitError.value = 'An error occurred while submitting the consultation.';
+            isSubmitting.value = false;
             return false;
         }
     };
@@ -540,12 +480,6 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
         formData.vitals = { blood_pressure: '', temperature: undefined };
         formData.symptom_assessments = [{ body_region: '', symptoms: [] }];
         formData.nurse_remarks = '';
-        formData.follow_up_plan = {
-            requires_follow_up: false,
-            preferred_date: undefined,
-            preferred_time: undefined,
-            reason: undefined,
-        };
         formData.dispense = { enabled: false, dispensed_items: [], notes: '' };
         submitSuccess.value = false;
         resetDispenseForm();
@@ -629,15 +563,5 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
         updateConsultationDispensedQuantity,
         submitDispenseOnly,
         resetDispenseForm,
-
-        // Follow-up visit state & methods
-        followUpDispenseItems,
-        isSubmittingFollowUp,
-        followUpError,
-        followUpSuccess,
-        addFollowUpItem,
-        removeFollowUpItem,
-        updateFollowUpQuantity,
-        resetFollowUpForm,
     };
 }

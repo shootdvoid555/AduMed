@@ -49,14 +49,13 @@ export interface MedicalHistoryRecord {
     /** Clinic satellite the dental visit was recorded at (dental records only). */
     clinic_branch?: string | null;
     condition_name: string;
-    status: 'active' | 'resolved' | 'pending' | 'follow-up' | 'no-show';
+    status: 'active' | 'resolved' | 'pending';
     date: string;
     doctor_name: string;
     notes?: string;
     additional_notes?: string;
     vitals?: { blood_pressure?: string; temperature?: number };
     symptoms?: Array<{ body_region: string; symptoms: string[] }>;
-    follow_up?: { requires_follow_up: boolean; preferred_date?: string; preferred_time?: string; reason?: string };
     dispensed_medicines?: Array<{ name: string; quantity: number; unit: string }>;
     children?: MedicalHistoryRecord[];
 }
@@ -88,19 +87,11 @@ export interface VitalSigns {
     temperature?: number; // in Celsius
 }
 
-export interface FollowUpPlan {
-    requires_follow_up: boolean;
-    preferred_date?: string;
-    preferred_time?: string;
-    reason?: string;
-}
-
 export interface ConsultationRecord {
     student_id: number;  // student_number
     vitals: VitalSigns;
     symptom_assessments: SymptomAssessment[];
     nurse_remarks: string;
-    follow_up_plan: FollowUpPlan;
     created_at?: string;
 }
 
@@ -130,7 +121,6 @@ export interface ConsultationFormData {
     vitals: VitalSigns;
     symptom_assessments: SymptomAssessment[];
     nurse_remarks: string;
-    follow_up_plan: FollowUpPlan;
     dispense: DispenseFormData;
 }
 

@@ -59,14 +59,6 @@ const {
     removeConsultationDispensedItem,
     updateConsultationDispensedQuantity,
     submitDispenseOnly,
-    followUpDispenseItems,
-    isSubmittingFollowUp,
-    followUpError,
-    followUpSuccess,
-    addFollowUpItem,
-    removeFollowUpItem,
-    updateFollowUpQuantity,
-    resetFollowUpForm,
 } = useClinicalTriage(props.bodyRegions);
 
 import { computed, onMounted, ref, watch } from 'vue';
@@ -117,43 +109,10 @@ watch(currentPatient, (patient) => {
 
 const activeTab = ref<'consultation' | 'dispense' | 'history'>(canConsult.value ? 'consultation' : 'dispense');
 const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
-const isResolvingFollowUp = ref(false);
 
 const handleHistoryCardClick = (record: MedicalHistoryRecord): void => {
     selectedHistoryRecord.value = record;
-    resetFollowUpForm();
     activeTab.value = 'history';
-};
-
-const getCsrfToken = (): string =>
-    document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
-
-const handleResolveFollowUp = async (appointmentId: number): Promise<void> => {
-    isResolvingFollowUp.value = true;
-    try {
-        await fetch(route('clinical.appointment.resolve', { id: appointmentId }), {
-            method: 'PATCH',
-            credentials: 'same-origin',
-            headers: { 'X-CSRF-TOKEN': getCsrfToken(), Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        });
-        if (currentPatient.value) await fetchMedicalHistory(currentPatient.value.id);
-        activeTab.value = 'consultation';
-    } finally {
-        isResolvingFollowUp.value = false;
-    }
-};
-
-const handleSubmitFollowUp = async (data: { symptoms: any[]; nurseRemarks: string; followUpPlan: any }): Promise<void> => {
-    if (!selectedHistoryRecord.value) return;
-    // Temporarily place form data so submitConsultation can use it
-    formData.symptom_assessments = data.symptoms.length > 0 ? data.symptoms : [{ body_region: '', symptoms: [] }];
-    formData.nurse_remarks = data.nurseRemarks;
-    formData.follow_up_plan = data.followUpPlan;
-
-    const success = await submitConsultation(selectedHistoryRecord.value.id);
-    if (success && currentPatient.value) {
-        await fetchMedicalHistory(currentPatient.value.id);
-    }
 };
 
 const handleFetchRecord = async (): Promise<void> => {
@@ -394,20 +353,7 @@ const handleUpdateDispenseNotes = (val: string): void => {
                             v-else-if="activeTab === 'history' && selectedHistoryRecord"
                             :record="selectedHistoryRecord"
                             :body-regions="bodyRegions"
-                            :is-resolving-follow-up="isResolvingFollowUp"
-                            :inventory-results="inventoryResults"
-                            :is-searching-inventory="isSearchingInventory"
-                            :follow-up-dispense-items="followUpDispenseItems"
-                            :is-submitting-follow-up="isSubmittingFollowUp"
-                            :follow-up-error="followUpError"
-                            :follow-up-success="followUpSuccess"
                             @close="activeTab = 'consultation'"
-                            @resolve="handleResolveFollowUp"
-                            @search-inventory="searchInventory"
-                            @add-follow-up-item="addFollowUpItem"
-                            @remove-follow-up-item="removeFollowUpItem"
-                            @update-follow-up-qty="updateFollowUpQuantity"
-                            @submit-follow-up="handleSubmitFollowUp"
                         />
 
                         <!-- Dispense Only Tab -->

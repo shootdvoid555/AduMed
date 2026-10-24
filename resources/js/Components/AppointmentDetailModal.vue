@@ -5,15 +5,9 @@ import DispenseMedicineForm from '@/Components/Clinical/DispenseMedicineForm.vue
 import HistoryDetailPanel from '@/Components/Clinical/HistoryDetailPanel.vue';
 import HistoryGroupCard from '@/Components/Clinical/HistoryGroupCard.vue';
 import { useClinicalTriage } from '@/composables/useClinicalTriage';
-import type { BodyRegion, CatalogSymptom, MedicalHistoryRecord } from '@/types/clinical';
+import type { BodyRegion, MedicalHistoryRecord } from '@/types/clinical';
 import type { ScheduledAppointment } from '@/types/schedule';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
-
-type FollowUpFormData = {
-    symptoms: Array<{ body_region: string; symptoms: CatalogSymptom[] }>;
-    nurseRemarks: string;
-    followUpPlan: { requires_follow_up: boolean; preferred_date?: string; preferred_time?: string; reason?: string };
-};
 
 const props = defineProps<{
     isOpen: boolean;
@@ -27,7 +21,6 @@ const emit = defineEmits<{ (e: 'close'): void }>();
 type Tab = 'records' | 'consultation' | 'dispense';
 const activeTab = ref<Tab>('records');
 const selectedHistoryRecord = ref<MedicalHistoryRecord | null>(null);
-const isResolvingFollowUp = ref(false);
 
 const {
     currentPatient,
@@ -61,14 +54,6 @@ const {
     removeConsultationDispensedItem,
     updateConsultationDispensedQuantity,
     submitDispenseOnly,
-    followUpDispenseItems,
-    isSubmittingFollowUp,
-    followUpError,
-    followUpSuccess,
-    addFollowUpItem,
-    removeFollowUpItem,
-    updateFollowUpQuantity,
-    resetFollowUpForm,
 } = useClinicalTriage(props.bodyRegions);
 
 watch(
@@ -90,43 +75,6 @@ watch(
 
 function handleHistoryCardClick(record: MedicalHistoryRecord): void {
     selectedHistoryRecord.value = record;
-    resetFollowUpForm();
-}
-
-const getCsrfToken = (): string =>
-    document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
-
-async function handleResolveFollowUp(appointmentId: number): Promise<void> {
-    isResolvingFollowUp.value = true;
-    try {
-        await fetch(route('clinical.appointment.resolve', { id: appointmentId }), {
-            method: 'PATCH',
-            credentials: 'same-origin',
-            headers: {
-                'X-CSRF-TOKEN': getCsrfToken(),
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-        });
-        if (currentPatient.value) await fetchMedicalHistory(currentPatient.value.id);
-        selectedHistoryRecord.value = null;
-    } finally {
-        isResolvingFollowUp.value = false;
-    }
-}
-
-async function handleSubmitFollowUp(data: FollowUpFormData): Promise<void> {
-    if (!selectedHistoryRecord.value) return;
-    formData.symptom_assessments = data.symptoms.length > 0
-        ? data.symptoms
-        : [{ body_region: '', symptoms: [] }];
-    formData.nurse_remarks = data.nurseRemarks;
-    formData.follow_up_plan = data.followUpPlan;
-    const success = await submitConsultation(selectedHistoryRecord.value.id);
-    if (success && currentPatient.value) {
-        await fetchMedicalHistory(currentPatient.value.id);
-        selectedHistoryRecord.value = null;
-    }
 }
 
 async function handleSubmitConsultation(): Promise<void> {
@@ -291,20 +239,7 @@ function formatDateTime(iso: string): string {
                                         <HistoryDetailPanel
                                             :record="selectedHistoryRecord"
                                             :body-regions="bodyRegions"
-                                            :is-resolving-follow-up="isResolvingFollowUp"
-                                            :inventory-results="inventoryResults"
-                                            :is-searching-inventory="isSearchingInventory"
-                                            :follow-up-dispense-items="followUpDispenseItems"
-                                            :is-submitting-follow-up="isSubmittingFollowUp"
-                                            :follow-up-error="followUpError"
-                                            :follow-up-success="followUpSuccess"
                                             @close="selectedHistoryRecord = null"
-                                            @resolve="handleResolveFollowUp"
-                                            @search-inventory="searchInventory"
-                                            @add-follow-up-item="addFollowUpItem"
-                                            @remove-follow-up-item="removeFollowUpItem"
-                                            @update-follow-up-qty="updateFollowUpQuantity"
-                                            @submit-follow-up="handleSubmitFollowUp"
                                         />
                                     </div>
                                 </div>

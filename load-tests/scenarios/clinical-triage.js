@@ -74,7 +74,6 @@ function submitConsultation() {
       appointment_id: entry.id,
       vitals: { blood_pressure: '120/80', temperature: 36.8 },
       nurse_remarks: 'k6 load test consultation',
-      follow_up_plan: { requires_follow_up: false },
     }),
     { headers: { 'X-CSRF-TOKEN': csrfToken, 'Content-Type': 'application/json' } }
   );

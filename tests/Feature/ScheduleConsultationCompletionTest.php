@@ -54,7 +54,6 @@ function consultationPayload(int $appointmentId, $patient = 20240001): array
         'student_id' => $patient,
         'appointment_id' => $appointmentId,
         'symptom_assessments' => [['body_region' => 'Head', 'symptoms' => [$headache->id]]],
-        'follow_up_plan' => ['requires_follow_up' => false],
     ];
 }
 
