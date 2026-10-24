@@ -35,7 +35,6 @@ it('accepts a symptom that is explicitly linked to the submitted region', functi
         ->postJson(route('clinical.consultation.store'), [
             'student_id' => $student->student_number,
             'symptom_assessments' => [['body_region' => 'Head', 'symptoms' => [$symptom->id]]],
-            'follow_up_plan' => ['requires_follow_up' => false],
         ])
         ->assertCreated();
 });
@@ -49,7 +48,6 @@ it('accepts a systemic symptom regardless of the submitted region', function () 
         ->postJson(route('clinical.consultation.store'), [
             'student_id' => $student->student_number,
             'symptom_assessments' => [['body_region' => 'Chest', 'symptoms' => [$symptom->id]]],
-            'follow_up_plan' => ['requires_follow_up' => false],
         ])
         ->assertCreated();
 });
@@ -65,7 +63,6 @@ it('rejects a symptom not applicable to the submitted region', function () {
         ->postJson(route('clinical.consultation.store'), [
             'student_id' => $student->student_number,
             'symptom_assessments' => [['body_region' => 'Head', 'symptoms' => [$symptom->id]]],
-            'follow_up_plan' => ['requires_follow_up' => false],
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors('symptom_assessments');
@@ -82,7 +79,6 @@ it('rejects an inactive symptom even if it was previously applicable', function 
         ->postJson(route('clinical.consultation.store'), [
             'student_id' => $student->student_number,
             'symptom_assessments' => [['body_region' => 'Head', 'symptoms' => [$symptom->id]]],
-            'follow_up_plan' => ['requires_follow_up' => false],
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors('symptom_assessments');
@@ -96,7 +92,6 @@ it('rejects a symptom id that does not exist in the catalog', function () {
         ->postJson(route('clinical.consultation.store'), [
             'student_id' => $student->student_number,
             'symptom_assessments' => [['body_region' => 'Head', 'symptoms' => [999999]]],
-            'follow_up_plan' => ['requires_follow_up' => false],
         ])
         ->assertStatus(422);
 });

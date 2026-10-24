@@ -84,7 +84,7 @@ it('lists only future appointments the patient is still expected at', function (
             ->where('nextAppointment.id', $keep->id));
 });
 
-it('surfaces dispensed medicine and follow-up instructions as care notes', function () {
+it('surfaces dispensed medicine as care notes, not stored follow-up plans', function () {
     $student = homeStudent();
 
     DispensingRecord::query()->create([
@@ -103,7 +103,7 @@ it('surfaces dispensed medicine and follow-up instructions as care notes', funct
     $this->actingAs($student, 'student')
         ->get('/student/home')
         ->assertInertia(function (Assert $page) {
-            $page->has('careNotes', 2);
+            $page->has('careNotes', 1);
 
             $notes = collect($page->toArray()['props']['careNotes']);
 
@@ -112,9 +112,6 @@ it('surfaces dispensed medicine and follow-up instructions as care notes', funct
                 ->and($medication['source'])->toBe('Nurse Reyes')
                 ->and($medication['items'][0]['name'])->toBe('Paracetamol')
                 ->and($medication['items'][0]['quantity'])->toBe(10);
-
-            $followUp = $notes->firstWhere('kind', 'follow_up');
-            expect($followUp['body'])->toBe('Return in two weeks for a recheck.');
         });
 });
 
@@ -144,18 +141,6 @@ it('keeps a student and an employee with the same number apart', function () {
         'dispensed_by' => 'Nurse Reyes',
         'dispensed_items' => [['id' => 1, 'name' => 'Ibuprofen', 'quantity' => 6, 'unit' => 'tablet']],
         'notes' => 'Take with food.',
-    ]);
-
-    $this->actingAs($student, 'student')
-        ->get('/student/home')
-        ->assertInertia(fn (Assert $page) => $page->has('careNotes', 0));
-});
-
-it('skips follow-up plans that are stored but empty', function () {
-    $student = homeStudent();
-
-    homeAppointment($student, 'completed', now()->subDay()->setTime(9, 0)->toDateTimeString(), [
-        'follow_up_plan' => [],
     ]);
 
     $this->actingAs($student, 'student')

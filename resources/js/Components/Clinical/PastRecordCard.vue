@@ -24,8 +24,6 @@ const getStatusBadgeClass = (status: string): string => {
         case 'active':    return 'bg-red-50 text-red-700';
         case 'resolved':  return 'bg-green-50 text-green-700';
         case 'pending':   return 'bg-amber-50 text-amber-700';
-        case 'follow-up': return 'bg-brand-50 text-brand-700';
-        case 'no-show':   return 'bg-amber-50 text-amber-700';
         default:          return 'bg-slate-100 text-slate-700';
     }
 };

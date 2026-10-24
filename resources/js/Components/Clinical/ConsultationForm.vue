@@ -45,18 +45,6 @@ watch([bpSystolic, bpDiastolic], ([sys, dia]) => {
     }
 });
 
-const timeOptions = [
-    '08:00',
-    '09:00',
-    '10:00',
-    '11:00',
-    '12:00',
-    '14:00',
-    '15:00',
-    '16:00',
-    '17:00',
-];
-
 const emit = defineEmits<Emits>();
 
 // Symptoms selected before a body region change that no longer apply to the
@@ -257,88 +245,7 @@ watch(
                 />
             </div>
 
-            <!-- 03 DISPOSITION & FOLLOW-UP PLAN -->
-            <div class="space-y-4 border-t border-slate-200 pt-6">
-                <h3 class="text-sm font-bold uppercase tracking-wide text-slate-900">
-                    Disposition & Follow-up Plan
-                </h3>
-
-                <!-- Follow-up Toggle -->
-                <div class="flex items-center gap-4">
-                    <label for="requires-followup" class="text-sm font-medium text-slate-700">
-                        Requires Follow-up Checkup?
-                    </label>
-                    <button
-                        type="button"
-                        @click="formData.follow_up_plan.requires_follow_up = !formData.follow_up_plan.requires_follow_up"
-                        :class="[
-                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ease-in-out focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2',
-                            formData.follow_up_plan.requires_follow_up ? 'bg-brand-700' : 'bg-slate-200',
-                        ]"
-                        role="switch"
-                        :aria-checked="formData.follow_up_plan.requires_follow_up"
-                        id="requires-followup"
-                    >
-                        <span
-                            :class="[
-                                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                                formData.follow_up_plan.requires_follow_up ? 'translate-x-5' : 'translate-x-0',
-                            ]"
-                        />
-                    </button>
-                </div>
-
-                <!-- Conditional Follow-up Fields -->
-                <transition name="expand">
-                    <div v-if="formData.follow_up_plan.requires_follow_up" class="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                        <!-- Preferred Date -->
-                        <div>
-                            <label for="preferred-date" class="block text-sm font-medium text-slate-700">
-                                Preferred Date <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                id="preferred-date"
-                                v-model="formData.follow_up_plan.preferred_date"
-                                type="date"
-                                class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
-                            />
-                        </div>
-
-                        <!-- Preferred Time -->
-                        <div>
-                            <label for="preferred-time" class="block text-sm font-medium text-slate-700">
-                                Preferred Time <span class="text-slate-500">(Optional)</span>
-                            </label>
-                            <select
-                                id="preferred-time"
-                                v-model="formData.follow_up_plan.preferred_time"
-                                class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
-                            >
-                                <option value="">Select a time...</option>
-                                <option v-for="time in timeOptions" :key="time" :value="time">
-                                    {{ time }}
-                                </option>
-                            </select>
-                        </div>
-
-                        <!-- Reason for Follow-up -->
-                        <div>
-                            <label for="followup-reason" class="block text-sm font-medium text-slate-700">
-                                Reason for Follow-up <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                id="followup-reason"
-                                v-model="formData.follow_up_plan.reason"
-                                type="text"
-                                placeholder="e.g., Monitor recovery, lab results follow-up..."
-                                class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm placeholder-slate-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
-                            />
-                        </div>
-                    </div>
-                </transition>
-            </div>
-
-            <!-- 04 MEDICINES / SUPPLIES DISPENSED -->
+            <!-- 03 MEDICINES / SUPPLIES DISPENSED -->
             <div class="space-y-4 border-t border-slate-200 pt-6">
                 <div>
                     <h3 class="text-sm font-bold uppercase tracking-wide text-slate-900">

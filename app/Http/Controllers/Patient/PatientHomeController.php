@@ -126,11 +126,9 @@ class PatientHomeController extends Controller
     /**
      * Everything the clinic has told this patient to do at home, newest first.
      *
-     * Two sources, because the clinic records aftercare in two places: what
-     * was handed over at the counter (dispensing records) and what the
-     * provider planned during the consultation (follow-up plan). Both are
-     * free text authored by staff — this page displays it, it does not
-     * interpret it.
+     * Sourced from what was handed over at the counter (dispensing records).
+     * The notes are free text authored by staff — this page displays them,
+     * it does not interpret them.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -164,50 +162,10 @@ class PatientHomeController extends Controller
                     ->all(),
             ]);
 
-        $followUps = $patient->appointments()
-            ->whereNotNull('follow_up_plan')
-            ->latest('updated_at')
-            ->limit(10)
-            ->get()
-            ->map(fn (StudentAppointment $appointment): array => [
-                'id' => 'follow-up-'.$appointment->id,
-                'kind' => 'follow_up',
-                'date' => $appointment->updated_at?->toIso8601String(),
-                'source' => $appointment->clinic_branch,
-                'body' => $this->flattenFollowUpPlan($appointment->follow_up_plan),
-                'items' => [],
-            ])
-            // The column is a JSON cast, so an empty array survives the
-            // whereNotNull above and would render as a blank card.
-            ->filter(fn (array $note): bool => filled($note['body']));
-
         return $dispensed
-            ->merge($followUps)
             ->filter(fn (array $note): bool => filled($note['body']) || filled($note['items']))
             ->sortByDesc('date')
             ->take(10)
             ->values();
-    }
-
-    /**
-     * follow_up_plan is an array cast whose shape has changed over time, so
-     * read it defensively: flatten whatever strings are in there rather than
-     * assuming a key that may not exist on older rows.
-     */
-    private function flattenFollowUpPlan(mixed $plan): string
-    {
-        if (is_string($plan)) {
-            return trim($plan);
-        }
-
-        if (! is_array($plan)) {
-            return '';
-        }
-
-        return collect($plan)
-            ->flatten()
-            ->filter(fn ($value): bool => is_scalar($value) && filled((string) $value))
-            ->map(fn ($value): string => trim((string) $value))
-            ->implode(' — ');
     }
 }

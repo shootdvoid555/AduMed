@@ -87,11 +87,6 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
             ->name('patient.suggest');
     });
 
-    Route::middleware('permission:clinical_triage')->group(function () {
-        Route::patch('/appointment/{id}/resolve', [ClinicalTriageController::class, 'resolveFollowUp'])
-            ->name('appointment.resolve');
-    });
-
     // Medical history is read by both the intake and consultation sections of
     // the triage page, so either permission grants it.
     Route::get('/patient/{patientId}/history', [ClinicalTriageController::class, 'getMedicalHistory'])
