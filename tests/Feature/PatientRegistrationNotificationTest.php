@@ -128,6 +128,9 @@ it('lets a patient activate their account through the signed link', function () 
         'last_name' => 'Mabini',
         'email' => 'apolinario.mabini@example.com',
         'password' => bcrypt('mabini202600128'),
+        // As every registration path sets it; the column defaults to false,
+        // which is how an already-activated account looks.
+        'must_change_password' => true,
     ]);
 
     $url = URL::temporarySignedRoute(

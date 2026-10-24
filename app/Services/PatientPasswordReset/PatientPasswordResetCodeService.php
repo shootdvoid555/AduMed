@@ -23,10 +23,34 @@ class PatientPasswordResetCodeService
         return $code;
     }
 
-    public function issue(Student|Employee $patient): void
+    /**
+     * Minimum gap between codes for one patient, across every route that
+     * issues them (forgot password, its resend, and the in-portal pair).
+     * Issuing replaces the previous code and its attempt count, so without
+     * this each request would both send an email and reset the guess limit.
+     */
+    public const COOLDOWN_SECONDS = 60;
+
+    /**
+     * Send the patient a fresh code. Returns false, sending nothing and
+     * leaving the current code and its attempt count untouched, when one was
+     * issued within the cooldown.
+     */
+    public function issue(Student|Employee $patient): bool
     {
         $patientType = $patient instanceof Student ? 'student' : 'employee';
         $patientNumber = $patient->getKey();
+
+        $issuedRecently = DB::table('patient_password_reset_codes')
+            ->where('patient_type', $patientType)
+            ->where('patient_number', $patientNumber)
+            ->whereNull('used_at')
+            ->where('created_at', '>', now()->subSeconds(self::COOLDOWN_SECONDS))
+            ->exists();
+
+        if ($issuedRecently) {
+            return false;
+        }
 
         // Delete any prior unused codes for this patient
         DB::table('patient_password_reset_codes')
@@ -48,6 +72,8 @@ class PatientPasswordResetCodeService
 
         // Send the plaintext code via email
         $patient->notify(new PatientPasswordResetCodeNotification($code));
+
+        return true;
     }
 
     public function verify(Student|Employee $patient, string $code): bool

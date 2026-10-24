@@ -37,8 +37,9 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
     ) {}
 
     /**
-     * No database channel: the patient cannot sign in yet, so there is nowhere
-     * for an in-app notification to be read.
+     * No database channel: this is sent before the patient has ever opened
+     * the portal, so an in-app copy would sit unread behind the very sign-in
+     * it is meant to help them reach.
      *
      * @return array<int, string>
      */
@@ -67,8 +68,8 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
             ->greeting('Hello '.($notifiable->first_name ?? $notifiable->name ?? 'there').',')
             ->line('The Adamson University clinic has created a patient portal account for you. Use the link below to set your own password and finish activating it.')
             ->action('Activate my account', $this->activationUrl($notifiable))
-            ->line('This link expires in '.self::LINK_LIFETIME_DAYS.' days. If it has already expired, visit the clinic and staff can issue a new one.')
-            ->line('If you were not expecting this, you can ignore this message — the account cannot be used until it is activated.')
+            ->line('This link expires in '.self::LINK_LIFETIME_DAYS.' days and works only once. If it has expired, contact the clinic for help getting into your account.')
+            ->line('If you were not expecting this message, please let the clinic know.')
             ->salutation('Adamson University Clinic');
 
         return $this->withClinicReplyTo($message);
