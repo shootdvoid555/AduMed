@@ -105,9 +105,41 @@ class StaffManagementController extends Controller
             'clinic_branch' => $this->clinicBranchRules(),
         ]);
 
-        $clinicStaff->update($data);
+        // `boolean` validation passes 0/"0"/false through as-is, so test falsiness.
+        $deactivating = $clinicStaff->is_active
+            && array_key_exists('is_active', $data)
+            && ! $data['is_active'];
+
+        DB::transaction(function () use ($clinicStaff, $data, $deactivating) {
+            $clinicStaff->update($data);
+
+            if ($deactivating) {
+                $this->deleteSessionsOf($clinicStaff);
+            }
+        });
 
         return redirect()->route('staff.management.index');
+    }
+
+    /**
+     * Drop a deactivated staff member's stored sessions so they're signed out
+     * everywhere. Only the database driver keeps sessions addressable by user;
+     * EnsureStaffIsActive covers every other driver on the next request.
+     *
+     * sessions.user_id is a string shared by all guards (patients' rows hold
+     * their 9/10-digit student/employee number), so the match is on the staff
+     * member's users.id exactly.
+     */
+    private function deleteSessionsOf(ClinicStaff $clinicStaff): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        DB::connection(config('session.connection'))
+            ->table(config('session.table', 'sessions'))
+            ->where('user_id', (string) $clinicStaff->user_id)
+            ->delete();
     }
 
     public function updatePermissions(Request $request, ClinicStaff $clinicStaff): RedirectResponse

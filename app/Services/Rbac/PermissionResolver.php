@@ -16,7 +16,10 @@ class PermissionResolver
      */
     public function resolve(?ClinicStaff $staff): array
     {
-        if (! $staff || ! $staff->role) {
+        // A deactivated account keeps its role row for the record, but it must
+        // grant nothing. Strict `=== false` because the column defaults to true
+        // and a freshly created model may not have the attribute loaded yet.
+        if (! $staff || ! $staff->role || $staff->is_active === false) {
             return [];
         }
 
