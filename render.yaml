@@ -60,6 +60,15 @@ services:
         value: database
       - key: QUEUE_CONNECTION
         value: database
+      # Must exceed the longest job timeout (RefreshAnalyticsJob, 300s) or a
+      # slow job is handed out again while still running.
+      - key: DB_QUEUE_RETRY_AFTER
+        value: 360
+      # Start a bounded `queue:drain` process whenever a request or command
+      # queues a job, so notifications go out while the service is awake
+      # instead of waiting for the next GitHub-triggered run.
+      - key: QUEUE_AUTO_DRAIN
+        value: true
       # `php artisan serve` is single-threaded by default, so the queue drain at
       # /internal/run-scheduled-tasks blocks every other request — including
       # Render's /up health check — for its whole duration. Measured locally:

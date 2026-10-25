@@ -40,7 +40,9 @@ class ExpireRescheduleOffersJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [new WithoutOverlapping('appointments:expire-reschedule-offers')];
+        // Expires a minute past $timeout: if a worker is killed outright
+        // mid-job, a lock with no expiry would refuse every later run.
+        return [(new WithoutOverlapping('appointments:expire-reschedule-offers'))->expireAfter(100)];
     }
 
     public function handle(): void

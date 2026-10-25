@@ -44,7 +44,9 @@ class SendAppointmentRemindersJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [new WithoutOverlapping('appointments:send-reminders')];
+        // Expires a minute past $timeout: if a worker is killed outright
+        // mid-job, a lock with no expiry would refuse every later run.
+        return [(new WithoutOverlapping('appointments:send-reminders'))->expireAfter(100)];
     }
 
     /**

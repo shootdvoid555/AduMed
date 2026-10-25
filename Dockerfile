@@ -37,7 +37,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     unzip \
     git \
-    && docker-php-ext-install pdo_pgsql \
+    tini \
+    # pcntl lets queue:work enforce job timeouts and stop cleanly on SIGTERM;
+    # without it a hung provider call blocks the worker indefinitely. It only
+    # ever applies in CLI processes: the queue is never worked inside a web
+    # request (see App\Support\QueueDrain\QueueDrainLauncher).
+    && docker-php-ext-install pdo_pgsql pcntl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html
@@ -55,4 +60,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 EXPOSE 10000
 
-ENTRYPOINT ["docker-entrypoint.sh"]
+# tini as PID 1 reaps orphaned processes — the detached queue:drain runs and
+# the scheduler's runInBackground tasks — which `php artisan serve` as PID 1
+# would leave as zombies, and passes SIGTERM on to the server.
+ENTRYPOINT ["tini", "--", "docker-entrypoint.sh"]

@@ -1,17 +1,51 @@
 name: Run scheduler
 
+# Wakes the free Render service and runs Laravel's scheduler; the endpoint
+# then starts a bounded queue drain in the background and returns.
+#
+# Budget: this repository is private, so every run is billed against the
+# account's included Actions minutes (shared by all its private repos),
+# rounded up per job. Hourly is at most 744 scheduled runs a month, each
+# capped at 2 billed minutes by timeout-minutes: 1,488 minutes at most, plus
+# up to 2 per manual run. A run that waits out Render's ~1 minute cold start
+# usually bills 2. Check actual account usage under Settings > Billing
+# before making this more frequent.
+#
+# :17 rather than :00 — GitHub delays or drops scheduled runs under load, and
+# the top of the hour is its busiest time.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch: {}
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
       - name: Trigger Laravel scheduler
+        env:
+          CRON_TOKEN: ${{ secrets.CRON_SECRET }}
         run: |
-          curl --fail --show-error --max-time 60 \
-            --retry 5 --retry-delay 5 --retry-max-time 180 --retry-all-errors \
-            -H "X-Cron-Token: ${{ secrets.CRON_SECRET }}" \
-            https://adumed-mybx-gq21.onrender.com/internal/run-scheduled-tasks
+          # `timeout 100` caps the whole call, retries included, inside the
+          # 2-minute job limit. --max-time 75 covers a cold start (~1 minute).
+          # Retries (curl retries 408/429/5xx and timeouts) only start within
+          # the first 40s: worth it after a quick refusal while Render wakes,
+          # not after a full 75s timeout.
+          status=$(timeout 100 curl --silent --show-error --max-time 75 \
+            --retry 2 --retry-delay 10 --retry-max-time 40 \
+            --output body.json --dump-header headers.txt \
+            --write-out '%{http_code} %{time_total}s' \
+            -H "X-Cron-Token: ${CRON_TOKEN}" \
+            https://adumed-mybx-gq21.onrender.com/internal/run-scheduled-tasks) || true
+          echo "HTTP ${status:-no response}"
+          # Non-secret response headers only, to identify where a 429 or 5xx
+          # comes from (Render's edge vs the app).
+          grep -iE '^(HTTP/|server:|retry-after:|rndr-id:|x-render-[a-z-]*:|cf-ray:|content-type:)' headers.txt || true
+          # The body is aggregate counts only (no payloads or patient data).
+          cat body.json 2>/dev/null; echo
+          oldest=$(grep -o '"oldest_pending_age_s":[0-9]*' body.json 2>/dev/null | cut -d: -f2)
+          if [ -n "$oldest" ] && [ "$oldest" -gt 7200 ]; then
+            echo "::warning::Oldest queued job is ${oldest}s old — queue backlog is growing."
+          fi
+          case "$status" in 200\ *) ;; *) exit 1 ;; esac

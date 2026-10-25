@@ -102,6 +102,20 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Opportunistic Draining
+    |--------------------------------------------------------------------------
+    |
+    | Render's free tier has no background workers, so when a request or
+    | command queues a job a short-lived `queue:drain` process is started to
+    | work it (see App\Support\QueueDrain). Off by default: tests and local
+    | development keep using queue:work or `composer dev`.
+    |
+    */
+
+    'auto_drain' => (bool) env('QUEUE_AUTO_DRAIN', false),
+
     'batching' => [
         'database' => env('DB_CONNECTION', 'sqlite'),
         'table' => 'job_batches',

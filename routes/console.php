@@ -10,17 +10,21 @@ Artisan::command('inspire', function () {
 
 // Safety net behind the on-completion hook: re-syncs recent consultations and
 // the registered-account populations. Queued, so it rides the existing worker.
+// Each withoutOverlapping() takes an explicit expiry, in minutes, matching
+// the task's interval instead of the 24-hour default: a scheduler killed
+// mid-task (runInBackground tasks never get the signal-based release) would
+// otherwise skip that task for a day.
 Schedule::command('analytics:refresh')
     ->everyThirtyMinutes()
     ->timezone('Asia/Manila')
-    ->withoutOverlapping()
+    ->withoutOverlapping(30)
     ->onOneServer()
     ->runInBackground();
 
 Schedule::command('outbreak:analyze')
     ->everyThirtyMinutes()
     ->timezone('Asia/Manila')
-    ->withoutOverlapping()
+    ->withoutOverlapping(30)
     ->onOneServer()
     ->runInBackground();
 
@@ -30,7 +34,7 @@ Schedule::command('outbreak:analyze')
 Schedule::command('appointments:send-reminders')
     ->hourly()
     ->timezone('Asia/Manila')
-    ->withoutOverlapping()
+    ->withoutOverlapping(60)
     ->onOneServer()
     ->runInBackground();
 
@@ -40,13 +44,13 @@ Schedule::command('appointments:send-reminders')
 Schedule::command('appointments:expire-reschedule-offers')
     ->hourly()
     ->timezone('Asia/Manila')
-    ->withoutOverlapping()
+    ->withoutOverlapping(60)
     ->onOneServer()
     ->runInBackground();
 
 Schedule::command('appointments:mark-missed')
     ->everyFiveMinutes()
-    ->withoutOverlapping()
+    ->withoutOverlapping(10)
     ->onOneServer();
 
 Schedule::command('queue:prune-failed --hours=168')

@@ -40,7 +40,9 @@ class ProcessOutbreakAnalysisJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [new WithoutOverlapping('outbreak:analyze')];
+        // Expires a minute past $timeout: if a worker is killed outright
+        // mid-job, a lock with no expiry would refuse every later run.
+        return [(new WithoutOverlapping('outbreak:analyze'))->expireAfter(180)];
     }
 
     /**

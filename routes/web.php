@@ -32,8 +32,11 @@ use App\Http\Controllers\PatientAuth\PatientNewPasswordController;
 use App\Http\Controllers\ProfileCompletionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentAppointments\StudentAppointmentController;
+use App\Support\QueueDrain\QueueBacklog;
+use App\Support\QueueDrain\QueueDrainLauncher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -514,31 +517,23 @@ Route::prefix('employee')->group(function () {
 });
 
 // Triggered by an external cron pinger (Render's free plan has no Cron Job
-// service). Runs the scheduler and drains any queued jobs it produces —
-// see docs/render-deploy notes / .env.example for CRON_SECRET setup.
-Route::get('/internal/run-scheduled-tasks', function (Request $request) {
+// service) — see .github/workflows/scheduler.yml and CRON_SECRET in
+// .env.example. Runs the scheduler, then starts a detached, bounded queue
+// drain and returns: the queue is never worked inside this request (a job
+// timeout would kill the `artisan serve` process). The response carries
+// aggregate backlog figures only, so the workflow log shows a growing queue.
+Route::get('/internal/run-scheduled-tasks', function (Request $request, QueueDrainLauncher $drain) {
     $token = config('services.cron.token');
 
     abort_if(blank($token) || ! hash_equals($token, (string) $request->header('X-Cron-Token')), 403);
 
-    Artisan::call('schedule:run');
+    $scheduleExit = Artisan::call('schedule:run');
+    $drainStatus = $drain->launch('scheduled-run');
+    $backlog = QueueBacklog::snapshot();
 
-    // The drain runs inside this web request, so it is bounded rather than
-    // allowed to run to empty: --max-time keeps it comfortably under a request
-    // timeout and leaves any remainder in the `jobs` table for the next tick.
-    // --tries=3 matters as much — the old --tries=1 overrode each job's own
-    // $tries, so a single provider timeout dropped a notification into
-    // failed_jobs permanently.
-    Artisan::call('queue:work', [
-        '--stop-when-empty' => true,
-        '--tries' => 3,
-        '--backoff' => 30,
-        '--timeout' => 30,
-        '--max-time' => 45,
-        '--max-jobs' => 50,
-    ]);
+    Log::info('Scheduled run triggered.', ['schedule_exit' => $scheduleExit, 'drain' => $drainStatus, ...$backlog]);
 
-    return response()->json(['ok' => true]);
+    return response()->json(['ok' => true, 'schedule_exit' => $scheduleExit, 'drain' => $drainStatus, ...$backlog]);
 })->name('internal.run-scheduled-tasks');
 
 require __DIR__.'/auth.php';
