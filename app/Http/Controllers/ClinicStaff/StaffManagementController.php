@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -82,7 +83,10 @@ class StaffManagementController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
-            'password' => Hash::make('password'),
+            // Random and never disclosed, so the account cannot sign in
+            // until a Super Admin or Director sets its first password from
+            // the Manage modal (resetPassword) — no shared default exists.
+            'password' => Hash::make(Str::random(40)),
         ]);
 
         ClinicStaff::create([
