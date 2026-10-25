@@ -101,6 +101,14 @@ export const CHART_UI = {
     toolbarNote: 'text-xs text-slate-500',
     showAll:
         'rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+    // Same segmented-control look as the dashboard's date-range buttons
+    // (AnalyticsFilterBar.vue), reused here for the Top N symptom selector.
+    topNGroup: 'flex items-center gap-1.5',
+    topNButton:
+        'rounded-lg border px-2.5 py-1 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+    topNButtonIdle:
+        'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+    topNButtonOn: 'border-slate-900 bg-slate-900 text-white',
     skeleton: 'h-[280px] w-full animate-pulse rounded-md bg-slate-100',
     empty: 'flex h-[280px] flex-col items-center justify-center gap-2 px-4 text-center',
     emptyIcon: 'h-8 w-8 text-slate-300',
@@ -120,9 +128,16 @@ export type ChartSeries = {
     symptomKey: number;
     label: string;
     color: string;
-    /** One value per date. */
-    counts: number[];
+    /**
+     * One value per date. A day with zero cases is `null`, not `0`, so it
+     * draws no marker and no line segment into or out of it: zero days no
+     * longer flatten the line along the bottom of the chart.
+     */
+    counts: (number | null)[];
 };
+
+/** Distinct, ApexCharts-supported marker shapes cycled across series. */
+export const MARKER_SHAPES = ['circle', 'square'] as const;
 
 export type BuildInput = {
     dates: string[];
@@ -139,7 +154,7 @@ export type BuildInput = {
 
 export type BuiltChart = {
     options: ApexOptions;
-    series: { name: string; data: number[] }[];
+    series: { name: string; data: (number | null)[] }[];
     yMax: number;
 };
 
@@ -161,8 +176,12 @@ const escapeHtml = (value: string): string =>
     );
 
 /** Whole-number scale starting at 0 that also fits the reference lines. */
-export function yScale(values: number[]): { max: number; tickAmount: number } {
-    const top = Math.max(1, Math.ceil(Math.max(0, ...values)));
+export function yScale(values: (number | null)[]): {
+    max: number;
+    tickAmount: number;
+} {
+    const real = values.filter((v): v is number => v !== null);
+    const top = Math.max(1, Math.ceil(Math.max(0, ...real)));
     if (top <= Y_AXIS.targetTicks) return { max: top, tickAmount: top };
     const step = Math.ceil(top / Y_AXIS.targetTicks);
 
@@ -192,7 +211,14 @@ export function tickCount(
 
 export function tooltipHtml(input: BuildInput, dataPointIndex: number): string {
     const date = input.dates[dataPointIndex];
-    const rows = input.series
+    // Overlapping lines with similar counts are easiest to read when the
+    // highest counts are listed first instead of in series-rank order.
+    const rows = [...input.series]
+        .sort(
+            (a, b) =>
+                (b.counts[dataPointIndex] ?? 0) -
+                (a.counts[dataPointIndex] ?? 0),
+        )
         .map(
             (s) =>
                 `<div style="display:flex;align-items:center;gap:8px;margin-top:4px">` +
@@ -264,8 +290,18 @@ export function buildOptions(input: BuildInput): BuiltChart {
             height: input.isSmall ? CHART.heightSmall : CHART.heightDesktop,
             fontFamily: CHART.fontFamily,
             foreColor: CHART.axisColor,
-            toolbar: { show: false },
-            zoom: { enabled: false },
+            toolbar: {
+                show: true,
+                tools: {
+                    zoom: true,
+                    zoomin: true,
+                    zoomout: true,
+                    pan: true,
+                    reset: true,
+                    download: false,
+                },
+            },
+            zoom: { enabled: true, type: 'x' },
             animations: { enabled: false },
             events: {
                 mounted: (ctx) => input.onRendered?.(chartElement(ctx)),
@@ -279,6 +315,9 @@ export function buildOptions(input: BuildInput): BuiltChart {
         },
         markers: {
             size: input.isSmall ? CHART.markerSizeSmall : CHART.markerSize,
+            shape: input.series.map(
+                (_, i) => MARKER_SHAPES[i % MARKER_SHAPES.length],
+            ),
             strokeColors: CHART.markerStroke,
             strokeWidth: CHART.markerStrokeWidth,
             hover: { sizeOffset: 2 },
@@ -389,7 +428,13 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
     return distance(p, { x: a.x + t * dx, y: a.y + t * dy });
 }
 
-/** Screen positions of every marker, grouped by series index and sorted by day. */
+/**
+ * Screen positions of every marker, grouped by series index and indexed by
+ * day (not by render order): a `null` count draws no marker, so the day
+ * index must come from ApexCharts' own `j`/`rel` attribute. Indexing by
+ * render order instead would shift every later day onto the wrong marker
+ * as soon as one day in between has no data.
+ */
 export function readSeriesPoints(chartElement: HTMLElement): Point[][] {
     const series: Point[][] = [];
 
@@ -398,18 +443,17 @@ export function readSeriesPoints(chartElement: HTMLElement): Point[][] {
         .forEach((group) => {
             const index = Number(group.getAttribute('data:realIndex'));
             if (!Number.isFinite(index)) return;
-            const markers = [...group.querySelectorAll('.apexcharts-marker')]
-                .map((m) => ({
-                    j: Number(m.getAttribute('j') ?? m.getAttribute('rel')),
-                    m,
-                }))
-                .filter(({ j }) => Number.isFinite(j))
-                .sort((x, y) => x.j - y.j);
-            series[index] = markers.map(({ m }) => {
+            const points: Point[] = [];
+            group.querySelectorAll('.apexcharts-marker').forEach((m) => {
+                const j = Number(m.getAttribute('j') ?? m.getAttribute('rel'));
+                if (!Number.isFinite(j)) return;
                 const r = m.getBoundingClientRect();
-
-                return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+                points[j] = {
+                    x: r.left + r.width / 2,
+                    y: r.top + r.height / 2,
+                };
             });
+            series[index] = points;
         });
 
     return series;
@@ -446,7 +490,13 @@ export function resolveClick(
             }
         });
         for (let i = 1; i < list.length; i++) {
-            const d = distanceToSegment(at, list[i - 1], list[i]);
+            // A null count leaves a hole in the sparse array (no marker was
+            // drawn there), and the line itself has no segment across it, so
+            // there is nothing to hit-test between two non-adjacent points.
+            const a = list[i - 1];
+            const b = list[i];
+            if (!a || !b) continue;
+            const d = distanceToSegment(at, a, b);
             if (
                 d <= CLICK_TARGETS.lineDistance &&
                 (!bestLine || d < bestLine.d)

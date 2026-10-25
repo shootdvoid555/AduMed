@@ -62,7 +62,7 @@ const VueApexCharts = defineAsyncComponent({
 
 // ─── State derived from props ────────────────────────────────────────────
 const hasData = computed(() =>
-    props.series.some((s) => s.counts.some((count) => count > 0)),
+    props.series.some((s) => s.counts.some((count) => (count ?? 0) > 0)),
 );
 
 // An isolation that names a symptom that is not in the data is ignored.
