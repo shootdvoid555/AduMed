@@ -2,7 +2,6 @@
 
 use App\Models\Employee;
 use App\Models\Student;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -82,9 +81,8 @@ it('ignores a phone number if one is still submitted', function () {
             'email' => $student->email,
             'phone' => '09175550001',
         ])
-        ->assertSessionHasNoErrors();
-
-    expect(DB::table('students')->where('student_number', $student->student_number)->value('phone'))->toBeNull();
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('student.account.edit'));
 });
 
 it('changes the password through the code verification flow', function () {
@@ -144,14 +142,13 @@ it('persists notification preferences', function () {
     $this->actingAs($student, 'student')
         ->patch('/student/account/preferences', [
             'email_opt_out' => true,
-            // Retired with SMS: accepted from an old form but never stored.
+            // Retired with SMS: a stale form may still send it; it is ignored.
             'sms_opt_out' => true,
         ])
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('student.account.edit'));
 
-    expect($student->refresh()->email_opt_out)->toBeTrue()
-        ->and((bool) DB::table('students')->where('student_number', $student->student_number)->value('sms_opt_out'))->toBeFalse();
+    expect($student->refresh()->email_opt_out)->toBeTrue();
 });
 
 it('serves the account page to employees on their own routes', function () {

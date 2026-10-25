@@ -13,8 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password'])]
-// phone is retired with SMS; the column is dropped in a follow-up migration.
-#[Hidden(['password', 'remember_token', 'email_hash', 'phone'])]
+#[Hidden(['password', 'remember_token', 'email_hash'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

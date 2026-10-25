@@ -64,9 +64,6 @@ class Employee extends Authenticatable
         'password',
         'remember_token',
         'email_hash',
-        // Retired with SMS; the columns are dropped in a follow-up migration.
-        'phone',
-        'sms_opt_out',
     ];
 
     /**

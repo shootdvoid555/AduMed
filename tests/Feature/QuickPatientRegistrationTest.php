@@ -5,7 +5,6 @@ use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\PatientAccountCreatedNotification;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -103,7 +102,7 @@ it('ignores a phone number if one is still sent', function () {
         'phone' => 'not-a-phone',
     ])->assertCreated();
 
-    expect(DB::table('students')->where('student_number', 202311129)->value('phone'))->toBeNull();
+    expect(Student::query()->find(202311129))->not->toBeNull();
 });
 
 /**
