@@ -16,7 +16,6 @@ function offerStudent(int $number = 202607000): Student
         'first_name' => 'Offer',
         'last_name' => 'Student',
         'email' => "offer{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);
@@ -273,7 +272,6 @@ it('lets an employee accept an offer for a slot another appointment was rejected
         'first_name' => 'Offer',
         'last_name' => 'Employee',
         'email' => 'offer.employee@example.com',
-        'phone' => '09171234569',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
     ]);
@@ -390,12 +388,9 @@ it('names the offered slot in the notification the patient receives', function (
 
     Notification::assertSentTo($student, AppointmentStatusChangedNotification::class, function ($notification) use ($student, $slot) {
         $payload = $notification->toArray($student);
-        $sms = $notification->toSms($student);
 
         return $payload['proposed_scheduled_at'] !== null
-            && str_contains($payload['message'], $slot->format('F j, Y'))
-            && str_contains($sms, $slot->format('M j'))
-            && strlen($sms) <= 160;
+            && str_contains($payload['message'], $slot->format('F j, Y'));
     });
 });
 

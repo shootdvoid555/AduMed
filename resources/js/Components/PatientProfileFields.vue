@@ -65,21 +65,6 @@ defineProps<{
             <InputError class="mt-2" :message="form.errors.email" />
         </div>
 
-        <div class="mt-4">
-            <InputLabel for="phone">Mobile number <span class="text-red-600">*</span></InputLabel>
-            <TextInput
-                id="phone"
-                type="tel"
-                class="mt-1 block w-full"
-                v-model="form.phone"
-                placeholder="09171234567"
-                autocomplete="tel"
-                required
-            />
-            <p class="mt-1 text-xs text-slate-500">Used for appointment reminders and status updates by SMS.</p>
-            <InputError class="mt-2" :message="form.errors.phone" />
-        </div>
-
         <div v-if="isStudent" class="mt-4">
             <p class="mb-2 text-sm font-medium text-slate-700">Student athlete / student assistant (optional)</p>
             <StudentRoleFields :form="form" />

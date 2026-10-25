@@ -116,7 +116,7 @@ it('refuses an account that is already activated', function () {
 
 it('refuses a pending patient with no email on file, leaving them pending', function () {
     Notification::fake();
-    $patient = pendingPatient(202604002, ['email' => null, 'phone' => '09171234567']);
+    $patient = pendingPatient(202604002, ['email' => null]);
 
     $this->actingAs(staffUser(Role::DIRECTOR))
         ->post(activationLinkRoute($patient))
@@ -140,7 +140,6 @@ it('sends a link that activates once, and cannot be replayed or used after expir
         'last_name' => 'Patient',
         'birthdate' => '2001-02-03',
         'email' => 'pending202604003@example.com',
-        'phone' => '0917 123 4567',
         'password' => 'their-own-password',
         'password_confirmation' => 'their-own-password',
         'verified' => true,
@@ -207,11 +206,11 @@ it('gives CSV-imported students and employees no surname plus ID password', func
 
     $this->actingAs($staff)->post('/clinical/patients/import/students', [
         'file' => UploadedFile::fake()->createWithContent('students.csv',
-            "student_number,first_name,last_name,email,phone\n202604010,Ana,Reyes,ana.reyes@example.com,09171234567\n"),
+            "student_number,first_name,last_name,email\n202604010,Ana,Reyes,ana.reyes@example.com\n"),
     ]);
     $this->actingAs($staff)->post('/clinical/patients/import/employees', [
         'file' => UploadedFile::fake()->createWithContent('employees.csv',
-            "employee_number,first_name,last_name,email,phone\n2026040010,Ben,Cruz,ben.cruz@example.com,09171234568\n"),
+            "employee_number,first_name,last_name,email\n2026040010,Ben,Cruz,ben.cruz@example.com\n"),
     ]);
 
     $student = Student::query()->findOrFail(202604010);
@@ -248,19 +247,6 @@ it('lets a quick-registered walk-in with no contact details be treated straight 
 
     expect(Student::query()->findOrFail(202604020)->must_change_password)->toBeTrue();
     Notification::assertNothingSent();
-});
-
-it('tells a phone-only patient to ask the clinic for an email rather than to check one', function () {
-    $phoneOnly = new Student(['first_name' => 'Walk', 'last_name' => 'In', 'phone' => '09171234567']);
-    $withEmail = new Student(['first_name' => 'Walk', 'last_name' => 'In', 'phone' => '09171234567', 'email' => 'w@example.com']);
-
-    $phoneOnlySms = (new PatientAccountCreatedNotification($phoneOnly))->toSms($phoneOnly);
-    $withEmailSms = (new PatientAccountCreatedNotification($withEmail))->toSms($withEmail);
-
-    expect($phoneOnlySms)->not->toContain('Check your email')
-        ->toContain('ask the clinic to add your email address')
-        ->and(strlen($phoneOnlySms))->toBeLessThanOrEqual(155)
-        ->and($withEmailSms)->toContain('Check your email');
 });
 
 // --- Forgot-password is no way to activate a pending account ------------

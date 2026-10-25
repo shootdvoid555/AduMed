@@ -79,7 +79,7 @@ it('covers many colleges and departments and keeps staff accounts out', function
         ->and(\App\Models\ClinicStaff::count())->toBe(0);
 });
 
-it('encrypts symptoms, email and phone at rest and hashes the password', function () {
+it('encrypts symptoms and email at rest, stores no phone, and hashes the password', function () {
     seedTestData();
 
     $raw = DB::table('student_appointments')->whereNotNull('consultation_symptoms')->value('consultation_symptoms');
@@ -87,7 +87,7 @@ it('encrypts symptoms, email and phone at rest and hashes the password', functio
 
     expect($raw)->not->toContain('Cough')->not->toContain('Fever')
         ->and($student->email)->not->toContain('@seed.test')
-        ->and($student->phone)->not->toContain('0999000')
+        ->and($student->phone)->toBeNull()
         ->and($student->password)->toStartWith('$2y$');
 });
 

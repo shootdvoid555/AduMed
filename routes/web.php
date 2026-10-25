@@ -8,7 +8,6 @@ use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\ClinicTrafficStatusController;
 use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
-use App\Http\Controllers\ClinicStaff\NotificationTestController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
 use App\Http\Controllers\ClinicStaff\OutbreakSymptomEligibilityController;
 use App\Http\Controllers\ClinicStaff\PatientManagementController;
@@ -139,17 +138,6 @@ Route::middleware('auth')->prefix('clinical')->name('clinical.')->group(function
 
         Route::get('/patients/import/employees/template', [CsvTemplateController::class, 'employees'])
             ->name('patients.import.employees.template');
-    });
-
-    // Staff utility: send a sample notification to a chosen address or number
-    // to prove email and SMS delivery. It exposes the delivery config and
-    // spends SMS credits, so it's gated behind the super-admin permission.
-    Route::middleware('permission:api_testing')->group(function () {
-        Route::get('/notifications/test', [NotificationTestController::class, 'index'])
-            ->name('notifications.test');
-
-        Route::post('/notifications/test', [NotificationTestController::class, 'send'])
-            ->name('notifications.test.send');
     });
 });
 

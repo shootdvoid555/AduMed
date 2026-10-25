@@ -25,7 +25,7 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
  * Activation and password-reset emails are sent during the request — a
  * direct call to the mail transport (Resend's REST API in production) — not
  * queued, so neither a queue worker nor the GitHub-triggered scheduler is
- * involved. The SMS half of the activation invite stays queued.
+ * involved.
  *
  * Isolation: in-memory SQLite (phpunit.xml) with the database queue, so a
  * queued job shows up as a row; the `array` mailer (nothing leaves the
@@ -112,20 +112,9 @@ it('sends the staff-issued activation email during the request, with its signed 
     expect($message->getTo()[0]->getAddress())->toBe('account202606001@example.test')
         ->and($message->getSubject())->toBe('Activate your Adamson University clinic account')
         ->and($message->getHtmlBody())->toMatch('#/patient/activate/student/202606001\?expires=\d+&amp;signature=[0-9a-f]{64}#')
-        // No phone on file: nothing queued at all.
+        // Sent during the request: nothing is left queued.
         ->and(DB::table('jobs')->count())->toBe(0)
         ->and($patient->fresh()->must_change_password)->toBeTrue();
-});
-
-it('queues only the SMS, never a second email, when the patient has a phone', function () {
-    $patient = accountEmailPatient(202606002, ['phone' => '09171234567']);
-
-    $this->actingAs(staffUser(Role::DIRECTOR))
-        ->post(route('patient.management.activation-link', ['type' => 'student', 'id' => $patient->getKey()]))
-        ->assertSessionHas('status', 'activation-link-sent');
-
-    expect(sentMail())->toHaveCount(1)
-        ->and(queuedChannels())->toBe([['sms']]);
 });
 
 it('sends the activation email during registration and reports it to the registering screen', function () {
@@ -136,11 +125,10 @@ it('sends the activation email during registration and reports it to the registe
         'last_name' => 'Istered',
         'birthdate' => '2000-01-01',
         'email' => 'reg.istered@example.test',
-        'phone' => '09171234567',
     ])->assertSessionHas('registeredPatient.activation_email', 'sent');
 
     expect(sentMail()->sole()->getOriginalMessage()->getTo()[0]->getAddress())->toBe('reg.istered@example.test')
-        ->and(queuedChannels())->toBe([['sms']]);
+        ->and(queuedChannels())->toBe([]);
 });
 
 it('registers a walk-in with no email straight away, sending nothing', function () {
@@ -156,21 +144,31 @@ it('registers a walk-in with no email straight away, sending nothing', function 
 });
 
 it('keeps CSV-imported invites queued rather than sending one per row during the import', function () {
-    $csv = "student_number,first_name,last_name,email,phone\n202606005,Csv,Row,csv.row@example.test,09171234567\n";
+    $csv = "student_number,first_name,last_name,email\n202606005,Csv,Row,csv.row@example.test\n";
 
     $this->actingAs(staffUser(Role::DIRECTOR))
         ->post(route('clinical.patients.import.students'), ['file' => UploadedFile::fake()->createWithContent('students.csv', $csv)])
         ->assertRedirect();
 
     expect(sentMail())->toHaveCount(0)
-        // One queued job per channel — mail and SMS — exactly as before.
-        ->and(queuedChannels())->toBe([['mail'], ['sms']]);
+        // One queued mail job per row.
+        ->and(queuedChannels())->toBe([['mail']]);
 });
 
-it('reports a failed activation email to staff, logs it without secrets, and sends no SMS', function () {
+it('still imports a CSV in the old format with a phone column, ignoring it', function () {
+    $csv = "student_number,first_name,last_name,email,phone\n202606008,Old,Format,old.format@example.test,09171234567\n";
+
+    $this->actingAs(staffUser(Role::DIRECTOR))
+        ->post(route('clinical.patients.import.students'), ['file' => UploadedFile::fake()->createWithContent('students.csv', $csv)])
+        ->assertSessionHas('importResult', fn (array $result) => $result['created'] === 1 && $result['skipped'] === 0);
+
+    expect(DB::table('students')->where('student_number', 202606008)->value('phone'))->toBeNull();
+});
+
+it('reports a failed activation email to staff and logs it without secrets', function () {
     Log::spy();
     failMailWith(leakyProviderError());
-    $patient = accountEmailPatient(202606006, ['phone' => '09171234567']);
+    $patient = accountEmailPatient(202606006);
 
     $this->actingAs(staffUser(Role::DIRECTOR))
         ->post(route('patient.management.activation-link', ['type' => 'student', 'id' => $patient->getKey()]))
@@ -205,11 +203,9 @@ it('still registers the patient when the activation email fails, and says so', f
         'last_name' => 'Registered',
         'birthdate' => '2000-01-01',
         'email' => 'still.registered@example.test',
-        'phone' => '09171234567',
     ])->assertSessionHas('registeredPatient.activation_email', 'failed');
 
     expect(Student::find(202606007))->not->toBeNull()
-        // No "check your email" SMS for an email that didn't go out.
         ->and(DB::table('jobs')->count())->toBe(0);
 });
 
@@ -279,7 +275,7 @@ it('leaves other notifications queued', function (string $class) {
     AppointmentReminderNotification::class,
     RescheduleOfferExpiredNotification::class,
     OutbreakAlertNotification::class,
-    PatientAccountCreatedNotification::class, // still queued for its SMS and the CSV import
+    PatientAccountCreatedNotification::class, // still queued for the CSV import
 ]);
 
 it('keeps the reset-code notification mail-only', function () {

@@ -37,7 +37,6 @@ function dlStudent(int $number): Student
         'first_name' => 'Dl',
         'last_name' => 'Student'.$number,
         'email' => "dl-student{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);
@@ -50,7 +49,6 @@ function dlEmployee(int $number): Employee
         'first_name' => 'Dl',
         'last_name' => 'Employee'.$number,
         'email' => "dl-employee{$number}@example.com",
-        'phone' => '09171234568',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
     ]);

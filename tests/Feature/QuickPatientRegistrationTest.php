@@ -5,6 +5,7 @@ use App\Models\PatientMedicalInfo;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\PatientAccountCreatedNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -94,13 +95,15 @@ it('still rejects a duplicate number', function () {
     ])->assertStatus(422)->assertJsonValidationErrors('student_number');
 });
 
-it('still rejects a malformed phone number', function () {
+it('ignores a phone number if one is still sent', function () {
     $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [
         'student_number' => 202311129,
         'first_name' => 'Maria',
         'last_name' => 'Clara',
         'phone' => 'not-a-phone',
-    ])->assertStatus(422)->assertJsonValidationErrors('phone');
+    ])->assertCreated();
+
+    expect(DB::table('students')->where('student_number', 202311129)->value('phone'))->toBeNull();
 });
 
 /**
@@ -113,7 +116,8 @@ it('does not relax the full registration form', function () {
         'student_number' => 202311130,
         'first_name' => 'Elias',
         'last_name' => 'Salome',
-    ])->assertSessionHasErrors(['email', 'phone']);
+    ])->assertSessionHasErrors(['email'])
+        ->assertSessionDoesntHaveErrors(['phone']);
 
     expect(Student::query()->find(202311130))->toBeNull();
 });
@@ -249,7 +253,6 @@ it('ignores the number field belonging to the other patient type', function () {
         'middle_initial' => 'P',
         'birthdate' => '2000-01-15',
         'email' => 'john.lo@example.com',
-        'phone' => '09353130388',
         'college_id' => collegeId('College of Computing and Information Technology'),
     ])->assertSessionHasNoErrors()->assertRedirect();
 
@@ -263,7 +266,6 @@ it('ignores the number field belonging to the other patient type', function () {
         'last_name' => 'Reyes',
         'birthdate' => '1990-06-20',
         'email' => 'ana.reyes@example.com',
-        'phone' => '09353130388',
         'department_id' => departmentId('Registrar'),
     ])->assertSessionHasNoErrors()->assertRedirect();
 
@@ -278,6 +280,5 @@ it('still demands the number that matches the chosen patient type', function () 
         'first_name' => 'John',
         'last_name' => 'Lo',
         'email' => 'john.lo@example.com',
-        'phone' => '09353130388',
     ])->assertSessionHasErrors('student_number');
 });

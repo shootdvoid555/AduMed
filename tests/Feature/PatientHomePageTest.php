@@ -14,7 +14,6 @@ function homeStudent(int $number = 202600900): Student
         'first_name' => 'Home',
         'last_name' => 'Student',
         'email' => "home{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);
@@ -27,7 +26,6 @@ function homeEmployee(int $number = 2026009001): Employee
         'first_name' => 'Home',
         'last_name' => 'Employee',
         'email' => "home{$number}@example.com",
-        'phone' => '09171234568',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
     ]);

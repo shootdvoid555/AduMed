@@ -217,7 +217,7 @@ class ClinicMasterScheduleApiController extends Controller
     private function notifyPatient(StudentAppointment $appointment, string $status, ?string $remark = null): void
     {
         // By now the transition is already saved. Delivery runs inline, so a
-        // mail or SMS provider failure would otherwise surface as a 500 for an
+        // mail provider failure would otherwise surface as a 500 for an
         // action that did succeed. Report it and let the request finish.
         try {
             $appointment->patient()?->notifyNow(
@@ -225,7 +225,7 @@ class ClinicMasterScheduleApiController extends Controller
             );
         } catch (Throwable $e) {
             // Name the appointment and the transition: the exception alone
-            // (typically a Semaphore/Resend error) does not say which patient
+            // (typically a Resend error) does not say which patient
             // missed their message or why the approval looked like a failure.
             Log::error('Appointment status notification failed after the status was saved.', [
                 'appointment_id' => $appointment->id,

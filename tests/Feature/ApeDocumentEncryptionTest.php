@@ -42,7 +42,6 @@ function encEmployee(int $number): Employee
         'first_name' => 'Enc',
         'last_name' => 'Employee'.$number,
         'email' => "enc-employee{$number}@example.com",
-        'phone' => '09171234568',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
     ]);

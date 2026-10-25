@@ -1,5 +1,8 @@
 <?php
 
+// PhoneNumber survives only for the 2026_09_13_100000 normalisation
+// migration; these cases keep that migration's behaviour pinned.
+
 use App\Support\PhoneNumber;
 
 it('normalizes every format a Filipino patient might type', function (string $input) {
@@ -16,8 +19,7 @@ it('normalizes every format a Filipino patient might type', function (string $in
 ]);
 
 it('rejects anything that is not a PH mobile number', function (?string $input) {
-    expect(PhoneNumber::normalize($input))->toBeNull()
-        ->and(PhoneNumber::isValid($input))->toBeFalse();
+    expect(PhoneNumber::normalize($input))->toBeNull();
 })->with([
     null,
     '',
@@ -30,18 +32,3 @@ it('rejects anything that is not a PH mobile number', function (?string $input) 
     '091712345678',    // one digit long
     '08171234567',     // valid length, invalid prefix
 ]);
-
-it('converts to the formats each consumer expects', function () {
-    expect(PhoneNumber::toE164('0917 123 4567'))->toBe('+639171234567')
-        ->and(PhoneNumber::toSemaphore('0917 123 4567'))->toBe('639171234567');
-});
-
-it('returns null conversions for unparseable input', function () {
-    expect(PhoneNumber::toE164('0281234567'))->toBeNull()
-        ->and(PhoneNumber::toSemaphore('0281234567'))->toBeNull();
-});
-
-it('masks numbers for logging', function () {
-    expect(PhoneNumber::mask('+639171234567'))->toBe('0917***4567')
-        ->and(PhoneNumber::mask('garbage'))->toBe('***');
-});

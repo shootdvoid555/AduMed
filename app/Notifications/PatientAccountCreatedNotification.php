@@ -5,7 +5,6 @@ namespace App\Notifications;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Notifications\Concerns\ClinicMailStyling;
-use App\Support\PhoneNumber;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -30,28 +29,9 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
 
     private const LINK_LIFETIME_DAYS = 7;
 
-    /**
-     * Channels this instance is limited to, or null for all that apply. Lets
-     * the mail go out immediately (notifyNow) while the SMS stays queued —
-     * see App\Support\ActivationInvite. via()'s own checks still decide.
-     *
-     * @var list<string>|null
-     */
-    public ?array $onlyChannels = null;
-
     public function __construct(
         public Student|Employee $patient
     ) {}
-
-    /**
-     * @param  list<string>  $channels
-     */
-    public function onlyChannels(array $channels): static
-    {
-        $this->onlyChannels = $channels;
-
-        return $this;
-    }
 
     /**
      * No database channel: this is sent before the patient has ever opened
@@ -62,22 +42,10 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
      */
     public function via(object $notifiable): array
     {
-        $channels = [];
-
         // Not gated on email_opt_out: this mail carries the activation link.
         // A patient who opted out of clinic email would otherwise have no way
         // to ever reach their account and undo that choice.
-        if (filled($notifiable->email)) {
-            $channels[] = 'mail';
-        }
-
-        if (PhoneNumber::isValid($notifiable->phone)) {
-            $channels[] = 'sms';
-        }
-
-        return $this->onlyChannels === null
-            ? $channels
-            : array_values(array_intersect($channels, $this->onlyChannels));
+        return filled($notifiable->email) ? ['mail'] : [];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -92,19 +60,6 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
             ->salutation('Adamson University Clinic');
 
         return $this->withClinicReplyTo($message);
-    }
-
-    /**
-     * The SMS deliberately carries no link: a signed URL runs about 150
-     * characters on its own and would blow the single-segment budget. With no
-     * email on file there is nowhere to send one yet, so say so rather than
-     * pointing the patient at an inbox they don't have.
-     */
-    public function toSms(object $notifiable): string
-    {
-        return filled($notifiable->email)
-            ? 'AduMed: The Adamson University clinic created a patient portal account for you. Check your email to activate it.'
-            : 'AduMed: The Adamson University clinic created a patient portal account for you. To activate it, ask the clinic to add your email address.';
     }
 
     private function activationUrl(object $notifiable): string

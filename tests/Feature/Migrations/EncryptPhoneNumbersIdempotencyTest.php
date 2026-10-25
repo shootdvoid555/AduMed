@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * The scenario this file exists to cover beyond the generic conversion
  * path: a legacy empty-string phone value must normalize to null during
- * backfill, matching App\Casts\EncryptedPhoneCast::set() — unlike email,
+ * backfill, as the (since removed) encrypted phone cast did — unlike email,
  * all three phone columns are nullable, so there is no NOT-NULL exception
  * to carve out here.
  *

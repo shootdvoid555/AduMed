@@ -23,8 +23,8 @@ const props = defineProps<{
     studentName: string | null;
     studentNumber: string | number;
     notificationCount: number;
-    contact: { email: string | null; phone: string | null };
-    preferences: { sms_opt_out: boolean; email_opt_out: boolean };
+    contact: { email: string | null };
+    preferences: { email_opt_out: boolean };
     details: Detail[];
     status?: string;
     apeEligible?: boolean;
@@ -41,7 +41,6 @@ const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
 const contactForm = useForm({
     email: props.contact.email ?? '',
-    phone: props.contact.phone ?? '',
     current_password: '',
 });
 
@@ -68,7 +67,6 @@ const passwordCodeForm = useForm({
 const passwordResetState = ref<'idle' | 'requesting' | 'verifying' | 'resetting'>('idle');
 
 const preferencesForm = useForm({
-    sms_opt_out: props.preferences.sms_opt_out,
     email_opt_out: props.preferences.email_opt_out,
 });
 
@@ -244,22 +242,6 @@ function submitPreferences() {
                             <InputError
                                 class="mt-2"
                                 :message="contactForm.errors.current_password"
-                            />
-                        </div>
-
-                        <div>
-                            <InputLabel for="phone" value="Mobile number" />
-                            <TextInput
-                                id="phone"
-                                v-model="contactForm.phone"
-                                type="tel"
-                                class="mt-1 block w-full"
-                                autocomplete="tel"
-                                placeholder="09XXXXXXXXX"
-                            />
-                            <InputError
-                                class="mt-2"
-                                :message="contactForm.errors.phone"
                             />
                         </div>
 
@@ -472,24 +454,6 @@ function submitPreferences() {
                                 <span class="block text-xs text-slate-600">
                                     Account activation email is always sent,
                                     since you would otherwise be locked out.
-                                </span>
-                            </span>
-                        </label>
-
-                        <label class="flex items-start gap-3">
-                            <input
-                                v-model="preferencesForm.sms_opt_out"
-                                type="checkbox"
-                                class="mt-1 rounded border-slate-300 text-brand-700 focus:ring-brand-500"
-                            />
-                            <span>
-                                <span
-                                    class="block text-sm font-medium text-slate-800"
-                                    >Stop sending me text messages</span
-                                >
-                                <span class="block text-xs text-slate-600">
-                                    You will still get appointment reminders by
-                                    email unless you also turn those off.
                                 </span>
                             </span>
                         </label>

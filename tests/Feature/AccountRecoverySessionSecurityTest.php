@@ -16,7 +16,6 @@ function securityStudent(int $number = 202609000): Student
         'first_name' => 'Secure',
         'last_name' => 'Student',
         'email' => "secure{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('old-password'),
         'birthdate' => '2000-01-01',
         'college_id' => collegeId('College of Science'),
@@ -31,7 +30,6 @@ function securityEmployee(int $number = 2026090001): Employee
         'first_name' => 'Secure',
         'last_name' => 'Employee',
         'email' => "secure{$number}@example.com",
-        'phone' => '09171234568',
         'password' => Hash::make('old-password'),
         'birthdate' => '1990-01-01',
         'department_id' => departmentId('Registrar'),
@@ -88,7 +86,7 @@ it('refuses an email change without the current password', function () {
     $student = securityStudent();
 
     $this->actingAs($student, 'student')
-        ->patch('/student/account', ['email' => 'attacker@example.com', 'phone' => '09171234567'])
+        ->patch('/student/account', ['email' => 'attacker@example.com'])
         ->assertSessionHasErrors('current_password');
 
     expect($student->refresh()->email)->toBe('secure202609000@example.com');
@@ -100,7 +98,6 @@ it('refuses an email change with a wrong current password', function () {
     $this->actingAs($student, 'student')
         ->patch('/student/account', [
             'email' => 'attacker@example.com',
-            'phone' => '09171234567',
             'current_password' => 'not-my-password',
         ])
         ->assertSessionHasErrors('current_password');
@@ -114,7 +111,6 @@ it('changes the email when the current password is confirmed', function (string 
     $this->actingAs($patient, $guard)
         ->patch("/{$guard}/account", [
             'email' => 'new-address@example.com',
-            'phone' => $patient->phone,
             'current_password' => 'old-password',
         ])
         ->assertSessionHasNoErrors()
@@ -123,14 +119,12 @@ it('changes the email when the current password is confirmed', function (string 
     expect($patient->refresh()->email)->toBe('new-address@example.com');
 })->with(['student', 'employee']);
 
-it('does not need the password for a phone-only change', function () {
+it('does not need the password when the email is unchanged', function () {
     $student = securityStudent();
 
     $this->actingAs($student, 'student')
-        ->patch('/student/account', ['email' => $student->email, 'phone' => '09175550001'])
+        ->patch('/student/account', ['email' => $student->email])
         ->assertSessionHasNoErrors();
-
-    expect($student->refresh()->phone)->toBe('09175550001');
 });
 
 it('does not reveal whether an email is registered until the password is confirmed', function () {
@@ -138,21 +132,21 @@ it('does not reveal whether an email is registered until the password is confirm
     $other = securityStudent(202609001);
 
     $this->actingAs($student, 'student')
-        ->patch('/student/account', ['email' => $other->email, 'phone' => '09171234567', 'current_password' => 'wrong'])
+        ->patch('/student/account', ['email' => $other->email, 'current_password' => 'wrong'])
         ->assertSessionHasErrors('current_password')
         ->assertSessionDoesntHaveErrors('email');
 
     $this->actingAs($student, 'student')
-        ->patch('/student/account', ['email' => $other->email, 'phone' => '09171234567', 'current_password' => 'old-password'])
+        ->patch('/student/account', ['email' => $other->email, 'current_password' => 'old-password'])
         ->assertSessionHasErrors('email');
 });
 
 it('keeps the contact update behind patient authentication', function () {
-    $this->patch('/student/account', ['email' => 'x@example.com', 'phone' => '09171234567', 'current_password' => 'old-password'])
+    $this->patch('/student/account', ['email' => 'x@example.com', 'current_password' => 'old-password'])
         ->assertRedirect(route('patient.login'));
 
     $this->actingAs(staffUser(Role::SUPER_ADMIN))
-        ->patch('/student/account', ['email' => 'x@example.com', 'phone' => '09171234567'])
+        ->patch('/student/account', ['email' => 'x@example.com'])
         ->assertRedirect(route('patient.login'));
 });
 
@@ -346,7 +340,7 @@ function contactPatch($test, Student|Employee $patient, string $guard, array $da
 {
     return $test->actingAs($patient, $guard)
         ->withServerVariables(['REMOTE_ADDR' => $ip])
-        ->patch("/{$guard}/account", $data + ['phone' => $patient->phone]);
+        ->patch("/{$guard}/account", $data);
 }
 
 it('rate-limits email-change password guesses per account', function (string $guard) {
@@ -408,8 +402,6 @@ it('lifts the contact-update limit once the window passes', function () {
 
     $this->travel(61)->seconds();
 
-    contactPatch($this, $student, 'student', ['email' => $student->email, 'phone' => '09175550009'])
+    contactPatch($this, $student, 'student', ['email' => $student->email])
         ->assertSessionHasNoErrors();
-
-    expect($student->refresh()->phone)->toBe('09175550009');
 });

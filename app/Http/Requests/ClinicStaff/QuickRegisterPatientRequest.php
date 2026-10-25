@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\ClinicStaff;
 
-use App\Rules\PhilippineMobileNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Arr;
 
@@ -32,7 +31,6 @@ class QuickRegisterPatientRequest extends StorePatientRegistrationRequest
             // caller sends one explicitly.
             'patient_type' => ['nullable', 'string', 'in:student,employee'],
             'email' => array_merge(['nullable'], array_slice(parent::rules()['email'], 1)),
-            'phone' => ['nullable', 'string', 'max:32', new PhilippineMobileNumber],
             'birthdate' => ['nullable', 'date', 'before:today'],
         ]);
     }

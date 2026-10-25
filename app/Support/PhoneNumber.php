@@ -3,14 +3,12 @@
 namespace App\Support;
 
 /**
- * Philippine mobile number handling.
+ * Philippine mobile number normalisation.
  *
- * Canonical storage form is the local one patients recognise: 09XXXXXXXXX
- * (11 digits). Everything that leaves the app converts on the way out —
- * E.164 for display/links, 639XXXXXXXXX for Semaphore.
- *
- * Landlines and ambiguous inputs are rejected rather than guessed at: the
- * clinic sends SMS, and a silently-mangled number is worse than a null one.
+ * Kept only for the already-applied migration
+ * 2026_09_13_100000_normalize_existing_phone_numbers, which must still run on
+ * a fresh database (including the test suite's). Phone numbers and SMS are
+ * otherwise retired; nothing in the application calls this any more.
  */
 final class PhoneNumber
 {
@@ -52,48 +50,5 @@ final class PhoneNumber
         }
 
         return '0'.$subscriber;
-    }
-
-    /**
-     * Whether the given value is a recognisable PH mobile number.
-     */
-    public static function isValid(?string $value): bool
-    {
-        return self::normalize($value) !== null;
-    }
-
-    /**
-     * +639XXXXXXXXX, for tel: links and human-facing display.
-     */
-    public static function toE164(?string $value): ?string
-    {
-        $normalized = self::normalize($value);
-
-        return $normalized === null ? null : '+63'.substr($normalized, 1);
-    }
-
-    /**
-     * 639XXXXXXXXX — the form Semaphore's API documents for the `number` field.
-     */
-    public static function toSemaphore(?string $value): ?string
-    {
-        $normalized = self::normalize($value);
-
-        return $normalized === null ? null : '63'.substr($normalized, 1);
-    }
-
-    /**
-     * Mask for logs: 0917***4567. Reminder/alert log lines carry a patient's
-     * name and appointment already; they must not also carry a full number.
-     */
-    public static function mask(?string $value): string
-    {
-        $normalized = self::normalize($value);
-
-        if ($normalized === null) {
-            return '***';
-        }
-
-        return substr($normalized, 0, 4).'***'.substr($normalized, -4);
     }
 }

@@ -266,14 +266,13 @@ class StaffManagementController extends Controller
     }
 
     /**
-     * Permissions that let a holder hand out access, or that touch delivery
-     * config and spend SMS credit — only a Super Admin may grant or revoke
-     * them, whether directly by override or indirectly through a role's
-     * defaults (e.g. making someone a Director grants staff_management).
+     * Permissions that let a holder hand out access — only a Super Admin may
+     * grant or revoke them, whether directly by override or indirectly
+     * through a role's defaults (e.g. making someone a Director grants
+     * staff_management).
      */
     private const SENSITIVE_PERMISSIONS = [
         Permission::STAFF_MANAGEMENT,
-        Permission::API_TESTING,
     ];
 
     /**

@@ -38,10 +38,8 @@ class PatientAccountController extends Controller
             ...$this->patientProps($patient),
             'contact' => [
                 'email' => $patient->email,
-                'phone' => $patient->phone,
             ],
             'preferences' => [
-                'sms_opt_out' => (bool) $patient->sms_opt_out,
                 'email_opt_out' => (bool) $patient->email_opt_out,
             ],
             'details' => $this->readOnlyDetails($patient),
@@ -53,10 +51,7 @@ class PatientAccountController extends Controller
     {
         $patient = $this->resolvePatient($request);
 
-        // EncryptedPhoneCast normalises the number on write (then encrypts
-        // it at rest), so what the model returns on read is already in the
-        // shape the SMS provider expects.
-        $patient->update($request->safe()->only(['email', 'phone']));
+        $patient->update($request->safe()->only(['email']));
 
         return $this->backToAccount($patient, 'Contact details updated.');
     }
@@ -151,7 +146,6 @@ class PatientAccountController extends Controller
         $patient = $this->resolvePatient($request);
 
         $patient->update($request->validate([
-            'sms_opt_out' => ['required', 'boolean'],
             'email_opt_out' => ['required', 'boolean'],
         ]));
 

@@ -23,7 +23,6 @@ function dentalRecordStudent(int $number = 910001): Student
         'first_name' => 'Chart',
         'last_name' => 'Patient',
         'email' => "chart.patient{$number}@example.test",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);

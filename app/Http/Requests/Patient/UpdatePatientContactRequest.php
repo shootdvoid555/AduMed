@@ -4,7 +4,6 @@ namespace App\Http\Requests\Patient;
 
 use App\Models\Employee;
 use App\Models\Student;
-use App\Rules\PhilippineMobileNumber;
 use App\Support\EmailHash;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -22,7 +21,7 @@ class UpdatePatientContactRequest extends FormRequest
 
         // The email is where password-reset codes go, so changing it needs
         // the current password: a stolen session alone must not be enough to
-        // redirect recovery to an attacker's inbox. Phone-only edits don't.
+        // redirect recovery to an attacker's inbox.
         $emailChanging = EmailHash::hash((string) $this->input('email')) !== $patient->email_hash;
         $passwordConfirmed = $emailChanging
             && is_string($this->input('current_password'))
@@ -63,10 +62,6 @@ class UpdatePatientContactRequest extends FormRequest
                     }
                 },
             ],
-            // Both required: email and SMS are the only channels the clinic
-            // has, and registration has required both since patients started
-            // being notified about appointment decisions.
-            'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
             'current_password' => $emailChanging
                 ? ['required', 'string', 'current_password:'.$guard]
                 : ['exclude'],

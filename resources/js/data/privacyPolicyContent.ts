@@ -40,7 +40,7 @@ export const privacyPolicySections: PrivacyPolicySection[] = [
             'We collect only the data needed to deliver clinic services. Health information is classified as sensitive personal information under the DPA and is given a higher level of protection.',
         ],
         bullets: [
-            'Identity and contact data (full name, student or employee number, birthdate, sex, email address, mobile number, college or department, employee department assignment): from registration by clinic staff, bulk CSV import from University records, or your own account.',
+            'Identity and contact data (full name, student or employee number, birthdate, sex, email address, college or department, employee department assignment): from registration by clinic staff, bulk CSV import from University records, or your own account.',
             'Account and access data (username, institutional credentials, assigned role, clinic branch assignment, login activity): from account creation and sign-in.',
             'Appointment data (requested service, preferred date and time, concern details, appointment status, notification history): from your booking through the patient portal.',
             'Clinical and triage data (vital signs, reported symptoms, consultation notes, diagnosis, prescriptions, medicines or supplies dispensed): from clinic personnel during consultation and triage.',
@@ -122,7 +122,7 @@ export const privacyPolicySections: PrivacyPolicySection[] = [
         ],
         bullets: [
             'Among authorized clinic personnel across University clinic branches, as needed for your care.',
-            'To our service providers, acting as personal information processors under written agreements and only on our instructions, namely the cloud database and hosting providers, and the email and SMS delivery services used to send notifications.',
+            'To our service providers, acting as personal information processors under written agreements and only on our instructions, namely the cloud database and hosting providers, and the email delivery service used to send notifications.',
             'When you give written consent.',
             'When required by law, a lawful order of a court or government agency, or to protect life and health in an emergency.',
         ],

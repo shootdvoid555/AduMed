@@ -53,8 +53,6 @@ final class Permission
 
     public const SYSTEM_SETTINGS = 'system_settings';
 
-    public const API_TESTING = 'api_testing';
-
     public const APE_COMPLIANCE = 'ape_compliance';
 
     public const CLINIC_MANAGEMENT = 'clinic_management';
@@ -78,7 +76,6 @@ final class Permission
         self::STAFF_MANAGEMENT,
         self::PATIENT_MANAGEMENT,
         self::SYSTEM_SETTINGS,
-        self::API_TESTING,
         self::CLINIC_MANAGEMENT,
         self::APE_COMPLIANCE,
         self::REPORTS,
@@ -105,7 +102,6 @@ final class Permission
         self::STAFF_MANAGEMENT => 'staff.management.index',
         self::PATIENT_MANAGEMENT => 'patient.management.index',
         self::SYSTEM_SETTINGS => 'system.settings.edit',
-        self::API_TESTING => 'clinical.notifications.test',
         self::REPORTS => 'reports.index',
     ];
 
@@ -130,7 +126,6 @@ final class Permission
         self::STAFF_MANAGEMENT => 'Staff Management',
         self::PATIENT_MANAGEMENT => 'Patient Management',
         self::SYSTEM_SETTINGS => 'System Settings',
-        self::API_TESTING => 'API Testing Tools',
         self::CLINIC_MANAGEMENT => 'Clinic Branches',
         self::APE_COMPLIANCE => 'APE Compliance',
         self::REPORTS => 'Reports',

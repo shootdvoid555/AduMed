@@ -13,7 +13,6 @@ function badgeStudent(int $number = 202600950): Student
         'first_name' => 'Badge',
         'last_name' => 'Student',
         'email' => "badge{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);

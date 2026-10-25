@@ -184,7 +184,6 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
         last_name: string;
         middle_initial?: string;
         email?: string;
-        phone?: string;
     }): Promise<boolean> => {
         isRegistering.value = true;
         registerError.value = '';

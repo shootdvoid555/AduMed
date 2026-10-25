@@ -48,7 +48,6 @@ const form = useForm({
     suffix: '',
     birthdate: '',
     email: '',
-    phone: '',
     college_id: '' as number | '',
     department: '',
     department_id: '' as number | '',
@@ -85,7 +84,6 @@ watch(
             suffix: profile.suffix ?? '',
             birthdate: profile.birthdate ?? '',
             email: profile.email ?? '',
-            phone: profile.phone ?? '',
             college_id: profile.college_id ?? '',
             department: profile.department ?? '',
             department_id: profile.department_id ?? '',
@@ -192,11 +190,6 @@ const resetPassword = (): void => {
                         <InputLabel for="manage_birthdate" value="Birthdate" />
                         <TextInput id="manage_birthdate" type="date" v-model="form.birthdate" class="mt-1 block w-full" />
                         <InputError class="mt-1" :message="form.errors.birthdate" />
-                    </div>
-                    <div>
-                        <InputLabel for="manage_phone" value="Mobile number" />
-                        <TextInput id="manage_phone" type="tel" v-model="form.phone" placeholder="09171234567" class="mt-1 block w-full" />
-                        <InputError class="mt-1" :message="form.errors.phone" />
                     </div>
                 </div>
 

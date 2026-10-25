@@ -11,7 +11,6 @@ function flaggedStudent(bool $mustChange = true): Student
         'first_name' => 'Flag',
         'last_name' => 'Student',
         'email' => 'flag@example.com',
-        'phone' => '09171234567',
         'password' => Hash::make('initial-pass'),
         'birthdate' => '2000-01-01',
         'must_change_password' => $mustChange,
@@ -26,7 +25,6 @@ function validProfileSubmission(array $overrides = []): array
         'last_name' => 'Student',
         'birthdate' => '2000-01-01',
         'email' => 'flag@example.com',
-        'phone' => '09171234567',
         'password' => 'brand-new-pass',
         'password_confirmation' => 'brand-new-pass',
         'verified' => true,
@@ -62,7 +60,6 @@ it('flags employees too', function () {
         'first_name' => 'Flag',
         'last_name' => 'Employee',
         'email' => 'flagemp@example.com',
-        'phone' => '09171234568',
         'password' => Hash::make('initial-pass'),
         'birthdate' => '1990-01-01',
         'must_change_password' => true,
@@ -100,7 +97,7 @@ it('cannot skip the required fields or the confirmation', function (string $fiel
         ->assertSessionHasErrors($field);
 
     expect($student->fresh()->must_change_password)->toBeTrue();
-})->with(['first_name', 'last_name', 'birthdate', 'email', 'phone', 'password', 'verified']);
+})->with(['first_name', 'last_name', 'birthdate', 'email', 'password', 'verified']);
 
 it('lets a patient correct details staff entered wrongly', function () {
     $student = flaggedStudent();
@@ -143,12 +140,8 @@ it('rejects an email another patient already uses, but not the patient\'s own', 
         ->assertSessionHasNoErrors();
 });
 
-it('rejects a malformed phone and a wrong current password', function () {
+it('rejects a wrong current password', function () {
     $student = flaggedStudent();
-
-    $this->actingAs($student, 'student')
-        ->post('/student/profile/complete', validProfileSubmission(['phone' => '12345']))
-        ->assertSessionHasErrors('phone');
 
     $this->actingAs($student, 'student')
         ->post('/student/profile/complete', validProfileSubmission(['current_password' => 'nope']))

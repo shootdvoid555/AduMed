@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
-use App\Rules\PhilippineMobileNumber;
 use App\Support\EmailHash;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,7 +36,6 @@ class ProfileUpdateRequest extends FormRequest
                     }
                 },
             ],
-            'phone' => ['nullable', 'string', 'max:32', new PhilippineMobileNumber],
         ];
     }
 }

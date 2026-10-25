@@ -19,14 +19,13 @@ function collegeRegistration(array $overrides = []): array
         'last_name' => 'Cruz',
         'birthdate' => '2001-02-03',
         'email' => 'nena.cruz@example.com',
-        'phone' => '09171234567',
         ...$overrides,
     ];
 }
 
 function csvUpload(array $rows): UploadedFile
 {
-    $header = 'student_number,first_name,last_name,middle_initial,suffix,birthdate,email,phone,college,department,program';
+    $header = 'student_number,first_name,last_name,middle_initial,suffix,birthdate,email,college,department,program';
     $lines = collect($rows)->map(fn (array $row) => implode(',', $row));
 
     return UploadedFile::fake()->createWithContent('students.csv', $lines->prepend($header)->implode("\n"));
@@ -34,7 +33,7 @@ function csvUpload(array $rows): UploadedFile
 
 function csvRow(int $number, ?string $college): array
 {
-    return [$number, 'Juan', 'Cruz', '', '', '2001-05-14', "juan{$number}@example.com", '09171234567', $college ?? '', 'Civil Engineering', 'BS Civil Engineering'];
+    return [$number, 'Juan', 'Cruz', '', '', '2001-05-14', "juan{$number}@example.com", $college ?? '', 'Civil Engineering', 'BS Civil Engineering'];
 }
 
 it('offers every canonical college, all active', function () {
@@ -118,7 +117,7 @@ it('lets staff change a student college, and clear it', function () {
         'student_number' => 202311141, 'first_name' => 'A', 'last_name' => 'B',
         'email' => 'ab@example.com', 'password' => 'password', 'college_id' => collegeId('College of Law'),
     ]);
-    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'phone' => '09171234567', 'is_active' => true];
+    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'is_active' => true];
     $route = route('patient.management.update', ['type' => 'student', 'id' => 202311141]);
 
     $this->actingAs(staffUser())->patch($route, [...$payload, 'college_id' => collegeId('College of Pharmacy')])
@@ -137,7 +136,7 @@ it('rejects an unknown college when staff edit a student', function () {
 
     $this->actingAs(staffUser())
         ->patch(route('patient.management.update', ['type' => 'student', 'id' => 202311141]), [
-            'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'phone' => '09171234567',
+            'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com',
             'is_active' => true, 'college_id' => 'College of Engineering',
         ])
         ->assertSessionHasErrors('college_id');
@@ -152,7 +151,7 @@ it('lets a student keep a retired college but not move to another retired one', 
     ]);
     College::whereIn('id', [$law->id, $pharmacy->id])->update(['is_active' => false]);
 
-    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'phone' => '09171234567', 'is_active' => true];
+    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'is_active' => true];
     $route = route('patient.management.update', ['type' => 'student', 'id' => 202311141]);
 
     $this->actingAs(staffUser())->patch($route, [...$payload, 'college_id' => $law->id])->assertSessionHasNoErrors();

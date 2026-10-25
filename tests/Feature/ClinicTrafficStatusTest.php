@@ -43,7 +43,6 @@ function trafficStatusStudent(int $number = 202600960): Student
         'first_name' => 'Traffic',
         'last_name' => 'Status',
         'email' => "trafficstatus{$number}@example.com",
-        'phone' => '09171234600',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);

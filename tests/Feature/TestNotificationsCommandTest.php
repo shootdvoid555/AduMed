@@ -4,14 +4,13 @@ use App\Notifications\PatientAccountCreatedNotification;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * On a live provider each extra sample is a billed SMS, so --only is what makes
- * a go-live check on Render cost one message instead of five.
+ * --only lets a go-live check on Render send one email instead of five.
  */
 it('sends only the requested sample', function () {
     Notification::fake();
 
     $this->artisan('notifications:test', [
-        '--to' => 'sample@example.com,09171234567',
+        '--to' => 'sample@example.com',
         '--only' => 'account-created',
     ])->assertSuccessful();
 
@@ -23,7 +22,7 @@ it('sends every sample when --only is omitted', function () {
     Notification::fake();
 
     $this->artisan('notifications:test', [
-        '--to' => 'sample@example.com,09171234567',
+        '--to' => 'sample@example.com',
     ])->assertSuccessful();
 
     Notification::assertCount(5);
@@ -33,8 +32,18 @@ it('rejects an unknown sample key without sending anything', function () {
     Notification::fake();
 
     $this->artisan('notifications:test', [
-        '--to' => 'sample@example.com,09171234567',
+        '--to' => 'sample@example.com',
         '--only' => 'acount-created',
+    ])->assertFailed();
+
+    Notification::assertNothingSent();
+});
+
+it('refuses a target that is not an email address', function () {
+    Notification::fake();
+
+    $this->artisan('notifications:test', [
+        '--to' => '09171234567',
     ])->assertFailed();
 
     Notification::assertNothingSent();

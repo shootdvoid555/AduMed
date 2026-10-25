@@ -86,23 +86,18 @@ services:
       # sync.
       - key: CLINIC_RESCHEDULE_OFFER_DAYS
         sync: false
-      # Delivery drivers, dashboard-managed on purpose. Start a new service on
-      # the `log` drivers and verify the rendered messages in Render's stderr,
-      # then flip these to `resend` / `semaphore` — an env change on Render
-      # needs no code redeploy.
+      # Mail driver, dashboard-managed on purpose. Start a new service on the
+      # `log` driver and verify the rendered messages in Render's stderr, then
+      # flip it to `resend` — an env change on Render needs no code redeploy.
       #
-      # These are `sync: false` rather than a committed `value: log` because a
+      # It is `sync: false` rather than a committed `value: log` because a
       # literal here wins on every blueprint sync: it would silently revert a
-      # live deploy back to the log drivers, and the only symptom is email and
-      # SMS quietly going nowhere while the in-app notification still appears.
+      # live deploy back to the log driver, and the only symptom is email
+      # quietly going nowhere while the in-app notification still appears.
       - key: MAIL_MAILER
-        sync: false
-      - key: SMS_PROVIDER
         sync: false
       - key: MAIL_FROM_NAME
         value: AdU Clinic Management System
-      - key: SMS_TIMEOUT
-        value: 10
       # Secrets — set in the Render dashboard, never committed.
       - key: RESEND_API_KEY
         sync: false
@@ -111,14 +106,6 @@ services:
         sync: false
       # A monitored clinic inbox; patient replies to notifications land here.
       - key: MAIL_REPLY_TO_ADDRESS
-        sync: false
-      - key: SMS_API_KEY
-        sync: false
-      - key: SMS_SENDER_ID
-        sync: false
-      # Comma-separated numbers. Leave unset in production; set it on any
-      # non-production deploy pointed at real patient data.
-      - key: SMS_ALLOWLIST
         sync: false
       - key: CRON_SECRET
         generateValue: true
