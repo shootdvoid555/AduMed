@@ -52,7 +52,7 @@ const submit = (): void => {
                     <InputLabel for="email" value="Email" />
                     <TextInput id="email" v-model="form.email" type="email" class="mt-1 block w-full" required />
                     <InputError :message="form.errors.email" class="mt-1" />
-                    <p class="mt-1 text-xs text-slate-500">Initial password will be "password" — have them change it after first login.</p>
+                    <p class="mt-1 text-xs text-slate-500">The account can't sign in until you set its password with Reset password in the staff member's Manage panel.</p>
                 </div>
 
                 <div>

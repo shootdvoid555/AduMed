@@ -11,7 +11,7 @@ import {
 } from '@/composables/usePatientNavigation';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 type Detail = {
     label: string;
@@ -42,7 +42,16 @@ const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 const contactForm = useForm({
     email: props.contact.email ?? '',
     phone: props.contact.phone ?? '',
+    current_password: '',
 });
+
+// Password-reset codes go to this address, so the server asks for the
+// current password whenever it changes.
+const emailChanged = computed(
+    () =>
+        contactForm.email.trim().toLowerCase() !==
+        (props.contact.email ?? '').trim().toLowerCase(),
+);
 
 const passwordInput = ref<HTMLInputElement | null>(null);
 const currentPasswordInput = ref<HTMLInputElement | null>(null);
@@ -66,6 +75,7 @@ const preferencesForm = useForm({
 function submitContact() {
     contactForm.patch(route(routeName('account.update')), {
         preserveScroll: true,
+        onFinish: () => contactForm.reset('current_password'),
     });
 }
 
@@ -213,6 +223,27 @@ function submitPreferences() {
                             <InputError
                                 class="mt-2"
                                 :message="contactForm.errors.email"
+                            />
+                        </div>
+
+                        <div v-if="emailChanged">
+                            <InputLabel
+                                for="contact_current_password"
+                                value="Current password"
+                            />
+                            <TextInput
+                                id="contact_current_password"
+                                v-model="contactForm.current_password"
+                                type="password"
+                                class="mt-1 block w-full"
+                                autocomplete="current-password"
+                            />
+                            <p class="mt-1 text-xs text-slate-500">
+                                Required to change your email address.
+                            </p>
+                            <InputError
+                                class="mt-2"
+                                :message="contactForm.errors.current_password"
                             />
                         </div>
 

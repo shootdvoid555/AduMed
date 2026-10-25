@@ -55,6 +55,7 @@ it('updates contact details and normalises the phone number', function () {
         ->patch('/student/account', [
             'email' => 'updated@example.com',
             'phone' => '+63 917 555 0000',
+            'current_password' => 'password',
         ])
         ->assertRedirect(route('student.account.edit'));
 
@@ -72,6 +73,7 @@ it('rejects an email already used by another patient', function () {
         ->patch('/student/account', [
             'email' => $other->email,
             'phone' => '09171234567',
+            'current_password' => 'password',
         ])
         ->assertSessionHasErrors('email');
 });
@@ -174,6 +176,7 @@ it('serves the account page to employees on their own routes', function () {
         ->patch('/employee/account', [
             'email' => 'employee-updated@example.com',
             'phone' => '09175550002',
+            'current_password' => 'password',
         ])
         ->assertRedirect(route('employee.account.edit'));
 
