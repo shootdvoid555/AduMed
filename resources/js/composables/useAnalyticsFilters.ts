@@ -238,18 +238,25 @@ export const isolateParamFor = (symptomKey: number, name: string): string =>
 /**
  * Turns the query layer's curve payload into the chart's data contract:
  * one series per shown symptom (colour stable by key), plus "Other" when the
- * least frequent symptoms were grouped by the server.
+ * least frequent symptoms were grouped by the server, or when the caller
+ * folds some of the already-fetched symptoms into Other itself (the Top N
+ * selector). A day with zero cases is `null`, not `0`, so the chart draws no
+ * point and no connecting line through it.
  */
 export function toChartSeries(
     days: CurveDay[],
     symptoms: CurveSymptom[],
     hasOther: boolean,
+    /** Shown-symptom-shaped entries to fold into Other using their real per-day counts. */
+    extraForOther: CurveSymptom[] = [],
 ): ChartSeries[] {
+    const toPoint = (n: number): number | null => (n > 0 ? n : null);
+
     const series: ChartSeries[] = symptoms.map((s) => ({
         symptomKey: s.key,
         label: s.name,
         color: symptomColor(s.key),
-        counts: days.map((d) => d.counts[s.key] ?? 0),
+        counts: days.map((d) => toPoint(d.counts[s.key] ?? 0)),
     }));
 
     if (hasOther) {
@@ -257,7 +264,15 @@ export function toChartSeries(
             symptomKey: OTHER_KEY,
             label: 'Other',
             color: OTHER_COLOR,
-            counts: days.map((d) => d.other),
+            counts: days.map((d) =>
+                toPoint(
+                    d.other +
+                        extraForOther.reduce(
+                            (sum, s) => sum + (d.counts[s.key] ?? 0),
+                            0,
+                        ),
+                ),
+            ),
         });
     }
 

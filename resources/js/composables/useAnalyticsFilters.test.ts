@@ -99,9 +99,25 @@ describe('chart data contract', () => {
                 symptomKey: 2,
                 label: 'Skin Rash',
                 color: symptomColor(2),
-                counts: [1, 0],
+                counts: [1, null],
             },
         ]);
+    });
+
+    it('folds extra already-fetched symptoms into Other using their real per-day counts', () => {
+        // Simulates the Top N selector: a symptom normally shown on its own
+        // gets folded into Other, summed day by day with whatever the server
+        // already grouped there, not just replaced by it.
+        const series = toChartSeries(days, [symptoms[0]], true, [symptoms[1]]);
+        const other = series[series.length - 1];
+
+        expect(other).toEqual({
+            symptomKey: OTHER_KEY,
+            label: 'Other',
+            color: OTHER_COLOR,
+            // day 1: other(1) + Skin Rash(1) = 2; day 2: other(2) + Skin Rash(0) = 2
+            counts: [2, 2],
+        });
     });
 
     it('groups the least frequent symptoms as Other, with its own colour', () => {
