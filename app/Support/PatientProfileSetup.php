@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
-use App\Rules\PhilippineMobileNumber;
 use App\Support\EmailHash;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -80,7 +79,6 @@ class PatientProfileSetup
                     }
                 },
             ],
-            'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
         ];
     }
 
@@ -102,14 +100,13 @@ class PatientProfileSetup
             'suffix' => $validated['suffix'] ?? null,
             'birthdate' => $validated['birthdate'],
             'email' => Str::lower($validated['email']),
-            'phone' => $validated['phone'],
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
         ]);
     }
 
     /**
-     * Reads an encrypted email/phone field, guarding against ciphertext that
+     * Reads an encrypted field (email), guarding against ciphertext that
      * no longer decrypts (legacy pre-encryption data, a key rotation, or
      * corruption) so one bad row can't 500 an entire listing page. Returns
      * null — never a fabricated value — and logs only the model type, key,
@@ -167,7 +164,6 @@ class PatientProfileSetup
                 'suffix' => $patient->suffix,
                 'birthdate' => $patient->birthdate?->toDateString(),
                 'email' => self::safeField($patient, 'email'),
-                'phone' => self::safeField($patient, 'phone'),
             ],
         ];
     }

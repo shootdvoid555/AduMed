@@ -19,7 +19,7 @@ class SendAppointmentRemindersCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Send email/SMS reminders for appointments scheduled for tomorrow.';
+    protected $description = 'Send email reminders for appointments scheduled for tomorrow.';
 
     /**
      * Execute the console command.

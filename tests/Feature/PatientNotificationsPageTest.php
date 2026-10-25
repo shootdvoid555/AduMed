@@ -13,7 +13,6 @@ function pageStudent(int $number = 202600400): Student
         'first_name' => 'Page',
         'last_name' => 'Student',
         'email' => "page{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);

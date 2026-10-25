@@ -6,6 +6,7 @@ use App\Notifications\PatientAccountCreatedNotification;
 use App\Support\QueueDrain\QueueDrainLauncher;
 use App\Support\QueueDrain\QueueWorkerProcess;
 use App\Support\Rbac\Role;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -66,22 +67,32 @@ function recordingLauncher(): QueueDrainLauncher
     return $launcher;
 }
 
-it('sends a staff-sent activation email during the request; only the SMS is queued, and it launches a drain', function () {
+it('sends a staff-sent activation email during the request and queues nothing, so no drain is launched', function () {
     $launcher = recordingLauncher();
     $patient = deliveryPatient(202605010);
-    $patient->update(['phone' => '09171234567']);
 
     $this->actingAs(staffUser(Role::DIRECTOR))
         ->post(route('patient.management.activation-link', ['type' => 'student', 'id' => $patient->getKey()]))
         ->assertSessionHas('status', 'activation-link-sent');
 
-    // The email went out in the request (see ImmediateAccountEmailTest); the
-    // one queued job is the SMS, and queueing it started a drain once the
-    // job row was in the queue.
+    expect(app('mailer')->getSymfonyTransport()->messages())->toHaveCount(1)
+        ->and(DB::table('jobs')->count())->toBe(0)
+        ->and($launcher->jobsVisibleAtLaunch)->toBe([]);
+});
+
+it('launches a drain once a queued activation email is in the queue', function () {
+    $launcher = recordingLauncher();
+    $csv = "student_number,first_name,last_name,email\n202605011,Csv,Row,csv.row@example.test\n";
+
+    $this->actingAs(staffUser(Role::DIRECTOR))
+        ->post(route('clinical.patients.import.students'), ['file' => UploadedFile::fake()->createWithContent('students.csv', $csv)])
+        ->assertRedirect();
+
+    // CSV invites stay queued; queueing one started a drain, and only once
+    // the job row was visible to it.
     $queued = DB::table('jobs')->get()->map(fn ($job) => json_decode($job->payload, true)['displayName']);
 
-    expect(app('mailer')->getSymfonyTransport()->messages())->toHaveCount(1)
-        ->and($queued->all())->toBe([PatientAccountCreatedNotification::class])
+    expect($queued->all())->toBe([PatientAccountCreatedNotification::class])
         ->and($launcher->jobsVisibleAtLaunch)->toBe([1]);
 });
 

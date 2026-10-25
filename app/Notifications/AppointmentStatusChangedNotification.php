@@ -5,7 +5,6 @@ namespace App\Notifications;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Notifications\Concerns\ClinicMailStyling;
-use App\Support\PhoneNumber;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -18,7 +17,7 @@ use Illuminate\Support\Carbon;
  * noticing a changed row.
  *
  * One class rather than three: the copy differs by about two sentences, and a
- * single class keeps the channel list, retry policy and SMS budget in one place.
+ * single class keeps the channel list and retry policy in one place.
  */
 class AppointmentStatusChangedNotification extends Notification implements ShouldQueue
 {
@@ -44,10 +43,6 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
 
         if ($this->wantsMail($notifiable)) {
             $channels[] = 'mail';
-        }
-
-        if (PhoneNumber::isValid($notifiable->phone)) {
-            $channels[] = 'sms';
         }
 
         return $channels;
@@ -87,45 +82,6 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
             ->salutation('Adamson University Clinic');
 
         return $this->withClinicReplyTo($message);
-    }
-
-    /**
-     * Plain ASCII, single 160-character GSM-7 segment.
-     */
-    public function toSms(object $notifiable): string
-    {
-        $when = $this->when();
-
-        return match ($this->status) {
-            'approved' => sprintf(
-                'AduMed: Your clinic appointment on %s at %s (%s) is approved. Bring your school ID.',
-                $when->format('M j'),
-                $when->format('g:i A'),
-                $this->appointment->clinic_branch ?? 'the clinic',
-            ),
-            'rejected' => sprintf(
-                'AduMed: Your appointment request for %s at %s was not approved. Please book another slot in the portal.',
-                $when->format('M j'),
-                $when->format('g:i A'),
-            ),
-            'rescheduled' => $this->proposed() !== null
-                ? sprintf(
-                    'AduMed: Your %s appointment must move. New slot offered: %s %s. Accept or decline in the portal.',
-                    $when->format('M j'),
-                    $this->proposed()->format('M j'),
-                    $this->proposed()->format('g:i A'),
-                )
-                : sprintf(
-                    'AduMed: Your appointment on %s at %s must be moved. Please book a new slot in the portal.',
-                    $when->format('M j'),
-                    $when->format('g:i A'),
-                ),
-            default => sprintf(
-                'AduMed: Your appointment on %s is now %s. See the portal for details.',
-                $when->format('M j'),
-                $this->status,
-            ),
-        };
     }
 
     /**
@@ -223,8 +179,8 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
 
     private function appointmentsUrl(object $notifiable): string
     {
-        // Offers are answered on the home page, so that is where the mail and
-        // SMS should land when there is one outstanding.
+        // Offers are answered on the home page, so that is where the mail
+        // should land when there is one outstanding.
         if ($this->status === 'rescheduled' && $this->proposed() !== null) {
             return $notifiable instanceof Student ? '/student/home' : '/employee/home';
         }

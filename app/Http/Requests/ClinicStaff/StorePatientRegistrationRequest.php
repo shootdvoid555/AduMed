@@ -4,7 +4,6 @@ namespace App\Http\Requests\ClinicStaff;
 
 use App\Models\Employee;
 use App\Models\Student;
-use App\Rules\PhilippineMobileNumber;
 use App\Support\CollegeField;
 use App\Support\EmailHash;
 use App\Support\EmployeeDepartmentField;
@@ -69,7 +68,6 @@ class StorePatientRegistrationRequest extends FormRequest
                     $fail('A patient with this email is already registered.');
                 }
             }],
-            'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
             // A student's affiliation is college > department > program, the
             // department being free text; an employee has a department (their
             // workplace, a controlled list) and no program.

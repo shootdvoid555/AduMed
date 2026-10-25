@@ -3,8 +3,6 @@
 namespace App\Models;
 
 use App\Casts\EmailCast;
-use App\Casts\EncryptedPhoneCast;
-use App\Models\Concerns\RoutesSmsNotifications;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
 
 class Employee extends Authenticatable
 {
-    use HasFactory, Notifiable, RoutesSmsNotifications;
+    use HasFactory, Notifiable;
 
     /**
      * The primary key for the model.
@@ -49,8 +47,6 @@ class Employee extends Authenticatable
         'suffix',
         'middle_initial',
         'email',
-        'phone',
-        'sms_opt_out',
         'email_opt_out',
         'password',
         'department_id',
@@ -68,6 +64,9 @@ class Employee extends Authenticatable
         'password',
         'remember_token',
         'email_hash',
+        // Retired with SMS; the columns are dropped in a follow-up migration.
+        'phone',
+        'sms_opt_out',
     ];
 
     /**
@@ -80,8 +79,6 @@ class Employee extends Authenticatable
         return [
             'password' => 'hashed',
             'email' => EmailCast::class,
-            'phone' => EncryptedPhoneCast::class,
-            'sms_opt_out' => 'boolean',
             'email_opt_out' => 'boolean',
             'birthdate' => 'date',
             'must_change_password' => 'boolean',

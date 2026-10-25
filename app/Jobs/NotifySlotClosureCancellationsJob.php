@@ -59,14 +59,11 @@ class NotifySlotClosureCancellationsJob implements ShouldQueue
                         continue;
                     }
 
-                    // Every channel the patient has, deliberately. This was SMS
-                    // and in-app only, to keep a week-long closure from
-                    // exhausting Resend's 100-a-day free tier — but that traded
-                    // away the only working channel the moment SMS was
-                    // unavailable, and a clinic-cancelled appointment is the
-                    // most disruptive message the system sends. Hitting a daily
-                    // cap is recoverable; a patient turning up to a closed
-                    // clinic is not.
+                    // Every channel the patient has (in-app and email),
+                    // deliberately: a clinic-cancelled appointment is the most
+                    // disruptive message the system sends. Hitting Resend's
+                    // daily cap is recoverable; a patient turning up to a
+                    // closed clinic is not.
                     $patient->notifyNow(
                         new AppointmentStatusChangedNotification($appointment, 'rejected', $this->remark),
                     );

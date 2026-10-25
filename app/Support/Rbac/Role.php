@@ -48,7 +48,6 @@ final class Role
             Permission::STAFF_MANAGEMENT,
             Permission::PATIENT_MANAGEMENT,
             Permission::SYSTEM_SETTINGS,
-            Permission::API_TESTING,
             Permission::CLINIC_MANAGEMENT,
             Permission::APE_COMPLIANCE,
             Permission::REPORTS,

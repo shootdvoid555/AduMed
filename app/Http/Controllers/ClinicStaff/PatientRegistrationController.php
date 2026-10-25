@@ -11,7 +11,6 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
-use App\Rules\PhilippineMobileNumber;
 use App\Services\CsvImportService;
 use App\Support\ActivationInvite;
 use App\Support\EmailHash;
@@ -58,7 +57,6 @@ class PatientRegistrationController extends Controller
                 'suffix' => ['nullable', 'string', 'max:20'],
                 'birthdate' => ['nullable', 'date', 'before:today'],
                 'email' => ['required', 'email', 'max:255'],
-                'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
                 'college' => ['nullable', 'string', 'max:255', fn ($attribute, $value, $fail) => $collegeIds->has(mb_strtolower($value)) || $fail('The college must be one of the existing colleges.')],
                 'department' => ['nullable', 'string', 'max:255'],
                 'program' => ['nullable', 'string', 'max:255'],
@@ -114,7 +112,6 @@ class PatientRegistrationController extends Controller
                 'suffix' => ['nullable', 'string', 'max:20'],
                 'birthdate' => ['nullable', 'date', 'before:today'],
                 'email' => ['required', 'email', 'max:255'],
-                'phone' => ['required', 'string', 'max:32', new PhilippineMobileNumber],
                 'department' => ['nullable', 'string', 'max:255', fn ($attribute, $value, $fail) => $departmentIds->has($this->departmentKey($value)) || $fail('The department must be one of the existing departments.')],
             ],
             function (array $row) use (&$seen, $departmentIds) {
@@ -251,7 +248,6 @@ class PatientRegistrationController extends Controller
                 'middle_initial' => $validated['middle_initial'] ?? null,
                 'suffix' => $validated['suffix'] ?? null,
                 'email' => $validated['email'] ?? null,
-                'phone' => $validated['phone'] ?? null,
                 'birthdate' => $validated['birthdate'] ?? null,
                 'password' => self::unusablePassword(),
                 'must_change_password' => true,
@@ -288,7 +284,6 @@ class PatientRegistrationController extends Controller
                 'middle_initial' => $validated['middle_initial'] ?? null,
                 'suffix' => $validated['suffix'] ?? null,
                 'email' => $validated['email'] ?? null,
-                'phone' => $validated['phone'] ?? null,
                 'birthdate' => $validated['birthdate'] ?? null,
                 'password' => self::unusablePassword(),
                 'must_change_password' => true,

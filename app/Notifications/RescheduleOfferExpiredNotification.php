@@ -5,7 +5,6 @@ namespace App\Notifications;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Notifications\Concerns\ClinicMailStyling;
-use App\Support\PhoneNumber;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -44,10 +43,6 @@ class RescheduleOfferExpiredNotification extends Notification implements ShouldQ
             $channels[] = 'mail';
         }
 
-        if (PhoneNumber::isValid($notifiable->phone)) {
-            $channels[] = 'sms';
-        }
-
         return $channels;
     }
 
@@ -69,20 +64,6 @@ class RescheduleOfferExpiredNotification extends Notification implements ShouldQ
             ->salutation('Adamson University Clinic');
 
         return $this->withClinicReplyTo($message);
-    }
-
-    /**
-     * Plain ASCII, single 160-character GSM-7 segment.
-     */
-    public function toSms(object $notifiable): string
-    {
-        return $this->proposed !== null
-            ? sprintf(
-                'AduMed: The slot offered to you (%s %s) expired and was released. Please book a new appointment in the portal.',
-                $this->proposed->format('M j'),
-                $this->proposed->format('g:i A'),
-            )
-            : 'AduMed: A reschedule offer on your appointment expired. Please book a new appointment in the portal.';
     }
 
     /**

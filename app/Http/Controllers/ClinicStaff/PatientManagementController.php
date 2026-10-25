@@ -112,7 +112,7 @@ class PatientManagementController extends Controller
                 return null;
             }
 
-            // email/phone are decrypted once here, via a cast whose read can
+            // email is decrypted once here, via a cast whose read can
             // throw if the ciphertext is invalid (legacy data, a key
             // rotation, corruption) — reused below instead of decrypting
             // $patient->email a second time, so a bad field is logged once.
@@ -213,7 +213,6 @@ class PatientManagementController extends Controller
             'suffix' => $data['suffix'] ?? null,
             'birthdate' => $data['birthdate'] ?? null,
             'email' => Str::lower($data['email']),
-            'phone' => $data['phone'],
             'is_active' => $data['is_active'],
         ]);
 

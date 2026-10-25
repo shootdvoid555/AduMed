@@ -21,7 +21,6 @@ it('never exposes raw SQL, bindings, or connection details for an unrecognized Q
         'first_name' => 'Offer',
         'last_name' => 'Student',
         'email' => 'offer202699001@example.com',
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);

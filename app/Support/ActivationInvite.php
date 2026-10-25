@@ -12,8 +12,7 @@ use Throwable;
  *
  * The email goes out during the request — a direct call to the mail
  * provider (Resend's REST API in production), not a queued job — so it does
- * not wait for a queue worker or the scheduler. Only the mail channel is
- * sent that way; the SMS stays queued exactly as before.
+ * not wait for a queue worker or the scheduler.
  *
  * A failed send is not retried here: a timeout is ambiguous (the provider
  * may have accepted it), so retrying could deliver twice. The patient stays
@@ -34,16 +33,7 @@ class ActivationInvite
      */
     public static function sendNow(Student|Employee $patient): string
     {
-        $status = self::sendMail($patient);
-
-        // The SMS tells the patient to check their email (or, with none on
-        // file, to ask the clinic for one): don't send it for an email that
-        // didn't go out.
-        if ($status !== self::FAILED) {
-            self::queueSms($patient);
-        }
-
-        return $status;
+        return self::sendMail($patient);
     }
 
     /**
@@ -58,7 +48,7 @@ class ActivationInvite
 
     private static function sendMail(Student|Employee $patient): string
     {
-        $notification = (new PatientAccountCreatedNotification($patient))->onlyChannels(['mail']);
+        $notification = new PatientAccountCreatedNotification($patient);
 
         // via() still decides: no address, no mail.
         if ($notification->via($patient) === []) {
@@ -74,10 +64,5 @@ class ActivationInvite
         }
 
         return self::SENT;
-    }
-
-    private static function queueSms(Student|Employee $patient): void
-    {
-        $patient->notify((new PatientAccountCreatedNotification($patient))->onlyChannels(['sms']));
     }
 }

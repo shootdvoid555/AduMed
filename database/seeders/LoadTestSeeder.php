@@ -97,7 +97,6 @@ class LoadTestSeeder extends Seeder
                     'first_name' => 'LoadTest',
                     'last_name' => 'Patient'.$i,
                     'email' => "loadtest.patient{$number}@example.test",
-                    'phone' => '09170000000',
                     'password' => Hash::make(self::PATIENT_PASSWORD),
                     'birthdate' => '2000-01-01',
                     'is_enrolled' => true,

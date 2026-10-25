@@ -66,7 +66,6 @@ it('does not let a director grant or revoke a sensitive permission', function (s
     expect($target->permissionOverrides()->count())->toBe(0);
 })->with([
     'grant staff_management' => [Permission::STAFF_MANAGEMENT, 'grant'],
-    'grant api_testing' => [Permission::API_TESTING, 'grant'],
     'revoke staff_management' => [Permission::STAFF_MANAGEMENT, 'revoke'],
 ]);
 
@@ -91,7 +90,7 @@ it('does not let a nurse granted staff management escalate further', function ()
 
     $this->actingAs($nurse)
         ->patch(route('staff.management.permissions.update', $target), [
-            'overrides' => [...untouchedOverrides(), Permission::API_TESTING => 'grant'],
+            'overrides' => [...untouchedOverrides(), Permission::STAFF_MANAGEMENT => 'grant'],
         ])
         ->assertForbidden();
 
@@ -194,7 +193,7 @@ it('does not let a nurse granted staff management reactivate an account to resto
     $target = staffOf(staffUser(Role::NURSE));
     ClinicStaffPermission::create([
         'clinic_staff_id' => $target->id,
-        'permission_key' => Permission::API_TESTING,
+        'permission_key' => Permission::STAFF_MANAGEMENT,
         'granted' => true,
     ]);
     $target->forceFill(['is_active' => false])->save();
@@ -248,17 +247,17 @@ it('does not let a sensitive override submitted as null bypass authorization', f
     $target = staffOf(staffUser(Role::NURSE));
     ClinicStaffPermission::create([
         'clinic_staff_id' => $target->id,
-        'permission_key' => Permission::API_TESTING,
+        'permission_key' => Permission::STAFF_MANAGEMENT,
         'granted' => true,
     ]);
 
     $this->actingAs(staffUser(Role::DIRECTOR))
         ->patch(route('staff.management.permissions.update', $target), [
-            'overrides' => [Permission::API_TESTING => null],
+            'overrides' => [Permission::STAFF_MANAGEMENT => null],
         ])
         ->assertForbidden();
 
-    expect($target->permissionOverrides()->where('permission_key', Permission::API_TESTING)->value('granted'))->toBeTrue();
+    expect($target->permissionOverrides()->where('permission_key', Permission::STAFF_MANAGEMENT)->value('granted'))->toBeTrue();
 });
 
 it('does not let a director change another director\'s role, status, or overrides', function (array $payload, string $route) {
@@ -380,7 +379,7 @@ it('lets a super admin manage other accounts, including demoting a super admin w
 
     $this->actingAs($actor)
         ->patch(route('staff.management.permissions.update', $nurse), [
-            'overrides' => [...untouchedOverrides(), Permission::STAFF_MANAGEMENT => 'grant', Permission::API_TESTING => 'grant'],
+            'overrides' => [...untouchedOverrides(), Permission::STAFF_MANAGEMENT => 'grant'],
         ])
         ->assertRedirect(route('staff.management.index'));
 
@@ -399,7 +398,7 @@ it('lets a super admin manage other accounts, including demoting a super admin w
 
     expect($otherSuperAdmin->fresh()->role)->toBe(Role::DIRECTOR)
         ->and($nurse->fresh()->role)->toBe(Role::SUPER_ADMIN)
-        ->and($nurse->permissionOverrides()->where('granted', true)->count())->toBe(2)
+        ->and($nurse->permissionOverrides()->where('granted', true)->count())->toBe(1)
         ->and(ClinicStaff::where('employee_id', 'NEW-3')->value('role'))->toBe(Role::SUPER_ADMIN);
 });
 

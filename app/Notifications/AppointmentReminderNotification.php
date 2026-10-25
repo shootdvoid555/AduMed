@@ -5,7 +5,6 @@ namespace App\Notifications;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Notifications\Concerns\ClinicMailStyling;
-use App\Support\PhoneNumber;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -32,10 +31,6 @@ class AppointmentReminderNotification extends Notification implements ShouldQueu
     /**
      * Get the notification's delivery channels.
      *
-     * Mail before sms on purpose: a channel exception aborts the remaining
-     * channels for that notifiable, so the higher-value email must be sent
-     * before the channel most likely to fail.
-     *
      * @return array<int, string>
      */
     public function via(object $notifiable): array
@@ -44,10 +39,6 @@ class AppointmentReminderNotification extends Notification implements ShouldQueu
 
         if ($this->wantsMail($notifiable)) {
             $channels[] = 'mail';
-        }
-
-        if (PhoneNumber::isValid($notifiable->phone)) {
-            $channels[] = 'sms';
         }
 
         return $channels;
@@ -79,24 +70,6 @@ class AppointmentReminderNotification extends Notification implements ShouldQueu
             ->salutation('Adamson University Clinic');
 
         return $this->withClinicReplyTo($message);
-    }
-
-    /**
-     * Get the SMS representation of the notification.
-     *
-     * Plain ASCII and well under 160 characters: Semaphore bills per 160 GSM-7
-     * characters, and one non-GSM character drops the segment size to 70.
-     */
-    public function toSms(object $notifiable): string
-    {
-        $when = $this->when();
-
-        return sprintf(
-            'AduMed: Reminder of your clinic appointment on %s at %s, %s. Reply is not monitored; cancel via the portal.',
-            $when->format('M j'),
-            $when->format('g:i A'),
-            $this->appointment->clinic_branch ?? 'the clinic',
-        );
     }
 
     /**

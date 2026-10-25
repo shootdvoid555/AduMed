@@ -13,7 +13,6 @@ function registrationPayload(string $type, string $number): array
         'last_name' => 'Dela Cruz',
         'birthdate' => '2000-01-01',
         'email' => "p{$number}@example.com",
-        'phone' => '09171234567',
     ];
 }
 
@@ -53,10 +52,10 @@ it('enforces exact employee number length on registration', function (string $nu
 ]);
 
 it('rejects CSV rows with wrong-length numbers and imports valid ones', function () {
-    $csv = "student_number,first_name,last_name,email,phone\n"
-        ."20231112,A,B,a@example.com,09171234567\n"
-        ."202311125,C,D,c@example.com,09171234568\n"
-        ."2023111250,E,F,e@example.com,09171234569\n";
+    $csv = "student_number,first_name,last_name,email\n"
+        ."20231112,A,B,a@example.com\n"
+        ."202311125,C,D,c@example.com\n"
+        ."2023111250,E,F,e@example.com\n";
     $file = UploadedFile::fake()->createWithContent('students.csv', $csv);
 
     $this->actingAs(staffUser())
@@ -69,9 +68,9 @@ it('rejects CSV rows with wrong-length numbers and imports valid ones', function
 });
 
 it('rejects employee CSV rows with wrong-length numbers', function () {
-    $csv = "employee_number,first_name,last_name,email,phone\n"
-        ."202311125,A,B,a@example.com,09171234567\n"
-        ."2023111250,C,D,c@example.com,09171234568\n";
+    $csv = "employee_number,first_name,last_name,email\n"
+        ."202311125,A,B,a@example.com\n"
+        ."2023111250,C,D,c@example.com\n";
     $file = UploadedFile::fake()->createWithContent('employees.csv', $csv);
 
     $this->actingAs(staffUser())

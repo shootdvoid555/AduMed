@@ -33,8 +33,6 @@ class OutbreakAlertNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        // No SMS: an attack-rate breakdown does not fit in 160 characters, and
-        // this goes to a handful of admins rather than the patient population.
         return ['database', 'mail'];
     }
 

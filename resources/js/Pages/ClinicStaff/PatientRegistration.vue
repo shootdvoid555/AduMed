@@ -39,7 +39,6 @@ const form = useForm({
     suffix: '',
     birthdate: '',
     email: '',
-    phone: '',
     college_id: '' as number | '',
     department_id: '' as number | '',
     program: '',
@@ -270,20 +269,6 @@ const submit = () => {
                     />
                     <InputError class="mt-2" :message="form.errors.email" />
                 </div>
-
-                <div>
-                    <InputLabel for="phone" value="Phone" />
-                    <TextInput
-                        id="phone"
-                        type="text"
-                        placeholder="09171234567"
-                        class="mt-1 block w-full"
-                        v-model="form.phone"
-                        required
-                    />
-                    <InputError class="mt-2" :message="form.errors.phone" />
-                    <p class="text-xs text-slate-500 mt-2">Used for appointment reminders and status updates by SMS.</p>
-                </div>
             </div>
 
             <div v-if="form.patient_type === 'student'" class="grid gap-4 sm:grid-cols-2">
@@ -326,7 +311,7 @@ const submit = () => {
         <section class="rounded-lg border border-slate-200 p-5">
             <h3 class="mb-3 font-medium text-slate-900">Students</h3>
             <p class="mb-3 text-sm text-slate-500">
-                Required columns: student_number, first_name, last_name, email, phone.
+                Required columns: student_number, first_name, last_name, email.
                 Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college (an existing college name), department, program.
             </p>
             <CsvImportPanel
@@ -339,7 +324,7 @@ const submit = () => {
         <section class="rounded-lg border border-slate-200 p-5">
             <h3 class="mb-3 font-medium text-slate-900">Employees</h3>
             <p class="mb-3 text-sm text-slate-500">
-                Required columns: employee_number, first_name, last_name, email, phone.
+                Required columns: employee_number, first_name, last_name, email.
                 Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), department (an existing department name).
             </p>
             <CsvImportPanel

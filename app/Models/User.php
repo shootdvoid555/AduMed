@@ -4,8 +4,6 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Casts\EmailCast;
-use App\Casts\EncryptedPhoneCast;
-use App\Models\Concerns\RoutesSmsNotifications;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -14,12 +12,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'phone', 'password'])]
-#[Hidden(['password', 'remember_token', 'email_hash'])]
+#[Fillable(['name', 'email', 'password'])]
+// phone is retired with SMS; the column is dropped in a follow-up migration.
+#[Hidden(['password', 'remember_token', 'email_hash', 'phone'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, RoutesSmsNotifications;
+    use HasFactory, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -32,7 +31,6 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'email' => EmailCast::class,
             'password' => 'hashed',
-            'phone' => EncryptedPhoneCast::class,
         ];
     }
 

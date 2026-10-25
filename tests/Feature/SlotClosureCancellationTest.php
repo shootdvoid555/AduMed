@@ -19,7 +19,6 @@ function closureStudent(int $number): Student
         'first_name' => 'Closure',
         'last_name' => 'Student',
         'email' => "closure{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);
@@ -161,10 +160,10 @@ it('notifies every affected patient on every channel they have', function () {
     Notification::assertSentTo(
         Student::query()->findOrFail(202600300),
         AppointmentStatusChangedNotification::class,
-        // Email was once excluded here to protect Resend's 100-a-day free tier.
-        // That left in-app as the only delivery whenever SMS was unavailable,
-        // for the most disruptive message the clinic sends.
-        fn ($notification, array $channels): bool => $channels === ['database', 'mail', 'sms'],
+        // Email was once excluded here to protect Resend's 100-a-day free tier;
+        // this is the most disruptive message the clinic sends, so it goes out
+        // on every channel the patient has.
+        fn ($notification, array $channels): bool => $channels === ['database', 'mail'],
     );
 });
 
@@ -179,7 +178,7 @@ it('honours a patient who opted out of clinic email', function () {
     Notification::assertSentTo(
         Student::query()->findOrFail(202600300),
         AppointmentStatusChangedNotification::class,
-        fn ($notification, array $channels): bool => $channels === ['database', 'sms'],
+        fn ($notification, array $channels): bool => $channels === ['database'],
     );
 });
 

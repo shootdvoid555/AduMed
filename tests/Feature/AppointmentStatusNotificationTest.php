@@ -30,7 +30,6 @@ function statusTestStudent(int $number = 202600200): Student
         'first_name' => 'Status',
         'last_name' => 'Student',
         'email' => "status{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);
@@ -117,7 +116,6 @@ it('notifies an employee patient, not just students', function () {
         'first_name' => 'Status',
         'last_name' => 'Employee',
         'email' => 'status.employee@example.com',
-        'phone' => '09181234567',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
     ]);
@@ -147,17 +145,4 @@ it('carries the staff remark through to the patient', function () {
         AppointmentStatusChangedNotification::class,
         fn (AppointmentStatusChangedNotification $n): bool => $n->remark === 'The dentist is on leave that week.',
     );
-});
-
-it('keeps every SMS body inside one plain-ASCII segment', function () {
-    $student = statusTestStudent(202600205);
-    $appointment = pendingAppointmentFor($student);
-
-    foreach (['approved', 'rejected', 'rescheduled'] as $status) {
-        $sms = (new AppointmentStatusChangedNotification($appointment, $status))->toSms($student);
-
-        expect(strlen($sms))->toBeLessThanOrEqual(155)
-            // Any non-GSM character silently drops the segment size to 70.
-            ->and(preg_match('/[^\x20-\x7E]/', $sms))->toBe(0);
-    }
 });

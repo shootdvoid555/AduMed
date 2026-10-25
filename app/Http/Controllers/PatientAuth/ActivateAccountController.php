@@ -70,8 +70,8 @@ class ActivateAccountController extends Controller
      * account (must_change_password cleared, by activation or profile
      * completion) is treated as an invalid link: `signed` proves the
      * URL is genuine, not that it hasn't been used, and store() would
-     * otherwise let any holder of an old link reset the password, email and
-     * phone and be signed straight in.
+     * otherwise let any holder of an old link reset the password and email
+     * and be signed straight in.
      */
     private function resolvePatient(string $type, string $id): Student|Employee|null
     {

@@ -14,7 +14,6 @@ export interface PatientProfile {
     suffix: string | null;
     birthdate: string | null;
     email: string | null;
-    phone: string | null;
 }
 
 // Shared by the first-login pages (required password change and the emailed
@@ -34,7 +33,6 @@ export function usePatientProfileForm(profile: PatientProfile) {
         suffix: profile.suffix ?? '',
         birthdate: profile.birthdate ?? '',
         email: profile.email ?? '',
-        phone: profile.phone ?? '',
         password: '',
         password_confirmation: '',
         verified: false,

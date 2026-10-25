@@ -16,7 +16,6 @@ function reminderStudent(int $number = 202600001): Student
         'first_name' => 'Reminder',
         'last_name' => 'Student',
         'email' => "student{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
     ]);
@@ -29,7 +28,6 @@ function reminderEmployee(int $number = 2026000001): Employee
         'first_name' => 'Reminder',
         'last_name' => 'Employee',
         'email' => "employee{$number}@example.com",
-        'phone' => '09181234567',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
     ]);

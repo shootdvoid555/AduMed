@@ -20,7 +20,6 @@ function pendingActivationStudent(int $number = 202603000, bool $mustChangePassw
         'first_name' => 'Pending',
         'last_name' => 'Student',
         'email' => "pending{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('original-password'),
         'must_change_password' => $mustChangePassword,
     ]);
@@ -34,14 +33,13 @@ function activationLinkFor(Student|Employee $patient): string
     ]);
 }
 
-function activationForm(string $password, string $email, string $phone = '0917 123 4567'): array
+function activationForm(string $password, string $email): array
 {
     return [
         'first_name' => 'Pending',
         'last_name' => 'Student',
         'birthdate' => '2001-02-03',
         'email' => $email,
-        'phone' => $phone,
         'password' => $password,
         'password_confirmation' => $password,
         'verified' => true,
@@ -55,7 +53,6 @@ function codeIssuanceStudent(int $number = 202603100): Student
         'first_name' => 'Code',
         'last_name' => 'Student',
         'email' => "code{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('old-password'),
         'birthdate' => '2000-01-01',
         'college_id' => collegeId('College of Science'),
@@ -89,13 +86,12 @@ it('refuses to replay an activation link after the account is activated', functi
         ->assertRedirect(route('patient.login'))
         ->assertSessionHas('status');
 
-    $this->post($url, activationForm('attacker-password', 'attacker@example.com', '0918 765 4321'))
+    $this->post($url, activationForm('attacker-password', 'attacker@example.com'))
         ->assertRedirect(route('patient.login'));
 
     $fresh = $student->fresh();
     expect(Hash::check('first-own-password', $fresh->password))->toBeTrue()
         ->and($fresh->email)->toBe('pending202603000@example.com')
-        ->and($fresh->phone)->toBe($after->phone)
         ->and($fresh->birthdate->toDateString())->toBe('2001-02-03');
     $this->assertGuest('student');
 });
@@ -142,7 +138,6 @@ it('activates an employee once and refuses to replay the link', function () {
         'first_name' => 'Pending',
         'last_name' => 'Employee',
         'email' => 'pending2026030001@example.com',
-        'phone' => '09171234567',
         'password' => Hash::make('original-password'),
         'must_change_password' => true,
         'department_id' => departmentId('Registrar'),
@@ -165,13 +160,12 @@ it('activates an employee once and refuses to replay the link', function () {
     $this->flushSession();
 
     $this->get($url)->assertRedirect(route('patient.login'));
-    $this->post($url, activationForm('attacker-password', 'attacker@example.com', '0918 765 4321'))
+    $this->post($url, activationForm('attacker-password', 'attacker@example.com'))
         ->assertRedirect(route('patient.login'));
 
     $fresh = $employee->fresh();
     expect(Hash::check('employee-own-password', $fresh->password))->toBeTrue()
-        ->and($fresh->email)->toBe('pending2026030001@example.com')
-        ->and($fresh->phone)->toBe('09171234567');
+        ->and($fresh->email)->toBe('pending2026030001@example.com');
     $this->assertGuest('employee');
 });
 

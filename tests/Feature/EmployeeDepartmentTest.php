@@ -118,7 +118,6 @@ function deptRegistration(array $overrides = []): array
         'last_name' => 'Cruz',
         'birthdate' => '1985-02-03',
         'email' => 'nena.cruz@example.com',
-        'phone' => '09171234567',
         ...$overrides,
     ];
 }
@@ -137,7 +136,7 @@ function makeDeptEmployee(int $number, ?int $departmentId = null): Employee
 
 function deptCsvUpload(array $rows): UploadedFile
 {
-    $header = 'employee_number,first_name,last_name,middle_initial,suffix,birthdate,email,phone,department';
+    $header = 'employee_number,first_name,last_name,middle_initial,suffix,birthdate,email,department';
     $lines = collect($rows)->map(fn (array $row) => implode(',', $row));
 
     return UploadedFile::fake()->createWithContent('employees.csv', $lines->prepend($header)->implode("\n"));
@@ -145,7 +144,7 @@ function deptCsvUpload(array $rows): UploadedFile
 
 function deptCsvRow(int $number, ?string $department): array
 {
-    return [$number, 'Maria', 'Cruz', '', '', '1985-05-14', "maria{$number}@example.com", '09171234567', $department ?? ''];
+    return [$number, 'Maria', 'Cruz', '', '', '1985-05-14', "maria{$number}@example.com", $department ?? ''];
 }
 
 it('offers exactly the 92 canonical departments, each once and all active', function () {
@@ -219,7 +218,7 @@ it('leaves a student academic department as free text and ignores a department i
 
 it('lets staff change an employee department, and clear it', function () {
     $employee = makeDeptEmployee(2023000001, departmentId('Law Library'));
-    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'phone' => '09171234567', 'is_active' => true];
+    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'is_active' => true];
     $route = route('patient.management.update', ['type' => 'employee', 'id' => 2023000001]);
 
     $this->actingAs(staffUser())->patch($route, [...$payload, 'department_id' => departmentId('Physics Department')])
@@ -235,7 +234,7 @@ it('rejects an unknown department when staff edit an employee', function () {
 
     $this->actingAs(staffUser())
         ->patch(route('patient.management.update', ['type' => 'employee', 'id' => 2023000001]), [
-            'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'phone' => '09171234567',
+            'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com',
             'is_active' => true, 'department_id' => 'Registrar’s Office',
         ])
         ->assertSessionHasErrors('department_id');
@@ -247,7 +246,7 @@ it('lets an employee keep a retired department but not move to another retired o
     $employee = makeDeptEmployee(2023000001, $law->id);
     Department::whereIn('id', [$law->id, $physics->id])->update(['is_active' => false]);
 
-    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'phone' => '09171234567', 'is_active' => true];
+    $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'is_active' => true];
     $route = route('patient.management.update', ['type' => 'employee', 'id' => 2023000001]);
 
     $this->actingAs(staffUser())->patch($route, [...$payload, 'department_id' => $law->id])->assertSessionHasNoErrors();

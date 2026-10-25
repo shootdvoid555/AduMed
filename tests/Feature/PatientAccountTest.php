@@ -2,6 +2,7 @@
 
 use App\Models\Employee;
 use App\Models\Student;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -13,7 +14,6 @@ function accountStudent(int $number = 202601000): Student
         'first_name' => 'Account',
         'last_name' => 'Student',
         'email' => "account{$number}@example.com",
-        'phone' => '09171234567',
         'password' => Hash::make('password'),
         'birthdate' => '2000-01-01',
         'college_id' => collegeId('College of Science'),
@@ -28,7 +28,6 @@ function accountEmployee(int $number = 2026010001): Employee
         'first_name' => 'Account',
         'last_name' => 'Employee',
         'email' => "account{$number}@example.com",
-        'phone' => '09171234568',
         'password' => Hash::make('password'),
         'birthdate' => '1990-01-01',
         'department_id' => departmentId('Registrar'),
@@ -43,26 +42,24 @@ it('renders the account page with contact details and preferences', function () 
         ->assertInertia(fn (Assert $page) => $page
             ->component('Patient/Account')
             ->where('contact.email', $student->email)
-            ->where('preferences.sms_opt_out', false)
+            ->missing('contact.phone')
             ->where('preferences.email_opt_out', false)
+            ->missing('preferences.sms_opt_out')
             ->has('details'));
 });
 
-it('updates contact details and normalises the phone number', function () {
+it('updates contact details without a phone number', function () {
     $student = accountStudent();
 
     $this->actingAs($student, 'student')
         ->patch('/student/account', [
             'email' => 'updated@example.com',
-            'phone' => '+63 917 555 0000',
             'current_password' => 'password',
         ])
+        ->assertSessionHasNoErrors()
         ->assertRedirect(route('student.account.edit'));
 
-    $student->refresh();
-
-    expect($student->email)->toBe('updated@example.com')
-        ->and($student->phone)->toBe('09175550000');
+    expect($student->refresh()->email)->toBe('updated@example.com');
 });
 
 it('rejects an email already used by another patient', function () {
@@ -72,13 +69,12 @@ it('rejects an email already used by another patient', function () {
     $this->actingAs($student, 'student')
         ->patch('/student/account', [
             'email' => $other->email,
-            'phone' => '09171234567',
             'current_password' => 'password',
         ])
         ->assertSessionHasErrors('email');
 });
 
-it('lets a patient keep their own email when changing only their phone', function () {
+it('ignores a phone number if one is still submitted', function () {
     $student = accountStudent();
 
     $this->actingAs($student, 'student')
@@ -88,18 +84,7 @@ it('lets a patient keep their own email when changing only their phone', functio
         ])
         ->assertSessionHasNoErrors();
 
-    expect($student->refresh()->phone)->toBe('09175550001');
-});
-
-it('rejects a phone number that is not a Philippine mobile', function () {
-    $student = accountStudent();
-
-    $this->actingAs($student, 'student')
-        ->patch('/student/account', [
-            'email' => $student->email,
-            'phone' => '12345',
-        ])
-        ->assertSessionHasErrors('phone');
+    expect(DB::table('students')->where('student_number', $student->student_number)->value('phone'))->toBeNull();
 });
 
 it('changes the password through the code verification flow', function () {
@@ -158,15 +143,15 @@ it('persists notification preferences', function () {
 
     $this->actingAs($student, 'student')
         ->patch('/student/account/preferences', [
-            'sms_opt_out' => true,
             'email_opt_out' => true,
+            // Retired with SMS: accepted from an old form but never stored.
+            'sms_opt_out' => true,
         ])
+        ->assertSessionHasNoErrors()
         ->assertRedirect(route('student.account.edit'));
 
-    $student->refresh();
-
-    expect($student->sms_opt_out)->toBeTrue()
-        ->and($student->email_opt_out)->toBeTrue();
+    expect($student->refresh()->email_opt_out)->toBeTrue()
+        ->and((bool) DB::table('students')->where('student_number', $student->student_number)->value('sms_opt_out'))->toBeFalse();
 });
 
 it('serves the account page to employees on their own routes', function () {
@@ -175,7 +160,6 @@ it('serves the account page to employees on their own routes', function () {
     $this->actingAs($employee, 'employee')
         ->patch('/employee/account', [
             'email' => 'employee-updated@example.com',
-            'phone' => '09175550002',
             'current_password' => 'password',
         ])
         ->assertRedirect(route('employee.account.edit'));

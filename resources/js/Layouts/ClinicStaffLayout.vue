@@ -194,14 +194,6 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             icon: 'information-circle',
             permission: 'system_settings',
         },
-        {
-            label: 'Notification Test',
-            section: 'Administration',
-            href: route('clinical.notifications.test'),
-            active: route().current('clinical.notifications.test'),
-            icon: 'bell',
-            permission: 'api_testing',
-        },
     ];
 });
 

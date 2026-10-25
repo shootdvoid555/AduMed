@@ -56,9 +56,3 @@ Schedule::command('appointments:mark-missed')
 Schedule::command('queue:prune-failed --hours=168')
     ->weekly()
     ->timezone('Asia/Manila');
-
-// Semaphore is prepaid and reports an empty balance as a 200 with an error
-// body, so running out looks exactly like messages quietly not arriving.
-Schedule::command('sms:check-balance')
-    ->dailyAt('08:00')
-    ->timezone('Asia/Manila');

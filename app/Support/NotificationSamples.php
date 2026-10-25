@@ -15,31 +15,14 @@ use Illuminate\Notifications\Notification;
  *
  * Nothing here touches the database, so a sample is safe to send from
  * production — it is how we check a template renders before a real patient
- * ever sees it. Shared by the `notifications:test` command and the staff
- * Notification Test page so the two can never drift.
+ * ever sees it. Used by the `notifications:test` command.
  */
 final class NotificationSamples
 {
     /**
-     * Kebab-case keys so they can be typed after `--only` and used as form values.
-     *
-     * @return array<string, string>
-     */
-    public static function labels(): array
-    {
-        return [
-            'appointment-reminder' => 'Appointment reminder',
-            'appointment-approved' => 'Appointment approved',
-            'appointment-rejected' => 'Appointment rejected',
-            'appointment-rescheduled' => 'Appointment rescheduled',
-            'account-created' => 'Account created (activation invite)',
-        ];
-    }
-
-    /**
      * @return array{patient: Student, notifications: array<string, Notification>}
      */
-    public static function build(?string $email, ?string $phone): array
+    public static function build(?string $email): array
     {
         // Not persisted — these exist only to give the templates something to
         // render. Building a sample changes no clinic data.
@@ -48,7 +31,6 @@ final class NotificationSamples
             'first_name' => 'Sample',
             'last_name' => 'Patient',
             'email' => $email,
-            'phone' => $phone,
         ]);
         $patient->student_number = 202600000;
 
