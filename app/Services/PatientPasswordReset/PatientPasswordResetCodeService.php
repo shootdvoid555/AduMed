@@ -6,8 +6,10 @@ use App\Models\Employee;
 use App\Models\Student;
 use App\Notifications\PatientPasswordResetCodeNotification;
 use App\Support\EmailHash;
+use App\Support\MailDeliveryFailure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Throwable;
 
 class PatientPasswordResetCodeService
 {
@@ -35,6 +37,8 @@ class PatientPasswordResetCodeService
      * Send the patient a fresh code. Returns false, sending nothing and
      * leaving the current code and its attempt count untouched, when one was
      * issued within the cooldown.
+     *
+     * @throws ResetCodeDeliveryFailed when the email could not be sent
      */
     public function issue(Student|Employee $patient): bool
     {
@@ -61,7 +65,7 @@ class PatientPasswordResetCodeService
 
         $code = $this->generateCode();
 
-        DB::table('patient_password_reset_codes')->insert([
+        $codeId = DB::table('patient_password_reset_codes')->insertGetId([
             'patient_type' => $patientType,
             'patient_number' => $patientNumber,
             'code_hash' => Hash::make($code),
@@ -70,8 +74,18 @@ class PatientPasswordResetCodeService
             'updated_at' => now(),
         ]);
 
-        // Send the plaintext code via email
-        $patient->notify(new PatientPasswordResetCodeNotification($code));
+        // Send the plaintext code by email, during this request — a direct
+        // call to the mail provider, never a queued job.
+        try {
+            $patient->notifyNow(new PatientPasswordResetCodeNotification($code));
+        } catch (Throwable $e) {
+            // The patient never got this code: retire it, which also lifts
+            // the cooldown so they can ask again straight away.
+            DB::table('patient_password_reset_codes')->where('id', $codeId)->update(['used_at' => now()]);
+            MailDeliveryFailure::log('password-reset-code', $patient, $e);
+
+            throw new ResetCodeDeliveryFailed('Reset code email could not be sent.', previous: $e);
+        }
 
         return true;
     }

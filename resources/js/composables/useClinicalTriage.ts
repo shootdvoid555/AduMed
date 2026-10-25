@@ -47,6 +47,10 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
     const isRegistering = ref<boolean>(false);
     const registerError = ref<string>('');
     const justRegistered = ref<boolean>(false);
+    // The quick-registered patient's activation email outcome: 'sent',
+    // 'no-email' or 'failed' (ActivationInvite on the server); null if absent
+    // or unrecognised.
+    const quickRegisterActivationEmail = ref<'sent' | 'no-email' | 'failed' | null>(null);
 
     // Medical History State
     const { medicalHistory, isLoadingHistory, fetchMedicalHistory } = usePatientHistory();
@@ -185,6 +189,7 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
         isRegistering.value = true;
         registerError.value = '';
         justRegistered.value = false;
+        quickRegisterActivationEmail.value = null;
 
         try {
             const response = await fetch(route('clinical.patients.quick'), {
@@ -207,6 +212,9 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
 
             currentPatient.value = data as PatientSearchResult;
             justRegistered.value = true;
+            quickRegisterActivationEmail.value = ['sent', 'no-email', 'failed'].includes(data.activation_email)
+                ? data.activation_email
+                : null;
             searchError.value = '';
             searchQuery.value = String(data.id);
 
@@ -494,6 +502,7 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
         searchError.value = '';
         registerError.value = '';
         justRegistered.value = false;
+        quickRegisterActivationEmail.value = null;
         resetForm();
         resetDispenseForm();
     };
@@ -516,6 +525,7 @@ export function useClinicalTriage(bodyRegions: BodyRegion[] = []) {
         isRegistering,
         registerError,
         justRegistered,
+        quickRegisterActivationEmail,
         registerPatient,
 
         // History State
