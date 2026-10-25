@@ -30,9 +30,28 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
 
     private const LINK_LIFETIME_DAYS = 7;
 
+    /**
+     * Channels this instance is limited to, or null for all that apply. Lets
+     * the mail go out immediately (notifyNow) while the SMS stays queued —
+     * see App\Support\ActivationInvite. via()'s own checks still decide.
+     *
+     * @var list<string>|null
+     */
+    public ?array $onlyChannels = null;
+
     public function __construct(
         public Student|Employee $patient
     ) {}
+
+    /**
+     * @param  list<string>  $channels
+     */
+    public function onlyChannels(array $channels): static
+    {
+        $this->onlyChannels = $channels;
+
+        return $this;
+    }
 
     /**
      * No database channel: this is sent before the patient has ever opened
@@ -56,7 +75,9 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
             $channels[] = 'sms';
         }
 
-        return $channels;
+        return $this->onlyChannels === null
+            ? $channels
+            : array_values(array_intersect($channels, $this->onlyChannels));
     }
 
     public function toMail(object $notifiable): MailMessage

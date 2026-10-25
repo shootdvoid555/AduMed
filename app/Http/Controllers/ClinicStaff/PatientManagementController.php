@@ -7,7 +7,7 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
-use App\Notifications\PatientAccountCreatedNotification;
+use App\Support\ActivationInvite;
 use App\Support\CollegeField;
 use App\Support\EmailHash;
 use App\Support\PatientProfileSetup;
@@ -271,7 +271,13 @@ class PatientManagementController extends Controller
             ]);
         }
 
-        $patient->notify(new PatientAccountCreatedNotification($patient));
+        // Sent during this request, straight to the mail provider (see
+        // ActivationInvite); the failure itself is logged there, sanitized.
+        if (ActivationInvite::sendNow($patient) !== ActivationInvite::SENT) {
+            throw ValidationException::withMessages([
+                'activation' => "The activation email couldn't be sent right now. Please try again in a few minutes.",
+            ]);
+        }
 
         // Who sent a link to whom — never the link itself.
         Log::info('Patient activation link issued.', [

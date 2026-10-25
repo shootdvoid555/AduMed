@@ -29,6 +29,7 @@ const {
     isRegistering,
     registerError,
     justRegistered,
+    quickRegisterActivationEmail,
     registerPatient,
     medicalHistory,
     isLoadingHistory,
@@ -236,9 +237,22 @@ const handleUpdateDispenseNotes = (val: string): void => {
             <!-- QUICK-REGISTRATION SUCCESS -->
             <div v-if="justRegistered" class="rounded-lg bg-green-50 p-4 text-green-800">
                 <p class="font-medium">Patient registered — you can continue with their visit.</p>
-                <p class="mt-1 text-xs text-green-700">
-                    Their portal account is pending activation. If an email was given, an activation link was sent
-                    to it; otherwise staff can send one from Patient Management once an email is on file.
+                <!-- "Sent" means the email service accepted it, not that it arrived. -->
+                <p v-if="quickRegisterActivationEmail === 'sent'" class="mt-1 text-xs text-green-700">
+                    The activation email has been handed to the email service for the address given. If it doesn't
+                    arrive, send it again from Patient Management.
+                </p>
+                <p v-else-if="quickRegisterActivationEmail === 'failed'" class="mt-1 text-xs text-amber-700">
+                    The activation email couldn't be sent right now. Send it again from Patient Management in a few
+                    minutes.
+                </p>
+                <p v-else-if="quickRegisterActivationEmail === 'no-email'" class="mt-1 text-xs text-green-700">
+                    No activation email was sent: no email address was given. Their portal account stays pending until
+                    staff add one and send an activation link from Patient Management.
+                </p>
+                <p v-else class="mt-1 text-xs text-green-700">
+                    Their portal account is pending activation. Staff can send an activation link from Patient
+                    Management once an email is on file.
                 </p>
             </div>
 

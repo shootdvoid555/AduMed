@@ -66,17 +66,22 @@ function recordingLauncher(): QueueDrainLauncher
     return $launcher;
 }
 
-it('launches a drain for a staff-sent activation email, with no scheduled run', function () {
+it('sends a staff-sent activation email during the request; only the SMS is queued, and it launches a drain', function () {
     $launcher = recordingLauncher();
-    $patient = deliveryPatient();
+    $patient = deliveryPatient(202605010);
+    $patient->update(['phone' => '09171234567']);
 
     $this->actingAs(staffUser(Role::DIRECTOR))
         ->post(route('patient.management.activation-link', ['type' => 'student', 'id' => $patient->getKey()]))
         ->assertSessionHas('status', 'activation-link-sent');
 
-    // One mail job queued (no phone, so no SMS), and exactly one launch —
-    // made at the end of the request, once the job row was in the queue.
-    expect(DB::table('jobs')->count())->toBe(1)
+    // The email went out in the request (see ImmediateAccountEmailTest); the
+    // one queued job is the SMS, and queueing it started a drain once the
+    // job row was in the queue.
+    $queued = DB::table('jobs')->get()->map(fn ($job) => json_decode($job->payload, true)['displayName']);
+
+    expect(app('mailer')->getSymfonyTransport()->messages())->toHaveCount(1)
+        ->and($queued->all())->toBe([PatientAccountCreatedNotification::class])
         ->and($launcher->jobsVisibleAtLaunch)->toBe([1]);
 });
 

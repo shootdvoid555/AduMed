@@ -20,6 +20,11 @@ return [
 
     'resend' => [
         'key' => env('RESEND_API_KEY'),
+        // Seconds. Activation and reset-code emails are sent during the
+        // request (see AppServiceProvider::registerResendTransport), so a
+        // stalled API call must not hold the request indefinitely.
+        'timeout' => (int) env('RESEND_TIMEOUT', 10),
+        'connect_timeout' => (int) env('RESEND_CONNECT_TIMEOUT', 5),
     ],
 
     'ses' => [

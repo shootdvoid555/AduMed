@@ -4,6 +4,7 @@ namespace App\Http\Controllers\PatientAuth;
 
 use App\Http\Controllers\Controller;
 use App\Services\PatientPasswordReset\PatientPasswordResetCodeService;
+use App\Services\PatientPasswordReset\ResetCodeDeliveryFailed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -80,7 +81,11 @@ class PatientPasswordResetVerificationController extends Controller
         $patient = $this->service->findPatientByEmail($email);
 
         if ($patient) {
-            $this->service->issue($patient);
+            try {
+                $this->service->issue($patient);
+            } catch (ResetCodeDeliveryFailed) {
+                // Logged by the service; the answer stays generic.
+            }
         }
 
         RateLimiter::hit($throttleKey);

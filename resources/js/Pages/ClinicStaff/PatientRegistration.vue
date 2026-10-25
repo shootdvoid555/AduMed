@@ -24,6 +24,8 @@ const props = defineProps<{
         student_number: number;
         name: string;
         patient_type: 'student' | 'employee';
+        // ActivationInvite status; anything else is treated as unknown.
+        activation_email?: string;
     } | null;
 }>();
 
@@ -89,9 +91,23 @@ const submit = () => {
             <p class="mt-1 text-sm">
                 ID number: <span class="font-mono">{{ registeredPatient.student_number }}</span>
             </p>
-            <p class="mt-1 text-xs text-green-700">
-                An activation link was sent to the patient's email. They set their own password through it — there
-                is no password to give them.
+            <!-- "Sent" means the email service accepted it, not that it arrived. -->
+            <p v-if="registeredPatient.activation_email === 'sent'" class="mt-1 text-xs text-green-700">
+                The activation email has been handed to the email service for the address on file. The patient sets
+                their own password through its link — there is no password to give them. If it doesn't arrive, send it
+                again from Patient Management.
+            </p>
+            <p v-else-if="registeredPatient.activation_email === 'no-email'" class="mt-1 text-xs text-green-700">
+                No activation email was sent: there is no usable email address on file. Add one in Patient Management,
+                then send the activation link from there.
+            </p>
+            <p v-else-if="registeredPatient.activation_email === 'failed'" class="mt-1 text-xs text-amber-700">
+                The patient is registered, but the activation email couldn't be sent right now. Send it again from
+                Patient Management in a few minutes.
+            </p>
+            <p v-else class="mt-1 text-xs text-green-700">
+                Their portal account is pending activation. If the patient doesn't receive an activation email, send
+                one from Patient Management.
             </p>
         </div>
 

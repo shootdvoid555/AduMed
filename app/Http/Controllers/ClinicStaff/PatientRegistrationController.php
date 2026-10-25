@@ -11,9 +11,9 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
-use App\Notifications\PatientAccountCreatedNotification;
 use App\Rules\PhilippineMobileNumber;
 use App\Services\CsvImportService;
+use App\Support\ActivationInvite;
 use App\Support\EmailHash;
 use App\Support\StudentRoleFields;
 use Illuminate\Http\JsonResponse;
@@ -80,10 +80,14 @@ class PatientRegistrationController extends Controller
                 $seen[$number] = true;
                 $seen[$email] = true;
 
-                $this->registerStudent([
+                $student = $this->registerStudent([
                     ...$row,
                     'college_id' => isset($row['college']) ? $collegeIds->get(mb_strtolower($row['college'])) : null,
                 ]);
+
+                // Queued, not sent during the import: one provider call per row
+                // would hit its rate limit and the request's time limit.
+                ActivationInvite::queue($student);
 
                 return null;
             },
@@ -130,10 +134,14 @@ class PatientRegistrationController extends Controller
                 $seen[$number] = true;
                 $seen[$email] = true;
 
-                $this->registerEmployee([
+                $employee = $this->registerEmployee([
                     ...$row,
                     'department_id' => isset($row['department']) ? $departmentIds->get($this->departmentKey($row['department'])) : null,
                 ]);
+
+                // Queued, not sent during the import: one provider call per row
+                // would hit its rate limit and the request's time limit.
+                ActivationInvite::queue($employee);
 
                 return null;
             },
@@ -156,7 +164,7 @@ class PatientRegistrationController extends Controller
 
     public function store(StorePatientRegistrationRequest $request): RedirectResponse
     {
-        $patient = $this->registerPatient($request->validated());
+        [$patient, $activationEmail] = $this->registerPatient($request->validated());
 
         // No password is flashed: there is none to give. The patient sets their
         // own through the activation link registerPatient() sends.
@@ -166,6 +174,7 @@ class PatientRegistrationController extends Controller
                 'student_number' => $patient->getKey(),
                 'name' => $patient->name,
                 'patient_type' => $patient instanceof Employee ? 'employee' : 'student',
+                'activation_email' => $activationEmail,
             ]);
     }
 
@@ -176,7 +185,7 @@ class PatientRegistrationController extends Controller
      */
     public function quickRegister(QuickRegisterPatientRequest $request): JsonResponse
     {
-        $patient = $this->registerPatient($request->validated());
+        [$patient, $activationEmail] = $this->registerPatient($request->validated());
 
         $isEmployee = $patient instanceof Employee;
 
@@ -196,28 +205,26 @@ class PatientRegistrationController extends Controller
             'college' => $isEmployee ? null : $patient->college?->name,
             'total_visits' => 0,
             'active_cases' => 0,
+            'activation_email' => $activationEmail,
         ], 201);
     }
 
     /**
+     * Registers one patient and sends their activation email during the
+     * request (see ActivationInvite). Clinical care never waits on it: a
+     * patient without an email, or whose email failed, simply stays pending
+     * until staff send a link from Patient Management.
+     *
      * @param  array<string, mixed>  $validated
+     * @return array{0: Student|Employee, 1: string} the patient and the ActivationInvite status
      */
-    private function registerPatient(array $validated): Student|Employee
+    private function registerPatient(array $validated): array
     {
-        return $validated['patient_type'] === 'employee'
+        $patient = $validated['patient_type'] === 'employee'
             ? $this->registerEmployee($validated)
             : $this->registerStudent($validated);
-    }
 
-    /**
-     * Invite the patient to activate their own account through a signed,
-     * expiring link, where they set their own password. A patient registered
-     * without an email stays pending until staff add one and send a link from
-     * Patient Management; clinical care never waits on this.
-     */
-    private function sendActivationInvite(Student|Employee $patient): void
-    {
-        $patient->notify(new PatientAccountCreatedNotification($patient));
+        return [$patient, ActivationInvite::sendNow($patient)];
     }
 
     /**
@@ -265,8 +272,6 @@ class PatientRegistrationController extends Controller
             return $student;
         });
 
-        $this->sendActivationInvite($student);
-
         return $student;
     }
 
@@ -297,8 +302,6 @@ class PatientRegistrationController extends Controller
 
             return $employee;
         });
-
-        $this->sendActivationInvite($employee);
 
         return $employee;
     }

@@ -8,6 +8,7 @@ use App\Http\Requests\Patient\UpdatePatientContactRequest;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Services\PatientPasswordReset\PatientPasswordResetCodeService;
+use App\Services\PatientPasswordReset\ResetCodeDeliveryFailed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -62,13 +63,22 @@ class PatientAccountController extends Controller
 
     // The patient is signed in here, so saying a code is already on its way
     // reveals nothing — unlike the logged-out forgot-password flow.
+    // Signed in, so saying the send failed reveals nothing either.
+    private const CODE_SEND_FAILED_MESSAGE = "We couldn't send a verification code right now. Please try again in a few minutes.";
+
     private const CODE_COOLDOWN_MESSAGE = 'A verification code was sent less than a minute ago. Check your email, or wait a minute to request another.';
 
     public function sendPasswordResetCode(Request $request): RedirectResponse
     {
         $patient = $this->resolvePatient($request);
 
-        if (! $this->service->issue($patient)) {
+        try {
+            $issued = $this->service->issue($patient);
+        } catch (ResetCodeDeliveryFailed) {
+            return $this->backToAccount($patient, self::CODE_SEND_FAILED_MESSAGE);
+        }
+
+        if (! $issued) {
             return $this->backToAccount($patient, self::CODE_COOLDOWN_MESSAGE);
         }
 
@@ -79,7 +89,13 @@ class PatientAccountController extends Controller
     {
         $patient = $this->resolvePatient($request);
 
-        if (! $this->service->issue($patient)) {
+        try {
+            $issued = $this->service->issue($patient);
+        } catch (ResetCodeDeliveryFailed) {
+            return $this->backToAccount($patient, self::CODE_SEND_FAILED_MESSAGE);
+        }
+
+        if (! $issued) {
             return $this->backToAccount($patient, self::CODE_COOLDOWN_MESSAGE);
         }
 

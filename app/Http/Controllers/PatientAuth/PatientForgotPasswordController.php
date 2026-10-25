@@ -4,6 +4,7 @@ namespace App\Http\Controllers\PatientAuth;
 
 use App\Http\Controllers\Controller;
 use App\Services\PatientPasswordReset\PatientPasswordResetCodeService;
+use App\Services\PatientPasswordReset\ResetCodeDeliveryFailed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,7 +32,12 @@ class PatientForgotPasswordController extends Controller
         $patient = $this->service->findPatientByEmail($validated['email']);
 
         if ($patient) {
-            $this->service->issue($patient);
+            try {
+                $this->service->issue($patient);
+            } catch (ResetCodeDeliveryFailed) {
+                // Logged by the service. The answer stays the same either
+                // way: anything else would reveal that the email is on file.
+            }
         }
 
         // Generic response regardless of whether email was found
