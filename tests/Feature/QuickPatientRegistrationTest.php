@@ -28,10 +28,10 @@ it('registers a walk-in student with nothing but a number and a name', function 
 
     $student = Student::query()->find(202311125);
 
-    // Still generated and stored (hashed) for the patient's first login, and
-    // still flagged so they are made to verify their details and change it.
+    // No guessable password: the account stays pending until the patient
+    // activates it and sets their own.
     expect($student)->not->toBeNull()
-        ->and(Hash::check('delacruz202311125', $student->password))->toBeTrue()
+        ->and(Hash::check('delacruz202311125', $student->password))->toBeFalse()
         ->and($student->must_change_password)->toBeTrue()
         ->and(PatientMedicalInfo::query()->where('student_number', 202311125)->exists())->toBeTrue();
 });
@@ -84,7 +84,7 @@ it('still rejects a duplicate number', function () {
         'student_number' => 202311128,
         'first_name' => 'Crisostomo',
         'last_name' => 'Ibarra',
-        'password' => bcrypt('ibarra202311128'),
+        'password' => bcrypt('unused-staff-side-password'),
     ]);
 
     $this->actingAs(quickRegisterAs())->postJson('/clinical/patients/quick', [

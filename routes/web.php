@@ -298,6 +298,9 @@ Route::middleware(['auth', 'permission:patient_management'])->prefix('patients')
     Route::get('/', [PatientManagementController::class, 'index'])->name('index');
     Route::patch('/{type}/{id}', [PatientManagementController::class, 'update'])->name('update');
     Route::patch('/{type}/{id}/password', [PatientManagementController::class, 'resetPassword'])->name('password.reset');
+    Route::post('/{type}/{id}/activation-link', [PatientManagementController::class, 'sendActivationLink'])
+        ->middleware('throttle:6,1')
+        ->name('activation-link');
 });
 
 Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settings')->name('system.settings.')->group(function () {

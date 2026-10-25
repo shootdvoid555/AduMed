@@ -158,10 +158,8 @@ class PatientRegistrationController extends Controller
     {
         $patient = $this->registerPatient($request->validated());
 
-        // The password itself is deliberately not flashed. It is derived from
-        // the patient's surname and ID number, so printing it on a shared clinic
-        // screen adds an exposure the rule alone does not — staff can tell the
-        // patient how to build it without it ever being displayed.
+        // No password is flashed: there is none to give. The patient sets their
+        // own through the activation link registerPatient() sends.
         return redirect()
             ->route('clinical.patients.register')
             ->with('registeredPatient', [
@@ -212,13 +210,10 @@ class PatientRegistrationController extends Controller
     }
 
     /**
-     * Invite the patient to activate their own account.
-     *
-     * Note what is *not* passed: $initialPassword. It is derived from the
-     * patient's surname and ID number, so anyone holding a student directory
-     * could guess it — the invite carries a signed, expiring link instead. The
-     * password is never returned to the registering staff member either — see
-     * store() — so no registration path displays it.
+     * Invite the patient to activate their own account through a signed,
+     * expiring link, where they set their own password. A patient registered
+     * without an email stays pending until staff add one and send a link from
+     * Patient Management; clinical care never waits on this.
      */
     private function sendActivationInvite(Student|Employee $patient): void
     {
@@ -226,13 +221,22 @@ class PatientRegistrationController extends Controller
     }
 
     /**
+     * A random secret nobody is ever told: the column is required, but the
+     * account is only reachable once the patient sets a password of their
+     * own through the activation link. Forgot-password refuses pending
+     * accounts, so it is no way in.
+     */
+    private static function unusablePassword(): string
+    {
+        return Hash::make(Str::random(40));
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      */
     private function registerStudent(array $validated): Student
     {
-        $initialPassword = preg_replace('/\s+/', '', Str::lower($validated['last_name'])).$validated['student_number'];
-
-        $student = DB::transaction(function () use ($validated, $initialPassword) {
+        $student = DB::transaction(function () use ($validated) {
             $student = Student::create([
                 'student_number' => $validated['student_number'],
                 'first_name' => $validated['first_name'],
@@ -242,7 +246,7 @@ class PatientRegistrationController extends Controller
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'birthdate' => $validated['birthdate'] ?? null,
-                'password' => Hash::make($initialPassword),
+                'password' => self::unusablePassword(),
                 'must_change_password' => true,
                 'college_id' => $validated['college_id'] ?? null,
                 'department' => $validated['department'] ?? null,
@@ -271,9 +275,7 @@ class PatientRegistrationController extends Controller
      */
     private function registerEmployee(array $validated): Employee
     {
-        $initialPassword = preg_replace('/\s+/', '', Str::lower($validated['last_name'])).$validated['employee_number'];
-
-        $employee = DB::transaction(function () use ($validated, $initialPassword) {
+        $employee = DB::transaction(function () use ($validated) {
             $employee = Employee::create([
                 'employee_number' => $validated['employee_number'],
                 'first_name' => $validated['first_name'],
@@ -283,7 +285,7 @@ class PatientRegistrationController extends Controller
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'birthdate' => $validated['birthdate'] ?? null,
-                'password' => Hash::make($initialPassword),
+                'password' => self::unusablePassword(),
                 'must_change_password' => true,
                 'department_id' => $validated['department_id'] ?? null,
             ]);

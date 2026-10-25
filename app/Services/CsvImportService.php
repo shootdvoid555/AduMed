@@ -86,9 +86,9 @@ class CsvImportService
      * Excel-exported CSVs routinely carry a leading UTF-8 BOM, non-breaking
      * spaces (U+00A0) in place of regular ones, and Windows-1252 bytes for
      * accented characters. None of that is visible to whoever opens the
-     * sheet, but it survives a plain trim() — and since initial patient
-     * passwords are derived from the raw last_name text, a single hidden
-     * character silently makes the password nobody can type it back.
+     * sheet, but it survives a plain trim() — and a single hidden character
+     * silently makes a name or email that no longer matches what anyone
+     * types or searches for.
      */
     private function normalizeCell(string $value): string
     {

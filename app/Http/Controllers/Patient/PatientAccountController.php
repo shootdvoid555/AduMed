@@ -120,7 +120,9 @@ class PatientAccountController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $patient->update(['password' => Hash::make($validated['password']), 'must_change_password' => false]);
+        // Password only: this route sits behind profile.complete, so a pending
+        // patient never reaches it, and changing a password activates nothing.
+        $patient->update(['password' => Hash::make($validated['password'])]);
 
         $request->session()->forget('patient_password_reset.*');
         $request->session()->regenerate();

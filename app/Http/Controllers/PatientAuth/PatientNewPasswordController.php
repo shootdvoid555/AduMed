@@ -43,7 +43,10 @@ class PatientNewPasswordController extends Controller
             default => null,
         };
 
-        if (! $patient) {
+        // A pending account is activated only through its signed link (see
+        // PatientPasswordResetCodeService::findPatientByEmail()), so it is
+        // refused here too, with the same answer as a missing one.
+        if (! $patient || $patient->must_change_password) {
             return redirect()->route('patient.password.request')
                 ->with('status', 'Patient not found. Please start over.');
         }
@@ -52,10 +55,7 @@ class PatientNewPasswordController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $patient->update([
-            'password' => Hash::make($validated['password']),
-            'must_change_password' => false,
-        ]);
+        $patient->update(['password' => Hash::make($validated['password'])]);
 
         $request->session()->forget('patient_password_reset.*');
 

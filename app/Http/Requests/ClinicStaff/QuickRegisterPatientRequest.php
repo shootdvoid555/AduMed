@@ -14,9 +14,9 @@ use Illuminate\Support\Arr;
  * turn them away for want of an email address. Nothing downstream breaks —
  * both roster tables allow NULL contact columns, and
  * PatientAccountCreatedNotification::via() already returns no channels when
- * there is nowhere to send the invite. The patient signs in with the initial
- * password staff tell them how to build (it is never displayed) and fills in
- * the missing contact details on the first-login profile step.
+ * there is nowhere to send the invite. Treatment goes ahead regardless; the
+ * portal account simply stays pending until staff add an email and send an
+ * activation link from Patient Management.
  */
 class QuickRegisterPatientRequest extends StorePatientRegistrationRequest
 {

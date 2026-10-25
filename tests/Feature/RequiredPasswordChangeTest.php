@@ -78,7 +78,7 @@ it('shows a quick-registered patient the fields staff left blank, prefilled wher
         'student_number' => 202699002,
         'first_name' => 'Walk',
         'last_name' => 'In',
-        'password' => Hash::make('in202699002'),
+        'password' => Hash::make('initial-pass'),
         'must_change_password' => true,
     ]);
 

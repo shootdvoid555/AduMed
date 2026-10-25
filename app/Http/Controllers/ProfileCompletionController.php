@@ -14,8 +14,8 @@ use Inertia\Response;
 class ProfileCompletionController extends Controller
 {
     /**
-     * Display the first-login form: review/correct the details the clinic
-     * entered, fill in any that are missing, and replace the initial password.
+     * Display the profile-setup form: review/correct the details the clinic
+     * entered, fill in any that are missing, and set a new password.
      */
     public function edit(Request $request): Response
     {
@@ -25,8 +25,8 @@ class ProfileCompletionController extends Controller
     }
 
     /**
-     * Verify the patient's initial (staff-assigned) password, then store their
-     * verified details and new password.
+     * Verify the patient's current password, then store their verified
+     * details and new password.
      */
     public function update(Request $request): RedirectResponse
     {
