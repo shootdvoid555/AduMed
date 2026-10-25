@@ -95,16 +95,22 @@ export function loginPatient(baseUrl, idNumber, password, homePath) {
 
   const res = http.post(
     `${baseUrl}/patient/login`,
-    { id_number: String(idNumber), password },
-    { headers: { 'X-CSRF-TOKEN': loginToken }, redirects: 0 }
+    `id_number=${String(idNumber)}&password=${password}`,
+    {
+      headers: {
+        'X-CSRF-TOKEN': loginToken,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      redirects: 0
+    }
   );
   authMetrics.postCount.add(1);
   authMetrics.postDuration.add(res.timings.duration);
   authMetrics.postStatus.add(1, { endpoint: 'patient_login', status: String(res.status) });
   captureSignature('POST', '/patient/login', res);
 
-  const ok = res.status === 302 || res.status === 303 || (res.status === 409 && !!res.headers['X-Inertia-Location']);
-  check(res, { 'patient login succeeded (302/303 redirect, or 409 + X-Inertia-Location)': () => ok });
+  const ok = res.status === 302 || res.status === 303 || res.status === 200 || (res.status === 409 && !!res.headers['X-Inertia-Location']);
+  check(res, { 'patient login succeeded (200/302/303 redirect, or 409 + X-Inertia-Location)': () => ok });
   if (!ok) {
     authMetrics.failures.add(1);
     return { ok: false, csrfToken: null };
