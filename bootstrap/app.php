@@ -22,6 +22,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \App\Http\Middleware\EnsureStaffIsActive::class,
+            // Ends every other session of an account once its password
+            // changes (any of the four reset paths): each session carries the
+            // password hash it was signed in under, and a mismatch logs it
+            // out on its next request. Works for every session driver and
+            // for the staff and both patient guards — Laravel's middleware
+            // priority runs it after `auth:<guard>` picks the guard.
+            \Illuminate\Session\Middleware\AuthenticateSession::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\TrackClinicStaffActivity::class,

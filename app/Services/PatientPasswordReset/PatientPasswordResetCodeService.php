@@ -33,6 +33,9 @@ class PatientPasswordResetCodeService
      */
     public const COOLDOWN_SECONDS = 60;
 
+    /** Guesses allowed against one code before it stops verifying. */
+    public const MAX_ATTEMPTS = 5;
+
     /**
      * Send the patient a fresh code. Returns false, sending nothing and
      * leaving the current code and its attempt count untouched, when one was
@@ -107,26 +110,33 @@ class PatientPasswordResetCodeService
             return false;
         }
 
-        // Increment attempts
-        $newAttempts = $record->attempts + 1;
-        DB::table('patient_password_reset_codes')
+        // Claim one attempt atomically: the guard and the increment are a
+        // single UPDATE, so concurrent guesses can't each read the same count
+        // and slip past the limit. No row updated means the code is spent.
+        $claimed = DB::table('patient_password_reset_codes')
             ->where('id', $record->id)
-            ->update(['attempts' => $newAttempts]);
+            ->whereNull('used_at')
+            ->where('attempts', '<', self::MAX_ATTEMPTS)
+            ->increment('attempts');
 
-        // Too many attempts
-        if ($newAttempts > 5) {
+        if ($claimed === 0) {
             return false;
         }
 
-        // Check the code
         if (! Hash::check($code, $record->code_hash)) {
             return false;
         }
 
-        // Mark as used
-        DB::table('patient_password_reset_codes')
+        // Mark as used, conditionally, so two concurrent correct guesses
+        // can't both redeem the same code.
+        $redeemed = DB::table('patient_password_reset_codes')
             ->where('id', $record->id)
+            ->whereNull('used_at')
             ->update(['used_at' => now()]);
+
+        if ($redeemed === 0) {
+            return false;
+        }
 
         return true;
     }

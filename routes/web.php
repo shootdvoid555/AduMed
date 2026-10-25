@@ -414,7 +414,10 @@ Route::prefix('student')->group(function () {
 
         Route::get('/account', [PatientAccountController::class, 'edit'])
             ->name('student.account.edit');
+        // Email changes check the current password here, so cap guesses
+        // per account (the throttle keys on the signed-in patient).
         Route::patch('/account', [PatientAccountController::class, 'update'])
+            ->middleware('throttle:6,1,patient-contact-update')
             ->name('student.account.update');
         Route::post('/account/password/code', [PatientAccountController::class, 'sendPasswordResetCode'])
             ->middleware('throttle:6,1,patient-code-request')
@@ -423,6 +426,7 @@ Route::prefix('student')->group(function () {
             ->middleware('throttle:6,1,patient-code-request')
             ->name('student.account.password.code.resend');
         Route::post('/account/password/verify', [PatientAccountController::class, 'verifyPasswordResetCode'])
+            ->middleware('throttle:6,1,patient-code-verify')
             ->name('student.account.password.verify');
         Route::put('/account/password', [PatientAccountController::class, 'updatePassword'])
             ->name('student.account.password');
@@ -473,7 +477,10 @@ Route::prefix('employee')->group(function () {
 
         Route::get('/account', [PatientAccountController::class, 'edit'])
             ->name('employee.account.edit');
+        // Email changes check the current password here, so cap guesses
+        // per account (the throttle keys on the signed-in patient).
         Route::patch('/account', [PatientAccountController::class, 'update'])
+            ->middleware('throttle:6,1,patient-contact-update')
             ->name('employee.account.update');
         Route::post('/account/password/code', [PatientAccountController::class, 'sendPasswordResetCode'])
             ->middleware('throttle:6,1,patient-code-request')
@@ -482,6 +489,7 @@ Route::prefix('employee')->group(function () {
             ->middleware('throttle:6,1,patient-code-request')
             ->name('employee.account.password.code.resend');
         Route::post('/account/password/verify', [PatientAccountController::class, 'verifyPasswordResetCode'])
+            ->middleware('throttle:6,1,patient-code-verify')
             ->name('employee.account.password.verify');
         Route::put('/account/password', [PatientAccountController::class, 'updatePassword'])
             ->name('employee.account.password');
