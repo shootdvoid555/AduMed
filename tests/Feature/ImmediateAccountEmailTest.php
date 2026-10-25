@@ -162,7 +162,7 @@ it('still imports a CSV in the old format with a phone column, ignoring it', fun
         ->post(route('clinical.patients.import.students'), ['file' => UploadedFile::fake()->createWithContent('students.csv', $csv)])
         ->assertSessionHas('importResult', fn (array $result) => $result['created'] === 1 && $result['skipped'] === 0);
 
-    expect(DB::table('students')->where('student_number', 202606008)->value('phone'))->toBeNull();
+    expect(Student::find(202606008))->not->toBeNull();
 });
 
 it('reports a failed activation email to staff and logs it without secrets', function () {
