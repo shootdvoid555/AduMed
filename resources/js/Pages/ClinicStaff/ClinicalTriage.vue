@@ -235,15 +235,10 @@ const handleUpdateDispenseNotes = (val: string): void => {
 
             <!-- QUICK-REGISTRATION SUCCESS -->
             <div v-if="justRegistered" class="rounded-lg bg-green-50 p-4 text-green-800">
-                <p class="font-medium">Patient registered.</p>
-                <p class="mt-1 text-sm">
-                    Initial password:
-                    <span class="font-medium">last name + ID number</span>
-                    (small caps)
-                </p>
-                <p class="text-xs text-green-700">
-                    Tell the patient how to build their password — it is never displayed. They will be asked to
-                    verify their information and set a new password at first login.
+                <p class="font-medium">Patient registered — you can continue with their visit.</p>
+                <p class="mt-1 text-xs text-green-700">
+                    Their portal account is pending activation. If an email was given, an activation link was sent
+                    to it; otherwise staff can send one from Patient Management once an email is on file.
                 </p>
             </div>
 

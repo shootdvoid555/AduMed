@@ -89,15 +89,9 @@ const submit = () => {
             <p class="mt-1 text-sm">
                 ID number: <span class="font-mono">{{ registeredPatient.student_number }}</span>
             </p>
-            <p class="text-sm">
-                Initial password:
-                <span class="font-medium">
-                    last name + {{ registeredPatient.patient_type === 'employee' ? 'employee' : 'student' }} number
-                </span>
-                (small caps)
-            </p>
             <p class="mt-1 text-xs text-green-700">
-                Tell the patient how to build their password — it is never displayed.
+                An activation link was sent to the patient's email. They set their own password through it — there
+                is no password to give them.
             </p>
         </div>
 

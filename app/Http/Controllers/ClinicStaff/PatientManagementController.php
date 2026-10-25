@@ -7,6 +7,7 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Notifications\PatientAccountCreatedNotification;
 use App\Support\CollegeField;
 use App\Support\EmailHash;
 use App\Support\PatientProfileSetup;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -124,6 +126,9 @@ class PatientManagementController extends Controller
                 'college' => $row->college,
                 'department' => $row->department,
                 'is_active' => (bool) $row->is_active,
+                // Never activated: the Manage modal offers an activation link
+                // instead of a staff-set password for these.
+                'pending_activation' => (bool) $patient->must_change_password,
                 'profile' => [
                     ...$profile,
                     'is_active' => (bool) $patient->is_active,
@@ -219,10 +224,20 @@ class PatientManagementController extends Controller
      * Fallback for a patient who cannot complete the emailed verification
      * reset: staff set a new password directly. It is hashed here and never
      * echoed back or flashed.
+     *
+     * Only for activated accounts. A pending one must be activated by the
+     * patient themselves, so a staff-chosen password is refused before
+     * anything is written; sendActivationLink() is the way in for them.
      */
     public function resetPassword(Request $request, string $type, string $id): RedirectResponse
     {
         $patient = $this->resolvePatient($type, $id);
+
+        if ($patient->must_change_password) {
+            throw ValidationException::withMessages([
+                'password' => "This patient hasn't activated their portal account yet. Send them an activation link instead.",
+            ]);
+        }
 
         $data = $request->validate([
             'password' => ['required', Password::defaults(), 'confirmed'],
@@ -231,6 +246,41 @@ class PatientManagementController extends Controller
         $patient->forceFill(['password' => Hash::make($data['password'])])->save();
 
         return redirect()->back()->with('status', 'password-reset');
+    }
+
+    /**
+     * (Re)send the activation email to a pending patient: the same signed,
+     * expiring, single-use link registration sends (see
+     * ActivateAccountController). Activation state is left alone — only the
+     * patient activating changes it. Staff must have confirmed the patient's
+     * identity before recording the email this goes to.
+     */
+    public function sendActivationLink(Request $request, string $type, string $id): RedirectResponse
+    {
+        $patient = $this->resolvePatient($type, $id);
+
+        if (! $patient->must_change_password) {
+            throw ValidationException::withMessages([
+                'activation' => 'This patient has already activated their portal account.',
+            ]);
+        }
+
+        if (blank(PatientProfileSetup::safeField($patient, 'email'))) {
+            throw ValidationException::withMessages([
+                'activation' => 'Add and save an email address for this patient before sending an activation link.',
+            ]);
+        }
+
+        $patient->notify(new PatientAccountCreatedNotification($patient));
+
+        // Who sent a link to whom — never the link itself.
+        Log::info('Patient activation link issued.', [
+            'staff_id' => $request->user()?->clinicStaff?->id,
+            'patient_type' => $type,
+            'patient_id' => $patient->getKey(),
+        ]);
+
+        return redirect()->back()->with('status', 'activation-link-sent');
     }
 
     private function resolvePatient(string $type, string $id): Student|Employee

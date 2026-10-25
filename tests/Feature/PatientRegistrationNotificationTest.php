@@ -13,13 +13,11 @@ function registerPatientAs(): User
 }
 
 /**
- * The single most important assertion in this suite.
- *
- * The initial password is derived as strtolower(last_name) . student_number,
- * so anyone holding a student directory can guess it. It must never leave the
- * building over email or SMS — only face to face, read off the staff screen.
+ * Registration gives the patient no password anyone knows: they set their own
+ * through the activation link. The retired surname + ID number convention
+ * must not open the account, and the email carries no password at all.
  */
-it('never puts the initial password in the activation email', function () {
+it('does not give a newly registered patient the surname plus ID password', function () {
     $staff = registerPatientAs();
 
     $this->actingAs($staff)->post('/clinical/patients', [
@@ -33,18 +31,18 @@ it('never puts the initial password in the activation email', function () {
     ])->assertRedirect();
 
     $student = Student::query()->findOrFail(202600123);
-    $initialPassword = 'santos202600123';
 
-    $rendered = (new PatientAccountCreatedNotification($student))
+    $rendered = (string) (new PatientAccountCreatedNotification($student))
         ->toMail($student)
         ->render();
 
-    expect((string) $rendered)->not->toContain($initialPassword)
-        ->and((string) $rendered)->not->toContain('santos')
-        ->and((string) $rendered)->toContain('Activate my account');
+    expect(Hash::check('santos202600123', $student->password))->toBeFalse()
+        ->and($rendered)->not->toContain('santos')
+        ->and($rendered)->not->toMatch('/password:/i')
+        ->and($rendered)->toContain('Activate my account');
 });
 
-it('never puts the initial password or a signed link in the activation SMS', function () {
+it('never puts a password or a signed link in the activation SMS', function () {
     $student = new Student([
         'first_name' => 'Maria',
         'last_name' => 'Santos',
@@ -98,11 +96,10 @@ it('rejects registration without an email or phone on file', function () {
 });
 
 /**
- * The initial password is derived from the surname and ID number, so printing
- * it on a shared clinic screen adds an exposure the rule alone does not. Staff
- * are told how to build it instead; the value itself is never sent to the page.
+ * The registration screen confirms the patient by name and ID only — there is
+ * no password to show, and none is flashed to the page.
  */
-it('never sends the initial password to the registration screen', function () {
+it('never sends a password to the registration screen', function () {
     $staff = registerPatientAs();
 
     $response = $this->actingAs($staff)->post('/clinical/patients', [
@@ -127,7 +124,7 @@ it('lets a patient activate their account through the signed link', function () 
         'first_name' => 'Apolinario',
         'last_name' => 'Mabini',
         'email' => 'apolinario.mabini@example.com',
-        'password' => bcrypt('mabini202600128'),
+        'password' => bcrypt('unused-staff-side-password'),
         // As every registration path sets it; the column defaults to false,
         // which is how an already-activated account looks.
         'must_change_password' => true,
@@ -165,7 +162,7 @@ it('rejects an activation link with a tampered signature', function () {
         'student_number' => 202600129,
         'first_name' => 'Melchora',
         'last_name' => 'Aquino',
-        'password' => bcrypt('aquino202600129'),
+        'password' => bcrypt('unused-staff-side-password'),
     ]);
 
     $this->get('/patient/activate/student/202600129?expires=9999999999&signature=deadbeef')
@@ -177,7 +174,7 @@ it('will not activate through the link until the details are verified', function
         'student_number' => 202600130,
         'first_name' => 'Gregoria',
         'last_name' => 'de Jesus',
-        'password' => bcrypt('dejesus202600130'),
+        'password' => bcrypt('unused-staff-side-password'),
         'must_change_password' => true,
     ]);
 

@@ -117,16 +117,22 @@ class PatientPasswordResetCodeService
         return true;
     }
 
+    /**
+     * The patient logged-out recovery may act on for this email, or null.
+     *
+     * A pending account (must_change_password still set) counts as no match:
+     * it is activated only through the signed link in
+     * PatientAccountCreatedNotification, never by a password reset. Callers
+     * already answer a miss generically, so this reveals nothing about the
+     * account's state.
+     */
     public function findPatientByEmail(string $email): Student|Employee|null
     {
         $hash = EmailHash::hash($email);
 
-        $student = Student::where('email_hash', $hash)->first();
+        $patient = Student::where('email_hash', $hash)->first()
+            ?? Employee::where('email_hash', $hash)->first();
 
-        if ($student) {
-            return $student;
-        }
-
-        return Employee::where('email_hash', $hash)->first();
+        return $patient?->must_change_password ? null : $patient;
     }
 }

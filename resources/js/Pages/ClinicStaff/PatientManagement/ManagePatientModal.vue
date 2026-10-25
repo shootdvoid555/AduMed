@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
 import DepartmentSelect, { type Department } from '@/Components/DepartmentSelect.vue';
@@ -18,6 +18,8 @@ export interface ManagedPatient {
     id: string | number;
     name: string;
     email: string | null;
+    // Never activated: no staff-set password, only an activation link.
+    pending_activation: boolean;
     profile: PatientProfile & {
         is_active: boolean;
         // Student-only; absent for employees.
@@ -62,6 +64,11 @@ const passwordForm = useForm({
     password_confirmation: '',
 });
 
+const activationForm = useForm({});
+// The form sends no fields, so its errors type is empty; the server reports
+// refusals under `activation`.
+const activationError = computed(() => (activationForm.errors as Record<string, string | undefined>).activation);
+
 // Local, unsaved copy of the patient's record; rebuilt from the server props
 // each time the modal opens (or a different patient is chosen).
 watch(
@@ -91,6 +98,7 @@ watch(
         form.clearErrors();
         passwordForm.reset();
         passwordForm.clearErrors();
+        activationForm.clearErrors();
     },
     { immediate: true },
 );
@@ -108,6 +116,17 @@ const submit = (): void => {
             emit('close');
         },
         onError: () => error('Failed to update patient. Please try again.'),
+    });
+};
+
+const sendActivationLink = (): void => {
+    if (!props.patient) return;
+
+    activationForm.post(route('patient.management.activation-link', routeParams()), {
+        preserveScroll: true,
+        only: ['patients'],
+        onSuccess: () => success('Activation link sent to the patient\'s email.'),
+        onError: () => error('Could not send the activation link.'),
     });
 };
 
@@ -229,7 +248,29 @@ const resetPassword = (): void => {
                 </div>
             </form>
 
-            <form @submit.prevent="resetPassword" class="mt-8 space-y-4 border-t border-slate-100 pt-6">
+            <form
+                v-if="patient.pending_activation"
+                @submit.prevent="sendActivationLink"
+                class="mt-8 space-y-4 border-t border-slate-100 pt-6"
+            >
+                <div>
+                    <h3 class="text-sm font-medium text-slate-900">Pending portal activation</h3>
+                    <p class="mt-1 text-xs text-slate-500">
+                        This patient hasn't activated their portal account, so their password can't be set here.
+                        Send an activation link to the email on file and they will set their own password.
+                        Clinic visits don't depend on this.
+                    </p>
+                </div>
+
+                <p v-if="!patient.email" class="text-xs text-amber-700">
+                    Add and save an email address first — confirm the patient's identity before recording it.
+                </p>
+                <InputError :message="activationError" />
+
+                <PrimaryButton :disabled="activationForm.processing || !patient.email">Send activation link</PrimaryButton>
+            </form>
+
+            <form v-else @submit.prevent="resetPassword" class="mt-8 space-y-4 border-t border-slate-100 pt-6">
                 <div>
                     <h3 class="text-sm font-medium text-slate-900">Change password</h3>
                     <p class="mt-1 text-xs text-slate-500">

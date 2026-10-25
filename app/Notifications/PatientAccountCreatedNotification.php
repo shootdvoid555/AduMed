@@ -15,11 +15,9 @@ use Illuminate\Support\Facades\URL;
 /**
  * Welcome message for a patient the clinic has just registered.
  *
- * The staff-side registration derives an initial password from the patient's
- * own details, which makes it guessable from a student ID alone. It is
- * therefore never transmitted — not by email, not by SMS — and never displayed
- * to staff. The email carries a signed, expiring activation link instead; staff
- * can tell a walk-in how the initial password is built.
+ * The account has no password anyone knows until the patient sets one: the
+ * email carries a signed, expiring, single-use activation link for that. Also
+ * re-sent by staff from Patient Management to a still-pending patient.
  */
 class PatientAccountCreatedNotification extends Notification implements ShouldQueue
 {
@@ -77,11 +75,15 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
 
     /**
      * The SMS deliberately carries no link: a signed URL runs about 150
-     * characters on its own and would blow the single-segment budget.
+     * characters on its own and would blow the single-segment budget. With no
+     * email on file there is nowhere to send one yet, so say so rather than
+     * pointing the patient at an inbox they don't have.
      */
     public function toSms(object $notifiable): string
     {
-        return 'AduMed: The Adamson University clinic created a patient portal account for you. Check your email to activate it.';
+        return filled($notifiable->email)
+            ? 'AduMed: The Adamson University clinic created a patient portal account for you. Check your email to activate it.'
+            : 'AduMed: The Adamson University clinic created a patient portal account for you. To activate it, ask the clinic to add your email address.';
     }
 
     private function activationUrl(object $notifiable): string

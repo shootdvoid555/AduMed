@@ -20,9 +20,9 @@ class EnsureProfileIsComplete
     ];
 
     /**
-     * Force a patient (student or employee) to supply their birthdate and
-     * change their initial staff-assigned password (flagged by
-     * must_change_password; a missing birthdate also sends them here) before using the portal.
+     * Send a patient (student or employee) to profile setup before using the
+     * portal while their account is still flagged must_change_password, or
+     * while their birthdate is missing.
      */
     public function handle(Request $request, Closure $next): Response
     {
