@@ -7,6 +7,8 @@ use App\Models\AcademicPeriod;
 use App\Models\AcademicTerm;
 use App\Models\BodyRegion;
 use App\Models\Clinic;
+use App\Models\College;
+use App\Models\Department;
 use App\Models\Setting;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\Rbac\Permission;
@@ -34,6 +36,12 @@ class SystemSettingsController extends Controller
                 : null,
             'clinicServices' => Clinic::SERVICES,
             'bodyRegions' => BodyRegion::query()->orderBy('sort_order')->get(['id', 'key', 'name']),
+            'masterlistDepartments' => Department::query()->orderBy('name')
+                ->get(['id', 'name', 'population', 'population_source', 'population_term']),
+            'masterlistColleges' => College::query()->orderBy('name')
+                ->get(['id', 'name', 'population', 'population_source', 'population_term']),
+            'masterlistPreview' => session('masterlistPreview'),
+            'masterlistImportResult' => session('masterlistImportResult'),
         ]);
     }
 

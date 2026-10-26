@@ -14,6 +14,8 @@ export type AffiliationCase = {
     cases: number;
     population: number;
     attack_rate: number | null;
+    /** False while this unit is still on the live registered-accounts count rather than an imported masterlist value. */
+    has_masterlist_population: boolean;
 };
 
 const props = defineProps<{

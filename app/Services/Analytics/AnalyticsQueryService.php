@@ -205,6 +205,13 @@ class AnalyticsQueryService
                 'cases' => (int) $row->cases,
                 'population' => (int) $row->population,
                 'attack_rate' => $this->attackRate((int) $row->cases, (int) $row->population),
+                // false while this unit is still on the live registered-accounts
+                // count rather than an imported masterlist value. An understated
+                // denominator (e.g. a tiny live count for a unit HR's real
+                // headcount is much larger) would otherwise look like a real
+                // spike, so these are excluded from the Attack Rate Alert
+                // ranking entirely rather than risk an inflated rate.
+                'has_masterlist_population' => $row->population_source !== AnalyticsRefreshService::POPULATION_SOURCE,
             ]);
     }
 
@@ -212,7 +219,10 @@ class AnalyticsQueryService
     public function attackRateAlert(AnalyticsFilters $f, ?Collection $units = null): array
     {
         $top = ($units ?? $this->casesByAffiliation($f))
-            ->reject(fn (array $u) => $u['attack_rate'] === null || $u['unit_name'] === AnalyticsRefreshService::UNASSIGNED)
+            ->reject(fn (array $u) => $u['attack_rate'] === null
+                || $u['unit_name'] === AnalyticsRefreshService::UNASSIGNED
+                || $u['cases'] < OutbreakDetectionService::MIN_ABSOLUTE_CASES
+                || ! $u['has_masterlist_population'])
             ->sortByDesc('attack_rate')
             ->first();
 
@@ -224,9 +234,10 @@ class AnalyticsQueryService
         ];
     }
 
+    /** Capped at 100: cases can exceed population when a masterlist headcount is outdated, but the displayed rate never implies more than everyone there is sick. */
     private function attackRate(int $cases, int $population): ?float
     {
-        return $population > 0 ? round($cases / $population * 100, 1) : null;
+        return $population > 0 ? min(100.0, round($cases / $population * 100, 1)) : null;
     }
 
     // ─── Clusters (symptom x college or office) ────────────────────────────

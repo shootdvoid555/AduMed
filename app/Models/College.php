@@ -18,6 +18,10 @@ class College extends Model
     protected $fillable = [
         'name',
         'is_active',
+        'population',
+        'population_source',
+        'population_term',
+        'population_updated_at',
     ];
 
     /**
@@ -27,6 +31,7 @@ class College extends Model
     {
         return [
             'is_active' => 'boolean',
+            'population_updated_at' => 'datetime',
         ];
     }
 

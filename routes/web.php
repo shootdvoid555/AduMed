@@ -8,6 +8,7 @@ use App\Http\Controllers\ClinicStaff\ClinicMasterScheduleApiController;
 use App\Http\Controllers\ClinicStaff\ClinicTrafficStatusController;
 use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
+use App\Http\Controllers\ClinicStaff\MasterlistController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
 use App\Http\Controllers\ClinicStaff\OutbreakReviewController;
 use App\Http\Controllers\ClinicStaff\OutbreakSymptomEligibilityController;
@@ -325,6 +326,14 @@ Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settin
         ->name('outbreak-symptom-eligibility.index');
     Route::patch('/outbreak-symptom-eligibility/{symptomKey}', [OutbreakSymptomEligibilityController::class, 'update'])
         ->name('outbreak-symptom-eligibility.update');
+
+    // Population masterlist: imports an override denominator for attack rate
+    // (departments for employees, colleges for students). Preview parses and
+    // matches without writing; commit applies the token preview() returned.
+    Route::post('/masterlist/preview', [MasterlistController::class, 'preview'])->name('masterlist.preview');
+    Route::post('/masterlist/commit', [MasterlistController::class, 'commit'])->name('masterlist.commit');
+    Route::post('/masterlist/unit', [MasterlistController::class, 'updateUnit'])->name('masterlist.unit.update');
+    Route::post('/masterlist/alias', [MasterlistController::class, 'storeAlias'])->name('masterlist.alias.store');
 });
 
 Route::middleware(['auth', 'permission:reports'])->prefix('reports')->name('reports.')->group(function () {

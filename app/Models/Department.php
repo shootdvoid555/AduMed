@@ -19,6 +19,10 @@ class Department extends Model
     protected $fillable = [
         'name',
         'is_active',
+        'population',
+        'population_source',
+        'population_term',
+        'population_updated_at',
     ];
 
     /**
@@ -28,6 +32,7 @@ class Department extends Model
     {
         return [
             'is_active' => 'boolean',
+            'population_updated_at' => 'datetime',
         ];
     }
 

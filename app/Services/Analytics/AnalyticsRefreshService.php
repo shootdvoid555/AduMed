@@ -433,9 +433,14 @@ class AnalyticsRefreshService
     }
 
     /**
-     * Create a row for every college and office, and refresh registered-account
-     * populations. A population whose source was changed (Registrar or HR list)
-     * is left alone.
+     * Create a row for every college and office, and refresh populations: a
+     * college or department with an imported masterlist population (Phase 5)
+     * always wins and is re-applied every call, so a re-import or an edited
+     * value is picked up immediately; one with none falls back to the live
+     * registered-account count exactly as before, guarded against being
+     * clobbered by a manual change to population_source on the affiliation
+     * row itself (the only thing the old guard ever protected, now that an
+     * import's value lives on departments/colleges, immune to rebuild()).
      */
     public function syncAffiliations(): void
     {
@@ -444,30 +449,45 @@ class AnalyticsRefreshService
         $employees = Employee::query()->where('is_active', true);
 
         $units = collect();
-        foreach (College::pluck('name', 'id') as $id => $name) {
-            $units->push(['student', 'college', $name, (clone $students)->where('college_id', $id)->count(), $id, null]);
+        foreach (College::all(['id', 'name', 'population', 'population_source']) as $college) {
+            $imported = $college->population !== null;
+            $units->push([
+                'student', 'college', $college->name,
+                $imported ? $college->population : (clone $students)->where('college_id', $college->id)->count(),
+                $college->id, null,
+                $imported ? $college->population_source : self::POPULATION_SOURCE,
+                $imported,
+            ]);
         }
         (clone $students)->whereNull('college_id')->whereNotNull('legacy_college')->where('legacy_college', '!=', '')
             ->select('legacy_college', DB::raw('COUNT(*) as c'))->groupBy('legacy_college')->get()
-            ->each(fn ($r) => $units->push(['student', 'college', trim($r->legacy_college), (int) $r->c, null, null]));
+            ->each(fn ($r) => $units->push(['student', 'college', trim($r->legacy_college), (int) $r->c, null, null, self::POPULATION_SOURCE, false]));
         $units->push(['student', 'college', self::UNASSIGNED, (clone $students)->whereNull('college_id')
-            ->where(fn ($q) => $q->whereNull('legacy_college')->orWhere('legacy_college', ''))->count(), null, null]);
+            ->where(fn ($q) => $q->whereNull('legacy_college')->orWhere('legacy_college', ''))->count(), null, null, self::POPULATION_SOURCE, false]);
 
-        foreach (Department::pluck('name', 'id') as $id => $name) {
-            $units->push(['employee', 'office', $name, (clone $employees)->where('department_id', $id)->count(), null, $id]);
+        foreach (Department::all(['id', 'name', 'population', 'population_source']) as $department) {
+            $imported = $department->population !== null;
+            $units->push([
+                'employee', 'office', $department->name,
+                $imported ? $department->population : (clone $employees)->where('department_id', $department->id)->count(),
+                null, $department->id,
+                $imported ? $department->population_source : self::POPULATION_SOURCE,
+                $imported,
+            ]);
         }
         (clone $employees)->whereNull('department_id')->whereNotNull('legacy_department')->where('legacy_department', '!=', '')
             ->select('legacy_department', DB::raw('COUNT(*) as c'))->groupBy('legacy_department')->get()
-            ->each(fn ($r) => $units->push(['employee', 'office', trim($r->legacy_department), (int) $r->c, null, null]));
+            ->each(fn ($r) => $units->push(['employee', 'office', trim($r->legacy_department), (int) $r->c, null, null, self::POPULATION_SOURCE, false]));
         $units->push(['employee', 'office', self::UNASSIGNED, (clone $employees)->whereNull('department_id')
-            ->where(fn ($q) => $q->whereNull('legacy_department')->orWhere('legacy_department', ''))->count(), null, null]);
+            ->where(fn ($q) => $q->whereNull('legacy_department')->orWhere('legacy_department', ''))->count(), null, null, self::POPULATION_SOURCE, false]);
 
-        foreach ($units as [$type, $unitType, $name, $population, $collegeId, $departmentId]) {
+        foreach ($units as [$type, $unitType, $name, $population, $collegeId, $departmentId, $source, $imported]) {
             $key = $this->affiliationRow($type, $unitType, $name, $collegeId, $departmentId);
-            DB::table(T::table(T::DIM_AFFILIATION))
-                ->where('affiliation_key', $key)
-                ->where('population_source', self::POPULATION_SOURCE)
-                ->update(['population' => $population, 'population_updated_at' => $now]);
+            $query = DB::table(T::table(T::DIM_AFFILIATION))->where('affiliation_key', $key);
+            if (! $imported) {
+                $query->where('population_source', self::POPULATION_SOURCE);
+            }
+            $query->update(['population' => $population, 'population_source' => $source, 'population_updated_at' => $now]);
         }
     }
 }

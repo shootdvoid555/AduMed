@@ -517,20 +517,96 @@ it('threshold math mirrors the detection service formula', function () {
         ->and(OutbreakThreshold::isOutbreak(3, 3.0))->toBeTrue();
 });
 
-it('computes attack rate from the unit population and flags the highest unit', function () {
+it('computes attack rate from an imported masterlist population and flags the highest unit', function () {
     dbTrackedSymptom('Fever');
     foreach (range(1, 10) as $i) {
-        dbStudent(202480000 + $i, 'College of Nursing'); // population 10
+        dbStudent(202480000 + $i, 'College of Nursing'); // 10 registered, but a masterlist import below overrides the denominator
     }
-    dbVisit(202480001, 0, ['Fever']);
-    dbVisit(202480002, 0, ['Fever']);
+    foreach ([202480001, 202480002, 202480003] as $number) {
+        dbVisit($number, 0, ['Fever']);
+    }
+
+    \App\Models\College::where('name', 'College of Nursing')->update([
+        'population' => 30, 'population_source' => 'Masterlist import (test term)',
+        'population_term' => 'test term', 'population_updated_at' => now(),
+    ]);
+    app(\App\Services\Analytics\AnalyticsRefreshService::class)->syncAffiliations();
 
     $service = app(AnalyticsQueryService::class);
     $filters = analyticsFilters([]);
     $unit = $service->casesByAffiliation($filters)->firstWhere('unit_name', 'College of Nursing');
 
-    expect($unit['population'])->toBe(10)->and($unit['cases'])->toBe(2)->and($unit['attack_rate'])->toBe(20.0);
+    expect($unit['population'])->toBe(30)->and($unit['cases'])->toBe(3)
+        ->and($unit['attack_rate'])->toBe(10.0)
+        ->and($unit['has_masterlist_population'])->toBeTrue();
     expect($service->attackRateAlert($filters)['unit_name'])->toBe('College of Nursing');
+});
+
+it('excludes a unit still on the registered-accounts fallback from the Attack Rate Alert, even with the highest live rate', function () {
+    dbTrackedSymptom('Measles');
+    // Tiny live-registered unit: 4 students, 4 cases would be a shocking 100%
+    // on the live count alone, but it never had a masterlist import.
+    foreach (range(1, 4) as $i) {
+        dbStudent(202490000 + $i, 'College of Pharmacy');
+    }
+    foreach ([202490001, 202490002, 202490003, 202490004] as $number) {
+        dbVisit($number, 0, ['Measles']);
+    }
+
+    $service = app(AnalyticsQueryService::class);
+    $filters = analyticsFilters([]);
+    $unit = $service->casesByAffiliation($filters)->firstWhere('unit_name', 'College of Pharmacy');
+
+    expect($unit['has_masterlist_population'])->toBeFalse()->and($unit['attack_rate'])->toBe(100.0);
+    // Despite a 100% live rate, no masterlist import means it is excluded —
+    // the tile has nothing to show rather than risk an inflated alert.
+    expect($service->attackRateAlert($filters)['unit_name'])->toBeNull();
+});
+
+it('excludes a unit below the case floor from the Attack Rate Alert even with an imported population', function () {
+    dbTrackedSymptom('Mumps');
+    dbStudent(202491001, 'College of Science');
+    dbVisit(202491001, 0, ['Mumps']);
+
+    \App\Models\College::where('name', 'College of Science')->update([
+        'population' => 1, 'population_source' => 'Masterlist import (test term)',
+        'population_term' => 'test term', 'population_updated_at' => now(),
+    ]);
+    app(\App\Services\Analytics\AnalyticsRefreshService::class)->syncAffiliations();
+
+    $service = app(AnalyticsQueryService::class);
+    $filters = analyticsFilters([]);
+    $unit = $service->casesByAffiliation($filters)->firstWhere('unit_name', 'College of Science');
+
+    // 1 case / 1 population would be 100% — exactly the "1-person office"
+    // concern — but the 3-case floor keeps it out of the alert regardless.
+    expect($unit['cases'])->toBe(1)->and($unit['attack_rate'])->toBe(100.0);
+    expect($service->attackRateAlert($filters)['unit_name'])->not->toBe('College of Science');
+});
+
+it('clamps a displayed attack rate at 100% without hiding the real case and population counts', function () {
+    dbTrackedSymptom('Dengue');
+    foreach (range(1, 2) as $i) {
+        dbStudent(202492000 + $i, 'College of Law');
+    }
+    foreach ([202492001, 202492002] as $number) {
+        dbVisit($number, 0, ['Dengue']);
+    }
+    // A fourth case from a patient outside the registered pair simulates an
+    // outdated masterlist headcount: more cases than the recorded population.
+    dbStudent(202492099, 'College of Law');
+    dbVisit(202492099, 0, ['Dengue']);
+
+    \App\Models\College::where('name', 'College of Law')->update([
+        'population' => 2, 'population_source' => 'Masterlist import (test term)',
+        'population_term' => 'test term', 'population_updated_at' => now(),
+    ]);
+    app(\App\Services\Analytics\AnalyticsRefreshService::class)->syncAffiliations();
+
+    $service = app(AnalyticsQueryService::class);
+    $unit = $service->casesByAffiliation(analyticsFilters([]))->firstWhere('unit_name', 'College of Law');
+
+    expect($unit['cases'])->toBe(3)->and($unit['population'])->toBe(2)->and($unit['attack_rate'])->toBe(100.0);
 });
 
 it('renders the dashboard with filters read from the url and leaves active staff alone', function () {
