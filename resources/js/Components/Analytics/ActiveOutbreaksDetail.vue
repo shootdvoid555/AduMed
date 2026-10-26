@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Cluster } from '@/Components/Analytics/SymptomClustersCard.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { formatDay, TYPE_LABELS } from '@/composables/useAnalyticsFilters';
 import {
@@ -31,7 +32,51 @@ const error = ref<string | null>(null);
 
 const rowKey = (c: Cluster) => `${c.symptom}-${c.unit_key}`;
 
-async function decide(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
+const pending = ref<{
+    cluster: Cluster;
+    decision: 'confirmed' | 'dismissed';
+} | null>(null);
+
+function startDecide(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
+    pending.value = { cluster, decision };
+    error.value = null;
+}
+
+function cancelDecide() {
+    if (saving.value !== null) return;
+    pending.value = null;
+}
+
+const pendingTitle = computed(() => {
+    if (!pending.value) return '';
+    const { cluster, decision } = pending.value;
+    return decision === 'confirmed'
+        ? `Confirm ${cluster.symptom} in ${cluster.unit_name} as an outbreak?`
+        : `Dismiss the ${cluster.symptom} warning in ${cluster.unit_name}?`;
+});
+const pendingMessage = computed(() => {
+    if (!pending.value) return '';
+    return pending.value.decision === 'confirmed'
+        ? 'This counts the cluster as an Active Outbreak on the dashboard. You can undo this afterward.'
+        : 'This clears the warning until a new episode trips again. You can undo this afterward.';
+});
+const pendingIcon = computed(() =>
+    pending.value?.decision === 'confirmed'
+        ? 'exclamation-triangle'
+        : 'x-circle',
+);
+const pendingTone = computed(() =>
+    pending.value?.decision === 'confirmed' ? 'danger' : 'warning',
+);
+const pendingConfirmLabel = computed(() =>
+    pending.value?.decision === 'confirmed'
+        ? 'Confirm outbreak'
+        : 'Dismiss warning',
+);
+
+async function confirmDecide() {
+    if (!pending.value) return;
+    const { cluster, decision } = pending.value;
     if (cluster.episode_start === null) return;
     saving.value = rowKey(cluster);
     error.value = null;
@@ -42,6 +87,7 @@ async function decide(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
         } else {
             await dismissOutbreak(reviewable);
         }
+        pending.value = null;
         router.reload({ only: ['clusters', 'tiles'] });
     } catch {
         error.value = 'Could not save this decision. Try again.';
@@ -93,7 +139,7 @@ async function decide(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
                             type="button"
                             class="rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                             :disabled="saving === rowKey(cluster)"
-                            @click="decide(cluster, 'confirmed')"
+                            @click="startDecide(cluster, 'confirmed')"
                         >
                             Confirm
                         </button>
@@ -101,7 +147,7 @@ async function decide(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
                             type="button"
                             class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                             :disabled="saving === rowKey(cluster)"
-                            @click="decide(cluster, 'dismissed')"
+                            @click="startDecide(cluster, 'dismissed')"
                         >
                             Dismiss
                         </button>
@@ -155,4 +201,18 @@ async function decide(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
             </p>
         </section>
     </div>
+
+    <ConfirmDialog
+        :show="pending !== null"
+        :title="pendingTitle"
+        :message="pendingMessage"
+        :icon="pendingIcon"
+        :tone="pendingTone"
+        :confirm-label="pendingConfirmLabel"
+        :processing="saving !== null"
+        processing-label="Saving…"
+        :error="error"
+        @confirm="confirmDecide"
+        @cancel="cancelDecide"
+    />
 </template>

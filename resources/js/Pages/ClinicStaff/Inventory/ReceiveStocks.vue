@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
@@ -7,7 +8,7 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -51,15 +52,24 @@ const newBalance = computed(() => {
     return selectedItem.value.quantity + Number(form.quantity);
 });
 
+const confirmingReceive = ref(false);
+
+function startSubmit() {
+    if (!form.inventory_item_id || !form.quantity) return;
+    confirmingReceive.value = true;
+}
+
 function submit() {
     form.post(route('inventory.receive.store'), {
-        onSuccess: () =>
+        onSuccess: () => {
             form.reset(
                 'quantity',
                 'batch_number',
                 'expiry_date',
                 'supplier_name',
-            ),
+            );
+            confirmingReceive.value = false;
+        },
     });
 }
 </script>
@@ -69,7 +79,7 @@ function submit() {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
+            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
         >
             Receive Stocks
         </h1>
@@ -83,7 +93,7 @@ function submit() {
         <div class="grid gap-4 lg:grid-cols-3">
             <form
                 class="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
-                @submit.prevent="submit"
+                @submit.prevent="startSubmit"
             >
                 <div>
                     <h2
@@ -273,4 +283,28 @@ function submit() {
             </aside>
         </div>
     </div>
+
+    <ConfirmDialog
+        :show="confirmingReceive"
+        :title="`Log ${form.quantity} received ${selectedItem?.name ?? 'item'}?`"
+        message="This adds to the item's stock immediately."
+        icon="inbox-arrow-down"
+        tone="primary"
+        confirm-label="Log received stock"
+        :processing="form.processing"
+        processing-label="Saving…"
+        @confirm="submit"
+        @cancel="confirmingReceive = false"
+    >
+        <p>
+            Item: <strong>{{ selectedItem?.name }}</strong>
+        </p>
+        <p>
+            Quantity: <strong>{{ form.quantity }}</strong>
+        </p>
+        <p v-if="newBalance !== null">
+            New balance: <strong>{{ newBalance }}</strong>
+        </p>
+        <p v-if="form.supplier_name">Supplier: {{ form.supplier_name }}</p>
+    </ConfirmDialog>
 </template>

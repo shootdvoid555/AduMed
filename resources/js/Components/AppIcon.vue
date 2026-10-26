@@ -42,7 +42,10 @@ export type IconName =
     | 'play'
     | 'pause'
     | 'map-pin'
-    | 'arrow-right';
+    | 'arrow-right'
+    | 'save'
+    | 'key'
+    | 'power';
 
 defineProps<{
     name: IconName;
@@ -212,5 +215,20 @@ defineProps<{
             <circle cx="12" cy="9.5" r="2.5" />
         </template>
         <path v-else-if="name === 'arrow-right'" d="M5 12h14M13 6l6 6-6 6" />
+        <template v-else-if="name === 'save'">
+            <path
+                d="M5 4.5h11l3 3V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z"
+            />
+            <path d="M7.5 4.5V9h7V4.5" />
+            <path d="M7.5 19.5V14h9v5.5" />
+        </template>
+        <template v-else-if="name === 'key'">
+            <circle cx="8" cy="15" r="3.5" />
+            <path d="M10.5 12.5 18 5M15.5 7.5 18 5M18 5l1.5 1.5" />
+        </template>
+        <template v-else-if="name === 'power'">
+            <path d="M12 4v7" />
+            <path d="M7 6.5a7 7 0 1 0 10 0" />
+        </template>
     </svg>
 </template>

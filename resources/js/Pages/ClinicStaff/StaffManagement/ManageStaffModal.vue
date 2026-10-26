@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
@@ -8,6 +7,8 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { useToast } from '@/composables/useToast';
+import { useForm } from '@inertiajs/vue3';
+import { computed, reactive, ref, watch } from 'vue';
 
 type OverrideState = 'default' | 'grant' | 'revoke';
 
@@ -73,9 +74,12 @@ watch(
     { immediate: true },
 );
 
-const roleDefaultPermissions = computed(() => props.roleDefaults[form.role] ?? []);
+const roleDefaultPermissions = computed(
+    () => props.roleDefaults[form.role] ?? [],
+);
 
-const isRoleDefault = (permission: string): boolean => roleDefaultPermissions.value.includes(permission);
+const isRoleDefault = (permission: string): boolean =>
+    roleDefaultPermissions.value.includes(permission);
 
 const effectiveGranted = (permission: string): boolean => {
     const state = overrideState[permission];
@@ -87,46 +91,60 @@ const effectiveGranted = (permission: string): boolean => {
 const submit = (): void => {
     if (!props.staff) return;
 
-    form
-        .transform((data) => ({
-            ...data,
-            // Legacy staff with no role: omit it rather than send an invalid ''.
-            role: data.role || undefined,
-            // '' = All Branches (Global), stored as null.
-            clinic_branch: data.clinic_branch || null,
-            overrides: { ...overrideState },
-        }))
-        .patch(route('staff.management.permissions.update', props.staff.id), {
-            preserveScroll: true,
-            only: ['staff'],
-            onSuccess: () => {
-                success('Staff member updated successfully.');
-                emit('close');
-            },
-            onError: () => error('Failed to update staff member. Please try again.'),
-        });
+    form.transform((data) => ({
+        ...data,
+        // Legacy staff with no role: omit it rather than send an invalid ''.
+        role: data.role || undefined,
+        // '' = All Branches (Global), stored as null.
+        clinic_branch: data.clinic_branch || null,
+        overrides: { ...overrideState },
+    })).patch(route('staff.management.permissions.update', props.staff.id), {
+        preserveScroll: true,
+        only: ['staff'],
+        onSuccess: () => {
+            success('Staff member updated successfully.');
+            emit('close');
+        },
+        onError: () =>
+            error('Failed to update staff member. Please try again.'),
+    });
+};
+
+const confirmingReset = ref(false);
+
+const startResetPassword = (): void => {
+    if (!props.staff || !passwordForm.password) return;
+    confirmingReset.value = true;
 };
 
 const resetPassword = (): void => {
     if (!props.staff) return;
 
-    passwordForm.patch(route('staff.management.password.reset', props.staff.id), {
-        preserveScroll: true,
-        only: ['staff'],
-        onSuccess: () => {
-            passwordForm.reset();
-            success('Password reset successfully.');
+    passwordForm.patch(
+        route('staff.management.password.reset', props.staff.id),
+        {
+            preserveScroll: true,
+            only: ['staff'],
+            onSuccess: () => {
+                passwordForm.reset();
+                confirmingReset.value = false;
+                success('Password reset successfully.');
+            },
+            onError: () => error('Failed to reset password. Please try again.'),
         },
-        onError: () => error('Failed to reset password. Please try again.'),
-    });
+    );
 };
 </script>
 
 <template>
     <Modal :show="show" max-width="2xl" @close="emit('close')">
         <div v-if="staff" class="max-h-[85vh] overflow-y-auto p-6">
-            <h2 class="text-lg font-medium text-slate-900">Manage — {{ staff.name }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ staff.email }} · ID {{ staff.employee_id }}</p>
+            <h2 class="text-lg font-medium text-slate-900">
+                Manage — {{ staff.name }}
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+                {{ staff.email }} · ID {{ staff.employee_id }}
+            </p>
 
             <form @submit.prevent="submit" class="mt-6 space-y-4">
                 <div>
@@ -152,18 +170,29 @@ const resetPassword = (): void => {
                         class="mt-1 block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option value="">All Branches (Global)</option>
-                        <option v-for="branch in branches" :key="branch" :value="branch">
+                        <option
+                            v-for="branch in branches"
+                            :key="branch"
+                            :value="branch"
+                        >
                             {{ branch }}
                         </option>
                     </select>
-                    <InputError :message="form.errors.clinic_branch" class="mt-1" />
+                    <InputError
+                        :message="form.errors.clinic_branch"
+                        class="mt-1"
+                    />
                 </div>
 
                 <div>
-                    <h3 class="text-sm font-medium text-slate-900">Permission overrides</h3>
+                    <h3 class="text-sm font-medium text-slate-900">
+                        Permission overrides
+                    </h3>
                     <p class="mt-1 text-xs text-slate-500">
-                        Each permission defaults to what the role normally gets. Grant or revoke a specific
-                        permission for this staff member only, without changing the role for everyone else.
+                        Each permission defaults to what the role normally gets.
+                        Grant or revoke a specific permission for this staff
+                        member only, without changing the role for everyone
+                        else.
                     </p>
                 </div>
 
@@ -174,10 +203,22 @@ const resetPassword = (): void => {
                         class="flex items-center justify-between gap-4 border-b border-slate-100 py-3 last:border-0"
                     >
                         <div>
-                            <p class="text-sm font-medium text-slate-900">{{ permissionLabels[permission] }}</p>
+                            <p class="text-sm font-medium text-slate-900">
+                                {{ permissionLabels[permission] }}
+                            </p>
                             <p class="text-xs text-slate-500">
-                                Role default: {{ isRoleDefault(permission) ? 'granted' : 'not granted' }}
-                                — currently {{ effectiveGranted(permission) ? 'granted' : 'not granted' }}
+                                Role default:
+                                {{
+                                    isRoleDefault(permission)
+                                        ? 'granted'
+                                        : 'not granted'
+                                }}
+                                — currently
+                                {{
+                                    effectiveGranted(permission)
+                                        ? 'granted'
+                                        : 'not granted'
+                                }}
                             </p>
                         </div>
                         <select
@@ -192,20 +233,27 @@ const resetPassword = (): void => {
                 </div>
 
                 <div class="flex justify-end gap-3">
-                    <SecondaryButton @click="emit('close')">Cancel</SecondaryButton>
-                    <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
+                    <SecondaryButton @click="emit('close')"
+                        >Cancel</SecondaryButton
+                    >
+                    <PrimaryButton :disabled="form.processing"
+                        >Save</PrimaryButton
+                    >
                 </div>
             </form>
 
             <form
                 v-if="staff.canResetPassword"
-                @submit.prevent="resetPassword"
+                @submit.prevent="startResetPassword"
                 class="mt-8 space-y-4 border-t border-slate-100 pt-6"
             >
                 <div>
-                    <h3 class="text-sm font-medium text-slate-900">Reset password</h3>
+                    <h3 class="text-sm font-medium text-slate-900">
+                        Reset password
+                    </h3>
                     <p class="mt-1 text-xs text-slate-500">
-                        Set a new password for this staff member. Staff cannot reset their own password from the login page.
+                        Set a new password for this staff member. Staff cannot
+                        reset their own password from the login page.
                     </p>
                 </div>
 
@@ -218,11 +266,17 @@ const resetPassword = (): void => {
                         class="mt-1 block w-full"
                         autocomplete="new-password"
                     />
-                    <InputError class="mt-2" :message="passwordForm.errors.password" />
+                    <InputError
+                        class="mt-2"
+                        :message="passwordForm.errors.password"
+                    />
                 </div>
 
                 <div>
-                    <InputLabel for="new_password_confirmation" value="Confirm new password" />
+                    <InputLabel
+                        for="new_password_confirmation"
+                        value="Confirm new password"
+                    />
                     <TextInput
                         id="new_password_confirmation"
                         v-model="passwordForm.password_confirmation"
@@ -232,8 +286,23 @@ const resetPassword = (): void => {
                     />
                 </div>
 
-                <PrimaryButton :disabled="passwordForm.processing">Reset password</PrimaryButton>
+                <PrimaryButton :disabled="passwordForm.processing"
+                    >Reset password</PrimaryButton
+                >
             </form>
         </div>
     </Modal>
+
+    <ConfirmDialog
+        :show="confirmingReset"
+        :title="`Reset password for ${staff?.name ?? 'this staff member'}?`"
+        message="The staff member can no longer log in with their old password. Give them the new one directly."
+        icon="key"
+        tone="danger"
+        confirm-label="Reset password"
+        :processing="passwordForm.processing"
+        processing-label="Resetting…"
+        @confirm="resetPassword"
+        @cancel="confirmingReset = false"
+    />
 </template>

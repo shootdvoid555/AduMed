@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
-import InputLabel from '@/Components/InputLabel.vue';
-import TextInput from '@/Components/TextInput.vue';
-import InputError from '@/Components/InputError.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
 import { useToast } from '@/composables/useToast';
+import { router, useForm } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 interface Clinic {
     id: number;
@@ -35,19 +35,43 @@ const create = (): void => {
             createForm.reset();
             success('Clinic branch created successfully.');
         },
-        onError: () => error('Failed to create clinic branch. Please try again.'),
+        onError: () =>
+            error('Failed to create clinic branch. Please try again.'),
     });
 };
 
-const toggleActive = (clinic: Clinic): void => {
+const pendingToggle = ref<Clinic | null>(null);
+const togglingId = ref<number | null>(null);
+
+const startToggleActive = (clinic: Clinic): void => {
+    pendingToggle.value = clinic;
+};
+
+const cancelToggleActive = (): void => {
+    if (togglingId.value !== null) return;
+    pendingToggle.value = null;
+};
+
+const toggleActive = (): void => {
+    const clinic = pendingToggle.value;
+    if (!clinic) return;
+    togglingId.value = clinic.id;
     router.patch(
         route('clinic.management.update', clinic.id),
         { is_active: !clinic.is_active },
         {
             preserveScroll: true,
             only: ['clinics'],
-            onSuccess: () => success('Clinic branch status updated successfully.'),
-            onError: () => error('Failed to update clinic branch status. Please try again.'),
+            onSuccess: () =>
+                success('Clinic branch status updated successfully.'),
+            onError: () =>
+                error(
+                    'Failed to update clinic branch status. Please try again.',
+                ),
+            onFinish: () => {
+                togglingId.value = null;
+                pendingToggle.value = null;
+            },
         },
     );
 };
@@ -94,37 +118,56 @@ const saveEdit = (): void => {
             closeEdit();
             success('Clinic branch updated successfully.');
         },
-        onError: () => error('Failed to update clinic branch. Please try again.'),
+        onError: () =>
+            error('Failed to update clinic branch. Please try again.'),
     });
 };
 
 const confirmingDeleteId = ref<number | null>(null);
+const confirmingDeleteClinic = computed(
+    () => props.clinics.find((c) => c.id === confirmingDeleteId.value) ?? null,
+);
 
 const deleteClinic = (): void => {
     if (confirmingDeleteId.value === null) {
         return;
     }
 
-    router.delete(route('clinic.management.destroy', confirmingDeleteId.value), {
-        preserveScroll: true,
-        onSuccess: () => success('Clinic branch deleted successfully.'),
-        onError: () => error('Failed to delete clinic branch. Please try again.'),
-        onFinish: () => (confirmingDeleteId.value = null),
-    });
+    router.delete(
+        route('clinic.management.destroy', confirmingDeleteId.value),
+        {
+            preserveScroll: true,
+            onSuccess: () => success('Clinic branch deleted successfully.'),
+            onError: () =>
+                error('Failed to delete clinic branch. Please try again.'),
+            onFinish: () => (confirmingDeleteId.value = null),
+        },
+    );
 };
 </script>
 
 <template>
     <section class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
         <div>
-            <h2 class="text-base font-semibold text-slate-900">Clinic Branches</h2>
-            <p class="text-xs text-slate-500">Add, edit or remove the branches used for staff assignment and booking.</p>
+            <h2 class="text-base font-semibold text-slate-900">
+                Clinic Branches
+            </h2>
+            <p class="text-xs text-slate-500">
+                Add, edit or remove the branches used for staff assignment and
+                booking.
+            </p>
         </div>
 
         <form @submit.prevent="create" class="flex items-end gap-3">
             <div class="flex-1">
                 <InputLabel for="clinic-name" value="New branch name" />
-                <TextInput id="clinic-name" v-model="createForm.name" type="text" class="mt-1 block w-full" required />
+                <TextInput
+                    id="clinic-name"
+                    v-model="createForm.name"
+                    type="text"
+                    class="mt-1 block w-full"
+                    required
+                />
                 <InputError :message="createForm.errors.name" class="mt-1" />
             </div>
             <PrimaryButton :disabled="createForm.processing">Add</PrimaryButton>
@@ -134,22 +177,38 @@ const deleteClinic = (): void => {
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50">
                     <tr>
-                        <th class="px-3 py-2 text-left font-semibold text-slate-700">Name</th>
-                        <th class="px-3 py-2 text-left font-semibold text-slate-700">Status</th>
-                        <th class="px-3 py-2 text-left font-semibold text-slate-700">Appointments</th>
+                        <th
+                            class="px-3 py-2 text-left font-semibold text-slate-700"
+                        >
+                            Name
+                        </th>
+                        <th
+                            class="px-3 py-2 text-left font-semibold text-slate-700"
+                        >
+                            Status
+                        </th>
+                        <th
+                            class="px-3 py-2 text-left font-semibold text-slate-700"
+                        >
+                            Appointments
+                        </th>
                         <th class="px-3 py-2"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     <tr v-for="clinic in props.clinics" :key="clinic.id">
-                        <td class="px-3 py-2 font-medium text-slate-900">{{ clinic.name }}</td>
+                        <td class="px-3 py-2 font-medium text-slate-900">
+                            {{ clinic.name }}
+                        </td>
                         <td class="px-3 py-2">
                             <button
                                 type="button"
-                                @click="toggleActive(clinic)"
+                                @click="startToggleActive(clinic)"
                                 :class="[
                                     'rounded-full px-2.5 py-1 text-xs font-medium',
-                                    clinic.is_active ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600',
+                                    clinic.is_active
+                                        ? 'bg-green-100 text-green-800'
+                                        : 'bg-slate-100 text-slate-600',
                                 ]"
                             >
                                 {{ clinic.is_active ? 'Active' : 'Inactive' }}
@@ -159,15 +218,25 @@ const deleteClinic = (): void => {
                             <span
                                 :class="[
                                     'rounded-full px-2.5 py-1 text-xs font-medium',
-                                    clinic.accepts_appointments ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600',
+                                    clinic.accepts_appointments
+                                        ? 'bg-blue-100 text-blue-800'
+                                        : 'bg-slate-100 text-slate-600',
                                 ]"
                             >
-                                {{ clinic.accepts_appointments ? 'Yes' : 'Paused' }}
+                                {{
+                                    clinic.accepts_appointments
+                                        ? 'Yes'
+                                        : 'Paused'
+                                }}
                             </span>
                         </td>
                         <td class="px-3 py-2">
                             <div class="flex items-center justify-end gap-3">
-                                <button type="button" class="text-brand-700 hover:underline" @click="openEdit(clinic)">
+                                <button
+                                    type="button"
+                                    class="text-brand-700 hover:underline"
+                                    @click="openEdit(clinic)"
+                                >
                                     Edit
                                 </button>
                                 <button
@@ -186,10 +255,15 @@ const deleteClinic = (): void => {
 
         <Modal :show="editingId !== null" max-width="lg" @close="closeEdit">
             <form @submit.prevent="saveEdit" class="space-y-4 p-6">
-                <h3 class="text-lg font-semibold text-slate-900">Edit Clinic Branch</h3>
+                <h3 class="text-lg font-semibold text-slate-900">
+                    Edit Clinic Branch
+                </h3>
 
                 <div>
-                    <InputLabel for="edit-clinic-name" value="Clinic branch name" />
+                    <InputLabel
+                        for="edit-clinic-name"
+                        value="Clinic branch name"
+                    />
                     <TextInput
                         id="edit-clinic-name"
                         v-model="editForm.name"
@@ -200,11 +274,16 @@ const deleteClinic = (): void => {
                     <InputError :message="editForm.errors.name" class="mt-1" />
                 </div>
 
-                <div class="flex items-start justify-between gap-4 rounded-md border border-slate-200 p-4">
+                <div
+                    class="flex items-start justify-between gap-4 rounded-md border border-slate-200 p-4"
+                >
                     <div>
-                        <p class="text-sm font-medium text-slate-900">Active branch</p>
+                        <p class="text-sm font-medium text-slate-900">
+                            Active branch
+                        </p>
                         <p class="text-xs text-slate-500">
-                            Inactive branches are hidden from staff assignment and appointment booking entirely.
+                            Inactive branches are hidden from staff assignment
+                            and appointment booking entirely.
                         </p>
                     </div>
                     <input
@@ -214,12 +293,17 @@ const deleteClinic = (): void => {
                     />
                 </div>
 
-                <div class="flex items-start justify-between gap-4 rounded-md border border-slate-200 p-4">
+                <div
+                    class="flex items-start justify-between gap-4 rounded-md border border-slate-200 p-4"
+                >
                     <div>
-                        <p class="text-sm font-medium text-slate-900">Accepting new appointments</p>
+                        <p class="text-sm font-medium text-slate-900">
+                            Accepting new appointments
+                        </p>
                         <p class="text-xs text-slate-500">
-                            Pause new student bookings for this branch without deactivating it or affecting staff
-                            already assigned here.
+                            Pause new student bookings for this branch without
+                            deactivating it or affecting staff already assigned
+                            here.
                         </p>
                     </div>
                     <input
@@ -230,9 +314,12 @@ const deleteClinic = (): void => {
                 </div>
 
                 <div class="rounded-md border border-slate-200 p-4">
-                    <p class="text-sm font-medium text-slate-900">Services offered</p>
+                    <p class="text-sm font-medium text-slate-900">
+                        Services offered
+                    </p>
                     <p class="text-xs text-slate-500">
-                        Patients booking a service this branch doesn't offer won't be able to select it here.
+                        Patients booking a service this branch doesn't offer
+                        won't be able to select it here.
                     </p>
                     <div class="mt-3 flex flex-wrap gap-3">
                         <label
@@ -249,28 +336,68 @@ const deleteClinic = (): void => {
                             {{ service }}
                         </label>
                     </div>
-                    <InputError :message="editForm.errors.services" class="mt-2" />
+                    <InputError
+                        :message="editForm.errors.services"
+                        class="mt-2"
+                    />
                 </div>
 
                 <InputError :message="editForm.errors.is_active" class="mt-1" />
-                <InputError :message="editForm.errors.accepts_appointments" class="mt-1" />
+                <InputError
+                    :message="editForm.errors.accepts_appointments"
+                    class="mt-1"
+                />
 
                 <div class="flex justify-end gap-3">
-                    <button type="button" class="text-sm text-slate-600 hover:underline" @click="closeEdit">Cancel</button>
-                    <PrimaryButton :disabled="editForm.processing">Save changes</PrimaryButton>
+                    <button
+                        type="button"
+                        class="text-sm text-slate-600 hover:underline"
+                        @click="closeEdit"
+                    >
+                        Cancel
+                    </button>
+                    <PrimaryButton :disabled="editForm.processing"
+                        >Save changes</PrimaryButton
+                    >
                 </div>
             </form>
         </Modal>
 
         <ConfirmDialog
             :show="confirmingDeleteId !== null"
-            title="Delete Clinic Branch"
-            message="Are you sure you want to delete this clinic branch? This cannot be undone, and it will no longer be available for staff assignment or appointment booking."
-            confirm-label="Yes, delete it"
+            :title="`Delete ${confirmingDeleteClinic?.name ?? 'this clinic branch'}?`"
+            message="This cannot be undone. The branch is removed from staff assignment and appointment booking immediately."
+            confirm-label="Delete branch"
             cancel-label="Keep it"
-            :danger="true"
+            icon="trash"
+            tone="danger"
             @confirm="deleteClinic"
             @cancel="confirmingDeleteId = null"
+        />
+
+        <ConfirmDialog
+            :show="pendingToggle !== null"
+            :title="
+                pendingToggle?.is_active
+                    ? `Deactivate ${pendingToggle?.name}?`
+                    : `Activate ${pendingToggle?.name}?`
+            "
+            :message="
+                pendingToggle?.is_active
+                    ? 'Staff can no longer be assigned to this branch and it is removed from appointment booking.'
+                    : 'This branch becomes available for staff assignment and appointment booking again.'
+            "
+            :icon="pendingToggle?.is_active ? 'power' : 'check-circle'"
+            :tone="pendingToggle?.is_active ? 'danger' : 'success'"
+            :confirm-label="
+                pendingToggle?.is_active
+                    ? 'Deactivate branch'
+                    : 'Activate branch'
+            "
+            :processing="togglingId !== null"
+            processing-label="Saving…"
+            @confirm="toggleActive"
+            @cancel="cancelToggleActive"
         />
     </section>
 </template>

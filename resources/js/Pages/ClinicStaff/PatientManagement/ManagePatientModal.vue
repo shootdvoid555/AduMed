@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
-import { useForm } from '@inertiajs/vue3';
 import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
-import DepartmentSelect, { type Department } from '@/Components/DepartmentSelect.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import DepartmentSelect, {
+    type Department,
+} from '@/Components/DepartmentSelect.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
@@ -10,8 +11,10 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { useToast } from '@/composables/useToast';
 import type { PatientProfile } from '@/composables/usePatientProfileForm';
+import { useToast } from '@/composables/useToast';
+import { useForm } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 
 export interface ManagedPatient {
     type: 'student' | 'employee';
@@ -66,7 +69,11 @@ const passwordForm = useForm({
 const activationForm = useForm({});
 // The form sends no fields, so its errors type is empty; the server reports
 // refusals under `activation`.
-const activationError = computed(() => (activationForm.errors as Record<string, string | undefined>).activation);
+const activationError = computed(
+    () =>
+        (activationForm.errors as Record<string, string | undefined>)
+            .activation,
+);
 
 // Local, unsaved copy of the patient's record; rebuilt from the server props
 // each time the modal opens (or a different patient is chosen).
@@ -91,7 +98,8 @@ watch(
             is_athlete: profile.is_athlete ?? false,
             sport: profile.sport ?? '',
             is_student_assistant: profile.is_student_assistant ?? false,
-            student_assistant_department: profile.student_assistant_department ?? '',
+            student_assistant_department:
+                profile.student_assistant_department ?? '',
         }).reset();
         form.clearErrors();
         passwordForm.reset();
@@ -101,7 +109,10 @@ watch(
     { immediate: true },
 );
 
-const routeParams = () => ({ type: props.patient!.type, id: props.patient!.id });
+const routeParams = () => ({
+    type: props.patient!.type,
+    id: props.patient!.id,
+});
 
 const submit = (): void => {
     if (!props.patient) return;
@@ -120,33 +131,51 @@ const submit = (): void => {
 const sendActivationLink = (): void => {
     if (!props.patient) return;
 
-    activationForm.post(route('patient.management.activation-link', routeParams()), {
-        preserveScroll: true,
-        only: ['patients'],
-        onSuccess: () => success('Activation link sent to the patient\'s email.'),
-        onError: () => error('Could not send the activation link.'),
-    });
+    activationForm.post(
+        route('patient.management.activation-link', routeParams()),
+        {
+            preserveScroll: true,
+            only: ['patients'],
+            onSuccess: () =>
+                success("Activation link sent to the patient's email."),
+            onError: () => error('Could not send the activation link.'),
+        },
+    );
+};
+
+const confirmingReset = ref(false);
+
+const startResetPassword = (): void => {
+    if (!props.patient || !passwordForm.password) return;
+    confirmingReset.value = true;
 };
 
 const resetPassword = (): void => {
     if (!props.patient) return;
 
-    passwordForm.patch(route('patient.management.password.reset', routeParams()), {
-        preserveScroll: true,
-        only: ['patients'],
-        onSuccess: () => {
-            passwordForm.reset();
-            success('Password changed successfully.');
+    passwordForm.patch(
+        route('patient.management.password.reset', routeParams()),
+        {
+            preserveScroll: true,
+            only: ['patients'],
+            onSuccess: () => {
+                passwordForm.reset();
+                confirmingReset.value = false;
+                success('Password changed successfully.');
+            },
+            onError: () =>
+                error('Failed to change password. Please try again.'),
         },
-        onError: () => error('Failed to change password. Please try again.'),
-    });
+    );
 };
 </script>
 
 <template>
     <Modal :show="show" max-width="2xl" @close="emit('close')">
         <div v-if="patient" class="max-h-[85vh] overflow-y-auto p-6">
-            <h2 class="text-lg font-medium text-slate-900">Manage — {{ patient.name }}</h2>
+            <h2 class="text-lg font-medium text-slate-900">
+                Manage — {{ patient.name }}
+            </h2>
             <p class="mt-1 text-sm capitalize text-slate-500">
                 {{ patient.type }} · ID {{ patient.id }}
             </p>
@@ -167,35 +196,87 @@ const resetPassword = (): void => {
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <InputLabel for="manage_first_name" value="First name" />
-                        <TextInput id="manage_first_name" v-model="form.first_name" class="mt-1 block w-full" />
-                        <InputError class="mt-1" :message="form.errors.first_name" />
+                        <InputLabel
+                            for="manage_first_name"
+                            value="First name"
+                        />
+                        <TextInput
+                            id="manage_first_name"
+                            v-model="form.first_name"
+                            class="mt-1 block w-full"
+                        />
+                        <InputError
+                            class="mt-1"
+                            :message="form.errors.first_name"
+                        />
                     </div>
                     <div>
                         <InputLabel for="manage_last_name" value="Last name" />
-                        <TextInput id="manage_last_name" v-model="form.last_name" class="mt-1 block w-full" />
-                        <InputError class="mt-1" :message="form.errors.last_name" />
+                        <TextInput
+                            id="manage_last_name"
+                            v-model="form.last_name"
+                            class="mt-1 block w-full"
+                        />
+                        <InputError
+                            class="mt-1"
+                            :message="form.errors.last_name"
+                        />
                     </div>
                     <div>
-                        <InputLabel for="manage_middle_initial" value="Middle initial (optional)" />
-                        <TextInput id="manage_middle_initial" v-model="form.middle_initial" maxlength="1" class="mt-1 block w-full" />
-                        <InputError class="mt-1" :message="form.errors.middle_initial" />
+                        <InputLabel
+                            for="manage_middle_initial"
+                            value="Middle initial (optional)"
+                        />
+                        <TextInput
+                            id="manage_middle_initial"
+                            v-model="form.middle_initial"
+                            maxlength="1"
+                            class="mt-1 block w-full"
+                        />
+                        <InputError
+                            class="mt-1"
+                            :message="form.errors.middle_initial"
+                        />
                     </div>
                     <div>
-                        <InputLabel for="manage_suffix" value="Suffix (optional)" />
-                        <TextInput id="manage_suffix" v-model="form.suffix" maxlength="20" class="mt-1 block w-full" />
-                        <InputError class="mt-1" :message="form.errors.suffix" />
+                        <InputLabel
+                            for="manage_suffix"
+                            value="Suffix (optional)"
+                        />
+                        <TextInput
+                            id="manage_suffix"
+                            v-model="form.suffix"
+                            maxlength="20"
+                            class="mt-1 block w-full"
+                        />
+                        <InputError
+                            class="mt-1"
+                            :message="form.errors.suffix"
+                        />
                     </div>
                     <div>
                         <InputLabel for="manage_birthdate" value="Birthdate" />
-                        <TextInput id="manage_birthdate" type="date" v-model="form.birthdate" class="mt-1 block w-full" />
-                        <InputError class="mt-1" :message="form.errors.birthdate" />
+                        <TextInput
+                            id="manage_birthdate"
+                            type="date"
+                            v-model="form.birthdate"
+                            class="mt-1 block w-full"
+                        />
+                        <InputError
+                            class="mt-1"
+                            :message="form.errors.birthdate"
+                        />
                     </div>
                 </div>
 
                 <div>
                     <InputLabel for="manage_email" value="Email" />
-                    <TextInput id="manage_email" type="email" v-model="form.email" class="mt-1 block w-full" />
+                    <TextInput
+                        id="manage_email"
+                        type="email"
+                        v-model="form.email"
+                        class="mt-1 block w-full"
+                    />
                     <InputError class="mt-1" :message="form.errors.email" />
                 </div>
 
@@ -209,19 +290,38 @@ const resetPassword = (): void => {
                             :error="form.errors.college_id"
                         />
                         <div>
-                            <InputLabel for="manage_department" value="Department" />
-                            <TextInput id="manage_department" v-model="form.department" class="mt-1 block w-full" />
-                            <InputError class="mt-1" :message="form.errors.department" />
+                            <InputLabel
+                                for="manage_department"
+                                value="Department"
+                            />
+                            <TextInput
+                                id="manage_department"
+                                v-model="form.department"
+                                class="mt-1 block w-full"
+                            />
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.department"
+                            />
                         </div>
                         <div>
                             <InputLabel for="manage_program" value="Program" />
-                            <TextInput id="manage_program" v-model="form.program" class="mt-1 block w-full" />
-                            <InputError class="mt-1" :message="form.errors.program" />
+                            <TextInput
+                                id="manage_program"
+                                v-model="form.program"
+                                class="mt-1 block w-full"
+                            />
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.program"
+                            />
                         </div>
                     </div>
 
                     <div>
-                        <p class="mb-2 text-sm font-medium text-slate-700">Student athlete / student assistant</p>
+                        <p class="mb-2 text-sm font-medium text-slate-700">
+                            Student athlete / student assistant
+                        </p>
                         <StudentRoleFields :form="form" />
                     </div>
                 </template>
@@ -236,8 +336,12 @@ const resetPassword = (): void => {
                 />
 
                 <div class="flex justify-end gap-3">
-                    <SecondaryButton @click="emit('close')">Cancel</SecondaryButton>
-                    <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
+                    <SecondaryButton @click="emit('close')"
+                        >Cancel</SecondaryButton
+                    >
+                    <PrimaryButton :disabled="form.processing"
+                        >Save</PrimaryButton
+                    >
                 </div>
             </form>
 
@@ -247,33 +351,50 @@ const resetPassword = (): void => {
                 class="mt-8 space-y-4 border-t border-slate-100 pt-6"
             >
                 <div>
-                    <h3 class="text-sm font-medium text-slate-900">Pending portal activation</h3>
+                    <h3 class="text-sm font-medium text-slate-900">
+                        Pending portal activation
+                    </h3>
                     <p class="mt-1 text-xs text-slate-500">
-                        This patient hasn't activated their portal account, so their password can't be set here.
-                        Send an activation link to the email on file and they will set their own password.
-                        Clinic visits don't depend on this.
+                        This patient hasn't activated their portal account, so
+                        their password can't be set here. Send an activation
+                        link to the email on file and they will set their own
+                        password. Clinic visits don't depend on this.
                     </p>
                 </div>
 
                 <p v-if="!patient.email" class="text-xs text-amber-700">
-                    Add and save an email address first — confirm the patient's identity before recording it.
+                    Add and save an email address first — confirm the patient's
+                    identity before recording it.
                 </p>
                 <InputError :message="activationError" />
 
-                <PrimaryButton :disabled="activationForm.processing || !patient.email">Send activation link</PrimaryButton>
+                <PrimaryButton
+                    :disabled="activationForm.processing || !patient.email"
+                    >Send activation link</PrimaryButton
+                >
             </form>
 
-            <form v-else @submit.prevent="resetPassword" class="mt-8 space-y-4 border-t border-slate-100 pt-6">
+            <form
+                v-else
+                @submit.prevent="startResetPassword"
+                class="mt-8 space-y-4 border-t border-slate-100 pt-6"
+            >
                 <div>
-                    <h3 class="text-sm font-medium text-slate-900">Change password</h3>
+                    <h3 class="text-sm font-medium text-slate-900">
+                        Change password
+                    </h3>
                     <p class="mt-1 text-xs text-slate-500">
-                        Sets a new password immediately, without email verification. Use this when the patient cannot
-                        complete the normal password reset.
+                        Sets a new password immediately, without email
+                        verification. Use this when the patient cannot complete
+                        the normal password reset.
                     </p>
                 </div>
 
                 <div>
-                    <InputLabel for="patient_new_password" value="New password" />
+                    <InputLabel
+                        for="patient_new_password"
+                        value="New password"
+                    />
                     <TextInput
                         id="patient_new_password"
                         v-model="passwordForm.password"
@@ -281,11 +402,17 @@ const resetPassword = (): void => {
                         class="mt-1 block w-full"
                         autocomplete="new-password"
                     />
-                    <InputError class="mt-2" :message="passwordForm.errors.password" />
+                    <InputError
+                        class="mt-2"
+                        :message="passwordForm.errors.password"
+                    />
                 </div>
 
                 <div>
-                    <InputLabel for="patient_new_password_confirmation" value="Confirm new password" />
+                    <InputLabel
+                        for="patient_new_password_confirmation"
+                        value="Confirm new password"
+                    />
                     <TextInput
                         id="patient_new_password_confirmation"
                         v-model="passwordForm.password_confirmation"
@@ -295,8 +422,23 @@ const resetPassword = (): void => {
                     />
                 </div>
 
-                <PrimaryButton :disabled="passwordForm.processing">Change password</PrimaryButton>
+                <PrimaryButton :disabled="passwordForm.processing"
+                    >Change password</PrimaryButton
+                >
             </form>
         </div>
     </Modal>
+
+    <ConfirmDialog
+        :show="confirmingReset"
+        :title="`Reset password for ${patient?.name ?? 'this patient'}?`"
+        message="The patient can no longer log in with their old password. Give them the new one directly."
+        icon="key"
+        tone="danger"
+        confirm-label="Reset password"
+        :processing="passwordForm.processing"
+        processing-label="Resetting…"
+        @confirm="resetPassword"
+        @cancel="confirmingReset = false"
+    />
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
@@ -48,7 +49,13 @@ type HistoryRow = {
     occurred_on: string | null;
 };
 
-const props = defineProps<{ items: Item[]; history: HistoryRow[]; clinics: { id: number; name: string }[]; transfers: PendingTransfer[]; transferMode: 'incoming' | 'outgoing' }>();
+const props = defineProps<{
+    items: Item[];
+    history: HistoryRow[];
+    clinics: { id: number; name: string }[];
+    transfers: PendingTransfer[];
+    transferMode: 'incoming' | 'outgoing';
+}>();
 
 const form = useForm({
     inventory_item_id: '' as number | '',
@@ -124,24 +131,64 @@ const fefoPreview = computed(() => {
     return preview;
 });
 
+const confirmingDistribute = ref(false);
+
+function startSubmit() {
+    if (
+        !form.inventory_item_id ||
+        !form.quantity ||
+        !form.destination_clinic_id
+    )
+        return;
+    confirmingDistribute.value = true;
+}
+
 function submit() {
     form.post(route('inventory.distribute.store'), {
-        onSuccess: () =>
-            form.reset('quantity', 'destination_clinic_id', 'authorized_by'),
+        onSuccess: () => {
+            form.reset('quantity', 'destination_clinic_id', 'authorized_by');
+            confirmingDistribute.value = false;
+        },
     });
 }
 
+const destinationClinicName = computed(
+    () =>
+        props.clinics.find((c) => c.id === form.destination_clinic_id)?.name ??
+        '',
+);
+
 const confirmingTransferId = ref<number | null>(null);
 const transferError = ref<string>('');
+const pendingReceiveTransfer = ref<PendingTransfer | null>(null);
 
-function confirmTransfer(id: number) {
-    confirmingTransferId.value = id;
+function startConfirmTransfer(transfer: PendingTransfer) {
+    pendingReceiveTransfer.value = transfer;
     transferError.value = '';
-    router.patch(route('inventory.transfers.confirm', id), {}, {
-        preserveScroll: true,
-        onError: (errors) => (transferError.value = Object.values(errors)[0] ?? 'Could not confirm.'),
-        onFinish: () => (confirmingTransferId.value = null),
-    });
+}
+
+function cancelConfirmTransfer() {
+    if (confirmingTransferId.value !== null) return;
+    pendingReceiveTransfer.value = null;
+}
+
+function confirmTransfer() {
+    const transfer = pendingReceiveTransfer.value;
+    if (!transfer) return;
+    confirmingTransferId.value = transfer.id;
+    transferError.value = '';
+    router.patch(
+        route('inventory.transfers.confirm', transfer.id),
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => (pendingReceiveTransfer.value = null),
+            onError: (errors) =>
+                (transferError.value =
+                    Object.values(errors)[0] ?? 'Could not confirm.'),
+            onFinish: () => (confirmingTransferId.value = null),
+        },
+    );
 }
 </script>
 
@@ -150,7 +197,7 @@ function confirmTransfer(id: number) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
+            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
         >
             Distribute Items
         </h1>
@@ -164,7 +211,7 @@ function confirmTransfer(id: number) {
         <div class="grid gap-4 lg:grid-cols-3">
             <form
                 class="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
-                @submit.prevent="submit"
+                @submit.prevent="startSubmit"
             >
                 <div>
                     <h2
@@ -182,7 +229,11 @@ function confirmTransfer(id: number) {
                                 <option value="" disabled>
                                     Choose a clinic
                                 </option>
-                                <option v-for="clinic in clinics" :key="clinic.id" :value="clinic.id">
+                                <option
+                                    v-for="clinic in clinics"
+                                    :key="clinic.id"
+                                    :value="clinic.id"
+                                >
                                     {{ clinic.name }}
                                 </option>
                             </select>
@@ -227,8 +278,10 @@ function confirmTransfer(id: number) {
                                     :key="item.id"
                                     :value="item.id"
                                 >
-                                    [{{ item.item_code }}] {{ item.name }} ({{ item.clinic_branch ?? "Shared" }}) ·
-                                    {{ item.quantity }} {{ item.unit }} on hand
+                                    [{{ item.item_code }}] {{ item.name }} ({{
+                                        item.clinic_branch ?? 'Shared'
+                                    }}) · {{ item.quantity }} {{ item.unit }} on
+                                    hand
                                 </option>
                             </select>
                             <InputError
@@ -380,31 +433,47 @@ function confirmTransfer(id: number) {
 
         <section
             class="mt-6 rounded-lg border border-dashed bg-white p-5"
-            :class="transfers.length ? 'border-amber-300 bg-amber-50' : 'border-slate-200'"
+            :class="
+                transfers.length
+                    ? 'border-amber-300 bg-amber-50'
+                    : 'border-slate-200'
+            "
         >
             <div class="mb-3 flex items-center justify-between">
                 <h2 class="text-sm font-semibold text-slate-900">
-                    {{ transferMode === 'incoming' ? 'Incoming Transfers' : 'Pending Distributions' }}
+                    {{
+                        transferMode === 'incoming'
+                            ? 'Incoming Transfers'
+                            : 'Pending Distributions'
+                    }}
                 </h2>
                 <span
                     class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500"
                     >{{ transfers.length }} pending</span
                 >
             </div>
-            <p v-if="transferError" class="mb-2 text-xs text-red-600">{{ transferError }}</p>
+            <p v-if="transferError" class="mb-2 text-xs text-red-600">
+                {{ transferError }}
+            </p>
 
             <div
                 v-if="!transfers.length"
                 class="flex flex-col items-center gap-2 py-6 text-center"
             >
                 <AppIcon
-                    :name="transferMode === 'incoming' ? 'inbox-arrow-down' : 'truck'"
+                    :name="
+                        transferMode === 'incoming'
+                            ? 'inbox-arrow-down'
+                            : 'truck'
+                    "
                     class="h-8 w-8 text-slate-300"
                 />
                 <p class="text-sm text-slate-500">
-                    {{ transferMode === 'incoming'
-                        ? 'No incoming transfers right now.'
-                        : 'No distributions waiting for confirmation.' }}
+                    {{
+                        transferMode === 'incoming'
+                            ? 'No incoming transfers right now.'
+                            : 'No distributions waiting for confirmation.'
+                    }}
                 </p>
             </div>
 
@@ -417,16 +486,28 @@ function confirmTransfer(id: number) {
                     <div class="flex-1">
                         <div class="flex items-center gap-2">
                             <h4 class="font-semibold text-slate-900">
-                                {{ transfer.item_name }} · {{ transfer.quantity }} {{ transfer.unit }}
+                                {{ transfer.item_name }} ·
+                                {{ transfer.quantity }} {{ transfer.unit }}
                             </h4>
                             <span
                                 class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700"
                             >
-                                {{ transferMode === 'incoming' ? 'Pending' : 'Awaiting receipt' }}
+                                {{
+                                    transferMode === 'incoming'
+                                        ? 'Pending'
+                                        : 'Awaiting receipt'
+                                }}
                             </span>
                         </div>
-                        <div class="mt-2 flex flex-wrap items-center gap-4 text-sm text-slate-600">
-                            <span>{{ transfer.source_branch ?? 'Shared stock' }} → {{ transfer.destination_branch }}</span>
+                        <div
+                            class="mt-2 flex flex-wrap items-center gap-4 text-sm text-slate-600"
+                        >
+                            <span
+                                >{{
+                                    transfer.source_branch ?? 'Shared stock'
+                                }}
+                                → {{ transfer.destination_branch }}</span
+                            >
                             <span>{{ transfer.authorized_by }}</span>
                             <span>{{ transfer.occurred_on }}</span>
                         </div>
@@ -436,7 +517,7 @@ function confirmTransfer(id: number) {
                         type="button"
                         class="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
                         :disabled="confirmingTransferId === transfer.id"
-                        @click="confirmTransfer(transfer.id)"
+                        @click="startConfirmTransfer(transfer)"
                     >
                         Confirm received
                     </button>
@@ -444,4 +525,45 @@ function confirmTransfer(id: number) {
             </ul>
         </section>
     </div>
+
+    <ConfirmDialog
+        :show="confirmingDistribute"
+        :title="`Distribute ${form.quantity} ${selectedItem?.name ?? 'item'} to ${destinationClinicName}?`"
+        message="This deducts the quantity from stock immediately, drawing from the earliest-expiry batch first."
+        icon="truck"
+        tone="primary"
+        confirm-label="Distribute"
+        :processing="form.processing"
+        processing-label="Sending…"
+        @confirm="submit"
+        @cancel="confirmingDistribute = false"
+    >
+        <p>
+            Item: <strong>{{ selectedItem?.name }}</strong>
+        </p>
+        <p>
+            Quantity: <strong>{{ form.quantity }}</strong>
+            {{ selectedItem?.unit }}
+        </p>
+        <p>
+            To: <strong>{{ destinationClinicName }}</strong>
+        </p>
+        <p v-if="remainingAfter !== null">
+            Remaining after: <strong>{{ remainingAfter }}</strong>
+        </p>
+    </ConfirmDialog>
+
+    <ConfirmDialog
+        :show="pendingReceiveTransfer !== null"
+        :title="`Confirm receipt of ${pendingReceiveTransfer?.quantity ?? ''} ${pendingReceiveTransfer?.item_name ?? 'item'}?`"
+        message="This marks the transfer as received and adds the quantity to this branch's stock."
+        icon="inbox-arrow-down"
+        tone="primary"
+        confirm-label="Confirm received"
+        :processing="confirmingTransferId !== null"
+        processing-label="Confirming…"
+        :error="transferError || null"
+        @confirm="confirmTransfer"
+        @cancel="cancelConfirmTransfer"
+    />
 </template>
