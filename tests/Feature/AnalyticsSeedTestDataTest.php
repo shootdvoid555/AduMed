@@ -163,25 +163,26 @@ it('has at least eight completed consultations today', function () {
     expect(app(AnalyticsQueryService::class)->consultationsToday(seedFilters()))->toBeGreaterThanOrEqual(8);
 });
 
-it('shows two outbreak clusters and one below threshold', function () {
+it('shows two Warning clusters and one below threshold', function () {
     seedTestData();
 
     $clusters = app(AnalyticsQueryService::class)->clusters(seedFilters(['days' => 7]));
-    $outbreaks = $clusters->where('status', 'Outbreak');
+    // Freshly tripped and never reviewed: Warning, not yet Outbreak.
+    $warnings = $clusters->where('status', 'Warning');
 
-    expect($outbreaks->pluck('symptom')->all())->toContain('Cough', 'Fever')
-        ->and($outbreaks->count())->toBe(2)
+    expect($warnings->pluck('symptom')->all())->toContain('Cough', 'Fever')
+        ->and($warnings->count())->toBe(2)
         ->and($clusters->firstWhere(fn ($c) => $c['symptom'] === 'Colds' && $c['cases'] === 2)['status'])->toBe('Below threshold')
         ->and($clusters->firstWhere('symptom', 'Cough')['cases'])->toBeGreaterThanOrEqual(5)
         ->and($clusters->firstWhere('symptom', 'Fever')['patient_type'])->toBe('employee');
 });
 
-it('keeps every baseline quiet so only the designed clusters reach outbreak', function () {
+it('keeps every baseline quiet so only the designed clusters reach a Warning', function () {
     seedTestData();
 
     foreach ([7, 14, 30] as $days) {
-        $outbreaks = app(AnalyticsQueryService::class)->clusters(seedFilters(['days' => $days]))->where('status', 'Outbreak');
-        expect($outbreaks->pluck('symptom')->unique()->sort()->values()->all())->toBe(['Cough', 'Fever']);
+        $warnings = app(AnalyticsQueryService::class)->clusters(seedFilters(['days' => $days]))->where('status', 'Warning');
+        expect($warnings->pluck('symptom')->unique()->sort()->values()->all())->toBe(['Cough', 'Fever']);
     }
 });
 

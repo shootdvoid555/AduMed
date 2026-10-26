@@ -9,6 +9,7 @@ import DrillThroughModal from '@/Components/Analytics/DrillThroughModal.vue';
 import MetricGlyph, {
     type MetricGlyphName,
 } from '@/Components/Analytics/MetricGlyph.vue';
+import OutbreakStatusStrip from '@/Components/Analytics/OutbreakStatusStrip.vue';
 import SymptomClustersCard, {
     type Cluster,
 } from '@/Components/Analytics/SymptomClustersCard.vue';
@@ -45,6 +46,7 @@ type Tiles = {
     consultationsToday: number;
     cases: number;
     activeOutbreaks: number;
+    pendingWarnings: number;
     attackRate: {
         rate: number;
         unit_name: string | null;
@@ -72,6 +74,8 @@ const props = defineProps<{
 }>();
 
 const clusterSort = ref<'status' | 'attack_rate'>('status');
+const clustersCard = ref<InstanceType<typeof SymptomClustersCard>>();
+const reviewWarnings = () => clustersCard.value?.openWithStatus('Warning');
 
 // ─── Isolating one symptom on the epidemic curve ────────────────────────────
 // The isolated symptom lives in the URL (?isolate=cough) so a refresh or a shared
@@ -252,7 +256,6 @@ type MetricCard = {
 };
 
 const metricCards = computed<MetricCard[]>(() => {
-    const topOutbreak = props.clusters.find((c) => c.status === 'Outbreak');
     const alert = props.tiles.attackRate;
 
     return [
@@ -298,9 +301,10 @@ const metricCards = computed<MetricCard[]>(() => {
             key: 'outbreaks',
             label: 'Active Outbreaks',
             value: props.tiles.activeOutbreaks,
-            note: !topOutbreak
-                ? 'No clusters at outbreak level'
-                : `${topOutbreak.symptom} in ${topOutbreak.unit_name} leading`,
+            note:
+                props.tiles.pendingWarnings === 0
+                    ? 'No warnings pending'
+                    : `${props.tiles.pendingWarnings} warning${props.tiles.pendingWarnings === 1 ? '' : 's'} pending`,
             source: periodSource.value,
             infoLabel: 'About active outbreaks',
             info: 'Clusters (one symptom in one college or office) that reached Outbreak status in the date range: at least 3 cases on a day and at least the mean plus 3 standard deviations of the previous seven days.',
@@ -368,6 +372,11 @@ const activeStaffCard = computed(() => ({
                 :options="options"
                 :window="window"
                 @change="changeFilters"
+            />
+
+            <OutbreakStatusStrip
+                :clusters="clusters"
+                @review="reviewWarnings"
             />
 
             <section
@@ -499,6 +508,7 @@ const activeStaffCard = computed(() => ({
                 </div>
                 <div class="min-w-0 lg:col-span-3">
                     <SymptomClustersCard
+                        ref="clustersCard"
                         :clusters="clusters"
                         :range-text="rangeText"
                         :source-text="periodSourceWithPopulation"

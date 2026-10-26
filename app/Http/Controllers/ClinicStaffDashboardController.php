@@ -46,6 +46,7 @@ class ClinicStaffDashboardController extends Controller
                 'consultationsToday' => $analytics->consultationsToday($filters),
                 'cases' => $analytics->casesInWindow($filters),
                 'activeOutbreaks' => $clusters->where('status', 'Outbreak')->count(),
+                'pendingWarnings' => $clusters->where('status', 'Warning')->count(),
                 'attackRate' => $analytics->attackRateAlert($filters, $units),
             ],
             'epidemicCurve' => $curve,

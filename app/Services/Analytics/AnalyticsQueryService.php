@@ -2,6 +2,7 @@
 
 namespace App\Services\Analytics;
 
+use App\Models\OutbreakReview;
 use App\Models\StudentAppointment;
 use App\Services\OutbreakAnalyticsService;
 use App\Services\OutbreakDetectionService;
@@ -231,9 +232,15 @@ class AnalyticsQueryService
     // ─── Clusters (symptom x college or office) ────────────────────────────
 
     /**
-     * One row per symptom and unit with cases in the window. Status applies the
-     * outbreak rule to every day of the window: at least MIN_ABSOLUTE_CASES
-     * cases on the day and at least mean + 3 SD of the previous seven days.
+     * One row per symptom and unit with cases in the window. The detection
+     * rule is unchanged (at least MIN_ABSOLUTE_CASES cases on a day and at
+     * least mean + 3 SD of the previous seven days), but a tripped rule is
+     * now a Warning, not an Outbreak: it only becomes Outbreak once staff
+     * confirm it (and Dismissed if staff dismiss it) via outbreak_reviews,
+     * keyed to the cluster's current episode (the contiguous run of tripped
+     * days ending at or before the window's last day). A cluster that goes
+     * quiet and trips again later starts a new episode and is a fresh
+     * Warning, even if an earlier episode was confirmed or dismissed.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -243,26 +250,27 @@ class AnalyticsQueryService
         $baselineDays = OutbreakDetectionService::BASELINE_DAYS;
 
         $rows = $this->symptomCases($f, $start->subDays($baselineDays), $end)
-            ->select('fs.symptom_key', 's.name as symptom', 'f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
+            ->select('fs.symptom_key', 's.name as symptom', 'f.affiliation_key', 'a.unit_name', 'a.unit_type', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
             ->selectRaw('COUNT(*) as n')
-            ->groupBy('fs.symptom_key', 's.name', 'f.affiliation_key', 'a.unit_name', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
+            ->groupBy('fs.symptom_key', 's.name', 'f.affiliation_key', 'a.unit_name', 'a.unit_type', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
             ->get();
 
         $dayOffset = fn (int $i) => self::dateKey($start->addDays($i));
+        $reviews = $this->currentReviews();
 
         return $rows
             ->groupBy(fn ($row) => $row->symptom_key.'|'.$row->affiliation_key)
-            ->map(function (Collection $group) use ($f, $start, $baselineDays, $dayOffset) {
+            ->map(function (Collection $group) use ($f, $start, $baselineDays, $dayOffset, $reviews) {
                 $counts = $group->pluck('n', 'date_key')->map(fn ($n) => (int) $n);
                 $first = $group->first();
 
                 $cases = 0;
-                $firstOutbreakDay = null;
-                $firstOutbreakThreshold = null;
                 $peakDay = null;
                 $peakCount = 0;
                 $peakThreshold = null;
                 $firstCaseDay = null;
+                /** @var array<int, array{day: \Carbon\CarbonImmutable, threshold: float}> */
+                $trippedDays = [];
 
                 for ($i = 0; $i < $f->days; $i++) {
                     $key = $dayOffset($i);
@@ -284,8 +292,8 @@ class AnalyticsQueryService
                     if ($count > $peakCount) {
                         [$peakCount, $peakDay, $peakThreshold] = [$count, $day, $threshold];
                     }
-                    if ($firstOutbreakDay === null && OutbreakThreshold::isOutbreak($count, $threshold)) {
-                        [$firstOutbreakDay, $firstOutbreakThreshold] = [$day, $threshold];
+                    if (OutbreakThreshold::isOutbreak($count, $threshold)) {
+                        $trippedDays[$i] = ['day' => $day, 'threshold' => $threshold];
                     }
                 }
 
@@ -293,29 +301,86 @@ class AnalyticsQueryService
                     return null;
                 }
 
-                $isOutbreak = $firstOutbreakDay !== null;
+                // The current episode is the most recent contiguous run of
+                // tripped days: walk backward from the last tripped day
+                // while the day indexes stay consecutive.
+                $episodeStart = null;
+                $episodeEnd = null;
+                $episodeThreshold = null;
+                if ($trippedDays !== []) {
+                    $indexes = array_keys($trippedDays);
+                    $lastIndex = end($indexes);
+                    $runStart = $lastIndex;
+                    while (isset($trippedDays[$runStart - 1])) {
+                        $runStart--;
+                    }
+                    $episodeStart = $trippedDays[$runStart]['day'];
+                    $episodeEnd = $trippedDays[$lastIndex]['day'];
+                    $episodeThreshold = $trippedDays[$runStart]['threshold'];
+                }
+
+                $tripped = $episodeStart !== null;
+                $status = 'Below threshold';
+                $review = null;
+
+                if ($tripped) {
+                    $reviewKey = OutbreakReview::keyFor($first->symptom, $first->unit_type, $first->unit_name, $first->patient_type, $episodeStart->toDateString());
+                    $decision = $reviews->get($reviewKey);
+                    $status = match ($decision?->status) {
+                        OutbreakReview::STATUS_CONFIRMED => 'Outbreak',
+                        OutbreakReview::STATUS_DISMISSED => 'Dismissed',
+                        default => 'Warning',
+                    };
+                    if ($decision !== null) {
+                        $review = [
+                            'id' => $decision->id,
+                            'status' => $decision->status,
+                            'by' => $decision->decidedBy?->user?->name ?? 'Unknown',
+                            'at' => $decision->decided_at->toIso8601String(),
+                            'note' => $decision->note,
+                        ];
+                    }
+                }
 
                 return [
-                    'status' => $isOutbreak ? 'Outbreak' : 'Below threshold',
+                    'status' => $status,
                     'symptom' => $first->symptom,
                     'symptom_key' => (int) $first->symptom_key,
                     'unit_key' => (int) $first->affiliation_key,
+                    'unit_type' => $first->unit_type,
                     'college_id' => $first->college_id !== null ? (int) $first->college_id : null,
                     'department_id' => $first->department_id !== null ? (int) $first->department_id : null,
                     'unit_name' => $first->unit_name,
                     'patient_type' => $first->patient_type,
                     'cases' => $cases,
-                    'threshold' => round($isOutbreak ? $firstOutbreakThreshold : $peakThreshold, 1),
+                    'threshold' => round($tripped ? $episodeThreshold : $peakThreshold, 1),
                     'attack_rate' => $this->attackRate($cases, (int) $first->population),
-                    'first_detected' => ($isOutbreak ? $firstOutbreakDay : $firstCaseDay)->toDateString(),
+                    'first_detected' => ($tripped ? $episodeStart : $firstCaseDay)->toDateString(),
+                    'episode_start' => $episodeStart?->toDateString(),
+                    'episode_end' => $episodeEnd?->toDateString(),
+                    'review' => $review,
                 ];
             })
             ->filter()
             ->sort(function (array $a, array $b) {
-                return [$a['status'] === 'Outbreak' ? 0 : 1, -($a['attack_rate'] ?? -1), -$a['cases']]
-                    <=> [$b['status'] === 'Outbreak' ? 0 : 1, -($b['attack_rate'] ?? -1), -$b['cases']];
+                $rank = fn (array $c) => match ($c['status']) {
+                    'Warning' => 0,
+                    'Outbreak' => 1,
+                    'Dismissed' => 2,
+                    default => 3,
+                };
+
+                return [$rank($a), -($a['attack_rate'] ?? -1), -$a['cases']]
+                    <=> [$rank($b), -($b['attack_rate'] ?? -1), -$b['cases']];
             })
             ->values();
+    }
+
+    /** Every review keyed for O(1) lookup while building cluster rows; the table is small, never paginated. */
+    private function currentReviews(): Collection
+    {
+        return OutbreakReview::query()->with('decidedBy.user')->get()
+            ->keyBy(fn (OutbreakReview $r) => OutbreakReview::keyFor($r->symptom_name, $r->unit_type, $r->unit_name, $r->patient_type, $r->episode_start->toDateString()));
     }
 
     // ─── Epidemic curve ────────────────────────────────────────────────────
