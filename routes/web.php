@@ -9,6 +9,7 @@ use App\Http\Controllers\ClinicStaff\ClinicTrafficStatusController;
 use App\Http\Controllers\ClinicStaff\CsvTemplateController;
 use App\Http\Controllers\ClinicStaff\InventoryController;
 use App\Http\Controllers\ClinicStaff\OdontogramController;
+use App\Http\Controllers\ClinicStaff\OutbreakReviewController;
 use App\Http\Controllers\ClinicStaff\OutbreakSymptomEligibilityController;
 use App\Http\Controllers\ClinicStaff\PatientManagementController;
 use App\Http\Controllers\ClinicStaff\PatientRegistrationController;
@@ -58,6 +59,13 @@ Route::get('/dashboard/epidemic-curve', [ClinicStaffDashboardController::class, 
 Route::get('/dashboard/consultations-today', [ClinicStaffDashboardController::class, 'consultationsTodayBreakdown'])
     ->middleware(['auth', 'permission:overview'])
     ->name('dashboard.consultations-today');
+
+// Confirm or dismiss one episode of a tripped outbreak-detection rule. Same
+// roles that can already view the dashboard, since this is part of using it.
+Route::middleware(['auth', 'permission:overview'])->prefix('dashboard/outbreak-reviews')->name('dashboard.outbreak-reviews.')->group(function () {
+    Route::post('/', [OutbreakReviewController::class, 'store'])->name('store');
+    Route::delete('/{outbreak_review}', [OutbreakReviewController::class, 'destroy'])->name('destroy');
+});
 
 // Drill-through from the Outbreak Analytics widgets down to the consultations behind a number.
 Route::middleware(['auth', 'permission:overview'])->prefix('dashboard/drill-through')->name('dashboard.drill-through.')->group(function () {

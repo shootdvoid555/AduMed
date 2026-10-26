@@ -3,6 +3,7 @@
 use App\Models\AnalyticsAuditLog;
 use App\Models\Clinic;
 use App\Models\Employee;
+use App\Models\OutbreakReview;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Services\Analytics\AnalyticsFilters;
@@ -291,7 +292,7 @@ it('drill-through for Consultations Today lists every completed consultation tod
     expect($rows)->toBe($tile)->and($tile)->toBe(6);
 });
 
-it('marks a symptom spike as an outbreak and keeps the rule in step with the detection service', function () {
+it('marks a symptom spike as a Warning (not yet an Outbreak) and keeps the rule in step with the detection service', function () {
     dbTrackedSymptom('Cough');
     foreach (range(1, 6) as $i) {
         dbStudent(202450000 + $i, 'College of Engineering');
@@ -304,13 +305,18 @@ it('marks a symptom spike as an outbreak and keeps the rule in step with the det
     $clusters = app(AnalyticsQueryService::class)->clusters(analyticsFilters(['days' => 7]));
     $cluster = $clusters->first();
 
-    expect($cluster['status'])->toBe('Outbreak')
+    // A tripped rule is a Warning until staff confirm it, never an Outbreak
+    // on its own, so the system does not cry "Outbreak" by itself.
+    expect($cluster['status'])->toBe('Warning')
         ->and($cluster['symptom'])->toBe('Cough')
         ->and($cluster['unit_name'])->toBe('College of Engineering')
+        ->and($cluster['unit_type'])->toBe('college')
         ->and($cluster['cases'])->toBe(7)
-        ->and($cluster['first_detected'])->toBe(now()->toDateString());
+        ->and($cluster['first_detected'])->toBe(now()->toDateString())
+        ->and($cluster['episode_start'])->toBe(now()->toDateString())
+        ->and($cluster['review'])->toBeNull();
 
-    // Same day, same series, same numbers as the existing detection logic.
+    // Same day, same series, same numbers as the existing (separate) detection logic.
     $anomaly = app(OutbreakDetectionService::class)->detectAnomalies()->firstWhere('symptom_name', 'Cough');
     expect($anomaly['status'])->toBe('Outbreak')
         ->and($anomaly['current_cases'])->toBe(6)
@@ -329,7 +335,7 @@ it('keeps a small cluster below the outbreak threshold', function () {
     expect($cluster['status'])->toBe('Below threshold')->and($cluster['cases'])->toBe(2);
 });
 
-it('sorts outbreak clusters first and then by attack rate', function () {
+it('sorts Warning clusters first and then by attack rate', function () {
     dbTrackedSymptom('Fever');
     dbTrackedSymptom('Headache');
     foreach (range(1, 4) as $i) {
@@ -343,8 +349,165 @@ it('sorts outbreak clusters first and then by attack rate', function () {
 
     $clusters = app(AnalyticsQueryService::class)->clusters(analyticsFilters([]));
 
-    expect($clusters->pluck('status')->first())->toBe('Outbreak')
+    expect($clusters->pluck('status')->first())->toBe('Warning')
         ->and($clusters->last()['status'])->toBe('Below threshold');
+});
+
+// ─── Outbreak review (Confirm / Dismiss / Undo) ────────────────────────────
+
+function postOutbreakReview(array $cluster, string $decision, ?string $note = null): \Illuminate\Testing\TestResponse
+{
+    return test()->actingAs(staffUser(Role::DIRECTOR))->postJson('/dashboard/outbreak-reviews', [
+        'symptom' => $cluster['symptom'],
+        'unit_type' => $cluster['unit_type'],
+        'unit_name' => $cluster['unit_name'],
+        'patient_type' => $cluster['patient_type'],
+        'episode_start' => $cluster['episode_start'],
+        'episode_end' => $cluster['episode_end'],
+        'decision' => $decision,
+        'note' => $note,
+    ]);
+}
+
+it('lets staff confirm a Warning, turning it into an Outbreak that counts in the tiles', function () {
+    dbTrackedSymptom('Mumps');
+    foreach (range(1, 6) as $i) {
+        dbStudent(202480000 + $i, 'College of Nursing');
+        dbVisit(202480000 + $i, 0, ['Mumps']);
+    }
+    $filters = analyticsFilters(['days' => 7]);
+    $service = app(AnalyticsQueryService::class);
+    $warning = $service->clusters($filters)->firstWhere('symptom', 'Mumps');
+    expect($warning['status'])->toBe('Warning');
+
+    postOutbreakReview($warning, 'confirmed', 'Confirmed by nursing lead')->assertOk();
+
+    $clusters = $service->clusters($filters);
+    $confirmed = $clusters->firstWhere('symptom', 'Mumps');
+
+    expect($confirmed['status'])->toBe('Outbreak')
+        ->and($confirmed['review']['status'])->toBe('confirmed')
+        ->and($confirmed['review']['note'])->toBe('Confirmed by nursing lead')
+        ->and($clusters->where('status', 'Outbreak')->count())->toBe(1)
+        ->and($clusters->where('status', 'Warning')->count())->toBe(0);
+});
+
+it('lets staff dismiss a Warning, hiding it from both counts', function () {
+    dbTrackedSymptom('Chickenpox');
+    foreach (range(1, 6) as $i) {
+        dbStudent(202481000 + $i, 'College of Engineering');
+        dbVisit(202481000 + $i, 0, ['Chickenpox']);
+    }
+    $filters = analyticsFilters(['days' => 7]);
+    $service = app(AnalyticsQueryService::class);
+    $warning = $service->clusters($filters)->firstWhere('symptom', 'Chickenpox');
+
+    postOutbreakReview($warning, 'dismissed')->assertOk();
+
+    $clusters = $service->clusters($filters);
+    expect($clusters->firstWhere('symptom', 'Chickenpox')['status'])->toBe('Dismissed')
+        ->and($clusters->where('status', 'Outbreak')->count())->toBe(0)
+        ->and($clusters->where('status', 'Warning')->count())->toBe(0);
+});
+
+it('returns to Warning for a fresh episode even if an earlier episode for the same symptom and unit was reviewed', function () {
+    dbTrackedSymptom('Measles');
+    foreach (range(1, 6) as $i) {
+        dbStudent(202482000 + $i, 'College of Nursing');
+        dbVisit(202482000 + $i, 0, ['Measles']);
+    }
+    $filters = analyticsFilters(['days' => 7]);
+    $service = app(AnalyticsQueryService::class);
+    $warning = $service->clusters($filters)->firstWhere('symptom', 'Measles');
+
+    // A decision keyed to a different (earlier) episode_start must not apply
+    // to the current episode: a cluster that goes quiet and trips again
+    // later is a fresh Warning, not whatever the last episode was decided.
+    OutbreakReview::create([
+        'symptom_name' => $warning['symptom'],
+        'unit_type' => $warning['unit_type'],
+        'unit_name' => $warning['unit_name'],
+        'patient_type' => $warning['patient_type'],
+        'status' => 'confirmed',
+        'episode_start' => now()->subDays(30)->toDateString(),
+        'decided_at' => now(),
+    ]);
+
+    expect($service->clusters($filters)->firstWhere('symptom', 'Measles')['status'])->toBe('Warning');
+});
+
+it('keeps a confirmed decision after analytics:rebuild rebuilds the affiliation dimension', function () {
+    dbTrackedSymptom('Rubella');
+    foreach (range(1, 6) as $i) {
+        dbStudent(202483000 + $i, 'College of Nursing');
+        dbVisit(202483000 + $i, 0, ['Rubella']);
+    }
+    $filters = analyticsFilters(['days' => 7]);
+    $service = app(AnalyticsQueryService::class);
+    $warning = $service->clusters($filters)->firstWhere('symptom', 'Rubella');
+
+    postOutbreakReview($warning, 'confirmed')->assertOk();
+
+    app(\App\Services\Analytics\AnalyticsRefreshService::class)->rebuild();
+
+    expect($service->clusters($filters)->firstWhere('symptom', 'Rubella')['status'])->toBe('Outbreak');
+});
+
+it('lets staff undo a decision, returning the cluster to Warning', function () {
+    dbTrackedSymptom('Mono');
+    foreach (range(1, 6) as $i) {
+        dbStudent(202484000 + $i, 'College of Nursing');
+        dbVisit(202484000 + $i, 0, ['Mono']);
+    }
+    $filters = analyticsFilters(['days' => 7]);
+    $service = app(AnalyticsQueryService::class);
+    $warning = $service->clusters($filters)->firstWhere('symptom', 'Mono');
+    $user = staffUser(Role::DIRECTOR);
+
+    $reviewId = postOutbreakReview($warning, 'confirmed')->assertOk()->json('id');
+
+    $this->actingAs($user)->deleteJson("/dashboard/outbreak-reviews/{$reviewId}")->assertOk();
+
+    expect($service->clusters($filters)->firstWhere('symptom', 'Mono')['status'])->toBe('Warning');
+});
+
+it('refuses outbreak review actions from a role without the overview permission', function () {
+    $physician = staffUser(Role::PHYSICIAN);
+
+    $this->actingAs($physician)->postJson('/dashboard/outbreak-reviews', [
+        'symptom' => 'Cough', 'unit_type' => 'college', 'unit_name' => 'X',
+        'patient_type' => 'student', 'episode_start' => now()->toDateString(), 'decision' => 'confirmed',
+    ])->assertForbidden();
+
+    $review = OutbreakReview::create([
+        'symptom_name' => 'Cough', 'unit_type' => 'college', 'unit_name' => 'X',
+        'patient_type' => 'student', 'status' => 'confirmed',
+        'episode_start' => now()->toDateString(), 'decided_at' => now(),
+    ]);
+    $this->actingAs($physician)->deleteJson("/dashboard/outbreak-reviews/{$review->id}")->assertForbidden();
+});
+
+it('reflects confirmed and pending counts on the dashboard tiles', function () {
+    dbTrackedSymptom('Scabies');
+    foreach (range(1, 6) as $i) {
+        dbStudent(202485000 + $i, 'College of Nursing');
+        dbVisit(202485000 + $i, 0, ['Scabies']);
+    }
+    dbTrackedSymptom('Impetigo');
+    foreach (range(1, 6) as $i) {
+        dbStudent(202486000 + $i, 'College of Engineering');
+        dbVisit(202486000 + $i, 0, ['Impetigo']);
+    }
+    $filters = analyticsFilters(['days' => 7]);
+    $service = app(AnalyticsQueryService::class);
+    $warning = $service->clusters($filters)->firstWhere('symptom', 'Scabies');
+
+    postOutbreakReview($warning, 'confirmed')->assertOk();
+
+    $this->actingAs(staffUser(Role::DIRECTOR))->get('/dashboard?days=7')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('tiles.activeOutbreaks', 1)
+            ->where('tiles.pendingWarnings', 1));
 });
 
 it('threshold math mirrors the detection service formula', function () {

@@ -9,6 +9,7 @@ const cluster = (over: Partial<Cluster>): Cluster => ({
     symptom: 'Cough',
     symptom_key: 1,
     unit_key: 1,
+    unit_type: 'college',
     college_id: null,
     department_id: null,
     unit_name: 'CCIS',
@@ -17,6 +18,9 @@ const cluster = (over: Partial<Cluster>): Cluster => ({
     threshold: 3,
     attack_rate: null,
     first_detected: '2026-10-01',
+    episode_start: null,
+    episode_end: null,
+    review: null,
     ...over,
 });
 
@@ -103,5 +107,32 @@ describe('SymptomClustersCard preview (card no longer grows in place)', () => {
                 .findAll('button')
                 .some((b) => b.text().includes('View all clusters')),
         ).toBe(false);
+    });
+
+    it('shows a Warning preview row with its status badge, with no review actions (those live only in the modal)', () => {
+        const clusters = [
+            cluster({
+                symptom: 'Sym-Warn',
+                cases: 4,
+                status: 'Warning',
+                episode_start: '2026-10-20',
+            }),
+        ];
+        const wrapper = mountCard(clusters);
+
+        expect(wrapper.text()).toContain('Warning');
+        expect(wrapper.text()).not.toContain('Confirm outbreak');
+        expect(wrapper.text()).not.toContain('Dismiss');
+    });
+
+    it('exposes openWithStatus for the dashboard status strip to call', () => {
+        // Not exercised end-to-end here: calling it flips showModal, which
+        // drives Modal.vue's <dialog>.showModal() — real in a browser, but
+        // unimplemented in jsdom. The exposed API shape is what this checks.
+        const wrapper = mountCard([
+            cluster({ status: 'Warning', episode_start: '2026-10-20' }),
+        ]);
+
+        expect(typeof wrapper.vm.openWithStatus).toBe('function');
     });
 });
