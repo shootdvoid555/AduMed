@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { Head, useForm, router } from '@inertiajs/vue3';
-import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import LayoutTeleport from '@/Components/LayoutTeleport.vue';
-import InputLabel from '@/Components/InputLabel.vue';
 import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
-import SecondaryButton from '@/Components/SecondaryButton.vue';
-import ClinicBranchesSection from './ClinicBranchesSection.vue';
-import SymptomManagementSection from './SymptomManagementSection.vue';
-import OutbreakSymptomEligibilitySection from './OutbreakSymptomEligibilitySection.vue';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import type { BodyRegion } from '@/types/clinical';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import ClinicBranchesSection from './ClinicBranchesSection.vue';
+import OutbreakSymptomEligibilitySection from './OutbreakSymptomEligibilitySection.vue';
+import PopulationMasterlistSection from './PopulationMasterlistSection.vue';
+import SymptomManagementSection from './SymptomManagementSection.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -33,15 +33,42 @@ interface AcademicTerm {
 const props = defineProps<{
     outbreakAttackRateThreshold: number;
     academicTerms: AcademicTerm[];
-    clinics: {
-        id: number;
-        name: string;
-        is_active: boolean;
-        accepts_appointments: boolean;
-        services: string[] | null;
-    }[] | null;
+    clinics:
+        | {
+              id: number;
+              name: string;
+              is_active: boolean;
+              accepts_appointments: boolean;
+              services: string[] | null;
+          }[]
+        | null;
     clinicServices: string[];
     bodyRegions: BodyRegion[];
+    masterlistDepartments: {
+        id: number;
+        name: string;
+        population: number | null;
+        population_source: string | null;
+        population_term: string | null;
+    }[];
+    masterlistColleges: {
+        id: number;
+        name: string;
+        population: number | null;
+        population_source: string | null;
+        population_term: string | null;
+    }[];
+    masterlistPreview?: {
+        token: string;
+        unitType: 'office' | 'college';
+        matched: { id: number; name: string; population: number }[];
+        unmatchedRows: { row: number; name: string; population: number }[];
+        grandTotal: number;
+    } | null;
+    masterlistImportResult?: {
+        updated: number;
+        unitType: 'office' | 'college';
+    } | null;
 }>();
 
 const form = useForm({
@@ -79,14 +106,24 @@ const setActiveTerm = (term: AcademicTerm): void => {
     <Head title="System Settings" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">System Settings</h1>
+        <h1
+            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+        >
+            System Settings
+        </h1>
     </LayoutTeleport>
 
     <div class="p-4 sm:p-6 lg:p-8">
         <div class="mx-auto max-w-3xl space-y-4">
-            <form @submit.prevent="submit" class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
+            <form
+                @submit.prevent="submit"
+                class="space-y-4 rounded-lg bg-white p-6 shadow-sm"
+            >
                 <div>
-                    <InputLabel for="threshold" value="Outbreak attack rate threshold (%)" />
+                    <InputLabel
+                        for="threshold"
+                        value="Outbreak attack rate threshold (%)"
+                    />
                     <input
                         id="threshold"
                         v-model.number="form.outbreak_attack_rate_threshold"
@@ -98,43 +135,93 @@ const setActiveTerm = (term: AcademicTerm): void => {
                         class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
                     <p class="mt-1 text-xs text-slate-500">
-                        A college/department is flagged as an active outbreak once its 7-day attack rate reaches
-                        this percentage. Currently {{ props.outbreakAttackRateThreshold }}%.
+                        A college/department is flagged as an active outbreak
+                        once its 7-day attack rate reaches this percentage.
+                        Currently {{ props.outbreakAttackRateThreshold }}%.
                     </p>
-                    <InputError :message="form.errors.outbreak_attack_rate_threshold" class="mt-1" />
+                    <InputError
+                        :message="form.errors.outbreak_attack_rate_threshold"
+                        class="mt-1"
+                    />
                 </div>
 
-                <PrimaryButton :disabled="form.processing">Save settings</PrimaryButton>
-                <p v-if="form.recentlySuccessful" class="text-sm text-green-600">Saved.</p>
+                <PrimaryButton :disabled="form.processing"
+                    >Save settings</PrimaryButton
+                >
+                <p
+                    v-if="form.recentlySuccessful"
+                    class="text-sm text-green-600"
+                >
+                    Saved.
+                </p>
             </form>
 
             <div class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
                 <div>
-                    <h2 class="text-lg font-bold text-slate-900">Academic Calendar Management</h2>
+                    <h2 class="text-lg font-bold text-slate-900">
+                        Academic Calendar Management
+                    </h2>
                     <p class="mt-1 text-sm text-slate-600">
-                        Define school years and semesters used to filter reports by academic period. The active
-                        term is the default selection in report filters.
+                        Define school years and semesters used to filter reports
+                        by academic period. The active term is the default
+                        selection in report filters.
                     </p>
                 </div>
 
-                <div v-if="academicTerms.length" class="overflow-x-auto rounded-lg border border-slate-200">
+                <div
+                    v-if="academicTerms.length"
+                    class="overflow-x-auto rounded-lg border border-slate-200"
+                >
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
                         <thead class="bg-slate-50">
                             <tr>
-                                <th class="px-4 py-2 text-left font-semibold text-slate-700">School Year</th>
-                                <th class="px-4 py-2 text-left font-semibold text-slate-700">Semester</th>
-                                <th class="px-4 py-2 text-left font-semibold text-slate-700">Start</th>
-                                <th class="px-4 py-2 text-left font-semibold text-slate-700">End</th>
-                                <th class="px-4 py-2 text-left font-semibold text-slate-700">Active</th>
+                                <th
+                                    class="px-4 py-2 text-left font-semibold text-slate-700"
+                                >
+                                    School Year
+                                </th>
+                                <th
+                                    class="px-4 py-2 text-left font-semibold text-slate-700"
+                                >
+                                    Semester
+                                </th>
+                                <th
+                                    class="px-4 py-2 text-left font-semibold text-slate-700"
+                                >
+                                    Start
+                                </th>
+                                <th
+                                    class="px-4 py-2 text-left font-semibold text-slate-700"
+                                >
+                                    End
+                                </th>
+                                <th
+                                    class="px-4 py-2 text-left font-semibold text-slate-700"
+                                >
+                                    Active
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <template v-for="term in academicTerms" :key="term.id">
+                            <template
+                                v-for="term in academicTerms"
+                                :key="term.id"
+                            >
                                 <tr>
-                                    <td class="px-4 py-2 font-medium text-slate-900">{{ term.school_year }}</td>
-                                    <td class="px-4 py-2 text-slate-600">{{ term.semester }}</td>
-                                    <td class="px-4 py-2 text-slate-600">{{ term.start_date }}</td>
-                                    <td class="px-4 py-2 text-slate-600">{{ term.end_date }}</td>
+                                    <td
+                                        class="px-4 py-2 font-medium text-slate-900"
+                                    >
+                                        {{ term.school_year }}
+                                    </td>
+                                    <td class="px-4 py-2 text-slate-600">
+                                        {{ term.semester }}
+                                    </td>
+                                    <td class="px-4 py-2 text-slate-600">
+                                        {{ term.start_date }}
+                                    </td>
+                                    <td class="px-4 py-2 text-slate-600">
+                                        {{ term.end_date }}
+                                    </td>
                                     <td class="px-4 py-2">
                                         <button
                                             v-if="!term.is_active"
@@ -156,10 +243,17 @@ const setActiveTerm = (term: AcademicTerm): void => {
                         </tbody>
                     </table>
                 </div>
-                <p v-else class="text-sm text-slate-500">No academic terms yet. Add one below.</p>
+                <p v-else class="text-sm text-slate-500">
+                    No academic terms yet. Add one below.
+                </p>
 
-                <form @submit.prevent="submitTerm" class="space-y-4 rounded-lg border border-slate-200 p-4">
-                    <h3 class="text-sm font-semibold text-slate-900">Add Academic Term</h3>
+                <form
+                    @submit.prevent="submitTerm"
+                    class="space-y-4 rounded-lg border border-slate-200 p-4"
+                >
+                    <h3 class="text-sm font-semibold text-slate-900">
+                        Add Academic Term
+                    </h3>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <InputLabel for="school_year" value="School Year" />
@@ -171,7 +265,10 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 required
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
-                            <InputError :message="termForm.errors.school_year" class="mt-1" />
+                            <InputError
+                                :message="termForm.errors.school_year"
+                                class="mt-1"
+                            />
                         </div>
                         <div>
                             <InputLabel for="semester" value="Semester" />
@@ -183,10 +280,16 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 required
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
-                            <InputError :message="termForm.errors.semester" class="mt-1" />
+                            <InputError
+                                :message="termForm.errors.semester"
+                                class="mt-1"
+                            />
                         </div>
                         <div>
-                            <InputLabel for="term_start_date" value="Start Date" />
+                            <InputLabel
+                                for="term_start_date"
+                                value="Start Date"
+                            />
                             <input
                                 id="term_start_date"
                                 v-model="termForm.start_date"
@@ -194,7 +297,10 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 required
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
-                            <InputError :message="termForm.errors.start_date" class="mt-1" />
+                            <InputError
+                                :message="termForm.errors.start_date"
+                                class="mt-1"
+                            />
                         </div>
                         <div>
                             <InputLabel for="term_end_date" value="End Date" />
@@ -205,18 +311,34 @@ const setActiveTerm = (term: AcademicTerm): void => {
                                 required
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             />
-                            <InputError :message="termForm.errors.end_date" class="mt-1" />
+                            <InputError
+                                :message="termForm.errors.end_date"
+                                class="mt-1"
+                            />
                         </div>
                     </div>
-                    <PrimaryButton :disabled="termForm.processing">Add Term</PrimaryButton>
+                    <PrimaryButton :disabled="termForm.processing"
+                        >Add Term</PrimaryButton
+                    >
                 </form>
             </div>
 
-            <ClinicBranchesSection v-if="props.clinics" :clinics="props.clinics" :services="props.clinicServices" />
+            <ClinicBranchesSection
+                v-if="props.clinics"
+                :clinics="props.clinics"
+                :services="props.clinicServices"
+            />
 
             <SymptomManagementSection :body-regions="props.bodyRegions" />
 
             <OutbreakSymptomEligibilitySection />
+
+            <PopulationMasterlistSection
+                :masterlist-departments="props.masterlistDepartments"
+                :masterlist-colleges="props.masterlistColleges"
+                :masterlist-preview="props.masterlistPreview"
+                :masterlist-import-result="props.masterlistImportResult"
+            />
         </div>
     </div>
 </template>

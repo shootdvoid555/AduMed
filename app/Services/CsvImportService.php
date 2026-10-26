@@ -14,7 +14,7 @@ class CsvImportService
      * in a 100-row supplier list should not force a full re-upload.
      *
      * @param  array<string, mixed>  $rules
-     * @param  callable(array<string, mixed> $row): (string|null)  $onValid  Return a skip reason, or null to accept.
+     * @param  callable(array<string, mixed> $row, int $lineNumber): (string|null)  $onValid  Return a skip reason, or null to accept. The line number is the row's 1-based position in the file, header included (existing callers that only declare the $row parameter are unaffected).
      * @return array{created: int, skipped: int, errors: array<int, array{row: int, errors: array<int, string>}>}
      */
     public function import(UploadedFile $file, array $rules, callable $onValid, array $messages = []): array
@@ -58,7 +58,7 @@ class CsvImportService
                 continue;
             }
 
-            $skipReason = $onValid($validator->validated());
+            $skipReason = $onValid($validator->validated(), $lineNumber);
 
             if ($skipReason !== null) {
                 $skipped++;
