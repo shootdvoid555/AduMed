@@ -55,6 +55,10 @@ Route::get('/dashboard/epidemic-curve', [ClinicStaffDashboardController::class, 
     ->middleware(['auth', 'permission:overview'])
     ->name('dashboard.epidemic-curve');
 
+Route::get('/dashboard/consultations-today', [ClinicStaffDashboardController::class, 'consultationsTodayBreakdown'])
+    ->middleware(['auth', 'permission:overview'])
+    ->name('dashboard.consultations-today');
+
 // Drill-through from the Outbreak Analytics widgets down to the consultations behind a number.
 Route::middleware(['auth', 'permission:overview'])->prefix('dashboard/drill-through')->name('dashboard.drill-through.')->group(function () {
     Route::get('/', [AnalyticsDrillThroughController::class, 'index'])->name('index');

@@ -76,4 +76,10 @@ class ClinicStaffDashboardController extends Controller
     {
         return response()->json($outbreakService->getConditionTrend(branch: null));
     }
+
+    /** Backs the Consultations Today detail modal: today's total split by source and by unit. */
+    public function consultationsTodayBreakdown(Request $request, AnalyticsQueryService $analytics): JsonResponse
+    {
+        return response()->json($analytics->consultationsTodayBreakdown(AnalyticsFilters::fromRequest($request)));
+    }
 }
