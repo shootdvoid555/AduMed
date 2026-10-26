@@ -8,6 +8,7 @@ use App\Services\Analytics\AnalyticsAuditLogger;
 use App\Services\Analytics\AnalyticsFilters;
 use App\Services\Analytics\AnalyticsQueryService;
 use App\Support\Analytics\PatientIdMasker;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +24,7 @@ class AnalyticsDrillThroughController extends Controller
         private AnalyticsAuditLogger $audit,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|JsonResponse
     {
         [$filters, $options, $meta] = $this->resolve($request);
         $reveal = $this->wantsReveal($request);
@@ -48,7 +49,7 @@ class AnalyticsDrillThroughController extends Controller
             $this->audit->log($request, AnalyticsAuditLog::ACTION_DRILL_THROUGH_OPENED, $this->auditFilters($filters, $options), $page->total());
         }
 
-        return Inertia::render('ClinicStaff/DrillThrough', [
+        $props = [
             'title' => $meta['title'],
             'rows' => $page,
             'filters' => $filters->toQuery(),
@@ -62,7 +63,17 @@ class AnalyticsDrillThroughController extends Controller
             'canReveal' => $this->canReveal($request),
             'canOpenRecord' => $this->canReveal($request) && $this->hasAnyPermission($request, ['clinical_triage', 'consultation_dispensing']),
             'provenance' => $this->analytics->provenance(),
-        ]);
+        ];
+
+        // The dashboard's drill-through modal fetches this same payload with
+        // Accept: application/json instead of visiting the page, so opening
+        // it never navigates away from the dashboard. The full Inertia page
+        // keeps working unchanged for direct links and bookmarks.
+        if ($request->wantsJson()) {
+            return response()->json($props);
+        }
+
+        return Inertia::render('ClinicStaff/DrillThrough', $props);
     }
 
     public function export(Request $request): StreamedResponse

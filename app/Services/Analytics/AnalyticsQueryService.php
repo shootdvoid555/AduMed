@@ -146,6 +146,37 @@ class AnalyticsQueryService
         return $this->consultations($f->with(['symptoms' => []]), ['today' => true, 'cases' => false])->count();
     }
 
+    /**
+     * Today's completed consultations, grouped by source and by unit. Same
+     * scope as consultationsToday() (ignores the date range and symptoms),
+     * used by the Consultations Today detail modal.
+     *
+     * @return array{bySource: Collection<int, array{source: string, count: int}>, byUnit: Collection<int, array{unit_name: string, count: int}>}
+     */
+    public function consultationsTodayBreakdown(AnalyticsFilters $f): array
+    {
+        $base = fn () => $this->consultations($f->with(['symptoms' => []]), ['today' => true, 'cases' => false]);
+
+        $bySource = $base()
+            ->select('f.source')
+            ->selectRaw('COUNT(*) as count')
+            ->groupBy('f.source')
+            ->orderByDesc('count')
+            ->get()
+            ->map(fn ($row) => ['source' => $row->source, 'count' => (int) $row->count]);
+
+        $byUnit = $base()
+            ->select('a.unit_name')
+            ->selectRaw('COUNT(*) as count')
+            ->groupBy('a.unit_name')
+            ->orderByDesc('count')
+            ->orderBy('a.unit_name')
+            ->get()
+            ->map(fn ($row) => ['unit_name' => $row->unit_name, 'count' => (int) $row->count]);
+
+        return ['bySource' => $bySource, 'byUnit' => $byUnit];
+    }
+
     public function casesInWindow(AnalyticsFilters $f): int
     {
         return $this->consultations($f)->count();

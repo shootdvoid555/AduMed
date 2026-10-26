@@ -495,6 +495,30 @@ it('neutralises spreadsheet formulas in csv cells', function () {
     expect($csv)->toContain("'=HYPERLINK")->not->toContain(',=HYPERLINK');
 });
 
+it('serves the drill-through list as json for the dashboard modal, without an Inertia response', function () {
+    seedAnalyticsScenario();
+    $user = staffUser(Role::NURSE);
+
+    $response = $this->actingAs($user)
+        ->getJson('/dashboard/drill-through');
+
+    $response->assertOk()
+        ->assertJsonStructure(['title', 'rows' => ['data', 'links', 'total'], 'filters', 'sort', 'dir', 'revealed', 'canReveal', 'canOpenRecord'])
+        ->assertHeaderMissing('X-Inertia');
+});
+
+it('gives the Consultations Today detail modal counts by source and by unit that agree with each other', function () {
+    seedAnalyticsScenario();
+    $user = staffUser(Role::NURSE);
+
+    $response = $this->actingAs($user)->getJson('/dashboard/consultations-today');
+
+    $response->assertOk()->assertJsonStructure(['bySource' => [['source', 'count']], 'byUnit' => [['unit_name', 'count']]]);
+    // Both are the same scope (today, same filters), split two different ways.
+    expect(collect($response->json('bySource'))->sum('count'))
+        ->toBe(collect($response->json('byUnit'))->sum('count'));
+});
+
 it('requires the overview permission for the drill-through', function () {
     $this->actingAs(staffUser(Role::PHYSICIAN))->get('/dashboard/drill-through')->assertForbidden();
 });

@@ -1,5 +1,11 @@
 <script setup lang="ts">
+import ActiveOutbreaksDetail from '@/Components/Analytics/ActiveOutbreaksDetail.vue';
+import AnalyticsDetailModal from '@/Components/Analytics/AnalyticsDetailModal.vue';
 import AnalyticsFilterBar from '@/Components/Analytics/AnalyticsFilterBar.vue';
+import AttackRateAlertDetail from '@/Components/Analytics/AttackRateAlertDetail.vue';
+import CasesDetail from '@/Components/Analytics/CasesDetail.vue';
+import ConsultationsTodayDetail from '@/Components/Analytics/ConsultationsTodayDetail.vue';
+import DrillThroughModal from '@/Components/Analytics/DrillThroughModal.vue';
 import MetricGlyph, {
     type MetricGlyphName,
 } from '@/Components/Analytics/MetricGlyph.vue';
@@ -21,9 +27,7 @@ import {
     replaceIsolateInUrl,
     sourceLine,
     toChartSeries,
-    toSearchParams,
     visit,
-    withQuery,
     type AnalyticsFilterState,
     type CurveDay,
     type CurveSymptom,
@@ -117,24 +121,28 @@ const changeFilters = (next: AnalyticsFilterState) => {
     visit(route('dashboard'), next, { isolate: isolate.value ?? undefined });
 };
 
+// ─── Modals ──────────────────────────────────────────────────────────────
+// The drill-through list and each metric card's detail view are popups on
+// this same page: opening one never navigates away, so the dashboard's own
+// filters, scroll position and chart state are untouched when it closes.
+
+type CardModal = 'today' | 'cases' | 'outbreaks' | 'attack' | null;
+const activeCardModal = ref<CardModal>(null);
+const closeCardModal = () => (activeCardModal.value = null);
+
+const drill = ref<{
+    filters: AnalyticsFilterState;
+    extras: Record<string, string | undefined>;
+} | null>(null);
+
 const openDrill = (
     filters: AnalyticsFilterState,
     extras: Record<string, string | undefined> = {},
 ) => {
-    router.visit(
-        withQuery(
-            route('dashboard.drill-through.index'),
-            toSearchParams(filters, extras),
-        ),
-    );
+    closeCardModal();
+    drill.value = { filters, extras };
 };
-
-const showClusters = (sort: 'status' | 'attack_rate') => {
-    clusterSort.value = sort;
-    const el = document.getElementById('symptom-clusters');
-    el?.scrollIntoView({ block: 'start' });
-    el?.focus({ preventScroll: true });
-};
+const closeDrill = () => (drill.value = null);
 
 const onCurveSelect = ({ date, symptom }: { date: string; symptom?: string }) =>
     openDrill(
@@ -164,6 +172,11 @@ const onClusterSelect = (cluster: Cluster) =>
         symptom: [cluster.symptom],
         ...unitFilter(cluster),
     });
+
+// From inside the Cases detail modal: drill into one symptom or one unit.
+const onCasesSelectSymptom = (symptom: string) =>
+    openDrill({ ...props.filters, symptom: [symptom] });
+const onCasesSelectUnit = (item: AffiliationCase) => onAffiliationSelect(item);
 
 // ─── Provenance ──────────────────────────────────────────────────────────────
 const branchNames = computed(() =>
@@ -259,7 +272,7 @@ const metricCards = computed<MetricCard[]>(() => {
             iconColor: 'text-[#8790ce]',
             iconBox: 'h-[120px] w-[120px] -right-[19px] -top-[15px]',
             glyph: 'stethoscope',
-            action: () => openDrill(props.filters, { metric: 'today' }),
+            action: () => (activeCardModal.value = 'today'),
             actionLabel: 'Show consultations today',
         },
         {
@@ -278,7 +291,7 @@ const metricCards = computed<MetricCard[]>(() => {
             iconColor: 'text-[#6e9cc6]',
             iconBox: 'h-[108px] w-[108px] -right-[23px] -top-[17px]',
             glyph: 'wave-signal',
-            action: () => openDrill(props.filters),
+            action: () => (activeCardModal.value = 'cases'),
             actionLabel: 'Show cases',
         },
         {
@@ -296,8 +309,8 @@ const metricCards = computed<MetricCard[]>(() => {
             iconColor: 'text-[#d4807e]',
             iconBox: 'h-[92px] w-[92px] -right-[3px] -top-[3px]',
             glyph: 'triangle-alert',
-            action: () => showClusters('status'),
-            actionLabel: 'Show symptom clusters',
+            action: () => (activeCardModal.value = 'outbreaks'),
+            actionLabel: 'Show active outbreaks',
         },
         {
             key: 'attack',
@@ -315,8 +328,8 @@ const metricCards = computed<MetricCard[]>(() => {
             iconColor: 'text-[#f5d565]',
             iconBox: 'h-[87px] w-[87px] -right-[2px] -top-[20px]',
             glyph: 'trend-up',
-            action: () => showClusters('attack_rate'),
-            actionLabel: 'Show symptom clusters by attack rate',
+            action: () => (activeCardModal.value = 'attack'),
+            actionLabel: 'Show attack rate detail',
         },
     ];
 });
@@ -497,4 +510,82 @@ const activeStaffCard = computed(() => ({
             </section>
         </div>
     </div>
+
+    <AnalyticsDetailModal
+        :show="activeCardModal === 'today'"
+        title="Consultations today"
+        @close="closeCardModal"
+    >
+        <ConsultationsTodayDetail
+            :show="activeCardModal === 'today'"
+            :filters="filters"
+            :total="tiles.consultationsToday"
+            :today-label="formatDay(window.today)"
+        />
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-lg border border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                @click="openDrill(filters, { metric: 'today' })"
+            >
+                View all records
+            </button>
+        </template>
+    </AnalyticsDetailModal>
+
+    <AnalyticsDetailModal
+        :show="activeCardModal === 'cases'"
+        :title="`Cases, ${window.label}`"
+        @close="closeCardModal"
+    >
+        <CasesDetail
+            :clusters="clusters"
+            :cases-by-affiliation="casesByAffiliation"
+            :total="tiles.cases"
+            :range-label="window.label"
+            @select-symptom="onCasesSelectSymptom"
+            @select-unit="onCasesSelectUnit"
+        />
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-lg border border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                @click="openDrill(filters)"
+            >
+                View all records
+            </button>
+        </template>
+    </AnalyticsDetailModal>
+
+    <AnalyticsDetailModal
+        :show="activeCardModal === 'outbreaks'"
+        title="Active outbreaks"
+        @close="closeCardModal"
+    >
+        <ActiveOutbreaksDetail
+            :clusters="clusters"
+            :range-label="window.label"
+            @select="onClusterSelect"
+        />
+    </AnalyticsDetailModal>
+
+    <AnalyticsDetailModal
+        :show="activeCardModal === 'attack'"
+        title="Attack rate alert"
+        @close="closeCardModal"
+    >
+        <AttackRateAlertDetail
+            :cases-by-affiliation="casesByAffiliation"
+            :range-label="window.label"
+            :threshold-percent="attackRateThreshold"
+            @select-unit="onCasesSelectUnit"
+        />
+    </AnalyticsDetailModal>
+
+    <DrillThroughModal
+        :show="drill !== null"
+        :filters="drill?.filters ?? filters"
+        :extras="drill?.extras ?? {}"
+        @close="closeDrill"
+    />
 </template>
