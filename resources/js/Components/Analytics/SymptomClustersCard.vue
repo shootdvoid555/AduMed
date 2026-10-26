@@ -2,6 +2,7 @@
 import AnalyticsDetailModal from '@/Components/Analytics/AnalyticsDetailModal.vue';
 import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import StatusBadge, { type StatusTone } from '@/Components/StatusBadge.vue';
 import {
     formatDay,
@@ -154,10 +155,6 @@ const note = ref('');
 const saving = ref(false);
 const actionError = ref<string | null>(null);
 
-const isPending = (cluster: Cluster) =>
-    pending.value?.cluster.unit_key === cluster.unit_key &&
-    pending.value?.cluster.symptom_key === cluster.symptom_key;
-
 function startAction(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
     pending.value = { cluster, decision };
     note.value = '';
@@ -165,8 +162,36 @@ function startAction(cluster: Cluster, decision: 'confirmed' | 'dismissed') {
 }
 
 function cancelAction() {
+    if (saving.value) return;
     pending.value = null;
 }
+
+const pendingTitle = computed(() => {
+    if (!pending.value) return '';
+    const { cluster, decision } = pending.value;
+    return decision === 'confirmed'
+        ? `Confirm ${cluster.symptom} in ${cluster.unit_name} as an outbreak?`
+        : `Dismiss the ${cluster.symptom} warning in ${cluster.unit_name}?`;
+});
+const pendingMessage = computed(() => {
+    if (!pending.value) return '';
+    return pending.value.decision === 'confirmed'
+        ? 'This counts the cluster as an Active Outbreak on the dashboard. You can undo this afterward.'
+        : 'This clears the warning until a new episode trips again. You can undo this afterward.';
+});
+const pendingIcon = computed(() =>
+    pending.value?.decision === 'confirmed'
+        ? 'exclamation-triangle'
+        : 'x-circle',
+);
+const pendingTone = computed(() =>
+    pending.value?.decision === 'confirmed' ? 'danger' : 'warning',
+);
+const pendingConfirmLabel = computed(() =>
+    pending.value?.decision === 'confirmed'
+        ? 'Confirm outbreak'
+        : 'Dismiss warning',
+);
 
 async function submitAction() {
     if (!pending.value) return;
@@ -193,12 +218,25 @@ async function submitAction() {
 }
 
 const undoingId = ref<number | null>(null);
+const pendingUndo = ref<Cluster | null>(null);
 
-async function undo(cluster: Cluster) {
-    if (!cluster.review) return;
+function startUndo(cluster: Cluster) {
+    pendingUndo.value = cluster;
+    actionError.value = null;
+}
+
+function cancelUndo() {
+    if (undoingId.value !== null) return;
+    pendingUndo.value = null;
+}
+
+async function confirmUndo() {
+    const cluster = pendingUndo.value;
+    if (!cluster?.review) return;
     undoingId.value = cluster.review.id;
     try {
         await undoReview(cluster.review.id);
+        pendingUndo.value = null;
         router.reload({ only: ['clusters', 'tiles'] });
     } catch {
         actionError.value = 'Could not undo this decision. Try again.';
@@ -555,7 +593,7 @@ async function undo(cluster: Cluster) {
                                     type="button"
                                     class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
                                     :disabled="undoingId === cluster.review.id"
-                                    @click="undo(cluster)"
+                                    @click="startUndo(cluster)"
                                 >
                                     {{
                                         undoingId === cluster.review.id
@@ -578,51 +616,44 @@ async function undo(cluster: Cluster) {
                                 </button>
                             </td>
                         </tr>
-                        <tr v-if="isPending(cluster)" class="bg-slate-50">
-                            <td colspan="8" class="px-3 py-3" @click.stop>
-                                <p class="text-xs font-semibold text-slate-700">
-                                    {{
-                                        pending?.decision === 'confirmed'
-                                            ? `Confirm ${cluster.symptom} in ${cluster.unit_name} as an outbreak?`
-                                            : `Dismiss ${cluster.symptom} in ${cluster.unit_name}?`
-                                    }}
-                                </p>
-                                <textarea
-                                    v-model="note"
-                                    rows="2"
-                                    placeholder="Optional note"
-                                    class="mt-2 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                />
-                                <div class="mt-2 flex gap-2">
-                                    <button
-                                        type="button"
-                                        class="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                                        :disabled="saving"
-                                        @click="submitAction"
-                                    >
-                                        {{
-                                            saving
-                                                ? 'Saving…'
-                                                : pending?.decision ===
-                                                    'confirmed'
-                                                  ? 'Confirm'
-                                                  : 'Dismiss'
-                                        }}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                                        :disabled="saving"
-                                        @click="cancelAction"
-                                    >
-                                        Cancel
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
                     </template>
                 </tbody>
             </table>
         </div>
     </AnalyticsDetailModal>
+
+    <ConfirmDialog
+        :show="pending !== null"
+        :title="pendingTitle"
+        :message="pendingMessage"
+        :icon="pendingIcon"
+        :tone="pendingTone"
+        :confirm-label="pendingConfirmLabel"
+        :processing="saving"
+        processing-label="Saving…"
+        note-label="Note (optional)"
+        :note="note"
+        @update:note="note = $event"
+        :error="actionError"
+        @confirm="submitAction"
+        @cancel="cancelAction"
+    />
+
+    <ConfirmDialog
+        :show="pendingUndo !== null"
+        :title="
+            pendingUndo
+                ? `Undo the decision for ${pendingUndo.symptom} in ${pendingUndo.unit_name}?`
+                : ''
+        "
+        message="This returns the cluster to Warning, as if it had not been reviewed yet."
+        icon="refresh"
+        tone="neutral"
+        confirm-label="Undo decision"
+        :processing="undoingId !== null"
+        processing-label="Undoing…"
+        :error="actionError"
+        @confirm="confirmUndo"
+        @cancel="cancelUndo"
+    />
 </template>

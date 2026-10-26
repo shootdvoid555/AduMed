@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import StatusBadge from '@/Components/StatusBadge.vue';
-import { statusTone } from '@/statusTones';
 import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import { statusTone } from '@/statusTones';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -56,14 +57,18 @@ type CatalogItem = {
 
 const props = defineProps<{ items: Item[]; catalog: CatalogItem[] }>();
 
-const isGlobal = computed(() => (page.props.auth.staff?.clinic_branch ?? null) === null);
+const isGlobal = computed(
+    () => (page.props.auth.staff?.clinic_branch ?? null) === null,
+);
 
 const catalogPick = ref<string>('');
 
 function pickCatalogItem(value: string) {
     const [code, ...nameParts] = value.split('|');
     const name = nameParts.join('|');
-    const match = props.catalog.find((entry) => entry.item_code === code && entry.name === name);
+    const match = props.catalog.find(
+        (entry) => entry.item_code === code && entry.name === name,
+    );
     if (!match) return;
     addForm.item_code = match.item_code;
     addForm.name = match.name;
@@ -142,8 +147,7 @@ type ImportResult = {
 
 const page = usePage();
 const importResult = computed(
-    () =>
-        (page.props as { importResult?: ImportResult }).importResult ?? null,
+    () => (page.props as { importResult?: ImportResult }).importResult ?? null,
 );
 
 const addForm = useForm({
@@ -200,11 +204,31 @@ function submitEdit() {
     });
 }
 
-function destroyItem(item: Item) {
-    if (!confirm(`Remove "${item.name}" from the masterlist?`)) return;
-    router.delete(route('inventory.items.destroy', item.id), {
-        preserveScroll: true,
-    });
+const confirmingDeleteItem = ref<Item | null>(null);
+const deletingItem = ref(false);
+
+function startDestroyItem(item: Item) {
+    confirmingDeleteItem.value = item;
+}
+
+function cancelDestroyItem() {
+    if (deletingItem.value) return;
+    confirmingDeleteItem.value = null;
+}
+
+function destroyItem() {
+    if (!confirmingDeleteItem.value) return;
+    deletingItem.value = true;
+    router.delete(
+        route('inventory.items.destroy', confirmingDeleteItem.value.id),
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                deletingItem.value = false;
+                confirmingDeleteItem.value = null;
+            },
+        },
+    );
 }
 
 const batchesByItemId = ref<Record<number, Batch[]>>({});
@@ -236,7 +260,7 @@ async function openView(item: Item) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
+            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
         >
             Items Record
         </h1>
@@ -265,9 +289,9 @@ async function openView(item: Item) {
                 Import Items from CSV
             </h2>
             <p class="mb-4 text-sm text-slate-500">
-                Required columns: item_code, category, name,
-                beginning_balance, critical_threshold. Optional: unit,
-                description. Duplicate item codes are skipped and reported.
+                Required columns: item_code, category, name, beginning_balance,
+                critical_threshold. Optional: unit, description. Duplicate item
+                codes are skipped and reported.
             </p>
             <CsvImportPanel
                 submit-route="inventory.items.import"
@@ -360,8 +384,11 @@ async function openView(item: Item) {
                                         >{{ item.category }}</span
                                     >
                                 </td>
-                                <td v-if="isGlobal" class="py-3 pr-4 text-slate-600">
-                                    {{ item.clinic_branch ?? "Shared" }}
+                                <td
+                                    v-if="isGlobal"
+                                    class="py-3 pr-4 text-slate-600"
+                                >
+                                    {{ item.clinic_branch ?? 'Shared' }}
                                 </td>
                                 <td class="py-3 pr-4 text-slate-600">
                                     {{ item.beginning_balance }}
@@ -397,7 +424,12 @@ async function openView(item: Item) {
                                     </div>
                                 </td>
                                 <td class="py-3 pr-4">
-                                    <StatusBadge :tone="statusTone(item.status)">{{ statusLabel(item.status) }}</StatusBadge>
+                                    <StatusBadge
+                                        :tone="statusTone(item.status)"
+                                        >{{
+                                            statusLabel(item.status)
+                                        }}</StatusBadge
+                                    >
                                 </td>
                                 <td class="py-3 pr-4 text-slate-500">
                                     <span>{{
@@ -425,7 +457,7 @@ async function openView(item: Item) {
                                         <button
                                             type="button"
                                             class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600"
-                                            @click.stop="destroyItem(item)"
+                                            @click.stop="startDestroyItem(item)"
                                         >
                                             <AppIcon
                                                 name="x-circle"
@@ -461,7 +493,9 @@ async function openView(item: Item) {
         <form class="space-y-4 p-6" @submit.prevent="submitAdd">
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <InputLabel value="Use an existing item (same code at other branches)" />
+                    <InputLabel
+                        value="Use an existing item (same code at other branches)"
+                    />
                     <select
                         v-model="catalogPick"
                         class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
@@ -704,7 +738,9 @@ async function openView(item: Item) {
                         Status
                     </p>
                     <p class="mt-1">
-                        <StatusBadge :tone="statusTone(viewingItem.status)">{{ statusLabel(viewingItem.status) }}</StatusBadge>
+                        <StatusBadge :tone="statusTone(viewingItem.status)">{{
+                            statusLabel(viewingItem.status)
+                        }}</StatusBadge>
                     </p>
                 </div>
             </div>
@@ -810,4 +846,17 @@ async function openView(item: Item) {
             </div>
         </div>
     </Modal>
+
+    <ConfirmDialog
+        :show="confirmingDeleteItem !== null"
+        :title="`Delete ${confirmingDeleteItem?.name ?? 'this item'}?`"
+        message="This removes it from the inventory masterlist. It will no longer be available to receive, distribute or dispense."
+        icon="trash"
+        tone="danger"
+        confirm-label="Delete item"
+        :processing="deletingItem"
+        processing-label="Deleting…"
+        @confirm="destroyItem"
+        @cancel="cancelDestroyItem"
+    />
 </template>

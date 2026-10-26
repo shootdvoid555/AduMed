@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -80,11 +81,19 @@ const commitForm = useForm<{ token: string; term: string }>({
     term: '',
 });
 
+const confirmingCommit = ref(false);
+
+function startCommit() {
+    if (!props.masterlistPreview || !commitForm.term) return;
+    confirmingCommit.value = true;
+}
+
 function submitCommit() {
     if (!props.masterlistPreview) return;
     commitForm.token = props.masterlistPreview.token;
     commitForm.post(route('system.settings.masterlist.commit'), {
         preserveScroll: true,
+        onSuccess: () => (confirmingCommit.value = false),
     });
 }
 
@@ -126,12 +135,37 @@ const manualForm = useForm<{
     term: '',
 });
 
+const confirmingManual = ref(false);
+
+const manualUnitName = computed(
+    () =>
+        unitsFor(manualForm.unit_type).find((u) => u.id === manualForm.unit_id)
+            ?.name ?? 'this unit',
+);
+const manualOldPopulation = computed(
+    () =>
+        unitsFor(manualForm.unit_type).find((u) => u.id === manualForm.unit_id)
+            ?.population ?? null,
+);
+
+function startManual() {
+    if (
+        !manualForm.unit_id ||
+        manualForm.population === null ||
+        !manualForm.term
+    ) {
+        return;
+    }
+    confirmingManual.value = true;
+}
+
 function submitManual() {
     manualForm.post(route('system.settings.masterlist.unit.update'), {
         preserveScroll: true,
         onSuccess: () => {
             manualForm.population = null;
             manualForm.term = '';
+            confirmingManual.value = false;
         },
     });
 }
@@ -312,7 +346,7 @@ function submitManual() {
 
             <form
                 class="flex items-center gap-3 border-t border-slate-200 pt-3"
-                @submit.prevent="submitCommit"
+                @submit.prevent="startCommit"
             >
                 <InputLabel for="commit_term" value="Term" />
                 <input
@@ -324,7 +358,7 @@ function submitManual() {
                     class="block w-64 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                 />
                 <PrimaryButton :disabled="commitForm.processing">
-                    Confirm import
+                    Import
                 </PrimaryButton>
                 <InputError :message="commitForm.errors.term" />
             </form>
@@ -332,7 +366,7 @@ function submitManual() {
 
         <form
             class="space-y-3 rounded-lg border border-slate-200 p-4"
-            @submit.prevent="submitManual"
+            @submit.prevent="startManual"
         >
             <h3 class="text-sm font-semibold text-slate-900">
                 Add or edit one unit's population
@@ -390,4 +424,53 @@ function submitManual() {
             <InputError :message="manualForm.errors.population" />
         </form>
     </div>
+
+    <ConfirmDialog
+        :show="confirmingCommit"
+        :title="`Import ${masterlistPreview?.matched.length ?? 0} ${unitLabel(masterlistPreview?.unitType ?? 'office')}(s)?`"
+        message="Each matched unit's population is overwritten with the imported value and used for attack rate instead of registered accounts. This does not change case counts or outbreak detection."
+        icon="upload-cloud"
+        tone="primary"
+        confirm-label="Import"
+        :processing="commitForm.processing"
+        processing-label="Importing…"
+        @confirm="submitCommit"
+        @cancel="confirmingCommit = false"
+    >
+        <p>
+            Term: <strong>{{ commitForm.term }}</strong> · Grand total:
+            <strong>{{ masterlistPreview?.grandTotal ?? 0 }}</strong>
+        </p>
+        <p
+            v-if="masterlistPreview?.unmatchedRows.length"
+            class="mt-1 text-amber-700"
+        >
+            {{ masterlistPreview.unmatchedRows.length }} unmatched row(s) are
+            not included and keep their current value.
+        </p>
+    </ConfirmDialog>
+
+    <ConfirmDialog
+        :show="confirmingManual"
+        :title="`Set ${manualUnitName}'s population to ${manualForm.population}?`"
+        message="This becomes the attack-rate denominator for this unit, replacing the registered-accounts fallback."
+        icon="upload-cloud"
+        tone="primary"
+        confirm-label="Save population"
+        :processing="manualForm.processing"
+        processing-label="Saving…"
+        @confirm="submitManual"
+        @cancel="confirmingManual = false"
+    >
+        <p>
+            Old value:
+            <strong>{{
+                manualOldPopulation ?? 'none (registered accounts)'
+            }}</strong>
+            → New value: <strong>{{ manualForm.population }}</strong>
+        </p>
+        <p>
+            Term: <strong>{{ manualForm.term }}</strong>
+        </p>
+    </ConfirmDialog>
 </template>

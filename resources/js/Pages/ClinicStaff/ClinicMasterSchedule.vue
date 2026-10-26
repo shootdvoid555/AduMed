@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import ClinicTrafficStatusCard, {
     type TrafficStatus,
 } from '@/Components/ClinicTrafficStatusCard.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
-import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
 import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
+import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import WeeklyCalendarGrid from '@/Components/WeeklyCalendarGrid.vue';
-import { Head, router } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useForm } from '@inertiajs/vue3';
 import { useClinicApi } from '@/composables/useClinicApi';
 import { useToast } from '@/composables/useToast';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -58,7 +58,11 @@ const pendingRequestsLive = ref<RequestItem[]>([...props.pendingRequests]);
 const rejectedRequestsLive = ref<RequestItem[]>([...props.rejectedRequests]);
 const rescheduledRequestsLive = ref<RequestItem[]>([]);
 const lastSnapshotLabel = ref<string>(
-    new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    new Date().toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+    }),
 );
 
 /** Re-synced whenever the branch changes (a fresh Inertia prop for the new
@@ -81,31 +85,40 @@ watch(
     (s) => {
         summaryLive.value = { ...s };
     },
-    { deep: true }
+    { deep: true },
 );
 watch(
     () => props.pendingRequests,
     (p) => {
         pendingRequestsLive.value = [...p];
     },
-    { deep: true }
+    { deep: true },
 );
 watch(
     () => props.rejectedRequests,
     (r) => {
         rejectedRequestsLive.value = [...r];
     },
-    { deep: true }
+    { deep: true },
 );
 
 const SCHEDULE_SNAPSHOT_POLL_MS = 20000;
 
 async function refreshScheduleSnapshot() {
     try {
-        const res = await fetch(route('clinic.schedule.snapshot', selectedBranch.value ? { branch: selectedBranch.value } : {}), {
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        });
+        const res = await fetch(
+            route(
+                'clinic.schedule.snapshot',
+                selectedBranch.value ? { branch: selectedBranch.value } : {},
+            ),
+            {
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            },
+        );
         if (!res.ok) return;
         const data = (await res.json()) as {
             summary: ScheduleSummary;
@@ -117,7 +130,11 @@ async function refreshScheduleSnapshot() {
         pendingRequestsLive.value = data.pendingRequests;
         rejectedRequestsLive.value = data.rejectedRequests;
         rescheduledRequestsLive.value = data.rescheduledRequests ?? [];
-        lastSnapshotLabel.value = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        lastSnapshotLabel.value = new Date().toLocaleTimeString(undefined, {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+        });
     } catch {
         /* keep last good data */
     }
@@ -133,7 +150,8 @@ function onScheduleVisibilityChange() {
 function onScheduleWindowFocus() {
     if (scheduleFocusDebounce) clearTimeout(scheduleFocusDebounce);
     scheduleFocusDebounce = setTimeout(() => {
-        if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
+        if (document.visibilityState === 'visible')
+            void refreshScheduleSnapshot();
     }, 300);
 }
 
@@ -145,11 +163,15 @@ let trafficAbortController: AbortController | null = null;
 /** True if `candidate` reflects a state at least as recent as `current` —
  *  guards against a slow poll response landing after a newer update (either
  *  this viewer's own change, or a branch-prop refresh) has already applied. */
-function isAtLeastAsRecent(candidate: TrafficStatus | null, current: TrafficStatus | null): boolean {
+function isAtLeastAsRecent(
+    candidate: TrafficStatus | null,
+    current: TrafficStatus | null,
+): boolean {
     if (!candidate) return false;
     if (!current) return true;
 
-    const toTime = (value: string | null) => (value ? new Date(value.replace(' ', 'T')).getTime() : 0);
+    const toTime = (value: string | null) =>
+        value ? new Date(value.replace(' ', 'T')).getTime() : 0;
 
     return toTime(candidate.updatedAt) >= toTime(current.updatedAt);
 }
@@ -160,16 +182,24 @@ async function refreshTrafficStatus() {
 
     try {
         const res = await fetch(
-            route('clinic.traffic-status.show', selectedBranch.value ? { branch: selectedBranch.value } : {}),
+            route(
+                'clinic.traffic-status.show',
+                selectedBranch.value ? { branch: selectedBranch.value } : {},
+            ),
             {
                 signal: trafficAbortController.signal,
                 credentials: 'same-origin',
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
             },
         );
         if (!res.ok) return;
 
-        const data = (await res.json()) as { trafficStatus: TrafficStatus | null };
+        const data = (await res.json()) as {
+            trafficStatus: TrafficStatus | null;
+        };
         if (isAtLeastAsRecent(data.trafficStatus, trafficStatusLive.value)) {
             trafficStatusLive.value = data.trafficStatus;
         }
@@ -184,13 +214,23 @@ function onTrafficVisibilityChange() {
 }
 
 // Composable for API calls
-const { availabilities, loadAvailabilities, updateSlotAvailability, rejectAppointment, rescheduleAppointment, approveAppointment, saveManageSelections } = useClinicApi(() => selectedBranch.value);
+const {
+    availabilities,
+    loadAvailabilities,
+    updateSlotAvailability,
+    rejectAppointment,
+    rescheduleAppointment,
+    approveAppointment,
+    saveManageSelections,
+} = useClinicApi(() => selectedBranch.value);
 
 // Toast feedback
 const { success: toastSuccess, error: toastError } = useToast();
 
 // Calendar state for master schedule availability
-const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+const currentMonth = ref(
+    new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+);
 
 const toYmd = (d: Date) => {
     const year = d.getFullYear();
@@ -206,8 +246,16 @@ const reloadAvailabilityWindow = async () => {
     const startWeek = new Date(currentWeekStart.value);
     const endWeek = new Date(startWeek);
     endWeek.setDate(startWeek.getDate() + 4);
-    const startMonth = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
-    const endMonth = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + 1, 0);
+    const startMonth = new Date(
+        currentMonth.value.getFullYear(),
+        currentMonth.value.getMonth(),
+        1,
+    );
+    const endMonth = new Date(
+        currentMonth.value.getFullYear(),
+        currentMonth.value.getMonth() + 1,
+        0,
+    );
     const startLoad = startWeek < startMonth ? startWeek : startMonth;
     const endLoad = endWeek > endMonth ? endWeek : endMonth;
 
@@ -219,7 +267,11 @@ const reloadAvailabilityWindow = async () => {
  *  the server stays the single source of truth for what "current branch" means. */
 function selectBranch(branch: string) {
     if (!props.canToggleBranch || branch === selectedBranch.value) return;
-    router.get(route('clinic.master.schedule'), { branch }, { preserveState: true, preserveScroll: true, replace: true });
+    router.get(
+        route('clinic.master.schedule'),
+        { branch },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
 }
 
 // availabilities are fetched client-side (not an Inertia prop), so a branch switch
@@ -245,7 +297,8 @@ onMounted(() => {
     void reloadAvailabilityWindow();
 
     schedulePollTimer = setInterval(() => {
-        if (document.visibilityState === 'visible') void refreshScheduleSnapshot();
+        if (document.visibilityState === 'visible')
+            void refreshScheduleSnapshot();
     }, SCHEDULE_SNAPSHOT_POLL_MS);
     document.addEventListener('visibilitychange', onScheduleVisibilityChange);
     window.addEventListener('focus', onScheduleWindowFocus);
@@ -258,7 +311,10 @@ onMounted(() => {
 
 onUnmounted(() => {
     if (schedulePollTimer !== null) clearInterval(schedulePollTimer);
-    document.removeEventListener('visibilitychange', onScheduleVisibilityChange);
+    document.removeEventListener(
+        'visibilitychange',
+        onScheduleVisibilityChange,
+    );
     window.removeEventListener('focus', onScheduleWindowFocus);
     if (scheduleFocusDebounce) clearTimeout(scheduleFocusDebounce);
 
@@ -342,7 +398,12 @@ const toggleSlot = async (dateKey: string, time: string) => {
         return;
     }
 
-    await updateSlotAvailability(dateKey, time, currentWeekStart.value, ['09:00', '11:00', '13:00', '15:00']);
+    await updateSlotAvailability(dateKey, time, currentWeekStart.value, [
+        '09:00',
+        '11:00',
+        '13:00',
+        '15:00',
+    ]);
     await refreshScheduleSnapshot();
 };
 
@@ -363,7 +424,7 @@ const saveManageSelectionsHandler = async () => {
     }
 
     const hasClosingSlots = Object.values(selectedSlots.value).some((day) =>
-        Object.values(day).some((val) => val === 'close')
+        Object.values(day).some((val) => val === 'close'),
     );
 
     if (hasClosingSlots) {
@@ -380,7 +441,9 @@ const saveManageSelectionsHandler = async () => {
         const count = pendingRequestsLive.value.filter((req) => {
             if (!req.scheduled_at) return false;
             const normalized = req.scheduled_at.replace('T', ' ').slice(0, 16);
-            return Array.from(closingDateTimes).some((cdt) => normalized.startsWith(cdt.slice(0, 16)));
+            return Array.from(closingDateTimes).some((cdt) =>
+                normalized.startsWith(cdt.slice(0, 16)),
+            );
         }).length;
 
         pendingCloseAffectedCount.value = count;
@@ -443,7 +506,10 @@ const handleSubmitRejection = async () => {
     }
 
     isRejecting.value = true;
-    const ok = await rejectAppointment(activeRejecting.value, rejectForm.remark);
+    const ok = await rejectAppointment(
+        activeRejecting.value,
+        rejectForm.remark,
+    );
     isRejecting.value = false;
 
     if (ok) {
@@ -485,11 +551,13 @@ const offerableSlots = computed(() => {
 
             options.push({
                 value: `${dateKey} ${time}:00`,
-                label: at.toLocaleDateString(undefined, {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                }) + ` at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`,
+                label:
+                    at.toLocaleDateString(undefined, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                    }) +
+                    ` at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`,
             });
         }
     }
@@ -501,7 +569,9 @@ const hasOfferableSlot = computed(() => offerableSlots.value.length > 0);
 
 const handleReschedule = (id: number) => {
     if (!hasOfferableSlot.value) {
-        toastError('No open slots available to offer. Open a slot on the calendar first.');
+        toastError(
+            'No open slots available to offer. Open a slot on the calendar first.',
+        );
         return;
     }
 
@@ -530,7 +600,9 @@ const handleSubmitReschedule = async () => {
     isRescheduling.value = false;
 
     if (result.ok) {
-        toastSuccess('Slot offered — the patient has been asked to accept or decline.');
+        toastSuccess(
+            'Slot offered — the patient has been asked to accept or decline.',
+        );
         activeRescheduling.value = null;
         rescheduleForm.reset();
         await refreshScheduleSnapshot();
@@ -558,7 +630,11 @@ const handleSubmitCloseRemark = async () => {
     <Head title="Master Schedule" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Master Schedule</h1>
+        <h1
+            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+        >
+            Master Schedule
+        </h1>
     </LayoutTeleport>
 
     <div class="py-6">
@@ -602,7 +678,7 @@ const handleSubmitCloseRemark = async () => {
                 </div>
 
                 <!-- 03 PENDING APPOINTMENTS SIDEBAR -->
-                <div class="lg:col-span-1 space-y-4">
+                <div class="space-y-4 lg:col-span-1">
                     <PendingRequestsSidebar
                         :pending-requests="pendingRequestsLive"
                         :can-offer-slot="hasOfferableSlot"
@@ -612,95 +688,112 @@ const handleSubmitCloseRemark = async () => {
                     />
 
                     <!-- Rejected requests overview -->
-                    <RejectedRequestsList :rejected-requests="rejectedRequestsLive" />
+                    <RejectedRequestsList
+                        :rejected-requests="rejectedRequestsLive"
+                    />
                 </div>
             </div>
         </div>
 
-        <!-- Rejection remark modal -->
-        <div v-if="activeRejecting" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-6">
-            <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
-                <h3 class="text-lg font-semibold text-slate-900">Reject Appointment</h3>
-                <p class="mt-1 text-sm text-slate-500">Provide a reason for rejecting this appointment request. The student will be notified.</p>
+        <!-- Rejection remark dialog -->
+        <ConfirmDialog
+            :show="activeRejecting !== null"
+            title="Reject this appointment?"
+            message="The student is notified of the rejection and the slot is released for others to book. This cannot be undone."
+            icon="x-circle"
+            tone="warning"
+            confirm-label="Send Rejection"
+            cancel-label="Cancel"
+            :processing="isRejecting"
+            processing-label="Sending…"
+            @confirm="handleSubmitRejection"
+            @cancel="activeRejecting = null"
+        >
+            <label class="block text-sm font-medium text-slate-700"
+                >Reason</label
+            >
+            <textarea
+                v-model="rejectForm.remark"
+                rows="4"
+                class="mt-2 w-full rounded-md border border-slate-300 p-2"
+                :disabled="isRejecting"
+            ></textarea>
+        </ConfirmDialog>
 
-                <div class="mt-4">
-                    <label class="block text-sm font-medium text-slate-700">Reason</label>
-                    <textarea v-model="rejectForm.remark" rows="4" class="mt-2 w-full rounded-md border border-slate-300 p-2" :disabled="isRejecting"></textarea>
-                </div>
+        <!-- Reschedule remark dialog -->
+        <ConfirmDialog
+            :show="activeRescheduling !== null"
+            title="Offer a new slot?"
+            message="The patient is asked to accept or decline the new slot, which is held for them until they answer."
+            icon="exclamation-triangle"
+            tone="warning"
+            confirm-label="Offer this slot"
+            cancel-label="Cancel"
+            :processing="isRescheduling"
+            processing-label="Sending…"
+            @confirm="handleSubmitReschedule"
+            @cancel="activeRescheduling = null"
+        >
+            <label
+                for="proposed-slot"
+                class="block text-sm font-medium text-slate-700"
+                >New slot</label
+            >
+            <select
+                id="proposed-slot"
+                v-model="rescheduleForm.proposed_scheduled_at"
+                class="mt-2 w-full rounded-md border border-slate-300 p-2 text-sm"
+                :disabled="isRescheduling"
+            >
+                <option
+                    v-for="slot in offerableSlots"
+                    :key="slot.value"
+                    :value="slot.value"
+                >
+                    {{ slot.label }}
+                </option>
+            </select>
+            <p class="mt-1 text-xs text-slate-500">
+                Only open slots with nothing booked in them are listed.
+            </p>
 
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" :disabled="isRejecting" @click="activeRejecting = null">Cancel</button>
-                    <button type="button" class="inline-flex items-center gap-2 rounded-md bg-rose-600 px-3 py-1.5 text-sm text-white disabled:opacity-70" :disabled="isRejecting" @click="handleSubmitRejection">
-                        <span v-if="isRejecting" class="h-4 w-4 animate-spin rounded-full border-2 border-white/70 border-t-transparent"></span>
-                        {{ isRejecting ? 'Sending...' : 'Send Rejection' }}
-                    </button>
-                </div>
-            </div>
-        </div>
+            <label
+                for="reschedule-remark"
+                class="mt-4 block text-sm font-medium text-slate-700"
+                >Remark</label
+            >
+            <textarea
+                id="reschedule-remark"
+                v-model="rescheduleForm.remark"
+                rows="3"
+                class="mt-2 w-full rounded-md border border-slate-300 p-2"
+                :disabled="isRescheduling"
+            ></textarea>
+        </ConfirmDialog>
 
-        <!-- Reschedule remark modal -->
-        <div v-if="activeRescheduling" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-6">
-            <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
-                <h3 class="text-lg font-semibold text-slate-900">Offer a New Slot</h3>
-                <p class="mt-1 text-sm text-slate-500">
-                    Pick the slot you are offering and say why the original time will not work. The patient
-                    accepts or declines it, and the slot is held for them until they answer.
-                </p>
-
-                <div class="mt-4">
-                    <label for="proposed-slot" class="block text-sm font-medium text-slate-700">New slot</label>
-                    <select
-                        id="proposed-slot"
-                        v-model="rescheduleForm.proposed_scheduled_at"
-                        class="mt-2 w-full rounded-md border border-slate-300 p-2 text-sm"
-                        :disabled="isRescheduling"
-                    >
-                        <option v-for="slot in offerableSlots" :key="slot.value" :value="slot.value">
-                            {{ slot.label }}
-                        </option>
-                    </select>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Only open slots with nothing booked in them are listed.
-                    </p>
-                </div>
-
-                <div class="mt-4">
-                    <label for="reschedule-remark" class="block text-sm font-medium text-slate-700">Remark</label>
-                    <textarea id="reschedule-remark" v-model="rescheduleForm.remark" rows="3" class="mt-2 w-full rounded-md border border-slate-300 p-2" :disabled="isRescheduling"></textarea>
-                </div>
-
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" :disabled="isRescheduling" @click="activeRescheduling = null">Cancel</button>
-                    <button type="button" class="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-1.5 text-sm text-white disabled:opacity-70" :disabled="isRescheduling" @click="handleSubmitReschedule">
-                        <span v-if="isRescheduling" class="h-4 w-4 animate-spin rounded-full border-2 border-white/70 border-t-transparent"></span>
-                        {{ isRescheduling ? 'Sending...' : 'Offer this slot' }}
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Close slots with patient remark modal -->
-        <div v-if="activeCloseRemark" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-6">
-            <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
-                <h3 class="text-lg font-semibold text-slate-900">Close Slots — Notify Patients</h3>
-                <p class="mt-1 text-sm text-slate-500">
-                    <span class="font-semibold text-rose-600">{{ pendingCloseAffectedCount }} appointment(s)</span> in the selected slots will be rejected.
-                    Add a remark to notify the affected patients.
-                </p>
-
-                <div class="mt-4">
-                    <label class="block text-sm font-medium text-slate-700">Remark</label>
-                    <textarea v-model="closeRemarkForm.remark" rows="4" class="mt-2 w-full rounded-md border border-slate-300 p-2" :disabled="isClosingSlots"></textarea>
-                </div>
-
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" :disabled="isClosingSlots" @click="activeCloseRemark = false">Cancel</button>
-                    <button type="button" class="inline-flex items-center gap-2 rounded-md bg-rose-600 px-3 py-1.5 text-sm text-white disabled:opacity-70" :disabled="isClosingSlots" @click="handleSubmitCloseRemark">
-                        <span v-if="isClosingSlots" class="h-4 w-4 animate-spin rounded-full border-2 border-white/70 border-t-transparent"></span>
-                        {{ isClosingSlots ? 'Saving...' : 'Confirm & Close Slots' }}
-                    </button>
-                </div>
-            </div>
-        </div>
+        <!-- Close slots with patient remark dialog -->
+        <ConfirmDialog
+            :show="activeCloseRemark"
+            title="Close these slots?"
+            :message="`${pendingCloseAffectedCount} appointment(s) in the selected slots will be rejected and the affected patients notified.`"
+            icon="exclamation-triangle"
+            tone="warning"
+            confirm-label="Confirm & Close Slots"
+            cancel-label="Cancel"
+            :processing="isClosingSlots"
+            processing-label="Saving…"
+            @confirm="handleSubmitCloseRemark"
+            @cancel="activeCloseRemark = false"
+        >
+            <label class="block text-sm font-medium text-slate-700"
+                >Remark</label
+            >
+            <textarea
+                v-model="closeRemarkForm.remark"
+                rows="4"
+                class="mt-2 w-full rounded-md border border-slate-300 p-2"
+                :disabled="isClosingSlots"
+            ></textarea>
+        </ConfirmDialog>
     </div>
 </template>

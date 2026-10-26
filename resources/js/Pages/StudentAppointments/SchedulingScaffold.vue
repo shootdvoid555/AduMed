@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import InputError from '@/Components/InputError.vue';
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
-import { statusTone } from '@/statusTones';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import InputError from '@/Components/InputError.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
-import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
-import ConfirmDialog from '@/Components/ConfirmDialog.vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { useClinicApi } from '@/composables/useClinicApi';
-import { useToast } from '@/composables/useToast';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
+import { useClinicApi } from '@/composables/useClinicApi';
+import {
+    usePatientLinks,
+    usePatientNavigation,
+} from '@/composables/usePatientNavigation';
+import { useToast } from '@/composables/useToast';
+import { statusTone } from '@/statusTones';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 type Appointment = {
     id: number;
@@ -56,21 +59,32 @@ const selectedType = ref<(typeof appointmentTypes)[number]>('Cleaning');
 const selectedBranch = ref<string>('');
 const selectedTime = ref<(typeof timeSlots)[number]>('11:00');
 const selectedDate = ref<string>('');
-const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+const currentMonth = ref(
+    new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+);
 
 // --- Service -> Satellite flow: a satellite is pickable only if it offers the selected service. ---
 const isBranchAvailableForType = (branch: ClinicBranch): boolean => {
     return branch.services.includes(selectedType.value);
 };
 
-const availableBranchesForType = computed(() => props.clinicBranches.filter(isBranchAvailableForType));
+const availableBranchesForType = computed(() =>
+    props.clinicBranches.filter(isBranchAvailableForType),
+);
 
-watch(selectedType, () => {
-    const current = props.clinicBranches.find((b) => b.name === selectedBranch.value);
-    if (!current || !isBranchAvailableForType(current)) {
-        selectedBranch.value = availableBranchesForType.value[0]?.name ?? '';
-    }
-}, { immediate: true });
+watch(
+    selectedType,
+    () => {
+        const current = props.clinicBranches.find(
+            (b) => b.name === selectedBranch.value,
+        );
+        if (!current || !isBranchAvailableForType(current)) {
+            selectedBranch.value =
+                availableBranchesForType.value[0]?.name ?? '';
+        }
+    },
+    { immediate: true },
+);
 
 const form = useForm({
     full_name: props.studentName ?? '',
@@ -82,7 +96,9 @@ const form = useForm({
 });
 
 // --- Availability API (Closed-by-Default): clinic.availabilities.index only, scoped to the selected satellite ---
-const { availabilities, loadAvailabilities } = useClinicApi(() => selectedBranch.value || null);
+const { availabilities, loadAvailabilities } = useClinicApi(
+    () => selectedBranch.value || null,
+);
 /** True only after a successful index response for the visible calendar range */
 const availabilitiesReady = ref(false);
 const availabilityLoadPending = ref(true);
@@ -102,14 +118,18 @@ const isDayOpenFromApi = (date: Date) => {
     return timeSlots.some((slot) => isTimeOpenFromApi(dateKey, slot));
 };
 
-const bookedTimesForBranch = computed<string[]>(() => props.allBookedTimes[selectedBranch.value] ?? []);
+const bookedTimesForBranch = computed<string[]>(
+    () => props.allBookedTimes[selectedBranch.value] ?? [],
+);
 
 const bookedTimesForDate = (dateKey: string): Set<string> => {
     const times = new Set<string>();
     bookedTimesForBranch.value.forEach((dateTime: string) => {
         const d = parseAppointmentDate(dateTime);
         if (formatDateInput(d) === dateKey) {
-            times.add(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+            times.add(
+                `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+            );
         }
     });
     return times;
@@ -117,17 +137,21 @@ const bookedTimesForDate = (dateKey: string): Set<string> => {
 
 const isDaySelectable = (date: Date) => {
     if (!selectedBranch.value) return false;
-    if (availabilityLoadPending.value || !availabilitiesReady.value) return false;
+    if (availabilityLoadPending.value || !availabilitiesReady.value)
+        return false;
     if (!isCurrentMonth(date)) return false;
     if (isPastDay(date)) return false;
     const dateKey = formatDateInput(date);
     const booked = bookedTimesForDate(dateKey);
-    return timeSlots.some((slot) => isTimeOpenFromApi(dateKey, slot) && !booked.has(slot));
+    return timeSlots.some(
+        (slot) => isTimeOpenFromApi(dateKey, slot) && !booked.has(slot),
+    );
 };
 
 const isTimeSelectable = (slot: string) => {
     if (!selectedDate.value) return false;
-    if (availabilityLoadPending.value || !availabilitiesReady.value) return false;
+    if (availabilityLoadPending.value || !availabilitiesReady.value)
+        return false;
     if (!isTimeOpenFromApi(selectedDate.value, slot)) return false;
     return !isTimeBooked(slot);
 };
@@ -142,7 +166,10 @@ const monthLabel = computed(() => {
 const weekdayLabels = ['Mo', 'Tu', 'We', 'Th', 'Fr'];
 
 const isCurrentMonth = (date: Date) => {
-    return date.getMonth() === currentMonth.value.getMonth() && date.getFullYear() === currentMonth.value.getFullYear();
+    return (
+        date.getMonth() === currentMonth.value.getMonth() &&
+        date.getFullYear() === currentMonth.value.getFullYear()
+    );
 };
 
 /**
@@ -151,7 +178,11 @@ const isCurrentMonth = (date: Date) => {
  * (leading/trailing weeks show as blank cells instead of adjacent-month dates).
  */
 const calendarDays = computed(() => {
-    const startOfMonth = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth(), 1);
+    const startOfMonth = new Date(
+        currentMonth.value.getFullYear(),
+        currentMonth.value.getMonth(),
+        1,
+    );
     const startOffset = startOfMonth.getDay();
     const gridStart = new Date(startOfMonth);
 
@@ -170,12 +201,21 @@ const calendarDays = computed(() => {
 const AVAILABILITY_POLL_MS = 15_000;
 
 function reconcileSelectionAfterAvailabilityChange() {
-    if (selectedDate.value && !isDayOpenFromApi(new Date(selectedDate.value + 'T00:00:00'))) {
+    if (
+        selectedDate.value &&
+        !isDayOpenFromApi(new Date(selectedDate.value + 'T00:00:00'))
+    ) {
         selectedDate.value = '';
         selectedTime.value = timeSlots[0];
-    } else if (selectedDate.value && !isTimeOpenFromApi(selectedDate.value, selectedTime.value)) {
-        const firstOpen = timeSlots.find((s) => isTimeOpenFromApi(selectedDate.value, s));
-        selectedTime.value = (firstOpen ?? timeSlots[0]) as (typeof timeSlots)[number];
+    } else if (
+        selectedDate.value &&
+        !isTimeOpenFromApi(selectedDate.value, selectedTime.value)
+    ) {
+        const firstOpen = timeSlots.find((s) =>
+            isTimeOpenFromApi(selectedDate.value, s),
+        );
+        selectedTime.value = (firstOpen ??
+            timeSlots[0]) as (typeof timeSlots)[number];
     }
 }
 
@@ -214,7 +254,8 @@ async function refreshAvailability(showFullSpinner: boolean) {
         availabilitiesReady.value = ok;
         availabilityLoadPending.value = false;
         if (!ok) {
-            availabilityLoadError.value = 'Could not load clinic hours. Dates stay unavailable until this succeeds.';
+            availabilityLoadError.value =
+                'Could not load clinic hours. Dates stay unavailable until this succeeds.';
         }
     }
 
@@ -244,7 +285,8 @@ function onAvailabilityVisibilityChange() {
 function onAvailabilityWindowFocus() {
     if (availabilityFocusDebounce) clearTimeout(availabilityFocusDebounce);
     availabilityFocusDebounce = setTimeout(() => {
-        if (document.visibilityState === 'visible') void refreshAvailability(false);
+        if (document.visibilityState === 'visible')
+            void refreshAvailability(false);
     }, 400);
 }
 
@@ -253,13 +295,19 @@ onMounted(() => {
         if (document.visibilityState !== 'visible') return;
         void refreshAvailability(false);
     }, AVAILABILITY_POLL_MS);
-    document.addEventListener('visibilitychange', onAvailabilityVisibilityChange);
+    document.addEventListener(
+        'visibilitychange',
+        onAvailabilityVisibilityChange,
+    );
     window.addEventListener('focus', onAvailabilityWindowFocus);
 });
 
 onUnmounted(() => {
     if (availabilityPollTimer !== null) clearInterval(availabilityPollTimer);
-    document.removeEventListener('visibilitychange', onAvailabilityVisibilityChange);
+    document.removeEventListener(
+        'visibilitychange',
+        onAvailabilityVisibilityChange,
+    );
     window.removeEventListener('focus', onAvailabilityWindowFocus);
     if (availabilityFocusDebounce) clearTimeout(availabilityFocusDebounce);
 });
@@ -269,7 +317,9 @@ const canSubmit = computed(() => {
 });
 
 const upcomingAppointments = computed(() => {
-    return props.appointments.filter((appointment) => appointment.status !== 'cancelled').slice(0, 3);
+    return props.appointments
+        .filter((appointment) => appointment.status !== 'cancelled')
+        .slice(0, 3);
 });
 
 const bookedCountByDate = computed(() => {
@@ -283,7 +333,9 @@ const bookedCountByDate = computed(() => {
     return counts;
 });
 
-const dayBookingState = (date: Date): 'open' | 'partial' | 'full' | 'closed' => {
+const dayBookingState = (
+    date: Date,
+): 'open' | 'partial' | 'full' | 'closed' => {
     const dateKey = formatDateInput(date);
     const count = bookedCountByDate.value.get(dateKey) ?? 0;
     const dayAvail = availabilities.value[dateKey];
@@ -297,8 +349,10 @@ const dayBookingState = (date: Date): 'open' | 'partial' | 'full' | 'closed' => 
     return 'open';
 };
 
-const isFullDayBooked = (date: Date): boolean => dayBookingState(date) === 'full';
-const isPartiallyBookedDay = (date: Date): boolean => dayBookingState(date) === 'partial';
+const isFullDayBooked = (date: Date): boolean =>
+    dayBookingState(date) === 'full';
+const isPartiallyBookedDay = (date: Date): boolean =>
+    dayBookingState(date) === 'partial';
 
 const bookedTimesOnSelectedDate = computed(() => {
     if (!selectedDate.value) return new Set<string>();
@@ -332,12 +386,23 @@ function formatDateInput(date: Date) {
 }
 
 function parseAppointmentDate(dateTime: string): Date {
-    const normalized = dateTime.includes('T') ? dateTime.replace('T', ' ').slice(0, 19) : dateTime.slice(0, 19);
+    const normalized = dateTime.includes('T')
+        ? dateTime.replace('T', ' ').slice(0, 19)
+        : dateTime.slice(0, 19);
     const [datePart, timePart] = normalized.split(' ');
     const [year, month, day] = datePart.split('-').map(Number);
-    const [hour, minute, second] = (timePart ?? '00:00:00').split(':').map(Number);
+    const [hour, minute, second] = (timePart ?? '00:00:00')
+        .split(':')
+        .map(Number);
 
-    return new Date(year, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
+    return new Date(
+        year,
+        (month ?? 1) - 1,
+        day ?? 1,
+        hour ?? 0,
+        minute ?? 0,
+        second ?? 0,
+    );
 }
 
 const formatLongDate = (dateTime: string) => {
@@ -357,11 +422,14 @@ const formatTime = (dateTime: string) => {
 };
 
 const formatSlotLabel = (slot: string): string => {
-    return parseAppointmentDate(`2000-01-01 ${slot}:00`).toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-    });
+    return parseAppointmentDate(`2000-01-01 ${slot}:00`).toLocaleTimeString(
+        'en-US',
+        {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+        },
+    );
 };
 
 const isPastDay = (date: Date): boolean => {
@@ -373,7 +441,11 @@ const isPastDay = (date: Date): boolean => {
 const isToday = (date: Date) => {
     const now = new Date();
 
-    return date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+    return (
+        date.getDate() === now.getDate() &&
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear()
+    );
 };
 
 const isSelectedDate = (date: Date) => {
@@ -389,8 +461,11 @@ const selectDate = (date: Date) => {
 
     selectedDate.value = formatDateInput(date);
 
-    const firstOpen = timeSlots.find((s) => isTimeOpenFromApi(selectedDate.value, s) && !isTimeBooked(s));
-    modalSelectedTime.value = (firstOpen ?? selectedTime.value) as (typeof timeSlots)[number];
+    const firstOpen = timeSlots.find(
+        (s) => isTimeOpenFromApi(selectedDate.value, s) && !isTimeBooked(s),
+    );
+    modalSelectedTime.value = (firstOpen ??
+        selectedTime.value) as (typeof timeSlots)[number];
     isTimeModalOpen.value = true;
 };
 
@@ -405,7 +480,11 @@ const saveTimeModal = () => {
 };
 
 const changeMonth = (delta: number) => {
-    currentMonth.value = new Date(currentMonth.value.getFullYear(), currentMonth.value.getMonth() + delta, 1);
+    currentMonth.value = new Date(
+        currentMonth.value.getFullYear(),
+        currentMonth.value.getMonth() + delta,
+        1,
+    );
 };
 
 const confirmingCancelId = ref<number | null>(null);
@@ -421,7 +500,9 @@ const submit = () => {
         },
         onError: (errors) => {
             const first = Object.values(errors)[0];
-            toastError(first ?? 'Failed to book appointment. Please try again.');
+            toastError(
+                first ?? 'Failed to book appointment. Please try again.',
+            );
         },
     });
 };
@@ -444,7 +525,6 @@ const confirmCancelAppointment = () => {
         },
     });
 };
-
 </script>
 
 <template>
@@ -456,22 +536,35 @@ const confirmCancelAppointment = () => {
         :home-href="homeHref"
         :profile-href="profileHref"
         :navigation-items="navigationItems"
-        :user-name="studentName || (patientType === 'employee' ? 'Employee' : 'Student')"
+        :user-name="
+            studentName || (patientType === 'employee' ? 'Employee' : 'Student')
+        "
         :user-meta="`ID ${studentNumber}`"
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
         <PortalPageTitle icon="calendar" title="Book Appointment" />
         <div class="min-w-0 flex-1">
-
             <div class="p-4 sm:p-6 lg:p-8">
-                <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h3 class="text-base font-semibold text-slate-900">My Appointments</h3>
-                        <span class="text-xs uppercase tracking-wide text-slate-500">Recent</span>
+                <section
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <h3 class="text-base font-semibold text-slate-900">
+                            My Appointments
+                        </h3>
+                        <span
+                            class="text-xs uppercase tracking-wide text-slate-500"
+                            >Recent</span
+                        >
                     </div>
 
-                    <div v-if="upcomingAppointments.length === 0" class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500">
+                    <div
+                        v-if="upcomingAppointments.length === 0"
+                        class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500"
+                    >
                         No scheduled appointments yet.
                     </div>
 
@@ -481,23 +574,63 @@ const confirmCancelAppointment = () => {
                             :key="appointment.id"
                             class="rounded-lg border border-slate-200 px-4 py-3"
                         >
-                            <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div
+                                class="flex flex-wrap items-start justify-between gap-3"
+                            >
                                 <div>
-                                    <p class="text-sm font-semibold text-slate-800">
-                                        {{ formatLongDate(appointment.scheduled_at) }} at {{ formatTime(appointment.scheduled_at) }}
+                                    <p
+                                        class="text-sm font-semibold text-slate-800"
+                                    >
+                                        {{
+                                            formatLongDate(
+                                                appointment.scheduled_at,
+                                            )
+                                        }}
+                                        at
+                                        {{
+                                            formatTime(appointment.scheduled_at)
+                                        }}
                                     </p>
-                                    <p class="text-xs text-slate-600">{{ appointmentTypeLabel(appointment.appointment_type || 'General') }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
-                                    <p v-if="appointment.full_name" class="text-xs text-slate-500">{{ appointment.full_name }} ({{ appointment.id_number || studentNumber }})</p>
+                                    <p class="text-xs text-slate-600">
+                                        {{
+                                            appointmentTypeLabel(
+                                                appointment.appointment_type ||
+                                                    'General',
+                                            )
+                                        }}
+                                        |
+                                        {{
+                                            appointment.clinic_branch ||
+                                            'Clinic'
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="appointment.full_name"
+                                        class="text-xs text-slate-500"
+                                    >
+                                        {{ appointment.full_name }} ({{
+                                            appointment.id_number ||
+                                            studentNumber
+                                        }})
+                                    </p>
                                 </div>
 
                                 <div class="flex items-center gap-2">
-                                    <StatusBadge class="capitalize" :tone="statusTone(appointment.status)">{{ appointment.status }}</StatusBadge>
+                                    <StatusBadge
+                                        class="capitalize"
+                                        :tone="statusTone(appointment.status)"
+                                        >{{ appointment.status }}</StatusBadge
+                                    >
 
                                     <button
                                         v-if="appointment.status === 'pending'"
                                         type="button"
                                         class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                        @click="requestCancelAppointment(appointment.id)"
+                                        @click="
+                                            requestCancelAppointment(
+                                                appointment.id,
+                                            )
+                                        "
                                     >
                                         Cancel
                                     </button>
@@ -514,28 +647,41 @@ const confirmCancelAppointment = () => {
                     {{ status }}
                 </div>
 
-                <section class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                <section
+                    class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                >
                     <!-- Type of Appointment: selected first, drives which satellites are pickable -->
                     <div>
-                        <p class="mb-2 text-sm font-semibold text-slate-700">Type of Appointment</p>
+                        <p class="mb-2 text-sm font-semibold text-slate-700">
+                            Type of Appointment
+                        </p>
                         <div class="grid grid-cols-3 gap-2">
                             <button
                                 v-for="type in appointmentTypes"
                                 :key="type"
                                 type="button"
                                 class="rounded-lg border px-3 py-2 text-sm font-semibold transition"
-                                :class="selectedType === type ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                                :class="
+                                    selectedType === type
+                                        ? 'border-brand-700 bg-brand-700 text-white'
+                                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                                "
                                 @click="selectedType = type"
                             >
                                 {{ appointmentTypeLabel(type) }}
                             </button>
                         </div>
-                        <InputError class="mt-2" :message="form.errors.appointment_type" />
+                        <InputError
+                            class="mt-2"
+                            :message="form.errors.appointment_type"
+                        />
                     </div>
 
                     <!-- Clinic Satellite: moved above the calendar, dimmed when it doesn't offer the selected service -->
                     <div class="mt-5">
-                        <p class="mb-2 text-sm font-semibold text-slate-700">Clinic Satellite</p>
+                        <p class="mb-2 text-sm font-semibold text-slate-700">
+                            Clinic Satellite
+                        </p>
                         <div class="grid grid-cols-3 gap-2">
                             <button
                                 v-for="branch in props.clinicBranches"
@@ -547,39 +693,66 @@ const confirmCancelAppointment = () => {
                                     !isBranchAvailableForType(branch)
                                         ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-50'
                                         : selectedBranch === branch.name
-                                        ? 'border-brand-700 bg-brand-700 text-white'
-                                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+                                          ? 'border-brand-700 bg-brand-700 text-white'
+                                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                                 ]"
-                                :title="!isBranchAvailableForType(branch) ? `${branch.name} does not offer ${selectedType}` : branch.name"
+                                :title="
+                                    !isBranchAvailableForType(branch)
+                                        ? `${branch.name} does not offer ${selectedType}`
+                                        : branch.name
+                                "
                                 @click="selectedBranch = branch.name"
                             >
                                 {{ branch.name }}
                             </button>
                         </div>
-                        <p v-if="availableBranchesForType.length === 0" class="mt-2 text-xs font-medium text-amber-800">
+                        <p
+                            v-if="availableBranchesForType.length === 0"
+                            class="mt-2 text-xs font-medium text-amber-800"
+                        >
                             No clinic satellite currently offers this service.
                         </p>
-                        <InputError class="mt-2" :message="form.errors.clinic_branch" />
+                        <InputError
+                            class="mt-2"
+                            :message="form.errors.clinic_branch"
+                        />
                     </div>
 
                     <!-- Calendar legend -->
-                    <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+                    <div
+                        class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600"
+                    >
                         <span class="flex items-center gap-1.5">
-                            <span class="h-3 w-3 rounded-full bg-blue-200 ring-1 ring-blue-300"></span> Available
+                            <span
+                                class="h-3 w-3 rounded-full bg-blue-200 ring-1 ring-blue-300"
+                            ></span>
+                            Available
                         </span>
                         <span class="flex items-center gap-1.5">
-                            <span class="h-3 w-3 rounded-full bg-amber-300 ring-1 ring-amber-400"></span> Some slots booked
+                            <span
+                                class="h-3 w-3 rounded-full bg-amber-300 ring-1 ring-amber-400"
+                            ></span>
+                            Some slots booked
                         </span>
                         <span class="flex items-center gap-1.5">
-                            <span class="h-3 w-3 rounded-full bg-red-300 ring-1 ring-red-400"></span> Fully booked
+                            <span
+                                class="h-3 w-3 rounded-full bg-red-300 ring-1 ring-red-400"
+                            ></span>
+                            Fully booked
                         </span>
                         <span class="flex items-center gap-1.5">
-                            <span class="h-3 w-3 rounded-full bg-brand-700"></span> Selected
+                            <span
+                                class="h-3 w-3 rounded-full bg-brand-700"
+                            ></span>
+                            Selected
                         </span>
                     </div>
 
                     <div class="mt-3">
-                        <div v-if="!selectedBranch" class="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">
+                        <div
+                            v-if="!selectedBranch"
+                            class="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500"
+                        >
                             Select a clinic satellite to view its schedule.
                         </div>
 
@@ -593,7 +766,9 @@ const confirmCancelAppointment = () => {
                                 >
                                     <
                                 </button>
-                                <p class="text-sm font-semibold text-slate-700">{{ monthLabel }}</p>
+                                <p class="text-sm font-semibold text-slate-700">
+                                    {{ monthLabel }}
+                                </p>
                                 <button
                                     type="button"
                                     class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
@@ -604,41 +779,77 @@ const confirmCancelAppointment = () => {
                                 </button>
                             </div>
 
-                            <div class="grid grid-cols-5 text-center text-sm font-semibold text-slate-500">
-                                <span v-for="label in weekdayLabels" :key="label">{{ label }}</span>
+                            <div
+                                class="grid grid-cols-5 text-center text-sm font-semibold text-slate-500"
+                            >
+                                <span
+                                    v-for="label in weekdayLabels"
+                                    :key="label"
+                                    >{{ label }}</span
+                                >
                             </div>
 
                             <div
                                 class="relative mt-2 grid grid-cols-5 overflow-hidden rounded-lg border border-slate-300"
-                                :class="availabilityLoadPending ? 'pointer-events-none opacity-60' : ''"
+                                :class="
+                                    availabilityLoadPending
+                                        ? 'pointer-events-none opacity-60'
+                                        : ''
+                                "
                             >
                                 <div
                                     v-if="availabilityLoadPending"
                                     class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/60 text-sm font-medium text-slate-700"
                                 >
-                                    <svg class="mb-2 h-6 w-6 animate-spin text-brand-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    <svg
+                                        class="mb-2 h-6 w-6 animate-spin text-brand-700"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <circle
+                                            class="opacity-25"
+                                            cx="12"
+                                            cy="12"
+                                            r="10"
+                                            stroke="currentColor"
+                                            stroke-width="4"
+                                        ></circle>
+                                        <path
+                                            class="opacity-75"
+                                            fill="currentColor"
+                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                        ></path>
                                     </svg>
                                     Loading clinic availability…
                                 </div>
-                                <template v-for="(day, index) in calendarDays" :key="day ? day.toISOString() : `blank-${index}`">
+                                <template
+                                    v-for="(day, index) in calendarDays"
+                                    :key="
+                                        day
+                                            ? day.toISOString()
+                                            : `blank-${index}`
+                                    "
+                                >
                                     <button
                                         v-if="day"
                                         type="button"
-                                        class="flex min-h-[5rem] flex-col items-center justify-center border-b border-r border-slate-300 p-1.5 text-sm transition relative"
+                                        class="relative flex min-h-[5rem] flex-col items-center justify-center border-b border-r border-slate-300 p-1.5 text-sm transition"
                                         :class="[
                                             isSelectedDate(day)
                                                 ? 'bg-brand-700 text-white hover:bg-brand-800'
-                                                : isToday(day) && !isSelectedDate(day)
-                                                ? 'font-semibold text-red-500'
-                                                : dayBookingState(day) === 'full'
-                                                ? 'bg-red-50 text-slate-700'
-                                                : dayBookingState(day) === 'partial'
-                                                ? 'bg-amber-50 text-slate-700'
-                                                : isDaySelectable(day)
-                                                ? 'bg-blue-50/50 text-slate-700'
-                                                : 'bg-white text-slate-700',
+                                                : isToday(day) &&
+                                                    !isSelectedDate(day)
+                                                  ? 'font-semibold text-red-500'
+                                                  : dayBookingState(day) ===
+                                                      'full'
+                                                    ? 'bg-red-50 text-slate-700'
+                                                    : dayBookingState(day) ===
+                                                        'partial'
+                                                      ? 'bg-amber-50 text-slate-700'
+                                                      : isDaySelectable(day)
+                                                        ? 'bg-blue-50/50 text-slate-700'
+                                                        : 'bg-white text-slate-700',
                                             !isDaySelectable(day)
                                                 ? 'cursor-not-allowed opacity-60'
                                                 : 'hover:bg-slate-50',
@@ -652,37 +863,64 @@ const confirmCancelAppointment = () => {
                                                 isSelectedDate(day)
                                                     ? 'bg-white/20 text-white ring-2 ring-white/40'
                                                     : isFullDayBooked(day)
-                                                    ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
-                                                    : !isDaySelectable(day)
-                                                    ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'
-                                                    : isPartiallyBookedDay(day)
-                                                    ? 'bg-amber-200 text-amber-800 ring-1 ring-amber-300'
-                                                    : 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
+                                                      ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
+                                                      : !isDaySelectable(day)
+                                                        ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'
+                                                        : isPartiallyBookedDay(
+                                                                day,
+                                                            )
+                                                          ? 'bg-amber-200 text-amber-800 ring-1 ring-amber-300'
+                                                          : 'bg-blue-100 text-blue-700 ring-1 ring-blue-200',
                                             ]"
                                         >
                                             {{ day.getDate() }}
                                         </span>
                                     </button>
-                                    <div v-else class="min-h-[5rem] border-b border-r border-slate-300 bg-white"></div>
+                                    <div
+                                        v-else
+                                        class="min-h-[5rem] border-b border-r border-slate-300 bg-white"
+                                    ></div>
                                 </template>
                             </div>
 
-                            <p v-if="availabilityLoadError" class="mt-2 text-xs font-medium text-amber-800">
+                            <p
+                                v-if="availabilityLoadError"
+                                class="mt-2 text-xs font-medium text-amber-800"
+                            >
                                 {{ availabilityLoadError }}
                             </p>
                             <p class="mt-2 text-xs text-slate-500">
-                                Only dates and times the clinic marks open in the master schedule are selectable (closed by default). Openings refresh automatically about every 15 seconds while this page stays open.
+                                Only dates and times the clinic marks open in
+                                the master schedule are selectable (closed by
+                                default). Openings refresh automatically about
+                                every 15 seconds while this page stays open.
                             </p>
                         </template>
                     </div>
 
                     <div class="mt-5 grid gap-4 sm:grid-cols-2">
-                        <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-                            <p class="font-semibold text-slate-700">Appointed Schedule</p>
-                            <p class="mt-1 text-slate-600">Date: {{ selectedDate || 'Not selected' }}</p>
-                            <p class="text-slate-600">Time: {{ selectedDate ? selectedTime : 'Not selected' }}</p>
-                            <p class="text-slate-600">Type: {{ appointmentTypeLabel(selectedType) }}</p>
-                            <p class="text-slate-600">Satellite: {{ selectedBranch || 'Not selected' }}</p>
+                        <div
+                            class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
+                        >
+                            <p class="font-semibold text-slate-700">
+                                Appointed Schedule
+                            </p>
+                            <p class="mt-1 text-slate-600">
+                                Date: {{ selectedDate || 'Not selected' }}
+                            </p>
+                            <p class="text-slate-600">
+                                Time:
+                                {{
+                                    selectedDate ? selectedTime : 'Not selected'
+                                }}
+                            </p>
+                            <p class="text-slate-600">
+                                Type: {{ appointmentTypeLabel(selectedType) }}
+                            </p>
+                            <p class="text-slate-600">
+                                Satellite:
+                                {{ selectedBranch || 'Not selected' }}
+                            </p>
                         </div>
 
                         <button
@@ -699,12 +937,19 @@ const confirmCancelAppointment = () => {
         </div>
 
         <!-- Time Slot Modal: opened by picking a date on the calendar -->
-        <div v-if="isTimeModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
+        <div
+            v-if="isTimeModalOpen"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+        >
             <div class="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
                 <div class="flex items-start justify-between">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-900">Select Time</h3>
-                        <p class="mt-0.5 text-xs text-slate-500">{{ selectedDate }} · {{ selectedBranch }}</p>
+                        <h3 class="text-base font-semibold text-slate-900">
+                            Select Time
+                        </h3>
+                        <p class="mt-0.5 text-xs text-slate-500">
+                            {{ selectedDate }} · {{ selectedBranch }}
+                        </p>
                     </div>
                     <button
                         type="button"
@@ -725,19 +970,26 @@ const confirmCancelAppointment = () => {
                         class="w-full rounded-md border px-3 py-2 text-sm font-semibold transition"
                         :class="[
                             !isTimeSelectable(slot)
-                                ? 'border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                ? 'cursor-not-allowed border-slate-300 bg-slate-100 text-slate-400'
                                 : modalSelectedTime === slot
-                                ? 'border-brand-700 bg-brand-700 text-white'
-                                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+                                  ? 'border-brand-700 bg-brand-700 text-white'
+                                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                         ]"
                         @click="modalSelectedTime = slot"
                     >
-                        <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
                             <span>{{ formatSlotLabel(slot) }}</span>
-                            <span v-if="isTimeBooked(slot)" class="text-xs">Booked</span>
+                            <span v-if="isTimeBooked(slot)" class="text-xs"
+                                >Booked</span
+                            >
                         </div>
                     </button>
-                    <InputError class="mt-2" :message="form.errors.scheduled_at" />
+                    <InputError
+                        class="mt-2"
+                        :message="form.errors.scheduled_at"
+                    />
                 </div>
 
                 <div class="mt-5 flex justify-end gap-2">
@@ -762,11 +1014,12 @@ const confirmCancelAppointment = () => {
 
         <ConfirmDialog
             :show="confirmingCancelId !== null"
-            title="Cancel Appointment"
-            message="Are you sure you want to cancel this appointment?"
-            confirm-label="Yes, cancel it"
+            title="Cancel this appointment?"
+            message="The slot is released and the student is notified. This cannot be undone."
+            confirm-label="Cancel appointment"
             cancel-label="Keep it"
-            :danger="true"
+            icon="x-circle"
+            tone="warning"
             @confirm="confirmCancelAppointment"
             @cancel="confirmingCancelId = null"
         />

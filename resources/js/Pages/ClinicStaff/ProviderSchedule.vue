@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
-import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import MonthCalendar from '@/Components/MonthCalendar.vue';
-import AppIcon from '@/Components/AppIcon.vue';
-import { useProviderSchedule } from '@/composables/useProviderSchedule';
-import type { AppointmentStatus, ProviderSummary, ScheduledAppointment, Specialty } from '@/types/schedule';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
+import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import MonthCalendar from '@/Components/MonthCalendar.vue';
+import { useProviderSchedule } from '@/composables/useProviderSchedule';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import type {
+    AppointmentStatus,
+    ProviderSummary,
+    ScheduledAppointment,
+    Specialty,
+} from '@/types/schedule';
+import { Head, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -41,26 +47,40 @@ const selectedDayLabel = computed(() => {
     const d = new Date(year, (month ?? 1) - 1, day ?? 1);
     return {
         weekday: d.toLocaleDateString('en-US', { weekday: 'long' }),
-        date: d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+        date: d.toLocaleDateString('en-US', {
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric',
+        }),
     };
 });
 
 function formatSlotTime(slot: string): string {
     const [h, m] = slot.split(':').map(Number);
     const d = new Date(2000, 0, 1, h ?? 0, m ?? 0);
-    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    return d.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+    });
 }
 
 const DENTAL_APPOINTMENT_TYPES = ['Cleaning', 'Pasta'];
 
 function goToConsultation(appointment: ScheduledAppointment): void {
-    const isDental = DENTAL_APPOINTMENT_TYPES.includes(appointment.appointment_type ?? '');
-    const routeName = isDental ? 'clinic-staff.odontogram' : 'clinical.triage.index';
+    const isDental = DENTAL_APPOINTMENT_TYPES.includes(
+        appointment.appointment_type ?? '',
+    );
+    const routeName = isDental
+        ? 'clinic-staff.odontogram'
+        : 'clinical.triage.index';
 
-    router.visit(route(routeName, {
-        student_number: appointment.student_number,
-        appointment_id: appointment.id,
-    }));
+    router.visit(
+        route(routeName, {
+            student_number: appointment.student_number,
+            appointment_id: appointment.id,
+        }),
+    );
 }
 
 const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
@@ -72,36 +92,71 @@ const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
 const statusSaving = ref<number | null>(null);
 
 function statusClass(status: AppointmentStatus): string {
-    if (status === 'completed') return 'border-emerald-300 bg-emerald-100 text-emerald-800';
+    if (status === 'completed')
+        return 'border-emerald-300 bg-emerald-100 text-emerald-800';
     if (status === 'missed') return 'border-rose-300 bg-rose-100 text-rose-800';
     return 'border-brand-700 bg-brand-700 text-white';
 }
 
-async function onStatusChange(appointment: ScheduledAppointment, event: Event): Promise<void> {
+const statusOptionLabel = (status: AppointmentStatus): string =>
+    STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status;
+
+const pendingStatusChange = ref<{
+    appointment: ScheduledAppointment;
+    next: AppointmentStatus;
+} | null>(null);
+
+function startStatusChange(
+    appointment: ScheduledAppointment,
+    event: Event,
+): void {
     const select = event.target as HTMLSelectElement;
     const next = select.value as AppointmentStatus;
-    const previous = appointment.status;
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+    // The select is bound to appointment.status, so simply not applying the
+    // change leaves it showing the original value — no manual revert needed.
+    if (next === appointment.status) return;
+    pendingStatusChange.value = { appointment, next };
+}
+
+function cancelStatusChange(): void {
+    if (statusSaving.value !== null) return;
+    pendingStatusChange.value = null;
+}
+
+async function confirmStatusChange(): Promise<void> {
+    const pending = pendingStatusChange.value;
+    if (!pending) return;
+    const { appointment, next } = pending;
+    const csrf =
+        document
+            .querySelector('meta[name="csrf-token"]')
+            ?.getAttribute('content') ?? '';
 
     statusSaving.value = appointment.id;
     try {
-        const res = await fetch(route('clinic.appointments.status', { studentAppointment: appointment.id }), {
-            method: 'PATCH',
-            credentials: 'same-origin',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': csrf,
-                'X-Requested-With': 'XMLHttpRequest',
+        const res = await fetch(
+            route('clinic.appointments.status', {
+                studentAppointment: appointment.id,
+            }),
+            {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({ status: next }),
             },
-            body: JSON.stringify({ status: next }),
-        });
+        );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         appointment.status = next;
     } catch {
-        select.value = previous;
+        // Left unchanged; the select still reflects the original status.
     } finally {
         statusSaving.value = null;
+        pendingStatusChange.value = null;
     }
 }
 </script>
@@ -111,40 +166,81 @@ async function onStatusChange(appointment: ScheduledAppointment, event: Event): 
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <!-- Header card (Clinic Master Schedule style) -->
-        <section class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <section
+            class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+        >
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-4">
-                    <div class="flex h-14 w-14 items-center justify-center rounded-lg bg-brand-700 text-white shadow">
+                    <div
+                        class="flex h-14 w-14 items-center justify-center rounded-lg bg-brand-700 text-white shadow"
+                    >
                         <AppIcon :name="specialtyIcon" class="h-7 w-7" />
                     </div>
                     <div>
-                        <h1 class="text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">{{ specialtyLabel }}</h1>
-                        <p v-if="props.clinicBranch" class="mt-1 text-xs font-semibold text-slate-500">Viewing: {{ props.clinicBranch }} Clinic</p>
+                        <h1
+                            class="text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+                        >
+                            {{ specialtyLabel }}
+                        </h1>
+                        <p
+                            v-if="props.clinicBranch"
+                            class="mt-1 text-xs font-semibold text-slate-500"
+                        >
+                            Viewing: {{ props.clinicBranch }} Clinic
+                        </p>
                     </div>
                 </div>
 
                 <!-- Stats chips -->
                 <div class="flex items-center gap-3">
-                    <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
-                        <p class="text-2xl font-bold text-slate-800">{{ summary.thisMonth }}</p>
-                        <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400">This Month</p>
+                    <div
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center shadow-sm"
+                    >
+                        <p class="text-2xl font-bold text-slate-800">
+                            {{ summary.thisMonth }}
+                        </p>
+                        <p
+                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400"
+                        >
+                            This Month
+                        </p>
                     </div>
-                    <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center shadow-sm">
-                        <p class="text-2xl font-bold text-brand-700">{{ summary.today }}</p>
-                        <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Today</p>
+                    <div
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center shadow-sm"
+                    >
+                        <p class="text-2xl font-bold text-brand-700">
+                            {{ summary.today }}
+                        </p>
+                        <p
+                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400"
+                        >
+                            Today
+                        </p>
                     </div>
-                    <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-center shadow-sm">
-                        <p class="text-2xl font-bold text-amber-600">{{ summary.pending }}</p>
-                        <p class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-amber-500">Pending</p>
+                    <div
+                        class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-center shadow-sm"
+                    >
+                        <p class="text-2xl font-bold text-amber-600">
+                            {{ summary.pending }}
+                        </p>
+                        <p
+                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-amber-500"
+                        >
+                            Pending
+                        </p>
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- Calendar + Day Schedule grid -->
-        <div class="mt-6 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        <div
+            class="mt-6 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start"
+        >
             <!-- Left: Calendar -->
-            <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <section
+                class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+            >
                 <MonthCalendar
                     v-model="selectedDate"
                     :current-month="currentMonth"
@@ -155,28 +251,68 @@ async function onStatusChange(appointment: ScheduledAppointment, event: Event): 
             </section>
 
             <!-- Right: Day schedule (scrolls internally) -->
-            <section class="mt-6 max-h-[calc(100vh-16rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:mt-0">
+            <section
+                class="mt-6 max-h-[calc(100vh-16rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:mt-0"
+            >
                 <!-- Panel header -->
                 <div class="mb-5 flex items-center gap-2">
-                    <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <rect x="3" y="4" width="18" height="18" rx="2" stroke-linecap="round" stroke-linejoin="round" />
-                        <line x1="16" y1="2" x2="16" y2="6" stroke-linecap="round" />
-                        <line x1="8" y1="2" x2="8" y2="6" stroke-linecap="round" />
-                        <line x1="3" y1="10" x2="21" y2="10" stroke-linecap="round" />
+                    <svg
+                        class="h-4 w-4 text-slate-400"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                    >
+                        <rect
+                            x="3"
+                            y="4"
+                            width="18"
+                            height="18"
+                            rx="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        />
+                        <line
+                            x1="16"
+                            y1="2"
+                            x2="16"
+                            y2="6"
+                            stroke-linecap="round"
+                        />
+                        <line
+                            x1="8"
+                            y1="2"
+                            x2="8"
+                            y2="6"
+                            stroke-linecap="round"
+                        />
+                        <line
+                            x1="3"
+                            y1="10"
+                            x2="21"
+                            y2="10"
+                            stroke-linecap="round"
+                        />
                     </svg>
-                    <span class="text-xs font-semibold uppercase tracking-widest text-slate-400">Day Schedule</span>
+                    <span
+                        class="text-xs font-semibold uppercase tracking-widest text-slate-400"
+                        >Day Schedule</span
+                    >
                 </div>
 
-                <h2 class="text-2xl font-bold text-slate-900">{{ selectedDayLabel.weekday }}</h2>
-                <p class="mb-5 text-sm text-slate-500">{{ selectedDayLabel.date }}</p>
+                <h2 class="text-2xl font-bold text-slate-900">
+                    {{ selectedDayLabel.weekday }}
+                </h2>
+                <p class="mb-5 text-sm text-slate-500">
+                    {{ selectedDayLabel.date }}
+                </p>
 
                 <!-- Time slots -->
                 <div class="space-y-3">
-                    <div
-                        v-for="slot in slotTimes"
-                        :key="slot"
-                    >
-                        <p class="mb-1.5 text-xs font-semibold text-slate-500">{{ formatSlotTime(slot) }}</p>
+                    <div v-for="slot in slotTimes" :key="slot">
+                        <p class="mb-1.5 text-xs font-semibold text-slate-500">
+                            {{ formatSlotTime(slot) }}
+                        </p>
 
                         <!-- Appointment card -->
                         <div
@@ -184,37 +320,79 @@ async function onStatusChange(appointment: ScheduledAppointment, event: Event): 
                             role="button"
                             tabindex="0"
                             class="w-full rounded-lg border px-4 py-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-                            :class="appointmentAtSlot(slot)!.status === 'approved' ? 'cursor-pointer border-blue-200 bg-blue-50 hover:border-blue-300 hover:bg-blue-100' : 'border-slate-200 bg-slate-50'"
-                            @click="appointmentAtSlot(slot)!.status === 'approved' && goToConsultation(appointmentAtSlot(slot)!)"
-                            @keydown.enter="appointmentAtSlot(slot)!.status === 'approved' && goToConsultation(appointmentAtSlot(slot)!)"
+                            :class="
+                                appointmentAtSlot(slot)!.status === 'approved'
+                                    ? 'cursor-pointer border-blue-200 bg-blue-50 hover:border-blue-300 hover:bg-blue-100'
+                                    : 'border-slate-200 bg-slate-50'
+                            "
+                            @click="
+                                appointmentAtSlot(slot)!.status ===
+                                    'approved' &&
+                                goToConsultation(appointmentAtSlot(slot)!)
+                            "
+                            @keydown.enter="
+                                appointmentAtSlot(slot)!.status ===
+                                    'approved' &&
+                                goToConsultation(appointmentAtSlot(slot)!)
+                            "
                         >
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold text-slate-900">
+                                    <p
+                                        class="truncate text-sm font-semibold text-slate-900"
+                                    >
                                         {{ appointmentAtSlot(slot)!.full_name }}
                                     </p>
                                     <p class="mt-0.5 text-xs text-slate-500">
                                         {{ appointmentAtSlot(slot)!.id_number }}
                                     </p>
                                     <p class="mt-0.5 text-xs text-slate-500">
-                                        {{ appointmentAtSlot(slot)!.clinic_branch }} ·
-                                        {{ appointmentTypeLabel(appointmentAtSlot(slot)!.appointment_type) }}
+                                        {{
+                                            appointmentAtSlot(slot)!
+                                                .clinic_branch
+                                        }}
+                                        ·
+                                        {{
+                                            appointmentTypeLabel(
+                                                appointmentAtSlot(slot)!
+                                                    .appointment_type,
+                                            )
+                                        }}
                                     </p>
-                                    <p v-if="appointmentAtSlot(slot)!.reason" class="mt-1 truncate text-xs text-slate-400 italic">
+                                    <p
+                                        v-if="appointmentAtSlot(slot)!.reason"
+                                        class="mt-1 truncate text-xs italic text-slate-400"
+                                    >
                                         {{ appointmentAtSlot(slot)!.reason }}
                                     </p>
                                 </div>
                                 <select
                                     :value="appointmentAtSlot(slot)!.status"
-                                    :disabled="statusSaving === appointmentAtSlot(slot)!.id"
+                                    :disabled="
+                                        statusSaving ===
+                                        appointmentAtSlot(slot)!.id
+                                    "
                                     class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-                                    :class="statusClass(appointmentAtSlot(slot)!.status)"
+                                    :class="
+                                        statusClass(
+                                            appointmentAtSlot(slot)!.status,
+                                        )
+                                    "
                                     :aria-label="`Status for ${appointmentAtSlot(slot)!.full_name}`"
                                     @click.stop
                                     @keydown.stop
-                                    @change="onStatusChange(appointmentAtSlot(slot)!, $event)"
+                                    @change="
+                                        startStatusChange(
+                                            appointmentAtSlot(slot)!,
+                                            $event,
+                                        )
+                                    "
                                 >
-                                    <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">
+                                    <option
+                                        v-for="option in STATUS_OPTIONS"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
                                         {{ option.label }}
                                     </option>
                                 </select>
@@ -232,20 +410,45 @@ async function onStatusChange(appointment: ScheduledAppointment, event: Event): 
                 </div>
 
                 <!-- Footer: slots booked -->
-                <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                <div
+                    class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"
+                >
                     <span class="text-xs text-slate-500">Slots booked</span>
                     <div class="flex items-center gap-1.5">
                         <span
                             v-for="slot in slotTimes"
                             :key="slot"
                             class="h-2 w-8 rounded-full"
-                            :class="appointmentAtSlot(slot) ? 'bg-blue-500' : 'bg-slate-200'"
-                            :title="appointmentAtSlot(slot) ? `${formatSlotTime(slot)} booked` : `${formatSlotTime(slot)} free`"
+                            :class="
+                                appointmentAtSlot(slot)
+                                    ? 'bg-blue-500'
+                                    : 'bg-slate-200'
+                            "
+                            :title="
+                                appointmentAtSlot(slot)
+                                    ? `${formatSlotTime(slot)} booked`
+                                    : `${formatSlotTime(slot)} free`
+                            "
                         />
-                        <span class="ml-2 text-xs font-semibold text-slate-600">{{ bookedCount }}/{{ slotTimes.length }}</span>
+                        <span class="ml-2 text-xs font-semibold text-slate-600"
+                            >{{ bookedCount }}/{{ slotTimes.length }}</span
+                        >
                     </div>
                 </div>
             </section>
         </div>
     </div>
+
+    <ConfirmDialog
+        :show="pendingStatusChange !== null"
+        :title="`Mark ${pendingStatusChange?.appointment.full_name ?? 'this appointment'} as ${pendingStatusChange ? statusOptionLabel(pendingStatusChange.next) : ''}?`"
+        message="This updates the appointment's status for the patient and in reporting."
+        icon="exclamation-triangle"
+        tone="warning"
+        confirm-label="Update status"
+        :processing="statusSaving !== null"
+        processing-label="Saving…"
+        @confirm="confirmStatusChange"
+        @cancel="cancelStatusChange"
+    />
 </template>

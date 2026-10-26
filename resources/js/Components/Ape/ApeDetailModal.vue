@@ -2,6 +2,7 @@
 import ApeFilePreviewModal from '@/Components/Ape/ApeFilePreviewModal.vue';
 import ApeLabTestCard from '@/Components/Ape/ApeLabTestCard.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
@@ -77,10 +78,20 @@ const remarksDraft = ref('');
 const selectedTestType = ref('');
 const showPastRecords = ref(false);
 
-const onRemarksBlur = () => {
-    if (remarksDraft.value !== (props.record?.remarks ?? '')) {
-        emit('update-remarks', remarksDraft.value);
-    }
+const remarksChanged = computed(
+    () => remarksDraft.value !== (props.record?.remarks ?? ''),
+);
+
+const confirmingRemarks = ref(false);
+
+const startUpdateRemarks = () => {
+    if (!remarksChanged.value) return;
+    confirmingRemarks.value = true;
+};
+
+const confirmUpdateRemarks = () => {
+    emit('update-remarks', remarksDraft.value);
+    confirmingRemarks.value = false;
 };
 
 const syncRemarksDraft = () => {
@@ -89,12 +100,27 @@ const syncRemarksDraft = () => {
 
 defineExpose({ syncRemarksDraft });
 
-const addTest = () => {
+const confirmingAddTest = ref(false);
+
+const addTestLabel = computed(
+    () =>
+        props.availableTestTypes.find((t) => t.value === selectedTestType.value)
+            ?.label ?? selectedTestType.value,
+);
+
+const startAddTest = () => {
+    if (selectedTestType.value) confirmingAddTest.value = true;
+};
+
+const confirmAddTest = () => {
     if (selectedTestType.value) {
         emit('add-test', selectedTestType.value);
         selectedTestType.value = '';
     }
+    confirmingAddTest.value = false;
 };
+
+const confirmingClear = ref(false);
 
 const statusLabel = (status: string) =>
     ({
@@ -227,7 +253,7 @@ const previewUrl = computed(() =>
                     </select>
                     <SecondaryButton
                         :disabled="!selectedTestType || isSubmitting"
-                        @click="addTest"
+                        @click="startAddTest"
                         >Add Test</SecondaryButton
                     >
                 </div>
@@ -242,8 +268,15 @@ const previewUrl = computed(() =>
                         rows="2"
                         class="mt-1 w-full rounded-md border-slate-300 text-sm"
                         placeholder="Add remarks for this clearance record&hellip;"
-                        @blur="onRemarksBlur"
                     />
+                    <div class="mt-1 flex justify-end">
+                        <SecondaryButton
+                            :disabled="!remarksChanged || isSubmitting"
+                            @click="startUpdateRemarks"
+                        >
+                            Save Remarks
+                        </SecondaryButton>
+                    </div>
                 </div>
 
                 <div class="mt-5 border-t border-slate-200 pt-4">
@@ -293,7 +326,7 @@ const previewUrl = computed(() =>
                             isSubmitting ||
                             record.status === 'cleared'
                         "
-                        @click="emit('clear')"
+                        @click="confirmingClear = true"
                     >
                         {{
                             record.status === 'cleared'
@@ -312,5 +345,52 @@ const previewUrl = computed(() =>
         :filename="previewTest?.document?.original_filename ?? null"
         :mime-type="previewTest?.document?.mime_type ?? null"
         @close="showPreview = false"
+    />
+
+    <ConfirmDialog
+        :show="confirmingAddTest"
+        :title="`Add ${addTestLabel} as a required test?`"
+        message="This adds a new required clearance for the patient to submit. It can't be removed once added."
+        icon="document"
+        tone="primary"
+        confirm-label="Add test"
+        :processing="isSubmitting"
+        processing-label="Adding…"
+        @confirm="confirmAddTest"
+        @cancel="confirmingAddTest = false"
+    />
+
+    <ConfirmDialog
+        :show="confirmingRemarks"
+        title="Save physician remarks?"
+        message="This replaces the remarks on this clearance record."
+        icon="pencil"
+        tone="primary"
+        confirm-label="Save remarks"
+        :processing="isSubmitting"
+        processing-label="Saving…"
+        @confirm="confirmUpdateRemarks"
+        @cancel="confirmingRemarks = false"
+    >
+        <p>{{ remarksDraft || '(empty)' }}</p>
+    </ConfirmDialog>
+
+    <ConfirmDialog
+        v-if="patient && record"
+        :show="confirmingClear"
+        :title="`Clear ${patient.type === 'employee' ? 'employee' : 'student assistant'} for ${record.academic_year}?`"
+        message="This marks the patient's APE record as fully cleared for the academic year."
+        icon="check-circle"
+        tone="success"
+        confirm-label="Clear patient"
+        :processing="isSubmitting"
+        processing-label="Clearing…"
+        @confirm="
+            () => {
+                emit('clear');
+                confirmingClear = false;
+            }
+        "
+        @cancel="confirmingClear = false"
     />
 </template>

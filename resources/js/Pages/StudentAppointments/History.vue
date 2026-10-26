@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import SelectInput from '@/Components/SelectInput.vue';
-import PortalPageTitle from '@/Components/PortalPageTitle.vue';
-import StatusBadge from '@/Components/StatusBadge.vue';
-import { statusTone } from '@/statusTones';
-import { computed, ref } from 'vue';
-import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
-import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { useToast } from '@/composables/useToast';
+import PortalPageTitle from '@/Components/PortalPageTitle.vue';
+import SelectInput from '@/Components/SelectInput.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
+import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
+import {
+    usePatientLinks,
+    usePatientNavigation,
+} from '@/composables/usePatientNavigation';
+import { useToast } from '@/composables/useToast';
+import { statusTone } from '@/statusTones';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 type Appointment = {
     id: number;
@@ -41,7 +44,16 @@ const navigationItems = usePatientNavigation(
 );
 const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 
-const statuses = ['all', 'pending', 'approved', 'rejected', 'rescheduled', 'cancelled', 'completed', 'missed'] as const;
+const statuses = [
+    'all',
+    'pending',
+    'approved',
+    'rejected',
+    'rescheduled',
+    'cancelled',
+    'completed',
+    'missed',
+] as const;
 const statusLabels: Record<string, string> = {
     all: 'All',
     pending: 'Pending',
@@ -56,16 +68,27 @@ const selectedStatus = ref<string>('all');
 
 const filteredAppointments = computed(() => {
     if (selectedStatus.value === 'all') return props.appointments;
-    return props.appointments.filter(a => a.status === selectedStatus.value);
+    return props.appointments.filter((a) => a.status === selectedStatus.value);
 });
 
 const parseAppointmentDate = (dateTime: string): Date => {
-    const normalized = dateTime.includes('T') ? dateTime.replace('T', ' ').slice(0, 19) : dateTime.slice(0, 19);
+    const normalized = dateTime.includes('T')
+        ? dateTime.replace('T', ' ').slice(0, 19)
+        : dateTime.slice(0, 19);
     const [datePart, timePart] = normalized.split(' ');
     const [year, month, day] = datePart.split('-').map(Number);
-    const [hour, minute, second] = (timePart ?? '00:00:00').split(':').map(Number);
+    const [hour, minute, second] = (timePart ?? '00:00:00')
+        .split(':')
+        .map(Number);
 
-    return new Date(year, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
+    return new Date(
+        year,
+        (month ?? 1) - 1,
+        day ?? 1,
+        hour ?? 0,
+        minute ?? 0,
+        second ?? 0,
+    );
 };
 
 const formatLongDate = (dateTime: string) => {
@@ -125,21 +148,36 @@ const confirmCancelAppointment = async () => {
         :home-href="homeHref"
         :profile-href="profileHref"
         :navigation-items="navigationItems"
-        :user-name="studentName || (patientType === 'employee' ? 'Employee' : 'Student')"
+        :user-name="
+            studentName || (patientType === 'employee' ? 'Employee' : 'Student')
+        "
         :user-meta="`ID ${studentNumber}`"
         :logout-href="route('patient.logout')"
         role-label="Patient Access"
     >
         <PortalPageTitle icon="hourglass" title="Appointment History" />
         <div class="min-w-0 flex-1">
-
             <div class="p-4 sm:p-6 lg:p-8">
-                <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                <section
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                >
                     <!-- Compact filter on phones -->
                     <div class="mb-4 flex items-center gap-3 sm:hidden">
-                        <label for="history-status-filter" class="text-sm font-medium text-slate-700">Filter</label>
-                        <SelectInput id="history-status-filter" v-model="selectedStatus" class="min-w-0 flex-1">
-                            <option v-for="status in statuses" :key="status" :value="status">
+                        <label
+                            for="history-status-filter"
+                            class="text-sm font-medium text-slate-700"
+                            >Filter</label
+                        >
+                        <SelectInput
+                            id="history-status-filter"
+                            v-model="selectedStatus"
+                            class="min-w-0 flex-1"
+                        >
+                            <option
+                                v-for="status in statuses"
+                                :key="status"
+                                :value="status"
+                            >
                                 {{ statusLabels[status] || status }}
                             </option>
                         </SelectInput>
@@ -155,14 +193,17 @@ const confirmCancelAppointment = async () => {
                                 'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
                                 selectedStatus === status
                                     ? 'bg-slate-900 text-white'
-                                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
                             ]"
                         >
                             {{ statusLabels[status] || status }}
                         </button>
                     </div>
 
-                    <div v-if="filteredAppointments.length === 0" class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500">
+                    <div
+                        v-if="filteredAppointments.length === 0"
+                        class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500"
+                    >
                         No appointments found.
                     </div>
 
@@ -172,22 +213,54 @@ const confirmCancelAppointment = async () => {
                             :key="appointment.id"
                             class="rounded-lg border border-slate-200 px-4 py-3"
                         >
-                            <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div
+                                class="flex flex-wrap items-start justify-between gap-3"
+                            >
                                 <div>
-                                    <p class="text-sm font-semibold text-slate-800">
-                                        {{ formatLongDate(appointment.scheduled_at) }} at {{ formatTime(appointment.scheduled_at) }}
+                                    <p
+                                        class="text-sm font-semibold text-slate-800"
+                                    >
+                                        {{
+                                            formatLongDate(
+                                                appointment.scheduled_at,
+                                            )
+                                        }}
+                                        at
+                                        {{
+                                            formatTime(appointment.scheduled_at)
+                                        }}
                                     </p>
-                                    <p class="text-xs text-slate-600">{{ appointmentTypeLabel(appointment.appointment_type || 'General') }} | {{ appointment.clinic_branch || 'Clinic' }}</p>
+                                    <p class="text-xs text-slate-600">
+                                        {{
+                                            appointmentTypeLabel(
+                                                appointment.appointment_type ||
+                                                    'General',
+                                            )
+                                        }}
+                                        |
+                                        {{
+                                            appointment.clinic_branch ||
+                                            'Clinic'
+                                        }}
+                                    </p>
                                 </div>
 
                                 <div class="flex items-center gap-2">
-                                    <StatusBadge class="capitalize" :tone="statusTone(appointment.status)">{{ appointment.status }}</StatusBadge>
+                                    <StatusBadge
+                                        class="capitalize"
+                                        :tone="statusTone(appointment.status)"
+                                        >{{ appointment.status }}</StatusBadge
+                                    >
 
                                     <button
                                         v-if="appointment.status === 'pending'"
                                         type="button"
                                         class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                        @click.prevent="requestCancelAppointment(appointment.id)"
+                                        @click.prevent="
+                                            requestCancelAppointment(
+                                                appointment.id,
+                                            )
+                                        "
                                         :disabled="cancelForm.processing"
                                     >
                                         Cancel
@@ -196,11 +269,22 @@ const confirmCancelAppointment = async () => {
                             </div>
 
                             <div
-                                v-if="appointment.rejection_note && (appointment.status === 'rejected' || appointment.status === 'rescheduled')"
+                                v-if="
+                                    appointment.rejection_note &&
+                                    (appointment.status === 'rejected' ||
+                                        appointment.status === 'rescheduled')
+                                "
                                 class="mt-2 rounded-md px-3 py-2 text-xs ring-1"
-                                :class="appointment.status === 'rejected' ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-amber-50 text-amber-700 ring-amber-200'"
+                                :class="
+                                    appointment.status === 'rejected'
+                                        ? 'bg-rose-50 text-rose-700 ring-rose-200'
+                                        : 'bg-amber-50 text-amber-700 ring-amber-200'
+                                "
                             >
-                                <span class="font-semibold">Clinic remark:</span> {{ appointment.rejection_note }}
+                                <span class="font-semibold"
+                                    >Clinic remark:</span
+                                >
+                                {{ appointment.rejection_note }}
                             </div>
                         </li>
                     </ul>
@@ -210,11 +294,12 @@ const confirmCancelAppointment = async () => {
 
         <ConfirmDialog
             :show="confirmingCancelId !== null"
-            title="Cancel Appointment"
-            message="Are you sure you want to cancel this appointment?"
-            confirm-label="Yes, cancel it"
+            title="Cancel this appointment?"
+            message="The slot is released and the student is notified. This cannot be undone."
+            confirm-label="Cancel appointment"
             cancel-label="Keep it"
-            :danger="true"
+            icon="x-circle"
+            tone="warning"
             @confirm="confirmCancelAppointment"
             @cancel="confirmingCancelId = null"
         />

@@ -42,7 +42,9 @@ const open = ref(props.defaultOpen ?? false);
 const replacing = ref(false);
 const dragActive = ref(false);
 const savingReview = ref(false);
-const pendingAction = ref<{ kind: 'delete' } | { kind: 'replace'; file: File } | null>(null);
+const pendingAction = ref<
+    { kind: 'delete' } | { kind: 'replace'; file: File } | null
+>(null);
 
 // Feedback is for an action on this card, so the card must be open to show it.
 watch(
@@ -112,7 +114,15 @@ const confirmMessage = computed(() => {
 });
 
 const confirmTitle = computed(() =>
-    pendingAction.value?.kind === 'delete' ? 'Delete this document?' : 'Replace this document?',
+    pendingAction.value?.kind === 'delete'
+        ? `Delete "${props.test.document?.original_filename}"?`
+        : `Replace "${props.test.document?.original_filename}"?`,
+);
+
+// Both delete and replace destroy data (the old file, or the review state),
+// so both use the danger tone; the icon just distinguishes the two actions.
+const confirmIcon = computed(() =>
+    pendingAction.value?.kind === 'delete' ? 'trash' : 'exclamation-triangle',
 );
 
 const confirmPendingAction = () => {
@@ -226,7 +236,9 @@ watch(
                 "
             >
                 <AppIcon
-                    :name="feedback.type === 'success' ? 'check-circle' : 'x-mark'"
+                    :name="
+                        feedback.type === 'success' ? 'check-circle' : 'x-mark'
+                    "
                     class="mt-0.5 h-3.5 w-3.5 shrink-0"
                 />
                 {{ feedback.message }}
@@ -408,8 +420,13 @@ watch(
             :show="pendingAction !== null"
             :title="confirmTitle"
             :message="confirmMessage"
-            :confirm-label="pendingAction?.kind === 'delete' ? 'Yes, delete' : 'Yes, replace'"
-            :danger="true"
+            :confirm-label="
+                pendingAction?.kind === 'delete'
+                    ? 'Delete document'
+                    : 'Replace document'
+            "
+            :icon="confirmIcon"
+            tone="danger"
             @confirm="confirmPendingAction"
             @cancel="pendingAction = null"
         />

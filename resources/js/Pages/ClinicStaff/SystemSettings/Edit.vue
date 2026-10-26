@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
@@ -6,6 +7,7 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import type { BodyRegion } from '@/types/clinical';
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import ClinicBranchesSection from './ClinicBranchesSection.vue';
 import OutbreakSymptomEligibilitySection from './OutbreakSymptomEligibilitySection.vue';
 import PopulationMasterlistSection from './PopulationMasterlistSection.vue';
@@ -75,8 +77,23 @@ const form = useForm({
     outbreak_attack_rate_threshold: props.outbreakAttackRateThreshold,
 });
 
+const confirmingThreshold = ref(false);
+
+const startSubmit = (): void => {
+    if (
+        form.outbreak_attack_rate_threshold ===
+        props.outbreakAttackRateThreshold
+    ) {
+        return;
+    }
+    confirmingThreshold.value = true;
+};
+
 const submit = (): void => {
-    form.patch(route('system.settings.update'), { preserveScroll: true });
+    form.patch(route('system.settings.update'), {
+        preserveScroll: true,
+        onSuccess: () => (confirmingThreshold.value = false),
+    });
 };
 
 const termForm = useForm({
@@ -116,7 +133,7 @@ const setActiveTerm = (term: AcademicTerm): void => {
     <div class="p-4 sm:p-6 lg:p-8">
         <div class="mx-auto max-w-3xl space-y-4">
             <form
-                @submit.prevent="submit"
+                @submit.prevent="startSubmit"
                 class="space-y-4 rounded-lg bg-white p-6 shadow-sm"
             >
                 <div>
@@ -341,4 +358,23 @@ const setActiveTerm = (term: AcademicTerm): void => {
             />
         </div>
     </div>
+
+    <ConfirmDialog
+        :show="confirmingThreshold"
+        title="Change the outbreak attack rate threshold?"
+        message="This changes which colleges and offices are flagged as an active outbreak dashboard-wide, immediately."
+        icon="exclamation-triangle"
+        tone="warning"
+        confirm-label="Save threshold"
+        :processing="form.processing"
+        processing-label="Saving…"
+        @confirm="submit"
+        @cancel="confirmingThreshold = false"
+    >
+        <p>
+            Old value: <strong>{{ outbreakAttackRateThreshold }}%</strong> → New
+            value:
+            <strong>{{ form.outbreak_attack_rate_threshold }}%</strong>
+        </p>
+    </ConfirmDialog>
 </template>

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
-import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
-import ManageStaffModal from './ManageStaffModal.vue';
 import { useToast } from '@/composables/useToast';
+import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import ManageStaffModal from './ManageStaffModal.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -36,17 +37,38 @@ const { success, error } = useToast();
 
 // Tracked by id so the open modal picks up fresh props after a save.
 const managingId = ref<number | null>(null);
-const managing = computed(() => props.staff.find((member) => member.id === managingId.value) ?? null);
+const managing = computed(
+    () => props.staff.find((member) => member.id === managingId.value) ?? null,
+);
 
-const toggleActive = (staffId: number, isActive: boolean): void => {
+const pendingToggle = ref<StaffMember | null>(null);
+const togglingId = ref<number | null>(null);
+
+const startToggleActive = (member: StaffMember): void => {
+    pendingToggle.value = member;
+};
+
+const cancelToggleActive = (): void => {
+    if (togglingId.value !== null) return;
+    pendingToggle.value = null;
+};
+
+const toggleActive = (): void => {
+    const member = pendingToggle.value;
+    if (!member) return;
+    togglingId.value = member.id;
     router.patch(
-        route('staff.management.update', staffId),
-        { is_active: !isActive },
+        route('staff.management.update', member.id),
+        { is_active: !member.is_active },
         {
             preserveScroll: true,
             only: ['staff'],
             onSuccess: () => success('Status updated successfully.'),
             onError: () => error('Failed to update status. Please try again.'),
+            onFinish: () => {
+                togglingId.value = null;
+                pendingToggle.value = null;
+            },
         },
     );
 };
@@ -56,7 +78,11 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
     <Head title="Staff Management" />
 
     <LayoutTeleport to="#layout-topbar-title">
-        <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Staff Management</h1>
+        <h1
+            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+        >
+            Staff Management
+        </h1>
     </LayoutTeleport>
 
     <div class="p-4 sm:p-6 lg:p-8">
@@ -71,40 +97,87 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Name</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Email</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Employee ID</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Role</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Assigned Branch</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Active</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-700">Permissions</th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Name
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Email
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Employee ID
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Role
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Assigned Branch
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Active
+                            </th>
+                            <th
+                                class="px-4 py-3 text-left font-semibold text-slate-700"
+                            >
+                                Permissions
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         <tr v-for="member in props.staff" :key="member.id">
-                            <td class="px-4 py-3 font-medium text-slate-900">{{ member.name }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ member.email }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ member.employee_id }}</td>
-                            <td class="px-4 py-3 text-slate-600">
-                                {{ member.role ? props.roleLabels[member.role] : 'No role assigned' }}
+                            <td class="px-4 py-3 font-medium text-slate-900">
+                                {{ member.name }}
                             </td>
                             <td class="px-4 py-3 text-slate-600">
-                                {{ member.clinic_branch ?? 'All Branches (Global)' }}
+                                {{ member.email }}
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {{ member.employee_id }}
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {{
+                                    member.role
+                                        ? props.roleLabels[member.role]
+                                        : 'No role assigned'
+                                }}
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {{
+                                    member.clinic_branch ??
+                                    'All Branches (Global)'
+                                }}
                             </td>
                             <td class="px-4 py-3">
                                 <button
                                     type="button"
-                                    @click="toggleActive(member.id, member.is_active)"
+                                    @click="startToggleActive(member)"
                                     :class="[
                                         'rounded-full px-2.5 py-1 text-xs font-medium',
-                                        member.is_active ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600',
+                                        member.is_active
+                                            ? 'bg-green-100 text-green-800'
+                                            : 'bg-slate-100 text-slate-600',
                                     ]"
                                 >
-                                    {{ member.is_active ? 'Active' : 'Inactive' }}
+                                    {{
+                                        member.is_active ? 'Active' : 'Inactive'
+                                    }}
                                 </button>
                             </td>
                             <td class="px-4 py-3">
-                                <SecondaryButton @click="managingId = member.id">Manage</SecondaryButton>
+                                <SecondaryButton @click="managingId = member.id"
+                                    >Manage</SecondaryButton
+                                >
                             </td>
                         </tr>
                     </tbody>
@@ -123,5 +196,28 @@ const toggleActive = (staffId: number, isActive: boolean): void => {
         :role-defaults="props.roleDefaults"
         :branches="props.branches"
         @close="managingId = null"
+    />
+
+    <ConfirmDialog
+        :show="pendingToggle !== null"
+        :title="
+            pendingToggle?.is_active
+                ? `Deactivate ${pendingToggle?.name}?`
+                : `Activate ${pendingToggle?.name}?`
+        "
+        :message="
+            pendingToggle?.is_active
+                ? 'The staff member can no longer log in until reactivated.'
+                : 'The staff member can log in again with their existing credentials.'
+        "
+        :icon="pendingToggle?.is_active ? 'power' : 'check-circle'"
+        :tone="pendingToggle?.is_active ? 'danger' : 'success'"
+        :confirm-label="
+            pendingToggle?.is_active ? 'Deactivate account' : 'Activate account'
+        "
+        :processing="togglingId !== null"
+        processing-label="Saving…"
+        @confirm="toggleActive"
+        @cancel="cancelToggleActive"
     />
 </template>
