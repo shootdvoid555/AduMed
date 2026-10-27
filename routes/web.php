@@ -446,7 +446,10 @@ Route::prefix('student')->group(function () {
             ->name('student.appointments.index');
         Route::get('/appointments/history', [StudentAppointmentController::class, 'apiHistory'])
             ->name('student.appointments.history');
+        // Keyed on the signed-in patient (auth runs first), so a new IP buys no
+        // extra attempts and one patient cannot use up another's.
         Route::post('/appointments', [StudentAppointmentController::class, 'store'])
+            ->middleware('throttle:6,1,appointment-booking')
             ->name('student.appointments.store');
         Route::patch('/appointments/{studentAppointment}/cancel', [StudentAppointmentController::class, 'cancel'])
             ->name('student.appointments.cancel');
@@ -509,7 +512,10 @@ Route::prefix('employee')->group(function () {
             ->name('employee.appointments.index');
         Route::get('/appointments/history', [StudentAppointmentController::class, 'apiHistory'])
             ->name('employee.appointments.history');
+        // Keyed on the signed-in patient (auth runs first), so a new IP buys no
+        // extra attempts and one patient cannot use up another's.
         Route::post('/appointments', [StudentAppointmentController::class, 'store'])
+            ->middleware('throttle:6,1,appointment-booking')
             ->name('employee.appointments.store');
         Route::patch('/appointments/{studentAppointment}/cancel', [StudentAppointmentController::class, 'cancel'])
             ->name('employee.appointments.cancel');

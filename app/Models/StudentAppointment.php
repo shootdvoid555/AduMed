@@ -253,6 +253,19 @@ class StudentAppointment extends Model
                     ->withOutstandingOffer()));
     }
 
+    /**
+     * Whether $patient already holds the most pending General appointments
+     * one patient may (config clinic.max_pending_general_appointments).
+     * Only their own rows still in 'pending' count.
+     */
+    public static function pendingGeneralLimitReached(Student|Employee $patient): bool
+    {
+        return $patient->appointments()
+            ->where('appointment_type', 'General')
+            ->where('status', 'pending')
+            ->count() >= config('clinic.max_pending_general_appointments');
+    }
+
     public static function slotIsTaken(Carbon|string $when, ?string $branch = null, ?int $ignoreId = null): bool
     {
         return static::occupying($when, $branch, $ignoreId)->exists();

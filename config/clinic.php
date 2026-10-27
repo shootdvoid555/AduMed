@@ -23,4 +23,21 @@ return [
 
     'slots' => ['09:00', '11:00', '13:00', '15:00'],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Patient booking limits
+    |--------------------------------------------------------------------------
+    |
+    | How many days ahead a patient may book (the last bookable day is today
+    | plus this many days), and how many pending General appointments one
+    | patient may hold at once. Both are enforced server-side on booking; the
+    | horizon is also passed to the booking page so it never offers a day the
+    | server would refuse.
+    |
+    */
+
+    'booking_horizon_days' => 56,
+
+    'max_pending_general_appointments' => 2,
+
 ];

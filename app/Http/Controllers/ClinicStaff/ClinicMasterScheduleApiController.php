@@ -255,13 +255,17 @@ class ClinicMasterScheduleApiController extends Controller
             $query->where('date', '<=', Carbon::parse($end)->toDateString());
         }
 
-        $availabilities = $query->orderBy('date')->get()->keyBy(fn ($a) => $a->date->toDateString());
+        // keyBy keeps the last row per day: global (branch-less) rows sort first,
+        // so a branch's own row wins — the same precedence booking enforces in
+        // ClinicAvailability::isSlotBookable().
+        $availabilities = $query->orderBy('date')->orderByRaw('clinic_branch IS NOT NULL')->orderBy('id')
+            ->get()->keyBy(fn ($a) => $a->date->toDateString());
 
         // Aggregate booking counts in SQL (avoids loading every row into PHP — major perf win).
         $bookings = $this->bookingCountsByDateAndSlot($start, $end, $branch);
 
         $result = [];
-        $slotKeys = ['09:00', '11:00', '13:00', '15:00'];
+        $slotKeys = config('clinic.slots');
 
         $startDate = $start ? Carbon::parse($start)->startOfDay() : Carbon::today()->startOfDay();
         $endDate = $end ? Carbon::parse($end)->endOfDay() : (clone $startDate)->addDays(41)->endOfDay();

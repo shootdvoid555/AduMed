@@ -37,6 +37,7 @@ const props = defineProps<{
     studentNumber: string | number;
     appointments: Appointment[];
     allBookedTimes: Record<string, string[]>;
+    bookingHorizonDays: number;
     clinicBranches: ClinicBranch[];
     status?: string;
     notificationCount: number;
@@ -141,6 +142,7 @@ const isDaySelectable = (date: Date) => {
         return false;
     if (!isCurrentMonth(date)) return false;
     if (isPastDay(date)) return false;
+    if (isBeyondHorizon(date)) return false;
     const dateKey = formatDateInput(date);
     const booked = bookedTimesForDate(dateKey);
     return timeSlots.some(
@@ -436,6 +438,14 @@ const isPastDay = (date: Date): boolean => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return date < today;
+};
+
+/** Past the last day the server accepts (today + bookingHorizonDays). */
+const isBeyondHorizon = (date: Date): boolean => {
+    const lastDay = new Date();
+    lastDay.setHours(0, 0, 0, 0);
+    lastDay.setDate(lastDay.getDate() + props.bookingHorizonDays);
+    return date > lastDay;
 };
 
 const isToday = (date: Date) => {

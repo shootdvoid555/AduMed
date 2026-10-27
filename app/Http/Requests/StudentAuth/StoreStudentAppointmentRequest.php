@@ -3,6 +3,7 @@
 namespace App\Http\Requests\StudentAuth;
 
 use App\Models\Clinic;
+use App\Models\ClinicAvailability;
 use App\Models\StudentAppointment;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -27,13 +28,32 @@ class StoreStudentAppointmentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'full_name' => ['required', 'string', 'max:255'],
-            'id_number' => ['required', 'integer', 'digits_between:9,10'],
+            // No full_name / id_number: the appointment's identity comes from the
+            // signed-in patient (see StudentAppointmentController::store()), so
+            // whatever the form sends for them is ignored.
+            //
+            // The booking page only offers open slots, but that is the client's
+            // say-so; the server re-checks the slot is one the clinic opened.
             // Slot exclusivity is per branch and lives in StudentAppointment::slotIsTaken(),
             // which also accounts for slots held by an outstanding reschedule offer —
             // a plain unique rule on scheduled_at cannot see those.
-            'scheduled_at' => ['required', 'date', 'after:now', function ($attribute, $value, $fail): void {
-                if (StudentAppointment::slotIsTaken($value, $this->input('clinic_branch'))) {
+            'scheduled_at' => ['bail', 'required', 'date', 'after:now', function ($attribute, $value, $fail): void {
+                $branch = $this->input('clinic_branch');
+                $horizonDays = config('clinic.booking_horizon_days');
+
+                if (Carbon::parse($value)->startOfDay()->gt(Carbon::today()->addDays($horizonDays))) {
+                    $fail("Appointments can be booked at most {$horizonDays} days ahead.");
+
+                    return;
+                }
+
+                if (! is_string($branch) || ! ClinicAvailability::isSlotBookable(Carbon::parse($value), $branch)) {
+                    $fail('This time slot is not open for booking.');
+
+                    return;
+                }
+
+                if (StudentAppointment::slotIsTaken($value, $branch)) {
                     $fail('This time slot is already booked.');
                 }
             }],
@@ -46,10 +66,23 @@ class StoreStudentAppointmentRequest extends FormRequest
     }
 
     /**
-     * Add semester-specific validation after the standard rules pass.
+     * Add the per-patient limits (pending General cap, dental once per
+     * semester) after the standard rules pass.
      */
     public function withValidator($validator): void
     {
+        $validator->after(function ($validator): void {
+            $patient = $this->user('student') ?? $this->user('employee');
+
+            // Re-checked under a lock in StudentAppointmentController::store();
+            // this early check just gives the normal validation response.
+            if ($this->input('appointment_type') === 'General'
+                && $patient !== null
+                && StudentAppointment::pendingGeneralLimitReached($patient)) {
+                $validator->errors()->add('appointment_type', self::pendingGeneralLimitMessage());
+            }
+        });
+
         $validator->after(function ($validator): void {
             if (! $this->isSemesterLimitedAppointment()) {
                 return;
@@ -120,6 +153,13 @@ class StoreStudentAppointmentRequest extends FormRequest
     /**
      * Determine whether the current appointment type is semester-limited.
      */
+    public static function pendingGeneralLimitMessage(): string
+    {
+        $max = config('clinic.max_pending_general_appointments');
+
+        return "You already have {$max} pending General appointments. Wait for the clinic to respond, or cancel one, before booking another.";
+    }
+
     public function isSemesterLimitedAppointment(): bool
     {
         return in_array($this->input('appointment_type'), StudentAppointment::DENTAL_SERVICE_TYPES, true);
