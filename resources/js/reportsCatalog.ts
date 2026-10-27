@@ -68,7 +68,7 @@ export const reportsCatalog: Report[] = [
     },
     {
         key: 'ape-compliance',
-        name: 'APE (Annual Physical Exam) Compliance Report',
+        name: 'Annual Physical Exam Compliance Report',
         category: 'operations',
         routeName: 'reports.ape-compliance',
         built: true,

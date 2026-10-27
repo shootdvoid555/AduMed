@@ -6,16 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicTerm;
 use App\Models\ApeRecord;
 use App\Models\Clinic;
-use App\Models\College;
-use App\Models\Department;
-use App\Models\Employee;
 use App\Models\InventoryItem;
 use App\Services\Analytics\AnalyticsQueryService;
+use App\Services\Reports\Definitions\ApeCompliance;
 use App\Services\Reports\Definitions\DispensationSummary;
+use App\Services\Reports\Definitions\FootTraffic;
 use App\Services\Reports\ReportRegistry;
 use App\Support\AcademicYear;
-use App\Support\Rbac\Role;
 use App\Support\Reports\ReportRange;
+use App\Support\Reports\ReportScope;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,14 +28,15 @@ class ReportController extends Controller
 
     public function diseaseTrend(Request $request): Response
     {
-        [$filters, $range, $clinicId] = $this->prepare($request);
+        [$filters, $range, $clinicId] = $this->prepare($request, selectableClinic: true);
 
         return Inertia::render('ClinicStaff/Reports/DiseaseTrendReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinicOptions' => ReportScope::selectableOptions(),
             'filters' => $filters,
             'rows' => ReportRegistry::find('disease-trend')->rows($filters, $range, $clinicId),
             'provenance' => app(AnalyticsQueryService::class)->provenance(),
+            'scopeLabel' => ReportScope::label($clinicId),
         ]);
     }
 
@@ -110,12 +110,14 @@ class ReportController extends Controller
     public function footTraffic(Request $request): Response
     {
         [$filters, $range, $clinicId] = $this->prepare($request);
+        $definition = app(FootTraffic::class);
 
         return Inertia::render('ClinicStaff/Reports/FootTrafficReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
-            'rows' => ReportRegistry::find('foot-traffic')->rows($filters, $range, $clinicId),
+            'columns' => $definition->columns($filters),
+            'rows' => $definition->rows($filters, $range, $clinicId),
         ]);
     }
 
@@ -123,13 +125,17 @@ class ReportController extends Controller
     {
         [$filters] = $this->prepare($request);
 
+        $definition = app(ApeCompliance::class);
+        $personType = $filters['person_type'] ?? 'students';
+
         return Inertia::render('ClinicStaff/Reports/ApeComplianceReport', [
             'academic_years' => ApeRecord::distinct()->pluck('academic_year')->push(AcademicYear::current())->unique()->sort(),
-            'colleges' => College::pluck('name')->merge(
-                Department::whereIn('id', Employee::whereNotNull('department_id')->select('department_id'))->pluck('name'),
-            )->unique()->sort(),
+            'unitOptions' => $definition->unitOptions($personType),
             'filters' => $filters,
-            'rows' => ReportRegistry::find('ape-compliance')->rows($filters, null, null),
+            'columns' => $definition->columns(),
+            'rows' => $definition->rows($filters, null, null),
+            'summaryColumns' => $definition->summaryColumns($personType),
+            'summaryRows' => $definition->summaryRows($filters),
         ]);
     }
 
@@ -148,9 +154,13 @@ class ReportController extends Controller
     /**
      * Shared validation, date-range parsing and clinic scoping for every report.
      *
+     * selectableClinic: true uses ReportScope::selectable() (university-wide
+     * reports, where null is always allowed) instead of ReportScope::clinicLock()
+     * (every other clinic-filtered report, which locks branch staff to their own clinic).
+     *
      * @return array{0: array<string, mixed>, 1: ?ReportRange, 2: ?int}
      */
-    private function prepare(Request $request): array
+    private function prepare(Request $request, bool $selectableClinic = false): array
     {
         $filters = $this->validated($request);
         $range = ReportRange::fromInput($filters['start_date'] ?? null, $filters['end_date'] ?? null);
@@ -159,7 +169,9 @@ class ReportController extends Controller
             $filters = array_merge($filters, $range->toQuery());
         }
 
-        $clinicId = $this->effectiveClinicId($filters['clinic_id'] ?? null);
+        $clinicId = $selectableClinic
+            ? ReportScope::selectable($filters['clinic_id'] ?? null)
+            : ReportScope::clinicLock($filters['clinic_id'] ?? null);
         $filters['clinic_id'] = $clinicId;
 
         return [$filters, $range, $clinicId];
@@ -176,23 +188,10 @@ class ReportController extends Controller
             'stock_status' => ['nullable', 'string', 'in:all,in_stock,out_of_stock'],
             'months_window' => ['nullable', 'integer', 'in:3,6,12'],
             'academic_year' => ['nullable', 'string'],
-            'college' => ['nullable', 'string'],
             'compliance_status' => ['nullable', 'string', 'in:pending,cleared'],
+            'source' => ['nullable', 'string', 'in:all,online,walk_in'],
+            'person_type' => ['nullable', 'string', 'in:students,student_assistants,employees'],
+            'unit' => ['nullable', 'string'],
         ]);
-    }
-
-    /**
-     * StudentAppointment has no ClinicScope, so a non-global staff member could
-     * otherwise pass any clinic_id, or none, and see every clinic.
-     */
-    private function effectiveClinicId(?int $requested): ?int
-    {
-        $staff = auth()->user()?->clinicStaff;
-
-        if (! $staff || $staff->role === Role::SUPER_ADMIN || $staff->isGlobal()) {
-            return $requested; // global users may pick any clinic or all
-        }
-
-        return $staff->clinic_id; // branch staff are locked to their own clinic
     }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
@@ -17,43 +17,63 @@ interface ApeRow {
     [key: string]: string | number;
 }
 
+interface SummaryRow {
+    unit: string;
+    total_registered: number;
+    with_record: number;
+    cleared: number;
+    pending: number;
+    compliance_pct: number;
+    [key: string]: string | number;
+}
+
+type PersonType = 'students' | 'student_assistants' | 'employees';
+
 const props = defineProps<{
     academic_years: string[];
-    colleges: string[];
-    filters: { academic_year?: string; college?: string; compliance_status?: string };
+    unitOptions: string[];
+    filters: { academic_year?: string; person_type?: PersonType; unit?: string; compliance_status?: string };
+    columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
     rows: ApeRow[];
+    summaryColumns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
+    summaryRows: SummaryRow[];
 }>();
 
 const selectedYear = ref<string>(props.filters.academic_year || '');
-const selectedCollege = ref<string>(props.filters.college || '');
+const selectedPersonType = ref<PersonType>(props.filters.person_type || 'students');
+const selectedUnit = ref<string>(props.filters.unit || '');
 const selectedStatus = ref<string>(props.filters.compliance_status || 'all');
 
-const columns = [
-    { key: 'name', label: 'Name' },
-    { key: 'college', label: 'College / Department' },
-    { key: 'status', label: 'Status' },
-    { key: 'passed', label: 'Passed (Cleared)' },
-];
+// Changing person type invalidates the previous unit choice (a college id means
+// nothing on the employees view), so reset it rather than send a stale filter.
+watch(selectedPersonType, () => {
+    selectedUnit.value = '';
+});
+
+const unitLabel = computed(
+    () => ({ students: 'College', student_assistants: 'Assigned Department', employees: 'Department / Office' })[selectedPersonType.value],
+);
 
 function runReport(): void {
     router.get(
         route('reports.ape-compliance'),
         {
             academic_year: selectedYear.value || undefined,
-            college: selectedCollege.value || undefined,
+            person_type: selectedPersonType.value,
+            unit: selectedUnit.value || undefined,
             compliance_status: selectedStatus.value === 'all' ? undefined : selectedStatus.value,
         },
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters'],
+            only: ['rows', 'filters', 'columns', 'summaryRows', 'summaryColumns', 'unitOptions'],
         },
     );
 }
 </script>
 
 <template>
-    <Head title="APE (Annual Physical Exam) Compliance Report" />
+    <Head title="Annual Physical Exam Compliance Report" />
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
@@ -71,6 +91,24 @@ function runReport(): void {
             >
                 <template #filters>
                     <div>
+                        <label class="block text-xs font-medium text-slate-500">Person Type</label>
+                        <div class="mt-1 flex rounded-md border border-slate-300 p-0.5">
+                            <button
+                                v-for="option in (['students', 'student_assistants', 'employees'] as PersonType[])"
+                                :key="option"
+                                type="button"
+                                class="rounded px-3 py-1.5 text-xs font-semibold uppercase tracking-wide"
+                                :class="selectedPersonType === option ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                                @click="selectedPersonType = option"
+                            >
+                                {{ option === 'students' ? 'Students' : option === 'student_assistants' ? 'Student Assistants' : 'Employees' }}
+                            </button>
+                        </div>
+                        <p v-if="selectedPersonType === 'students'" class="mt-1 text-xs text-slate-500">
+                            Students include student assistants.
+                        </p>
+                    </div>
+                    <div>
                         <label class="block text-xs font-medium text-slate-500">Academic Year</label>
                         <select
                             v-model="selectedYear"
@@ -83,14 +121,14 @@ function runReport(): void {
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">College</label>
+                        <label class="block text-xs font-medium text-slate-500">{{ unitLabel }}</label>
                         <select
-                            v-model="selectedCollege"
+                            v-model="selectedUnit"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
-                            <option value="">All Colleges</option>
-                            <option v-for="college in colleges" :key="college" :value="college">
-                                {{ college }}
+                            <option value="">All</option>
+                            <option v-for="unit in unitOptions" :key="unit" :value="unit">
+                                {{ unit }}
                             </option>
                         </select>
                     </div>
@@ -108,7 +146,14 @@ function runReport(): void {
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="APE (Annual Physical Exam) Compliance Report" timeframe="By academic year">
+            <ReportCanvas title="Annual Physical Exam Compliance Report" timeframe="By academic year">
+                <h2 class="mb-2 text-sm font-semibold text-slate-700">Totals by {{ unitLabel.toLowerCase() }}</h2>
+                <DataTable :columns="summaryColumns" :rows="summaryRows" />
+                <p class="mt-2 text-xs text-slate-500">
+                    Total registered counts active registered accounts, not official HR or registrar headcount.
+                </p>
+
+                <h2 class="mt-8 mb-2 text-sm font-semibold text-slate-700">Detail</h2>
                 <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>

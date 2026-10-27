@@ -360,12 +360,15 @@ it('lists employees by department in the APE compliance report', function () {
     makeDeptEmployee(2023000001, departmentId('Budget Office'));
     makeDeptEmployee(2023000002, departmentId('Physics Department'));
 
+    // Updated in reporting PR 1B: the report now defaults to the Students
+    // view, with employees reached via person_type=employees and the unit
+    // filter renamed from "college" to "unit" (unitOptions replaces colleges).
     $props = fn (array $query = []) => $this->actingAs(staffUser())
-        ->get(route('reports.ape-compliance', $query))->viewData('page')['props'];
+        ->get(route('reports.ape-compliance', ['person_type' => 'employees', ...$query]))->viewData('page')['props'];
 
     expect(collect($props()['rows'])->pluck('college')->sort()->values()->all())->toBe(['Budget Office', 'Physics Department'])
-        ->and(collect($props(['college' => 'Budget Office'])['rows'])->pluck('college')->all())->toBe(['Budget Office'])
-        ->and(collect($props()['colleges'])->contains('Budget Office'))->toBeTrue();
+        ->and(collect($props(['unit' => 'Budget Office'])['rows'])->pluck('college')->all())->toBe(['Budget Office'])
+        ->and(collect($props()['unitOptions'])->contains('Budget Office'))->toBeTrue();
 });
 
 it('migrates free-text departments: matches case-insensitively and preserves the rest', function () {
