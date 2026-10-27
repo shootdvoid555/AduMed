@@ -33,7 +33,7 @@ final class DiseaseTrend implements ReportDefinition
     {
         return [
             ['key' => 'disease', 'label' => 'Disease / Symptom'],
-            ['key' => 'total', 'label' => 'Total Cases', 'align' => 'right'],
+            ['key' => 'total', 'label' => 'Total Cases', 'align' => 'right', 'total' => true],
         ];
     }
 

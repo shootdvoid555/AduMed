@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
@@ -13,41 +13,47 @@ defineOptions({ layout: ClinicStaffLayout });
 interface FootTrafficRow {
     date: string;
     total: number;
+    online?: number;
+    walk_in?: number;
     completed: number;
     cancelled: number;
     missed: number;
-    rejected: number;
-    other: number;
-    [key: string]: string | number;
+    rejected?: number;
+    other?: number;
+    [key: string]: string | number | undefined;
 }
+
+type SourceView = 'all' | 'online' | 'walk_in';
 
 const props = defineProps<{
     academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
     clinics: { id: number; name: string }[];
-    filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; source?: SourceView };
+    columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
     rows: FootTrafficRow[];
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
-const columns = [
-    { key: 'date', label: 'Date' },
-    { key: 'total', label: 'Total Booked', align: 'right' as const },
-    { key: 'completed', label: 'Completed', align: 'right' as const },
-    { key: 'cancelled', label: 'Cancelled', align: 'right' as const },
-    { key: 'missed', label: 'Missed', align: 'right' as const },
-    { key: 'rejected', label: 'Rejected', align: 'right' as const },
-    { key: 'other', label: 'Pending / Upcoming', align: 'right' as const },
-];
+const selectedSource = ref<SourceView>(props.filters.source ?? 'all');
 
-const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
+const timeframe = computed(() => {
+    const range = formatReportRange(props.filters.start_date, props.filters.end_date);
+    const viewLabel = { all: null, online: 'Online appointments only', walk_in: 'Walk-ins only' }[selectedSource.value];
+
+    return [range, viewLabel].filter(Boolean).join(', ') || undefined;
+});
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
-    router.get(route('reports.foot-traffic'), payload, {
-        preserveState: true,
-        preserveScroll: true,
-        only: ['rows', 'filters'],
-    });
+    router.get(
+        route('reports.foot-traffic'),
+        { ...payload, source: selectedSource.value },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            only: ['rows', 'filters', 'columns'],
+        },
+    );
 }
 </script>
 
@@ -67,7 +73,25 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :hide-clinic-filter="!canPickClinic"
                 :initial="filters"
                 @run="runReport"
-            />
+            >
+                <template #filters>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500">Source</label>
+                        <div class="mt-1 flex rounded-md border border-slate-300 p-0.5">
+                            <button
+                                v-for="option in (['all', 'online', 'walk_in'] as SourceView[])"
+                                :key="option"
+                                type="button"
+                                class="rounded px-3 py-1.5 text-xs font-semibold uppercase tracking-wide"
+                                :class="selectedSource === option ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                                @click="selectedSource = option"
+                            >
+                                {{ option === 'all' ? 'All' : option === 'online' ? 'Online' : 'Walk-ins' }}
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </ReportFilterBar>
 
             <ReportCanvas title="Daily Clinic Foot Traffic" :timeframe="timeframe">
                 <DataTable :columns="columns" :rows="rows" />
