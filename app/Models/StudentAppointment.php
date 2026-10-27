@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\Reports\ReportRange;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -50,6 +52,8 @@ class StudentAppointment extends Model
     public const SOURCE_ONLINE = 'online';
 
     public const SOURCE_WALK_IN = 'walk_in';
+
+    public const STATUS_MISSED = 'missed';
 
     /**
      * Lock and return an approved appointment that the given provider workflow may complete.
@@ -167,6 +171,41 @@ class StudentAppointment extends Model
      * Appointment types that share a single "one per semester" allowance.
      */
     public const DENTAL_SERVICE_TYPES = ['Cleaning', 'Pasta'];
+
+    /**
+     * Appointments whose date falls in the range. The table has three date columns
+     * (scheduled_at, appointment_date, created_at). Cancelled rows may have no slot
+     * time, so fall back in that order. Use the same order in reportDate().
+     */
+    public function scopeInReportRange(Builder $query, ReportRange $range): Builder
+    {
+        $between = [$range->start, $range->end];
+
+        return $query->where(function (Builder $q) use ($between) {
+            $q->whereBetween('scheduled_at', $between)
+                ->orWhere(fn (Builder $n) => $n->whereNull('scheduled_at')->whereBetween('appointment_date', $between))
+                ->orWhere(fn (Builder $n) => $n->whereNull('scheduled_at')->whereNull('appointment_date')->whereBetween('created_at', $between));
+        });
+    }
+
+    public function reportDate(): CarbonInterface
+    {
+        return $this->scheduled_at ?? $this->appointment_date ?? $this->created_at;
+    }
+
+    /**
+     * Report bucket: completed | cancelled | missed | rejected | other.
+     * An approved appointment 30+ minutes past its time counts as missed even if
+     * the 5 minute scheduler has not flagged it yet.
+     */
+    public static function reportBucket(self $a): string
+    {
+        if ($a->status === 'approved' && $a->scheduled_at && $a->scheduled_at->lte(now()->subMinutes(30))) {
+            return self::STATUS_MISSED;
+        }
+
+        return in_array($a->status, ['completed', 'cancelled', self::STATUS_MISSED, 'rejected'], true) ? $a->status : 'other';
+    }
 
     /**
      * A reschedule offer the patient can still answer.

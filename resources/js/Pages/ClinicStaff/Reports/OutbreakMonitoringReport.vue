@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
+import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -34,6 +35,7 @@ interface ClinicOption {
 interface DiseaseRow {
     disease: string;
     total: number;
+    status: string;
     [key: string]: string | number;
 }
 
@@ -44,26 +46,15 @@ const props = defineProps<{
     rows: DiseaseRow[];
 }>();
 
+const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
+
 const columns = [
     { key: 'disease', label: 'Disease / Condition' },
     { key: 'total', label: 'Cases in Date Range', align: 'right' as const },
     { key: 'status', label: 'Status', align: 'center' as const },
 ];
 
-const timeframe = computed(() => {
-    if (!props.filters.start_date || !props.filters.end_date) {
-        return undefined;
-    }
-    return `${props.filters.start_date} to ${props.filters.end_date}`;
-});
-
-const rowsWithStatus = computed(() =>
-    props.rows.map((row) => ({
-        ...row,
-        status:
-            row.total > 50 ? 'Critical' : row.total > 20 ? 'Warning' : 'Normal',
-    })),
-);
+const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(route('reports.outbreak-monitoring'), payload, {
@@ -87,11 +78,17 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :academic-terms="academicTerms"
                 :clinics="clinics"
                 current-report-key="outbreak-monitoring"
+                :hide-clinic-filter="!canPickClinic"
+                :initial="filters"
                 @run="runReport"
             />
 
             <ReportCanvas title="Outbreak Monitoring & Threshold Alerts" :timeframe="timeframe">
-                <DataTable :columns="columns" :rows="rowsWithStatus" />
+                <p class="text-xs text-slate-500">
+                    All recorded symptoms. The dashboard counts outbreak-tracked symptoms only, so totals can differ.
+                    Status applies the outbreak rule only to outbreak-tracked symptoms; other symptoms show as Not tracked.
+                </p>
+                <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>
     </div>

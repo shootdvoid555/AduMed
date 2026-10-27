@@ -10,7 +10,7 @@ export const reportsCatalog: Report[] = [
     // Clinical & Triage
     {
         key: 'disease-trend',
-        name: 'Annual Disease Trend Summary',
+        name: 'Disease Trend Analysis',
         category: 'clinical',
         routeName: 'reports.disease-trend',
         built: true,
@@ -61,7 +61,7 @@ export const reportsCatalog: Report[] = [
     },
     {
         key: 'provider-utilization',
-        name: 'Provider Schedule Utilization',
+        name: 'Provider Service Utilization',
         category: 'operations',
         routeName: 'reports.provider-utilization',
         built: true,

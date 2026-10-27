@@ -74,14 +74,20 @@ class AnalyticsQueryService
         return $query;
     }
 
-    /** Symptom-level query (one row per case symptom) with the same filters. */
-    private function symptomCases(AnalyticsFilters $f, CarbonImmutable $from, CarbonImmutable $to): Builder
+    /**
+     * Symptom-level query (one row per case symptom) with the same filters.
+     *
+     * casesOnly: false drops the fs.is_case restriction, counting every
+     * recorded symptom rather than outbreak-tracked cases only. Used by
+     * symptomTotals() for reports; dashboard callers keep the default.
+     */
+    private function symptomCases(AnalyticsFilters $f, CarbonImmutable $from, CarbonImmutable $to, bool $casesOnly = true): Builder
     {
         $query = DB::table(T::table(T::FACT_SYMPTOM).' as fs')
             ->join(T::table(T::FACT_CONSULTATION).' as f', 'f.consultation_id', '=', 'fs.consultation_id')
             ->join(T::table(T::DIM_AFFILIATION).' as a', 'a.affiliation_key', '=', 'f.affiliation_key')
             ->join(T::table(T::DIM_SYMPTOM).' as s', 's.symptom_key', '=', 'fs.symptom_key')
-            ->where('fs.is_case', true)
+            ->when($casesOnly, fn ($q) => $q->where('fs.is_case', true))
             ->whereBetween('fs.date_key', [self::dateKey($from), self::dateKey($to)]);
 
         $this->applyCommon($query, $f);
@@ -183,6 +189,27 @@ class AnalyticsQueryService
         return $this->consultations($f)->count();
     }
 
+    /**
+     * Case counts per symptom for any date range. Same rules as the dashboard
+     * (analytics tables, outbreak-tracked symptoms by default), so a report
+     * matches a widget. Pass casesOnly: false to count every recorded
+     * symptom instead, for reports that intentionally cover more than
+     * outbreak-tracked cases.
+     *
+     * @return Collection<int, array{disease: string, total: int}>
+     */
+    public function symptomTotals(AnalyticsFilters $f, CarbonImmutable $from, CarbonImmutable $to, bool $casesOnly = true): Collection
+    {
+        return $this->symptomCases($f, $from, $to, $casesOnly)
+            ->select('s.name')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('s.name')
+            ->orderByDesc('total')
+            ->orderBy('s.name')
+            ->get()
+            ->map(fn ($r) => ['disease' => $r->name, 'total' => (int) $r->total]);
+    }
+
     // ─── Cases by affiliation ──────────────────────────────────────────────
 
     /** @return Collection<int, array<string, mixed>> */
@@ -253,11 +280,13 @@ class AnalyticsQueryService
      * quiet and trips again later starts a new episode and is a fresh
      * Warning, even if an earlier episode was confirmed or dismissed.
      *
+     * @param  ?array{0: CarbonImmutable, 1: CarbonImmutable}  $between  explicit window, replacing $f->window() and its fixed day counts (3, 7, 14, 30). Used by reports with an arbitrary date range.
      * @return Collection<int, array<string, mixed>>
      */
-    public function clusters(AnalyticsFilters $f): Collection
+    public function clusters(AnalyticsFilters $f, ?array $between = null): Collection
     {
-        [$start, $end] = $f->window();
+        [$start, $end] = $between ?? $f->window();
+        $days = $between !== null ? $start->diffInDays($end) + 1 : $f->days;
         $baselineDays = OutbreakDetectionService::BASELINE_DAYS;
 
         $rows = $this->symptomCases($f, $start->subDays($baselineDays), $end)
@@ -271,7 +300,7 @@ class AnalyticsQueryService
 
         return $rows
             ->groupBy(fn ($row) => $row->symptom_key.'|'.$row->affiliation_key)
-            ->map(function (Collection $group) use ($f, $start, $baselineDays, $dayOffset, $reviews) {
+            ->map(function (Collection $group) use ($start, $baselineDays, $dayOffset, $reviews, $days) {
                 $counts = $group->pluck('n', 'date_key')->map(fn ($n) => (int) $n);
                 $first = $group->first();
 
@@ -283,7 +312,7 @@ class AnalyticsQueryService
                 /** @var array<int, array{day: \Carbon\CarbonImmutable, threshold: float}> */
                 $trippedDays = [];
 
-                for ($i = 0; $i < $f->days; $i++) {
+                for ($i = 0; $i < $days; $i++) {
                     $key = $dayOffset($i);
                     $count = (int) ($counts[$key] ?? 0);
                     $cases += $count;
