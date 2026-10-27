@@ -6,3 +6,39 @@ bootstrap/cache/*.php
 .env
 .env.*
 !.env.example
+
+# Local runtime artifacts: logs, debug dumps, sessions, caches, test uploads.
+# Directory skeletons are kept via their .gitignore placeholders.
+storage/logs/*
+storage/debugbar
+storage/pail
+storage/framework/sessions/*
+storage/framework/cache/data/*
+storage/framework/views/*
+storage/framework/testing
+storage/app/private/*
+storage/app/public/*
+storage/*.key
+!storage/**/.gitignore
+public/hot
+public/storage
+# Local SQLite databases and their -journal/-wal/-shm files (as database/.gitignore).
+database/*.sqlite*
+
+# Local tooling
+.claude
+.codex
+.cursor
+.idea
+.vscode
+*.log
+.phpunit.cache
+.phpunit.result.cache
+auth.json
+
+# Development-only: test suites, k6 load tests and their results, design notes.
+# Nothing in the build or runtime reads them (Tests\ is autoload-dev, and
+# composer installs --no-dev).
+tests
+load-tests
+docs

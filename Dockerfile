@@ -51,7 +51,13 @@ COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
 
-RUN chmod -R a+rwX storage bootstrap/cache
+# Code stays root-owned and read-only to the app; only the directories Laravel
+# writes at runtime (logs, sessions, cache, compiled views, and the config and
+# route caches the entrypoint builds) belong to the unprivileged runtime user.
+# The php base image ships /var/www/html as www-data with mode 1777; reset it.
+RUN chown root:root . && chmod 755 . \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R u=rwX,go=rX storage bootstrap/cache
 
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 
@@ -59,6 +65,8 @@ COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 EXPOSE 10000
+
+USER www-data
 
 # tini as PID 1 reaps orphaned processes — the detached queue:drain runs and
 # the scheduler's runInBackground tasks — which `php artisan serve` as PID 1

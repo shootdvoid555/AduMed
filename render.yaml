@@ -26,6 +26,10 @@ services:
         value: false
       - key: LOG_CHANNEL
         value: stderr
+      # config/logging.php falls back to `debug` when this is unset. `info`
+      # keeps operational messages (e.g. "Scheduled run triggered.").
+      - key: LOG_LEVEL
+        value: info
       # Render's generateValue produces a random string, not a valid Laravel
       # cipher key (base64-encoded, 32 bytes for AES-256-CBC) — set this
       # manually in the Render dashboard to the output of:
