@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -76,6 +77,7 @@ class StudentAppointmentController extends Controller
             ...$this->patientProps($patient),
             'appointments' => $appointments,
             'allBookedTimes' => $allBookedTimes,
+            'bookingHorizonDays' => config('clinic.booking_horizon_days'),
             'clinicBranches' => $clinicBranches
                 ->map(fn (Clinic $clinic): array => [
                     'name' => $clinic->name,
@@ -117,17 +119,32 @@ class StudentAppointmentController extends Controller
 
         $validated = $request->validated();
 
-        $patient->appointments()->create([
-            'full_name' => $validated['full_name'] ?? $patient->name,
-            'id_number' => $validated['id_number'] ?? $patient->getKey(),
-            'scheduled_at' => $validated['scheduled_at'],
-            'reason' => $validated['reason'] ?? null,
-            'appointment_type' => $validated['appointment_type'],
-            'source' => StudentAppointment::SOURCE_ONLINE,
-            'clinic_branch' => $validated['clinic_branch'],
-            'type_semester' => $request->semesterKey(),
-            'status' => 'pending',
-        ]);
+        DB::transaction(function () use ($patient, $validated, $request): void {
+            // Lock the patient's own row so two concurrent General bookings by
+            // the same patient run one after the other: the second re-counts
+            // after the first commits, which the request's check alone can't do.
+            $patient->newQuery()->whereKey($patient->getKey())->lockForUpdate()->first();
+
+            if ($validated['appointment_type'] === 'General' && StudentAppointment::pendingGeneralLimitReached($patient)) {
+                throw ValidationException::withMessages([
+                    'appointment_type' => StoreStudentAppointmentRequest::pendingGeneralLimitMessage(),
+                ]);
+            }
+
+            $patient->appointments()->create([
+                // Always the signed-in patient: staff read these on the schedule, so
+                // a client-sent name or number would let a patient pose as someone else.
+                'full_name' => $patient->name,
+                'id_number' => $patient->getKey(),
+                'scheduled_at' => $validated['scheduled_at'],
+                'reason' => $validated['reason'] ?? null,
+                'appointment_type' => $validated['appointment_type'],
+                'source' => StudentAppointment::SOURCE_ONLINE,
+                'clinic_branch' => $validated['clinic_branch'],
+                'type_semester' => $request->semesterKey(),
+                'status' => 'pending',
+            ]);
+        });
 
         $routeName = $this->patientType($patient).'.appointments.index';
 

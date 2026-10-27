@@ -91,9 +91,13 @@ function staffUser(string $role = \App\Support\Rbac\Role::DIRECTOR): \App\Models
  */
 function openSlotAt(\Illuminate\Support\Carbon $at): \Illuminate\Support\Carbon
 {
-    $availability = \App\Models\ClinicAvailability::firstOrNew([
-        'date' => $at->toDateString(),
-    ]);
+    // whereDate, not firstOrNew(['date' => ...]): SQLite stores the cast date
+    // as 'Y-m-d 00:00:00', so an exact match would miss the day's existing
+    // row and open each slot on a duplicate row instead.
+    $availability = \App\Models\ClinicAvailability::query()
+        ->whereNull('clinic_branch')
+        ->whereDate('date', $at->toDateString())
+        ->first() ?? new \App\Models\ClinicAvailability(['date' => $at->toDateString()]);
 
     $slots = is_array($availability->slots) ? $availability->slots : [];
     $slots[$at->format('H:i')] = true;
@@ -104,4 +108,18 @@ function openSlotAt(\Illuminate\Support\Carbon $at): \Illuminate\Support\Carbon
     ])->save();
 
     return $at;
+}
+
+/**
+ * A patient-bookable moment, opened on the clinic calendar: the weekday
+ * $weekdaysAhead weekdays after $from (default now) at $time, which must be
+ * one of config('clinic.slots'). Booking rejects anything else.
+ */
+function bookableSlot(int $weekdaysAhead = 2, string $time = '09:00', ?\Carbon\CarbonInterface $from = null): \Illuminate\Support\Carbon
+{
+    [$hour, $minute] = explode(':', $time);
+
+    return openSlotAt(\Illuminate\Support\Carbon::instance($from ?? \Illuminate\Support\Carbon::now())
+        ->addWeekdays($weekdaysAhead)
+        ->setTime((int) $hour, (int) $minute));
 }

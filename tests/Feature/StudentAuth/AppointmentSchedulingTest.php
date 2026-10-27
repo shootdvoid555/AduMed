@@ -63,7 +63,7 @@ test('authenticated student can schedule an appointment', function () {
         'birthdate' => '2000-01-01',
     ]);
 
-    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+    $scheduledAt = bookableSlot(2)->format('Y-m-d H:i:s');
 
     $response = $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Sample Student Two',
@@ -81,7 +81,7 @@ test('authenticated student can schedule an appointment', function () {
     // contains the plaintext assertDatabaseHas would match against.
     $this->assertDatabaseHas('student_appointments', [
         'student_number' => $student->student_number,
-        'full_name' => 'Sample Student Two',
+        'full_name' => $student->name,
         'id_number' => '202602102',
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
@@ -90,7 +90,7 @@ test('authenticated student can schedule an appointment', function () {
 
     $appointment = StudentAppointment::query()
         ->where('student_number', $student->student_number)
-        ->where('full_name', 'Sample Student Two')
+        ->where('full_name', $student->name)
         ->firstOrFail();
 
     expect($appointment->reason)->toBe('Routine cleaning');
@@ -113,7 +113,7 @@ test('student cannot book a time slot already reserved at the same branch', func
         'birthdate' => '2000-01-01',
     ]);
 
-    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+    $scheduledAt = bookableSlot(2)->format('Y-m-d H:i:s');
 
     $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
         'full_name' => 'Reserved Student',
@@ -153,7 +153,7 @@ test('student can book a time slot reserved at a different branch', function () 
         'birthdate' => '2000-01-01',
     ]);
 
-    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+    $scheduledAt = bookableSlot(2)->format('Y-m-d H:i:s');
 
     $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
         'full_name' => 'Reserved Student',
@@ -185,7 +185,7 @@ test('student can only book cleaning once per semester', function () {
         'birthdate' => '2000-01-01',
     ]);
 
-    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+    $scheduledAt = bookableSlot(2)->format('Y-m-d H:i:s');
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Cleaning Student',
@@ -199,7 +199,7 @@ test('student can only book cleaning once per semester', function () {
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Cleaning Student',
         'id_number' => '202602108',
-        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(3)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
         'reason' => 'Second cleaning in same semester',
@@ -218,7 +218,7 @@ test('student can rebook cleaning in same semester after cancelling previous app
     $firstResponse = $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Rebook Student',
         'id_number' => '202602110',
-        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(2)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
         'reason' => 'Initial booking',
@@ -238,7 +238,7 @@ test('student can rebook cleaning in same semester after cancelling previous app
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Rebook Student',
         'id_number' => '202602110',
-        'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(4)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
         'reason' => 'Rebook after cancel',
@@ -254,7 +254,7 @@ test('student can only book pasta once per semester', function () {
         'birthdate' => '2000-01-01',
     ]);
 
-    $scheduledAt = Carbon::now()->addDays(2)->format('Y-m-d H:i:s');
+    $scheduledAt = bookableSlot(2)->format('Y-m-d H:i:s');
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Pasta Student',
@@ -268,7 +268,7 @@ test('student can only book pasta once per semester', function () {
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Pasta Student',
         'id_number' => '202602109',
-        'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(4)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Pasta',
         'clinic_branch' => 'CS Clinic',
         'reason' => 'Second pasta in same semester',
@@ -287,7 +287,7 @@ test('student cannot book pasta after cleaning in the same semester at the same 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
         'id_number' => '202602111',
-        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(2)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'CS Clinic',
         'reason' => 'Cleaning first',
@@ -296,7 +296,7 @@ test('student cannot book pasta after cleaning in the same semester at the same 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
         'id_number' => '202602111',
-        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(3)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Pasta',
         'clinic_branch' => 'CS Clinic',
         'reason' => 'Pasta same semester, same branch',
@@ -317,7 +317,7 @@ test('student cannot book pasta after cleaning in the same semester at a differe
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
         'id_number' => '202602112',
-        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(2)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'CS Clinic',
         'reason' => 'Cleaning at CS',
@@ -326,7 +326,7 @@ test('student cannot book pasta after cleaning in the same semester at a differe
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
         'id_number' => '202602112',
-        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(3)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Pasta',
         'clinic_branch' => 'SV Clinic',
         'reason' => 'Pasta at a different branch, same semester',
@@ -347,7 +347,7 @@ test('student cannot book cleaning after pasta in the same semester at a differe
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
         'id_number' => '202602113',
-        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(2)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Pasta',
         'clinic_branch' => 'SV Clinic',
         'reason' => 'Pasta at SV',
@@ -356,7 +356,7 @@ test('student cannot book cleaning after pasta in the same semester at a differe
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
         'id_number' => '202602113',
-        'scheduled_at' => Carbon::now()->addDays(3)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(3)->format('Y-m-d H:i:s'),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'CS Clinic',
         'reason' => 'Cleaning at a different branch, same semester',
@@ -375,8 +375,11 @@ test('student can book cleaning and pasta in different semesters at different br
     ]);
 
     // month <= 6 is S1; the next date is pushed into S2 of the same year.
-    $firstSemesterDate = Carbon::now()->year(Carbon::now()->year + 1)->month(3)->day(15)->setTime(10, 0);
-    $secondSemesterDate = Carbon::now()->year(Carbon::now()->year + 1)->month(9)->day(15)->setTime(10, 0);
+    $firstSemesterDate = bookableSlot(1, '09:00', Carbon::create(Carbon::now()->year + 1, 3, 14));
+    $secondSemesterDate = bookableSlot(1, '09:00', Carbon::create(Carbon::now()->year + 1, 9, 14));
+
+    // Both dates are months out; book each from within the booking horizon.
+    $this->travelTo($firstSemesterDate->copy()->subWeek());
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
@@ -386,6 +389,8 @@ test('student can book cleaning and pasta in different semesters at different br
         'clinic_branch' => 'CS Clinic',
         'reason' => 'Cleaning in S1',
     ])->assertRedirect(route('student.appointments.index', absolute: false));
+
+    $this->travelTo($secondSemesterDate->copy()->subWeek());
 
     $this->actingAs($student, 'student')->post('/student/appointments', [
         'full_name' => 'Dental Student',
@@ -419,7 +424,7 @@ test('student can book general appointments at different branches without the de
     $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
         'full_name' => 'General Student',
         'id_number' => '202602115',
-        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(2)->format('Y-m-d H:i:s'),
         'appointment_type' => 'General',
         'clinic_branch' => 'CS Clinic',
         'reason' => 'General checkup at CS',
@@ -428,7 +433,7 @@ test('student can book general appointments at different branches without the de
     $this->actingAs($firstStudent, 'student')->post('/student/appointments', [
         'full_name' => 'General Student',
         'id_number' => '202602115',
-        'scheduled_at' => Carbon::now()->addDays(4)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(4)->format('Y-m-d H:i:s'),
         'appointment_type' => 'General',
         'clinic_branch' => 'SV Clinic',
         'reason' => 'General checkup at SV, same semester',
@@ -441,7 +446,7 @@ test('guest cannot schedule an appointment', function () {
     $this->post('/student/appointments', [
         'full_name' => 'Guest Student',
         'id_number' => 'GUEST-0001',
-        'scheduled_at' => Carbon::now()->addDays(2)->format('Y-m-d H:i:s'),
+        'scheduled_at' => bookableSlot(2)->format('Y-m-d H:i:s'),
         'appointment_type' => 'General',
         'clinic_branch' => 'SV Clinic',
         'reason' => 'Test',
