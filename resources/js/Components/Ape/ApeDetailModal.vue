@@ -8,7 +8,10 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import type { UploadProgress } from '@/composables/useApeCompliance';
 import type { CardFeedback } from '@/composables/useApeFeedback';
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
+
+// Unique per instance, so labels stay linked when this component renders more than once on a page.
+const uid = useId();
 
 type RequiredTestDocument = {
     id: number;
@@ -260,10 +263,12 @@ const previewUrl = computed(() =>
 
                 <div class="mt-5">
                     <label
+                        :for="`${uid}-physician-remarks`"
                         class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
                         >Physician Remarks</label
                     >
                     <textarea
+                        :id="`${uid}-physician-remarks`"
                         v-model="remarksDraft"
                         rows="2"
                         class="mt-1 w-full rounded-md border-slate-300 text-sm"

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import type { DispensedItem, InventoryItem } from '@/types/clinical';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
+
+// Unique per instance, so labels stay linked when this component renders more than once on a page.
+const uid = useId();
 
 interface Props {
     dispensedItems: DispensedItem[];
@@ -97,6 +100,7 @@ const itemsSummary = computed(() =>
             <!-- Search Inventory -->
             <div class="space-y-2">
                 <label
+                    :for="`${uid}-search`"
                     class="block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
                     Search Inventory (Medicine / Supply)
@@ -120,6 +124,7 @@ const itemsSummary = computed(() =>
                         </svg>
                     </div>
                     <input
+                        :id="`${uid}-search`"
                         :value="searchInput"
                         @input="
                             handleSearch(
@@ -212,11 +217,12 @@ const itemsSummary = computed(() =>
 
             <!-- Selected Items -->
             <div class="space-y-2">
-                <label
+                <!-- Captions the table below, not a form control, so it is a heading rather than a label. -->
+                <h4
                     class="block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
                     Selected Items
-                </label>
+                </h4>
 
                 <!-- Empty State -->
                 <div
@@ -367,10 +373,14 @@ const itemsSummary = computed(() =>
 
             <!-- Optional Notes -->
             <div>
-                <label class="block text-sm font-medium text-slate-700">
+                <label
+                    :for="`${uid}-notes`"
+                    class="block text-sm font-medium text-slate-700"
+                >
                     Notes <span class="text-slate-400">(Optional)</span>
                 </label>
                 <textarea
+                    :id="`${uid}-notes`"
                     :value="notes"
                     @input="
                         emit(

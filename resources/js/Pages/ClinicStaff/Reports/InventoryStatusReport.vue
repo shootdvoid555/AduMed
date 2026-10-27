@@ -72,8 +72,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             >
                 <template #filters>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Category</label>
-                        <select
+                        <label for="inventory-report-category" class="block text-xs font-medium text-slate-500">Category</label>
+                        <select id="inventory-report-category"
                             v-model="selectedCategory"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
@@ -84,8 +84,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Stock Status</label>
-                        <select
+                        <label for="inventory-report-stock-status" class="block text-xs font-medium text-slate-500">Stock Status</label>
+                        <select id="inventory-report-stock-status"
                             v-model="selectedStockStatus"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >

@@ -117,8 +117,10 @@ const submit = async () => {
                     <InputError :message="state.errors.name" class="mt-1" />
                 </div>
 
-                <div>
-                    <InputLabel value="Applicable Body Regions" />
+                <!-- A group name, not a label: the multi-select's button keeps its own
+                     "Regions: <selected>" name, and this caption names the group around it. -->
+                <fieldset class="min-w-0">
+                    <legend class="block text-sm font-medium text-slate-700">Applicable Body Regions</legend>
                     <div class="mt-1">
                         <FilterMultiSelect
                             label="Regions"
@@ -128,7 +130,7 @@ const submit = async () => {
                         />
                     </div>
                     <InputError :message="state.errors.body_region_ids" class="mt-1" />
-                </div>
+                </fieldset>
 
                 <label class="flex items-center gap-2">
                     <Checkbox v-model:checked="state.isSystemic" />

@@ -3,7 +3,10 @@ import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import DangerButton from '@/Components/DangerButton.vue';
 import Modal from '@/Components/Modal.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
-import { nextTick, ref, watch } from 'vue';
+import { nextTick, ref, useId, watch } from 'vue';
+
+// Unique per instance, so labels stay linked when this component renders more than once on a page.
+const uid = useId();
 
 // The one confirmation dialog for the whole app. Every prop below is
 // optional except show/message, so every existing caller (ClinicBranchesSection,
@@ -144,10 +147,14 @@ watch(
             </div>
 
             <div v-if="noteLabel" class="mt-3 text-left">
-                <label class="block text-xs font-medium text-slate-600">
+                <label
+                    :for="`${uid}-note`"
+                    class="block text-xs font-medium text-slate-600"
+                >
                     {{ noteLabel }}
                 </label>
                 <textarea
+                    :id="`${uid}-note`"
                     :value="note"
                     rows="2"
                     :placeholder="notePlaceholder"

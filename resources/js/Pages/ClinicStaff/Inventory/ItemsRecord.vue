@@ -494,9 +494,11 @@ async function openView(item: Item) {
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <InputLabel
+                        for="add-existing-item"
                         value="Use an existing item (same code at other branches)"
                     />
                     <select
+                        id="add-existing-item"
                         v-model="catalogPick"
                         class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         @change="pickCatalogItem(catalogPick)"
@@ -512,8 +514,9 @@ async function openView(item: Item) {
                     </select>
                 </div>
                 <div>
-                    <InputLabel value="Item Code *" />
+                    <InputLabel for="add-item-code" value="Item Code *" />
                     <TextInput
+                        id="add-item-code"
                         v-model="addForm.item_code"
                         class="mt-1 block w-full"
                     />
@@ -523,8 +526,9 @@ async function openView(item: Item) {
                     />
                 </div>
                 <div>
-                    <InputLabel value="Category *" />
+                    <InputLabel for="add-category" value="Category *" />
                     <select
+                        id="add-category"
                         v-model="addForm.category"
                         class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
@@ -541,13 +545,21 @@ async function openView(item: Item) {
                 </div>
             </div>
             <div>
-                <InputLabel value="Item Name *" />
-                <TextInput v-model="addForm.name" class="mt-1 block w-full" />
+                <InputLabel for="add-item-name" value="Item Name *" />
+                <TextInput
+                    id="add-item-name"
+                    v-model="addForm.name"
+                    class="mt-1 block w-full"
+                />
                 <InputError class="mt-1" :message="addForm.errors.name" />
             </div>
             <div>
-                <InputLabel value="Unit" />
-                <TextInput v-model="addForm.unit" class="mt-1 block w-full" />
+                <InputLabel for="add-unit" value="Unit" />
+                <TextInput
+                    id="add-unit"
+                    v-model="addForm.unit"
+                    class="mt-1 block w-full"
+                />
             </div>
             <p class="text-xs text-slate-500">
                 Stock quantity and expiry are tracked per batch — add initial
@@ -555,8 +567,12 @@ async function openView(item: Item) {
             </p>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <InputLabel value="Beginning Balance" />
+                    <InputLabel
+                        for="add-beginning-balance"
+                        value="Beginning Balance"
+                    />
                     <input
+                        id="add-beginning-balance"
                         v-model.number="addForm.beginning_balance"
                         type="number"
                         min="0"
@@ -568,8 +584,12 @@ async function openView(item: Item) {
                     />
                 </div>
                 <div>
-                    <InputLabel value="Critical Threshold" />
+                    <InputLabel
+                        for="add-critical-threshold"
+                        value="Critical Threshold"
+                    />
                     <input
+                        id="add-critical-threshold"
                         v-model.number="addForm.critical_threshold"
                         type="number"
                         min="0"
@@ -603,8 +623,9 @@ async function openView(item: Item) {
         <form class="space-y-4 p-6" @submit.prevent="submitEdit">
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <InputLabel value="Item Code *" />
+                    <InputLabel for="edit-item-code" value="Item Code *" />
                     <TextInput
+                        id="edit-item-code"
                         v-model="editForm.item_code"
                         class="mt-1 block w-full"
                     />
@@ -614,8 +635,9 @@ async function openView(item: Item) {
                     />
                 </div>
                 <div>
-                    <InputLabel value="Category *" />
+                    <InputLabel for="edit-category" value="Category *" />
                     <select
+                        id="edit-category"
                         v-model="editForm.category"
                         class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
@@ -632,13 +654,21 @@ async function openView(item: Item) {
                 </div>
             </div>
             <div>
-                <InputLabel value="Item Name *" />
-                <TextInput v-model="editForm.name" class="mt-1 block w-full" />
+                <InputLabel for="edit-item-name" value="Item Name *" />
+                <TextInput
+                    id="edit-item-name"
+                    v-model="editForm.name"
+                    class="mt-1 block w-full"
+                />
                 <InputError class="mt-1" :message="editForm.errors.name" />
             </div>
             <div>
-                <InputLabel value="Unit" />
-                <TextInput v-model="editForm.unit" class="mt-1 block w-full" />
+                <InputLabel for="edit-unit" value="Unit" />
+                <TextInput
+                    id="edit-unit"
+                    v-model="editForm.unit"
+                    class="mt-1 block w-full"
+                />
             </div>
             <p class="text-xs text-slate-500">
                 Current Balance ({{ editingItem?.quantity }}) and Expiry Date
@@ -647,8 +677,12 @@ async function openView(item: Item) {
             </p>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <InputLabel value="Beginning Balance" />
+                    <InputLabel
+                        for="edit-beginning-balance"
+                        value="Beginning Balance"
+                    />
                     <input
+                        id="edit-beginning-balance"
                         v-model.number="editForm.beginning_balance"
                         type="number"
                         min="0"
@@ -656,8 +690,12 @@ async function openView(item: Item) {
                     />
                 </div>
                 <div>
-                    <InputLabel value="Critical Threshold" />
+                    <InputLabel
+                        for="edit-critical-threshold"
+                        value="Critical Threshold"
+                    />
                     <input
+                        id="edit-critical-threshold"
                         v-model.number="editForm.critical_threshold"
                         type="number"
                         min="0"

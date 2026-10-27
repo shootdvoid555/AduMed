@@ -142,8 +142,8 @@ const submit = () => {
                 </ul>
             </div>
 
-            <div>
-                <InputLabel value="Patient Type" />
+            <fieldset class="min-w-0">
+                <legend class="block text-sm font-medium text-slate-700">Patient Type</legend>
                 <div class="mt-1 flex gap-4">
                     <label class="flex items-center gap-2 text-sm text-slate-700">
                         <input type="radio" value="student" v-model="form.patient_type" />
@@ -155,7 +155,7 @@ const submit = () => {
                     </label>
                 </div>
                 <InputError class="mt-2" :message="form.errors.patient_type" />
-            </div>
+            </fieldset>
 
             <div v-if="form.patient_type === 'student'">
                 <InputLabel for="student_number" value="Student Number" />
