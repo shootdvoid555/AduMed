@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import ReportSwitcher from '@/Components/Reports/ReportSwitcher.vue';
+
+// Unique per instance, so labels stay linked when this component renders more than once on a page.
+const uid = useId();
 
 interface AcademicPeriod {
     id: number;
@@ -193,15 +196,15 @@ function printReport(): void {
             <template v-if="!hideDateFilters">
                 <template v-if="mode === 'academic'">
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">School Year</label>
-                        <select v-model="selectedSchoolYear" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                        <label :for="`${uid}-school-year`" class="block text-xs font-medium text-slate-500">School Year</label>
+                        <select :id="`${uid}-school-year`" v-model="selectedSchoolYear" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
                             <option value="" disabled>Select year</option>
                             <option v-for="year in schoolYears" :key="year" :value="year">{{ year }}</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Semester</label>
-                        <select v-model="selectedTermId" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                        <label :for="`${uid}-semester`" class="block text-xs font-medium text-slate-500">Semester</label>
+                        <select :id="`${uid}-semester`" v-model="selectedTermId" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
                             <option :value="null" disabled>Select semester</option>
                             <option v-for="term in termsForYear" :key="term.id" :value="term.id">
                                 {{ term.semester }}
@@ -209,8 +212,8 @@ function printReport(): void {
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Grading Period</label>
-                        <select v-model="selectedPeriodId" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                        <label :for="`${uid}-grading-period`" class="block text-xs font-medium text-slate-500">Grading Period</label>
+                        <select :id="`${uid}-grading-period`" v-model="selectedPeriodId" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
                             <option :value="null">Entire semester</option>
                             <option v-for="period in periodsForTerm" :key="period.id" :value="period.id">
                                 {{ period.name }}
@@ -221,8 +224,8 @@ function printReport(): void {
 
                 <template v-else>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Range</label>
-                        <select v-model="calendarPreset" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                        <label :for="`${uid}-range`" class="block text-xs font-medium text-slate-500">Range</label>
+                        <select :id="`${uid}-range`" v-model="calendarPreset" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
                             <option value="daily">Daily</option>
                             <option value="weekly">Weekly</option>
                             <option value="monthly">Monthly</option>
@@ -231,12 +234,12 @@ function printReport(): void {
                     </div>
                     <template v-if="calendarPreset === 'custom'">
                         <div>
-                            <label class="block text-xs font-medium text-slate-500">Start Date</label>
-                            <input v-model="customStartDate" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
+                            <label :for="`${uid}-start-date`" class="block text-xs font-medium text-slate-500">Start Date</label>
+                            <input :id="`${uid}-start-date`" v-model="customStartDate" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-500">End Date</label>
-                            <input v-model="customEndDate" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
+                            <label :for="`${uid}-end-date`" class="block text-xs font-medium text-slate-500">End Date</label>
+                            <input :id="`${uid}-end-date`" v-model="customEndDate" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
                         </div>
                     </template>
                 </template>
@@ -245,8 +248,8 @@ function printReport(): void {
             <slot name="filters" />
 
             <div v-if="!hideClinicFilter">
-                <label class="block text-xs font-medium text-slate-500">Clinic Branch</label>
-                <select v-model="selectedClinicId" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                <label :for="`${uid}-clinic-branch`" class="block text-xs font-medium text-slate-500">Clinic Branch</label>
+                <select :id="`${uid}-clinic-branch`" v-model="selectedClinicId" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
                     <option :value="null">All Branches</option>
                     <option v-for="clinic in clinics" :key="clinic.id" :value="clinic.id">
                         {{ clinic.name }}

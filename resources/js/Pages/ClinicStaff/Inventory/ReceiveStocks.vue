@@ -103,8 +103,12 @@ function submit() {
                     </h2>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <InputLabel value="Supplier Name *" />
+                            <InputLabel
+                                for="receive-supplier-name"
+                                value="Supplier Name *"
+                            />
                             <TextInput
+                                id="receive-supplier-name"
                                 v-model="form.supplier_name"
                                 class="mt-1 block w-full"
                             />
@@ -114,8 +118,12 @@ function submit() {
                             />
                         </div>
                         <div>
-                            <InputLabel value="Date Received *" />
+                            <InputLabel
+                                for="receive-date"
+                                value="Date Received *"
+                            />
                             <input
+                                id="receive-date"
                                 v-model="form.occurred_on"
                                 type="date"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
@@ -136,8 +144,12 @@ function submit() {
                     </h2>
                     <div class="space-y-4">
                         <div>
-                            <InputLabel value="Select Item *" />
+                            <InputLabel
+                                for="receive-item"
+                                value="Select Item *"
+                            />
                             <select
+                                id="receive-item"
                                 v-model="form.inventory_item_id"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             >
@@ -180,8 +192,12 @@ function submit() {
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <InputLabel value="Quantity Received *" />
+                                <InputLabel
+                                    for="receive-quantity"
+                                    value="Quantity Received *"
+                                />
                                 <input
+                                    id="receive-quantity"
                                     v-model.number="form.quantity"
                                     type="number"
                                     min="1"
@@ -200,8 +216,12 @@ function submit() {
                                 </p>
                             </div>
                             <div>
-                                <InputLabel value="Batch / Lot Number" />
+                                <InputLabel
+                                    for="receive-batch-number"
+                                    value="Batch / Lot Number"
+                                />
                                 <TextInput
+                                    id="receive-batch-number"
                                     v-model="form.batch_number"
                                     class="mt-1 block w-full"
                                     placeholder="e.g. B2024-0401"
@@ -210,8 +230,12 @@ function submit() {
                         </div>
 
                         <div>
-                            <InputLabel value="Expiry Date" />
+                            <InputLabel
+                                for="receive-expiry-date"
+                                value="Expiry Date"
+                            />
                             <input
+                                id="receive-expiry-date"
                                 v-model="form.expiry_date"
                                 type="date"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"

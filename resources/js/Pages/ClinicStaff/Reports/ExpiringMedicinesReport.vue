@@ -71,8 +71,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             >
                 <template #filters>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Time to Expiry</label>
-                        <select
+                        <label for="expiring-report-window" class="block text-xs font-medium text-slate-500">Time to Expiry</label>
+                        <select id="expiring-report-window"
                             v-model.number="selectedWindow"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >

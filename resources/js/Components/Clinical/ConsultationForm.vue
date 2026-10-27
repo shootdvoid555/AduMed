@@ -7,7 +7,10 @@ import type {
     ConsultationFormData,
     InventoryItem,
 } from '@/types/clinical';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
+
+// Unique per instance, so labels stay linked when this component renders more than once on a page.
+const uid = useId();
 
 interface Props {
     formData: ConsultationFormData;
@@ -184,15 +187,18 @@ watch(
                 <h4 class="font-semibold text-slate-800">Vitals</h4>
 
                 <div class="grid grid-cols-2 gap-4">
-                    <!-- Blood Pressure -->
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700">
+                    <!-- Blood Pressure: one caption for two inputs, so a group -->
+                    <fieldset class="min-w-0">
+                        <legend
+                            class="block text-sm font-medium text-slate-700"
+                        >
                             Blood Pressure
                             <span class="text-slate-500">(Optional)</span>
-                        </label>
+                        </legend>
                         <div class="relative mt-1 flex items-center gap-1">
                             <input
                                 id="bp-systolic"
+                                aria-label="Systolic"
                                 v-model.number="bpSystolic"
                                 type="number"
                                 min="0"
@@ -203,6 +209,7 @@ watch(
                             <span class="shrink-0 text-slate-500">/</span>
                             <input
                                 id="bp-diastolic"
+                                aria-label="Diastolic"
                                 v-model.number="bpDiastolic"
                                 type="number"
                                 min="0"
@@ -214,7 +221,7 @@ watch(
                                 >mmHg</span
                             >
                         </div>
-                    </div>
+                    </fieldset>
 
                     <!-- Temperature -->
                     <div>
@@ -281,11 +288,15 @@ watch(
 
                     <!-- Symptom Selector -->
                     <div>
-                        <label class="block text-sm font-medium text-slate-700">
+                        <label
+                            :for="`${uid}-symptoms-${regionIndex}`"
+                            class="block text-sm font-medium text-slate-700"
+                        >
                             Specific Symptoms
                         </label>
                         <div class="mt-1">
                             <SymptomSelector
+                                :input-id="`${uid}-symptoms-${regionIndex}`"
                                 :body-regions="bodyRegions"
                                 :body-region-name="region.body_region"
                                 :selected="region.symptoms"
@@ -368,10 +379,14 @@ watch(
 
                 <!-- Toggle -->
                 <div class="flex items-center gap-4">
-                    <label class="text-sm font-medium text-slate-700">
+                    <label
+                        :for="`${uid}-dispense-toggle`"
+                        class="text-sm font-medium text-slate-700"
+                    >
                         Dispense medicines/supplies during this consultation?
                     </label>
                     <button
+                        :id="`${uid}-dispense-toggle`"
                         type="button"
                         @click="
                             formData.dispense.enabled =
@@ -406,6 +421,7 @@ watch(
                         <!-- Search -->
                         <div class="space-y-1">
                             <label
+                                :for="`${uid}-dispense-search`"
                                 class="block text-xs font-semibold uppercase tracking-wide text-slate-500"
                             >
                                 Search Inventory (Medicine / Supply)
@@ -429,6 +445,7 @@ watch(
                                     </svg>
                                 </div>
                                 <input
+                                    :id="`${uid}-dispense-search`"
                                     :value="dispenseSearchInput"
                                     @input="
                                         handleDispenseSearch(
@@ -676,12 +693,14 @@ watch(
                         <!-- Optional Notes -->
                         <div>
                             <label
+                                :for="`${uid}-dispense-notes`"
                                 class="block text-xs font-semibold uppercase tracking-wide text-slate-500"
                             >
                                 Notes
                                 <span class="text-slate-400">(Optional)</span>
                             </label>
                             <textarea
+                                :id="`${uid}-dispense-notes`"
                                 v-model="formData.dispense.notes"
                                 rows="2"
                                 placeholder="e.g., Take 1 tablet every 8 hours after meals..."

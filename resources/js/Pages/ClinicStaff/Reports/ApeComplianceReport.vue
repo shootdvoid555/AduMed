@@ -71,8 +71,8 @@ function runReport(): void {
             >
                 <template #filters>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Academic Year</label>
-                        <select
+                        <label for="ape-report-academic-year" class="block text-xs font-medium text-slate-500">Academic Year</label>
+                        <select id="ape-report-academic-year"
                             v-model="selectedYear"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
@@ -83,8 +83,8 @@ function runReport(): void {
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">College</label>
-                        <select
+                        <label for="ape-report-college" class="block text-xs font-medium text-slate-500">College</label>
+                        <select id="ape-report-college"
                             v-model="selectedCollege"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
@@ -95,8 +95,8 @@ function runReport(): void {
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-500">Status</label>
-                        <select
+                        <label for="ape-report-status" class="block text-xs font-medium text-slate-500">Status</label>
+                        <select id="ape-report-status"
                             v-model="selectedStatus"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >

@@ -11,6 +11,8 @@ const props = defineProps<{
     selected: CatalogSymptom[];
     /** IDs within `selected` that are no longer valid for the current region. */
     invalidIds: number[];
+    /** id for the search input, so a caller's <label for> can name it. */
+    inputId?: string;
 }>();
 
 const emit = defineEmits<{
@@ -75,6 +77,7 @@ const handleSaved = (symptom: CatalogSymptom) => {
     <div>
         <div class="relative">
             <input
+                :id="inputId"
                 :value="query"
                 @input="handleInput(($event.target as HTMLInputElement).value)"
                 @focus="showDropdown = true"

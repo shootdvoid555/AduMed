@@ -141,8 +141,8 @@ const setEligibility = async (symptom: EligibilitySymptom, isTracked: boolean) =
 
         <div class="flex flex-wrap items-end gap-3">
             <div class="flex-1">
-                <label class="block text-xs font-medium text-slate-700">Search by name</label>
-                <input
+                <label for="eligibility-symptom-search" class="block text-xs font-medium text-slate-700">Search by name</label>
+                <input id="eligibility-symptom-search"
                     v-model="query"
                     type="text"
                     placeholder="Search analytics symptoms..."

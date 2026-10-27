@@ -221,8 +221,12 @@ function confirmTransfer() {
                     </h2>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <InputLabel value="Destination Clinic *" />
+                            <InputLabel
+                                for="distribute-destination-clinic"
+                                value="Destination Clinic *"
+                            />
                             <select
+                                id="distribute-destination-clinic"
                                 v-model="form.destination_clinic_id"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             >
@@ -243,8 +247,12 @@ function confirmTransfer() {
                             />
                         </div>
                         <div>
-                            <InputLabel value="Distribution Date *" />
+                            <InputLabel
+                                for="distribute-date"
+                                value="Distribution Date *"
+                            />
                             <input
+                                id="distribute-date"
                                 v-model="form.occurred_on"
                                 type="date"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
@@ -265,8 +273,12 @@ function confirmTransfer() {
                     </h2>
                     <div class="space-y-4">
                         <div>
-                            <InputLabel value="Select Item *" />
+                            <InputLabel
+                                for="distribute-item"
+                                value="Select Item *"
+                            />
                             <select
+                                id="distribute-item"
                                 v-model="form.inventory_item_id"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                             >
@@ -311,8 +323,12 @@ function confirmTransfer() {
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <InputLabel value="Quantity to Distribute *" />
+                                <InputLabel
+                                    for="distribute-quantity"
+                                    value="Quantity to Distribute *"
+                                />
                                 <input
+                                    id="distribute-quantity"
                                     v-model.number="form.quantity"
                                     type="number"
                                     min="1"
@@ -364,8 +380,12 @@ function confirmTransfer() {
                                 </div>
                             </div>
                             <div>
-                                <InputLabel value="Authorized By *" />
+                                <InputLabel
+                                    for="distribute-authorized-by"
+                                    value="Authorized By *"
+                                />
                                 <TextInput
+                                    id="distribute-authorized-by"
                                     v-model="form.authorized_by"
                                     class="mt-1 block w-full"
                                     placeholder="e.g. Dr. Reyes"

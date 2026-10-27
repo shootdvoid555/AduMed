@@ -709,10 +709,13 @@ const handleSubmitCloseRemark = async () => {
             @confirm="handleSubmitRejection"
             @cancel="activeRejecting = null"
         >
-            <label class="block text-sm font-medium text-slate-700"
+            <label
+                for="reject-reason"
+                class="block text-sm font-medium text-slate-700"
                 >Reason</label
             >
             <textarea
+                id="reject-reason"
                 v-model="rejectForm.remark"
                 rows="4"
                 class="mt-2 w-full rounded-md border border-slate-300 p-2"
@@ -785,10 +788,13 @@ const handleSubmitCloseRemark = async () => {
             @confirm="handleSubmitCloseRemark"
             @cancel="activeCloseRemark = false"
         >
-            <label class="block text-sm font-medium text-slate-700"
+            <label
+                for="close-slot-remark"
+                class="block text-sm font-medium text-slate-700"
                 >Remark</label
             >
             <textarea
+                id="close-slot-remark"
                 v-model="closeRemarkForm.remark"
                 rows="4"
                 class="mt-2 w-full rounded-md border border-slate-300 p-2"
