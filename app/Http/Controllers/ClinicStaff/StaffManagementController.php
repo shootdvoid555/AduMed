@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Clinic;
 use App\Models\ClinicStaff;
 use App\Models\ClinicStaffPermission;
 use App\Models\User;
+use App\Services\Audit\Audit;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\EmailHash;
 use App\Support\Rbac\Permission;
@@ -89,12 +91,14 @@ class StaffManagementController extends Controller
             'password' => Hash::make(Str::random(40)),
         ]);
 
-        ClinicStaff::create([
+        $clinicStaff = ClinicStaff::create([
             'user_id' => $user->id,
             'employee_id' => $data['employee_id'],
             'role' => $data['role'],
             'is_active' => true,
         ]);
+
+        Audit::record(AuditLog::STAFF_CREATED, $clinicStaff, ['role' => $data['role'], 'employee_id' => $data['employee_id']]);
 
         return redirect()->route('staff.management.index');
     }
@@ -132,6 +136,8 @@ class StaffManagementController extends Controller
             $deactivating = $target->is_active && ! $activeAfter;
 
             $target->update($data);
+
+            Audit::record(AuditLog::STAFF_UPDATED, $target, Audit::diff($target));
 
             if ($deactivating) {
                 $this->deleteSessionsOf($target);
@@ -177,6 +183,7 @@ class StaffManagementController extends Controller
         DB::transaction(function () use ($data, $clinicStaff) {
             $target = $this->lockForChange($clinicStaff);
             $roleAfter = $data['role'] ?? $target->role;
+            $overridesBefore = $this->currentOverrides($target);
 
             // Overrides as they'd stand after this save, so authorization judges
             // the result rather than the raw payload — the Manage modal re-sends
@@ -224,6 +231,24 @@ class StaffManagementController extends Controller
                     ['granted' => $state === 'grant']
                 );
             }
+
+            $granted = [];
+            $revoked = [];
+
+            foreach ($overridesAfter as $key => $value) {
+                if ($value === true && ($overridesBefore[$key] ?? null) !== true) {
+                    $granted[] = $key;
+                }
+            }
+            foreach ($overridesBefore as $key => $value) {
+                if ($value === true && ($overridesAfter[$key] ?? null) !== true) {
+                    $revoked[] = $key;
+                }
+            }
+
+            if ($granted !== [] || $revoked !== []) {
+                Audit::record(AuditLog::STAFF_PERMISSIONS_CHANGED, $target, ['granted' => $granted, 'revoked' => $revoked]);
+            }
         });
 
         return redirect()->route('staff.management.index');
@@ -251,6 +276,8 @@ class StaffManagementController extends Controller
             abort_unless($this->canResetPasswordOf($target), 403);
 
             $target->user->forceFill(['password' => Hash::make($data['password'])])->save();
+
+            Audit::record(AuditLog::STAFF_PASSWORD_RESET, $target);
         });
 
         return redirect()->route('staff.management.index')

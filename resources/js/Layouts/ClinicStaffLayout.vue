@@ -194,6 +194,14 @@ const rawNavigationItems = computed<RawNavigationItem[]>(() => {
             icon: 'information-circle',
             permission: 'system_settings',
         },
+        {
+            label: 'Audit Log',
+            section: 'Administration',
+            href: route('audit.index'),
+            active: route().current('audit.*'),
+            icon: 'shield',
+            permission: 'audit_log',
+        },
     ];
 });
 

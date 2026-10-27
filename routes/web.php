@@ -188,6 +188,8 @@ Route::middleware(['auth', 'permission:inventory'])->prefix('inventory')->name('
         ->name('items.destroy');
     Route::get('/items/{item}/batches', [InventoryController::class, 'itemBatches'])
         ->name('items.batches');
+    Route::get('/items/{item}/history', [InventoryController::class, 'itemHistory'])
+        ->name('items.history');
     Route::post('/items/import', [InventoryController::class, 'itemsImport'])
         ->name('items.import');
     Route::get('/items/import/template', [CsvTemplateController::class, 'inventoryItems'])
@@ -348,6 +350,8 @@ Route::middleware(['auth', 'permission:reports'])->prefix('reports')->name('repo
     Route::get('/ape-compliance', [ReportController::class, 'apeCompliance'])->name('ape-compliance');
     Route::get('/provider-utilization', [ReportController::class, 'providerUtilization'])->name('provider-utilization');
 });
+
+Route::middleware(['auth', 'permission:audit_log'])->get('/audit-log', \App\Http\Controllers\ClinicStaff\AuditLogController::class)->name('audit.index');
 
 // Unified patient login: one form for both students (9-digit number) and
 // employees (10-digit number), routed to the right guard by digit length.

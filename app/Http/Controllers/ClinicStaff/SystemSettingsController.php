@@ -9,7 +9,9 @@ use App\Models\BodyRegion;
 use App\Models\Clinic;
 use App\Models\College;
 use App\Models\Department;
+use App\Models\AuditLog;
 use App\Models\Setting;
+use App\Services\Audit\Audit;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\Rbac\Permission;
 use Illuminate\Http\RedirectResponse;
@@ -51,7 +53,13 @@ class SystemSettingsController extends Controller
             'outbreak_attack_rate_threshold' => ['required', 'numeric', 'min:0', 'max:100'],
         ]);
 
+        $old = (float) Setting::get('outbreak_attack_rate_threshold', 5.0);
         Setting::set('outbreak_attack_rate_threshold', $data['outbreak_attack_rate_threshold']);
+
+        Audit::record(AuditLog::SETTINGS_CHANGED, null, [
+            'key' => 'outbreak_attack_rate_threshold',
+            'value' => [$old, $data['outbreak_attack_rate_threshold']],
+        ]);
 
         return redirect()->route('system.settings.edit');
     }
@@ -65,7 +73,9 @@ class SystemSettingsController extends Controller
             'end_date' => ['required', 'date', 'after:start_date'],
         ]);
 
-        AcademicTerm::create($data);
+        $term = AcademicTerm::create($data);
+
+        Audit::record(AuditLog::SETTINGS_CHANGED, $term, ['event' => 'academic_term_created', 'school_year' => $data['school_year'], 'semester' => $data['semester']]);
 
         return redirect()->route('system.settings.edit');
     }
@@ -82,6 +92,8 @@ class SystemSettingsController extends Controller
             }
 
             $academicTerm->update($data);
+
+            Audit::record(AuditLog::SETTINGS_CHANGED, $academicTerm, ['event' => 'academic_term_updated', 'is_active' => $data['is_active']]);
         });
 
         return redirect()->route('system.settings.edit');
@@ -95,13 +107,17 @@ class SystemSettingsController extends Controller
             'end_date' => ['required', 'date', 'after:start_date'],
         ]);
 
-        $academicTerm->periods()->create($data);
+        $period = $academicTerm->periods()->create($data);
+
+        Audit::record(AuditLog::SETTINGS_CHANGED, $period, ['event' => 'academic_period_created', 'name' => $data['name']]);
 
         return redirect()->route('system.settings.edit');
     }
 
     public function destroyAcademicPeriod(AcademicPeriod $academicPeriod): RedirectResponse
     {
+        Audit::record(AuditLog::SETTINGS_CHANGED, $academicPeriod, ['event' => 'academic_period_deleted', 'name' => $academicPeriod->name]);
+
         $academicPeriod->delete();
 
         return redirect()->route('system.settings.edit');

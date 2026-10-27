@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\BodyRegion;
 use App\Models\DentalRecord;
 use App\Models\DispensingRecord;
@@ -12,6 +13,7 @@ use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Models\PatientMedicalInfo;
 use App\Models\Symptom;
+use App\Services\Audit\Audit;
 use App\Services\InventoryStockService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -333,6 +335,7 @@ class ClinicalTriageController extends Controller
                 $isEmployee = Employee::where('employee_number', $patientNumber)->exists();
 
                 $dispensedItems = [];
+                $dispenseAudit = [];
 
                 foreach ($request->input('items') as $item) {
                     $inventoryItem = InventoryItem::find($item['id']);
@@ -347,7 +350,9 @@ class ClinicalTriageController extends Controller
                         abort(422, 'This item belongs to a different clinic branch. Please search again.');
                     }
 
-                    $this->stock->distribute($inventoryItem, $item['quantity']);
+                    $before = $inventoryItem->quantity;
+                    $breakdown = $this->stock->distribute($inventoryItem, $item['quantity']);
+                    $after = $inventoryItem->refresh()->quantity;
 
                     $dispensedItems[] = [
                         'id' => $inventoryItem->id,
@@ -355,11 +360,18 @@ class ClinicalTriageController extends Controller
                         'quantity' => $item['quantity'],
                         'unit' => $inventoryItem->unit,
                     ];
+
+                    $dispenseAudit[] = [
+                        'item' => $inventoryItem,
+                        'quantity' => $item['quantity'],
+                        'batches' => $breakdown,
+                        'balance' => [$before, $after],
+                    ];
                 }
 
                 $staffName = auth()->user() ? auth()->user()->name : 'Staff';
 
-                DispensingRecord::create([
+                $dispensingRecord = DispensingRecord::create([
                     'student_number' => $isEmployee ? null : $patientNumber,
                     'employee_number' => $isEmployee ? $patientNumber : null,
                     'appointment_id' => null,
@@ -368,6 +380,21 @@ class ClinicalTriageController extends Controller
                     'dispensed_items' => $dispensedItems,
                     'notes' => $request->input('notes'),
                 ]);
+
+                $patientType = $isEmployee ? 'employee' : 'student';
+
+                foreach ($dispenseAudit as $entry) {
+                    Audit::record(AuditLog::INVENTORY_DISPENSED, $entry['item'], [
+                        'dispensing_record_id' => $dispensingRecord->id,
+                        'appointment_id' => null,
+                        'quantity' => $entry['quantity'],
+                        'batches' => $entry['batches'],
+                        'patient_type' => $patientType,
+                        'balance' => $entry['balance'],
+                    ]);
+                }
+
+                Audit::record(AuditLog::DISPENSED, $dispensingRecord, ['item_count' => count($dispensedItems)]);
             });
 
             return response()->json(['message' => 'Items dispensed successfully.'], 201);
@@ -426,7 +453,6 @@ class ClinicalTriageController extends Controller
                         'temperature' => $request->input('vitals.temperature'),
                     ],
                     'consultation_symptoms' => $symptoms ?: null,
-                    'status' => 'completed',
                     'consultation_type' => 'General Consultation',
                 ];
 
@@ -452,6 +478,8 @@ class ClinicalTriageController extends Controller
 
                     $appointment->fill($consultationData);
                     $appointment->save();
+                    $appointment->markCompleted($request->user()?->clinicStaff);
+                    Audit::record(AuditLog::CONSULTATION_RECORDED, $appointment, ['consultation_type' => $consultationData['consultation_type']]);
                 } else {
                     $appointment = StudentAppointment::create([
                         ...$consultationData,
@@ -462,11 +490,14 @@ class ClinicalTriageController extends Controller
                         'source' => StudentAppointment::SOURCE_WALK_IN,
                         'clinic_branch' => $clinicBranch,
                     ]);
+                    $appointment->markCompleted($request->user()?->clinicStaff);
+                    Audit::record(AuditLog::CONSULTATION_RECORDED, $appointment, ['consultation_type' => $consultationData['consultation_type']]);
                 }
 
                 $dispensedItemsInput = $request->input('dispensed_items', []);
                 if (!empty($dispensedItemsInput)) {
                     $dispensedItems = [];
+                    $dispenseAudit = [];
 
                     foreach ($dispensedItemsInput as $item) {
                         $inventoryItem = InventoryItem::find($item['id']);
@@ -475,7 +506,9 @@ class ClinicalTriageController extends Controller
                             abort(422, 'Insufficient stock for item #' . $item['id'] . '.');
                         }
 
-                        $this->stock->distribute($inventoryItem, $item['quantity']);
+                        $before = $inventoryItem->quantity;
+                        $breakdown = $this->stock->distribute($inventoryItem, $item['quantity']);
+                        $after = $inventoryItem->refresh()->quantity;
 
                         $dispensedItems[] = [
                             'id' => $inventoryItem->id,
@@ -483,11 +516,18 @@ class ClinicalTriageController extends Controller
                             'quantity' => $item['quantity'],
                             'unit' => $inventoryItem->unit,
                         ];
+
+                        $dispenseAudit[] = [
+                            'item' => $inventoryItem,
+                            'quantity' => $item['quantity'],
+                            'batches' => $breakdown,
+                            'balance' => [$before, $after],
+                        ];
                     }
 
                     $staffName = auth()->user() ? auth()->user()->name : 'Staff';
 
-                    DispensingRecord::create([
+                    $dispensingRecord = DispensingRecord::create([
                         'student_number' => $student?->student_number,
                         'employee_number' => $employee?->employee_number,
                         'appointment_id' => $appointment->id,
@@ -496,6 +536,21 @@ class ClinicalTriageController extends Controller
                         'dispensed_items' => $dispensedItems,
                         'notes' => $request->input('dispensed_notes'),
                     ]);
+
+                    $patientType = $employee ? 'employee' : 'student';
+
+                    foreach ($dispenseAudit as $entry) {
+                        Audit::record(AuditLog::INVENTORY_DISPENSED, $entry['item'], [
+                            'dispensing_record_id' => $dispensingRecord->id,
+                            'appointment_id' => $appointment->id,
+                            'quantity' => $entry['quantity'],
+                            'batches' => $entry['batches'],
+                            'patient_type' => $patientType,
+                            'balance' => $entry['balance'],
+                        ]);
+                    }
+
+                    Audit::record(AuditLog::DISPENSED, $dispensingRecord, ['item_count' => count($dispensedItems)]);
                 }
 
                 return $appointment;

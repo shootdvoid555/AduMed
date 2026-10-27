@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AuditLog;
 use App\Models\StudentAppointment;
+use App\Services\Audit\Audit;
 use Illuminate\Console\Command;
 
 class MarkMissedAppointmentsCommand extends Command
@@ -17,6 +19,10 @@ class MarkMissedAppointmentsCommand extends Command
             ->where('status', 'approved')
             ->where('scheduled_at', '<=', now()->subMinutes(30))
             ->update(['status' => 'missed']);
+
+        if ($count > 0) {
+            Audit::record(AuditLog::APPOINTMENTS_AUTO_MISSED, null, ['count' => $count]);
+        }
 
         $this->info("Marked {$count} appointment(s) as missed.");
 

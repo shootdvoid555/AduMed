@@ -7,8 +7,10 @@ use App\Exceptions\SlotUnavailableException;
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StudentAuth\StoreStudentAppointmentRequest;
+use App\Models\AuditLog;
 use App\Models\Clinic;
 use App\Models\StudentAppointment;
+use App\Services\Audit\Audit;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -186,10 +188,14 @@ class StudentAppointmentController extends Controller
 
         Gate::forUser($patient)->authorize('cancel', $studentAppointment);
 
-        if ($studentAppointment->status === 'pending') {
+        $old = $studentAppointment->status;
+
+        if ($old === 'pending') {
             $studentAppointment->delete();
+            Audit::record(AuditLog::APPOINTMENT_CANCELLED, $studentAppointment, ['status' => [$old, 'cancelled'], 'by' => 'patient', 'deleted' => true]);
         } else {
             $studentAppointment->update(['status' => 'cancelled']);
+            Audit::record(AuditLog::APPOINTMENT_CANCELLED, $studentAppointment, ['status' => [$old, 'cancelled'], 'by' => 'patient']);
         }
 
         $routeName = $this->patientType($patient).'.appointments.index';

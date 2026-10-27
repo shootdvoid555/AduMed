@@ -4,11 +4,13 @@ namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
+use App\Models\AuditLog;
 use App\Models\Clinic;
 use App\Models\InventoryItem;
 use App\Enums\InventoryTransactionType;
 use App\Models\InventoryTransaction;
 use App\Models\InventoryTransfer;
+use App\Services\Audit\Audit;
 use App\Services\CsvImportService;
 use App\Services\InventoryStockService;
 use Illuminate\Http\JsonResponse;
@@ -151,10 +153,16 @@ class InventoryController extends Controller
     {
         $validated = $this->validateItem($request);
 
-        InventoryItem::create([
+        $item = InventoryItem::create([
             ...$validated,
             'clinic_branch' => $this->currentClinicBranch(),
             'quantity' => 0,
+        ]);
+
+        Audit::record(AuditLog::INVENTORY_ITEM_CREATED, $item, [
+            'name' => $item->name,
+            'category' => $item->category,
+            'clinic_id' => $item->clinic_id,
         ]);
 
         return back()->with('success', 'Item added to the masterlist.');
@@ -171,13 +179,27 @@ class InventoryController extends Controller
             'critical_threshold' => 'required|integer|min:0',
         ]);
 
+        $oldBeginningBalance = $item->beginning_balance;
+
         $item->update($validated);
+
+        if ((int) $oldBeginningBalance !== (int) $item->beginning_balance) {
+            Audit::record(AuditLog::INVENTORY_ADJUSTED, $item, [
+                'beginning_balance' => [$oldBeginningBalance, $item->beginning_balance],
+            ]);
+        }
 
         return back()->with('success', 'Item updated.');
     }
 
     public function itemsDestroy(InventoryItem $item): RedirectResponse
     {
+        Audit::record(AuditLog::INVENTORY_ITEM_DELETED, $item, [
+            'name' => $item->name,
+            'category' => $item->category,
+            'clinic_id' => $item->clinic_id,
+        ]);
+
         $item->delete();
 
         return back()->with('success', 'Item removed from the masterlist.');
@@ -248,6 +270,32 @@ class InventoryController extends Controller
         );
     }
 
+    /**
+     * Every supply movement recorded against this item, oldest first.
+     * Route-model-binding on {item} already applies InventoryItem's
+     * ClinicScope, so a branch-scoped staff member requesting another
+     * clinic's item 404s before this method runs.
+     */
+    public function itemHistory(InventoryItem $item): Response
+    {
+        $rows = AuditLog::with('user:id,name')
+            ->where('subject_type', 'InventoryItem')
+            ->where('subject_id', (string) $item->id)
+            ->oldest('created_at')
+            ->get();
+
+        return Inertia::render('ClinicStaff/Inventory/ItemHistory', [
+            'item' => $item->only(['id', 'name', 'category', 'quantity']),
+            'rows' => $rows->map(fn (AuditLog $row) => [
+                'id' => $row->id,
+                'created_at' => $row->created_at->toIso8601String(),
+                'action' => $row->action,
+                'changes' => $row->changes,
+                'user' => $row->user?->name ?? 'System',
+            ]),
+        ]);
+    }
+
     private function abortUnlessMainBranch(): void
     {
         $clinicId = $this->currentClinicId();
@@ -282,6 +330,7 @@ class InventoryController extends Controller
 
         DB::transaction(function () use ($validated, $branch) {
             $item = InventoryItem::lockForUpdate()->findOrFail($validated['inventory_item_id']);
+            $before = $item->quantity;
 
             $transaction = InventoryTransaction::create([
                 'inventory_item_id' => $item->id,
@@ -297,6 +346,17 @@ class InventoryController extends Controller
             $this->stock->receive($item, [
                 ...$validated,
                 'inventory_transaction_id' => $transaction->id,
+            ]);
+
+            $after = $item->refresh()->quantity;
+
+            Audit::record(AuditLog::INVENTORY_STOCK_IN, $item, [
+                'quantity' => $validated['quantity'],
+                'batch_number' => $validated['batch_number'] ?? null,
+                'expiry_date' => $validated['expiry_date'] ?? null,
+                'supplier' => $validated['supplier_name'],
+                'transaction_id' => $transaction->id,
+                'balance' => [$before, $after],
             ]);
         });
 
@@ -364,7 +424,9 @@ class InventoryController extends Controller
         }
 
         DB::transaction(function () use ($validated, $source, $destinationId, $destinationName) {
+            $before = $source->quantity;
             $breakdown = $this->stock->distribute($source, $validated['quantity']);
+            $after = $source->refresh()->quantity;
 
             $destination = InventoryItem::withoutGlobalScope(AppModelsScopesClinicScope::class)
                 ->firstOrCreate(
@@ -380,7 +442,7 @@ class InventoryController extends Controller
                     ],
                 );
 
-            InventoryTransfer::create([
+            $transfer = InventoryTransfer::create([
                 'source_item_id' => $source->id,
                 'destination_item_id' => $destination->id,
                 'source_clinic_id' => $source->clinic_id,
@@ -401,6 +463,16 @@ class InventoryController extends Controller
                 'authorized_by' => $validated['authorized_by'],
                 'occurred_on' => $validated['occurred_on'],
             ]);
+
+            Audit::record(AuditLog::INVENTORY_TRANSFER_SENT, $source, [
+                'transfer_id' => $transfer->id,
+                'quantity' => $validated['quantity'],
+                'batches' => $breakdown,
+                'from_clinic_id' => $source->clinic_id,
+                'to_clinic_id' => $destinationId,
+                'authorized_by' => ['user_id' => auth()->id(), 'name' => $validated['authorized_by']],
+                'balance' => [$before, $after],
+            ]);
         });
 
         return back()->with('success', 'Distribution sent. It becomes available at the destination once confirmed.');
@@ -419,6 +491,8 @@ class InventoryController extends Controller
             $transfer = InventoryTransfer::lockForUpdate()->findOrFail($transfer->id);
             $destination = InventoryItem::withoutGlobalScope(\App\Models\Scopes\ClinicScope::class)
                 ->findOrFail($transfer->destination_item_id);
+
+            $before = $destination->quantity;
 
             foreach ($transfer->batch_breakdown as $batch) {
                 $transaction = InventoryTransaction::create([
@@ -446,6 +520,17 @@ class InventoryController extends Controller
                 'status' => InventoryTransfer::RECEIVED,
                 'received_by' => auth()->user()?->name ?? 'Staff',
                 'received_at' => now(),
+            ]);
+
+            $after = $destination->refresh()->quantity;
+
+            Audit::record(AuditLog::INVENTORY_TRANSFER_RECEIVED, $destination, [
+                'transfer_id' => $transfer->id,
+                'quantity' => $transfer->quantity,
+                'from_clinic_id' => $transfer->source_clinic_id,
+                'to_clinic_id' => $transfer->destination_clinic_id,
+                'received_by' => ['user_id' => auth()->id()],
+                'balance' => [$before, $after],
             ]);
         });
 

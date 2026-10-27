@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Clinic;
+use App\Services\Audit\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,11 +18,13 @@ class ClinicManagementController extends Controller
             'name' => ['required', 'string', 'max:255', Rule::unique('clinics', 'name')],
         ]);
 
-        Clinic::create([
+        $clinic = Clinic::create([
             'name' => $data['name'],
             'is_active' => true,
             'services' => Clinic::SERVICES,
         ]);
+
+        Audit::record(AuditLog::CLINIC_CHANGED, $clinic, ['event' => 'created', 'name' => $data['name']]);
 
         return redirect()->route('system.settings.edit');
     }
@@ -37,11 +41,15 @@ class ClinicManagementController extends Controller
 
         $clinic->update($data);
 
+        Audit::record(AuditLog::CLINIC_CHANGED, $clinic, array_merge(['event' => 'updated'], Audit::diff($clinic)));
+
         return redirect()->route('system.settings.edit');
     }
 
     public function destroy(Clinic $clinic): RedirectResponse
     {
+        Audit::record(AuditLog::CLINIC_CHANGED, $clinic, ['event' => 'deleted', 'name' => $clinic->name]);
+
         $clinic->delete();
 
         return redirect()->route('system.settings.edit');

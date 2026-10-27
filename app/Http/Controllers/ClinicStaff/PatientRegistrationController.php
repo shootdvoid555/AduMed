@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
 use App\Http\Requests\ClinicStaff\QuickRegisterPatientRequest;
 use App\Http\Requests\ClinicStaff\StorePatientRegistrationRequest;
+use App\Models\AuditLog;
 use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
 use App\Models\Student;
+use App\Services\Audit\Audit;
 use App\Services\CsvImportService;
 use App\Support\ActivationInvite;
 use App\Support\EmailHash;
@@ -92,6 +94,10 @@ class PatientRegistrationController extends Controller
             StorePatientRegistrationRequest::NUMBER_MESSAGES,
         );
 
+        if ($result['created'] > 0) {
+            Audit::record(AuditLog::PATIENTS_IMPORTED, null, ['rows' => $result['created'], 'type' => 'students']);
+        }
+
         return back()->with('importResult', $result);
     }
 
@@ -144,6 +150,10 @@ class PatientRegistrationController extends Controller
             },
             StorePatientRegistrationRequest::NUMBER_MESSAGES,
         );
+
+        if ($result['created'] > 0) {
+            Audit::record(AuditLog::PATIENTS_IMPORTED, null, ['rows' => $result['created'], 'type' => 'employees']);
+        }
 
         return back()->with('importResult', $result);
     }

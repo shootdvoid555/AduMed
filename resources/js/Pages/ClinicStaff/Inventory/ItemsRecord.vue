@@ -447,6 +447,17 @@ async function openView(item: Item) {
                                         <button
                                             type="button"
                                             class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
+                                            title="History"
+                                            @click.stop="router.visit(route('inventory.items.history', item.id))"
+                                        >
+                                            <AppIcon
+                                                name="document"
+                                                class="h-5 w-5"
+                                            />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
                                             @click.stop="openEdit(item)"
                                         >
                                             <AppIcon

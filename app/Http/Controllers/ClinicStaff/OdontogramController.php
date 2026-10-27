@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\DentalRecord;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Models\StudentAppointment;
+use App\Services\Audit\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,12 +54,12 @@ class OdontogramController extends Controller
                 );
 
                 if ($appointment->status !== 'completed') {
-                    $appointment->update(['status' => 'completed']);
+                    $appointment->markCompleted(auth()->user()?->clinicStaff);
                 }
             }
 
             // Every save is a new dated visit, so earlier Cleaning/Pasta charts stay in the patient's history.
-            return DentalRecord::create([
+            $record = DentalRecord::create([
                 ...($isEmployee
                     ? ['employee_number' => $validated['student_number']]
                     : ['student_number' => $validated['student_number']]),
@@ -65,6 +67,10 @@ class OdontogramController extends Controller
                 'chart' => $validated['chart'],
                 'submitted_by' => auth()->user()?->name ?? 'Staff',
             ]);
+
+            Audit::record(AuditLog::DENTAL_RECORD_SAVED, $record);
+
+            return $record;
         });
 
         return response()->json([

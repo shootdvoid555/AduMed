@@ -4,12 +4,14 @@ namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\NotifySlotClosureCancellationsJob;
+use App\Models\AuditLog;
 use App\Models\ClinicAvailability;
 use App\Models\StudentAppointment;
 use App\Notifications\AppointmentStatusChangedNotification;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\ClinicScheduleSnapshot;
 use App\Support\ClinicTrafficStatusSnapshot;
+use App\Services\Audit\Audit;
 use App\Support\Rbac\Permission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -74,7 +76,13 @@ class ClinicMasterScheduleApiController extends Controller
             'status' => ['required', 'string', 'in:approved,completed,missed'],
         ]);
 
-        $studentAppointment->update(['status' => $validated['status']]);
+        if ($validated['status'] === 'completed') {
+            $studentAppointment->markCompleted($request->user()?->clinicStaff);
+        } else {
+            $old = $studentAppointment->status;
+            $studentAppointment->update(['status' => $validated['status']]);
+            Audit::record(AuditLog::APPOINTMENT_STATUS_CHANGED, $studentAppointment, ['status' => [$old, $validated['status']]]);
+        }
 
         return response()->json(['ok' => true, 'status' => $studentAppointment->status]);
     }
@@ -93,9 +101,12 @@ class ClinicMasterScheduleApiController extends Controller
             abort(409, 'Appointment is not in a pending state.');
         }
 
+        $old = $studentAppointment->status;
         $studentAppointment->status = 'approved';
         $studentAppointment->rejection_note = 'Your appointment has been approved by clinic staff.';
         $studentAppointment->save();
+
+        Audit::record(AuditLog::APPOINTMENT_APPROVED, $studentAppointment, ['status' => [$old, 'approved']]);
 
         $this->notifyPatient($studentAppointment, 'approved');
 
@@ -123,9 +134,12 @@ class ClinicMasterScheduleApiController extends Controller
             abort(409, 'Appointment is not in a pending state.');
         }
 
+        $old = $studentAppointment->status;
         $studentAppointment->status = 'rejected';
         $studentAppointment->rejection_note = $data['remark'] ?? null;
         $studentAppointment->save();
+
+        Audit::record(AuditLog::APPOINTMENT_REJECTED, $studentAppointment, ['status' => [$old, 'rejected'], 'rejection_note' => 'changed']);
 
         $this->notifyPatient($studentAppointment, 'rejected', $data['remark'] ?? null);
 
@@ -163,6 +177,7 @@ class ClinicMasterScheduleApiController extends Controller
                 abort(422, 'That slot has just been taken. Pick another one.');
             }
 
+            $old = $studentAppointment->status;
             $studentAppointment->status = 'rescheduled';
             $studentAppointment->proposed_scheduled_at = $proposed;
             // Never outlive the slot it is holding — an offer for Tuesday is
@@ -172,6 +187,11 @@ class ClinicMasterScheduleApiController extends Controller
                 ->min($proposed);
             $studentAppointment->rejection_note = $data['remark'] ?? null;
             $studentAppointment->save();
+
+            Audit::record(AuditLog::APPOINTMENT_RESCHEDULED, $studentAppointment, [
+                'status' => [$old, 'rescheduled'],
+                'proposed_scheduled_at' => [null, $proposed->toDateTimeString()],
+            ]);
         });
 
         $this->notifyPatient($studentAppointment, 'rescheduled', $data['remark'] ?? null);

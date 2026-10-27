@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\ApeDocument;
 use App\Models\ApeRecord;
 use App\Models\ApeRequiredTest;
+use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Services\Ape\ApeDocumentStorage;
+use App\Services\Audit\Audit;
 use App\Services\Ape\ApeDocumentUploader;
 use App\Services\Ape\ApeRecordProvisioner;
 use App\Support\AcademicYear;
@@ -343,11 +345,15 @@ class ApeComplianceController extends Controller
             return response()->json(['message' => 'Every required test must be uploaded and reviewed before clearance.'], 422);
         }
 
+        $old = $apeRecord->status;
+
         $apeRecord->update([
             'status' => ApeRecord::STATUS_CLEARED,
             'cleared_at' => now(),
             'cleared_by' => auth()->user()?->clinicStaff?->id,
         ]);
+
+        Audit::record(AuditLog::APE_CLEARED, $apeRecord, ['status' => [$old, ApeRecord::STATUS_CLEARED]]);
 
         return response()->json(['status' => $apeRecord->status, 'cleared_at' => $apeRecord->cleared_at->toIso8601String()]);
     }
