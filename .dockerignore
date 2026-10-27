@@ -22,6 +22,8 @@ storage/*.key
 !storage/**/.gitignore
 public/hot
 public/storage
+# Local SQLite databases and their -journal/-wal/-shm files (as database/.gitignore).
+database/*.sqlite*
 
 # Local tooling
 .claude
