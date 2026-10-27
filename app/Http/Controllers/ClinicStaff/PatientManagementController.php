@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\ClinicStaff;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Services\Audit\Audit;
 use App\Support\ActivationInvite;
 use App\Support\CollegeField;
 use App\Support\EmailHash;
@@ -216,6 +218,8 @@ class PatientManagementController extends Controller
             'is_active' => $data['is_active'],
         ]);
 
+        Audit::record(AuditLog::PATIENT_UPDATED, $patient, Audit::diff($patient));
+
         return redirect()->back();
     }
 
@@ -243,6 +247,8 @@ class PatientManagementController extends Controller
         ]);
 
         $patient->forceFill(['password' => Hash::make($data['password'])])->save();
+
+        Audit::record(AuditLog::PATIENT_PASSWORD_RESET, $patient);
 
         return redirect()->back()->with('status', 'password-reset');
     }

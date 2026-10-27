@@ -130,7 +130,7 @@ class AnalyticsRefreshService
                 $query->whereNull('appointment_type')
                     ->orWhereNotIn('appointment_type', StudentAppointment::DENTAL_SERVICE_TYPES);
             })
-            ->with('dispensingRecord');
+            ->with('dispensingRecord', 'completedBy.user');
     }
 
     private function patientKey(StudentAppointment $appointment): string
@@ -315,10 +315,15 @@ class AnalyticsRefreshService
         ]);
     }
 
-    /** Attending staff, only when the dispensing record names one. */
+    /**
+     * Attending staff. Prefers the staff member who actually completed the
+     * appointment (completed_by, added for the audit trail) and falls back
+     * to the dispensing record's name string, so history before that column
+     * existed is unaffected.
+     */
     private function staffKey(StudentAppointment $appointment): ?int
     {
-        $name = $appointment->dispensingRecord?->dispensed_by;
+        $name = $appointment->completedBy?->user?->name ?? $appointment->dispensingRecord?->dispensed_by;
         if (! is_string($name) || trim($name) === '') {
             return null;
         }

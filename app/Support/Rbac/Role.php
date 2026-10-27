@@ -51,6 +51,7 @@ final class Role
             Permission::CLINIC_MANAGEMENT,
             Permission::APE_COMPLIANCE,
             Permission::REPORTS,
+            Permission::AUDIT_LOG,
         ],
         self::DIRECTOR => [
             Permission::OVERVIEW,
@@ -70,6 +71,7 @@ final class Role
             Permission::SYSTEM_SETTINGS,
             Permission::APE_COMPLIANCE,
             Permission::REPORTS,
+            Permission::AUDIT_LOG,
         ],
         self::NURSE => [
             Permission::INVENTORY,

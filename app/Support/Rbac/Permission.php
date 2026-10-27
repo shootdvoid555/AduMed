@@ -59,6 +59,8 @@ final class Permission
 
     public const REPORTS = 'reports';
 
+    public const AUDIT_LOG = 'audit_log';
+
     public const ALL = [
         self::INVENTORY,
         self::CLINICAL_TRIAGE,
@@ -79,6 +81,7 @@ final class Permission
         self::CLINIC_MANAGEMENT,
         self::APE_COMPLIANCE,
         self::REPORTS,
+        self::AUDIT_LOG,
     ];
 
     /**
@@ -103,6 +106,7 @@ final class Permission
         self::PATIENT_MANAGEMENT => 'patient.management.index',
         self::SYSTEM_SETTINGS => 'system.settings.edit',
         self::REPORTS => 'reports.index',
+        self::AUDIT_LOG => 'audit.index',
     ];
 
     /** Fallback when a staff member holds none of the above — always reachable. */
@@ -129,5 +133,6 @@ final class Permission
         self::CLINIC_MANAGEMENT => 'Clinic Branches',
         self::APE_COMPLIANCE => 'APE Compliance',
         self::REPORTS => 'Reports',
+        self::AUDIT_LOG => 'Audit Log',
     ];
 }

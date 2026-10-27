@@ -42,6 +42,8 @@ class StudentAppointment extends Model
         'clinic_id',
         'type_semester',
         'status',
+        'completed_by',
+        'completed_at',
         'reminder_sent_at',
         'rejection_note',
         'consultation_vitals',
@@ -95,6 +97,7 @@ class StudentAppointment extends Model
             'proposed_scheduled_at' => 'datetime',
             'reschedule_offer_expires_at' => 'datetime',
             'appointment_date' => 'datetime',
+            'completed_at' => 'datetime',
             'reminder_sent_at' => 'datetime',
             'reason' => 'encrypted',
             'chief_complaint' => 'encrypted',
@@ -146,6 +149,33 @@ class StudentAppointment extends Model
     public function dispensingRecord(): HasOne
     {
         return $this->hasOne(DispensingRecord::class, 'appointment_id');
+    }
+
+    public function completedBy(): BelongsTo
+    {
+        return $this->belongsTo(ClinicStaff::class, 'completed_by')->withTrashed();
+    }
+
+    /**
+     * Flip to completed and record who did it. Replaces every raw
+     * ->update(['status' => 'completed']) so completed_by/completed_at and
+     * the audit trail stay consistent across every completion path.
+     */
+    public function markCompleted(?ClinicStaff $by = null): void
+    {
+        $old = $this->status;
+
+        $this->forceFill([
+            'status' => 'completed',
+            'completed_by' => $by?->id,
+            'completed_at' => now(),
+        ])->save();
+
+        \App\Services\Audit\Audit::record(
+            \App\Models\AuditLog::APPOINTMENT_COMPLETED,
+            $this,
+            ['status' => [$old, 'completed']],
+        );
     }
 
     public function followUpVisits(): HasMany
