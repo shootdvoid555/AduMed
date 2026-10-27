@@ -26,7 +26,7 @@ it('redirects an insecure request to HTTPS outside local/testing', function () {
 
 /**
  * Proves the app code correctly trusts a forwarded scheme header given the
- * existing trustProxies(at: '*') config — it does NOT prove the real
+ * trustProxies(at: 'REMOTE_ADDR') config — it does NOT prove the real
  * production edge actually strips/sets this header safely. That trust
  * boundary (is the app ever reachable except through the trusted edge?) has
  * to be verified against the actual deployment topology, not a test request.

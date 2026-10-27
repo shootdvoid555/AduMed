@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\NormalizeClientIp;
 use App\Services\Rbac\PermissionResolver;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
@@ -15,7 +16,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
+        // Only the immediate peer (Render's load balancer) is trusted, and only
+        // for the client IP and scheme. Forwarded host/prefix are never
+        // trusted, so request-built URLs use the real Host header. The client
+        // IP itself comes from CF-Connecting-IP — see NormalizeClientIp, which
+        // must run before TrustProxies.
+        $middleware->prepend(NormalizeClientIp::class);
+        $middleware->trustProxies(
+            at: 'REMOTE_ADDR',
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_PORT,
+        );
 
         $middleware->append(\App\Http\Middleware\ForceHttps::class);
         $middleware->append(\App\Http\Middleware\AddSecurityHeaders::class);
