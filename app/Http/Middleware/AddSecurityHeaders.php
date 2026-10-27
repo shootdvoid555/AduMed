@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -27,6 +28,11 @@ class AddSecurityHeaders
         $nonce = Str::random(32);
 
         View::share('cspNonce', $nonce);
+        // Every tag @vite renders gets this nonce too — most importantly the
+        // inline asset-prefetch script (Vite::prefetch in AppServiceProvider),
+        // which otherwise goes out without one. Set per request, so the shared
+        // Vite instance never carries a previous request's nonce.
+        Vite::useCspNonce($nonce);
 
         $response = $next($request);
 
