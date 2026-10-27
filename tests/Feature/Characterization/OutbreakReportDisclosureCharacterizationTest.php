@@ -15,6 +15,13 @@
  * enforcement tests asserting the approved restriction (e.g., branch
  * scoping, a minimum date range, or suppression of small counts) — not left
  * in place as a stand-in for policy.
+ *
+ * Updated in reporting PR 1: branch scoping for non-university-wide reports
+ * (patient-demographics, outbreak-monitoring and others) is now enforced
+ * server-side via App\Support\Reports\ReportScope, closing part of the gap
+ * AD-05 described. Small-count suppression and a minimum date range remain
+ * open. Disease Trend is an intentional exception: it is university-wide by
+ * design and is not covered by this scoping.
  */
 
 use App\Models\Clinic;
@@ -60,10 +67,12 @@ it('[characterization] patientDemographics reveals a single student as 100% of a
 
     reportAppointment(900101, $day->copy()->setTime(9, 0), $svClinic);
 
+    // Updated in reporting PR 1: replaces the behavior pinned for AD-05.
     // CHARACTERIZATION ONLY — records that a single matching visit is
     // reported as a named college at 100%, with no suppression of small
     // counts. This is the exact disclosure path flagged in the audit; it is
-    // not asserted here to be acceptable.
+    // not asserted here to be acceptable. The row's total count is now
+    // reported under "total" (renamed from "total_patients").
     test()->actingAs(staffUser(Role::NURSE))
         ->get(route('reports.patient-demographics', [
             'start_date' => $day->toDateString(),
@@ -74,10 +83,15 @@ it('[characterization] patientDemographics reveals a single student as 100% of a
         ->assertInertia(fn (Assert $page) => $page
             ->has('rows', 1)
             ->where('rows.0.college', 'College of Fiction')
-            ->where('rows.0.total_patients', 1)
+            ->where('rows.0.total', 1)
             ->where('rows.0.percentage', 100));
 });
 
+// Updated in reporting PR 1: replaces the behavior pinned for AD-05.
+// outbreakMonitoring now reads the analytics tables (same source as the
+// dashboard) instead of raw appointment symptom text, so the appointment
+// below relies on StudentAppointmentAnalyticsObserver to populate them
+// on save, the same way the dashboard's own tests do.
 it('[characterization] outbreakMonitoring reveals a single symptom count for the same narrow filter', function () {
     reportStudent(900102, 'College of Fiction', 'Narrative Studies');
     $day = Carbon::parse('2026-03-11');
@@ -100,7 +114,12 @@ it('[characterization] outbreakMonitoring reveals a single symptom count for the
 
 // --- different clinic identifiers, no branch restriction ---------------------------
 
-it('[characterization] a non-global staff account can currently request a different clinic branch than its own', function () {
+// Updated in reporting PR 1: replaces the behavior pinned for AD-05.
+// Branch staff are now locked to their own clinic on reports that are not
+// university-wide (patient-demographics among them); only Disease Trend
+// stays university-wide and lets a branch account see its own branch or
+// all satellites, never another single branch.
+it('[characterization] a non-global staff account is now locked to its own clinic branch, not one it requests', function () {
     reportStudent(900103, 'College of Fiction', 'Narrative Studies');
     $day = Carbon::parse('2026-03-12');
     $svClinic = Clinic::where('name', 'SV Clinic')->value('id');
@@ -115,11 +134,9 @@ it('[characterization] a non-global staff account can currently request a differ
 
     expect($stClinic)->not->toBe($svClinic);
 
-    // CHARACTERIZATION ONLY — a non-global account currently sees another
-    // branch's data when it supplies that branch's clinic_id. No restriction
-    // to the account's own branch exists today; this is the exact gap
-    // PRIVACY_POLICY_DECISIONS.md (AD-05) leaves for approval, not a claim
-    // that this is correct.
+    // The server now ignores the requested clinic_id and scopes to the
+    // nurse's own clinic (ST), which has no appointments in this test, so no
+    // other branch's data is disclosed.
     test()->actingAs($nurse)
         ->get(route('reports.patient-demographics', [
             'start_date' => $day->toDateString(),
@@ -127,9 +144,7 @@ it('[characterization] a non-global staff account can currently request a differ
             'clinic_id' => $svClinic,
         ]))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('rows', 1)
-            ->where('rows.0.college', 'College of Fiction'));
+        ->assertInertia(fn (Assert $page) => $page->has('rows', 0));
 });
 
 // --- all five roles, by default, reach both endpoints ------------------------------
