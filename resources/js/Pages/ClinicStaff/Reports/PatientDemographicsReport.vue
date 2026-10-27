@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
+import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -21,7 +22,11 @@ interface AcademicTerm {
 
 interface DemographicsRow {
     college: string;
-    total_patients: number;
+    unique_patients: number;
+    total: number;
+    completed: number;
+    cancelled: number;
+    missed: number;
     percentage: number;
     [key: string]: string | number;
 }
@@ -33,18 +38,19 @@ const props = defineProps<{
     rows: DemographicsRow[];
 }>();
 
+const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
+
 const columns = [
-    { key: 'college', label: 'College' },
-    { key: 'total_patients', label: 'Total Patients Served', align: 'right' as const },
-    { key: 'percentage', label: '% of Total Traffic', align: 'right' as const },
+    { key: 'college', label: 'College or Office' },
+    { key: 'unique_patients', label: 'Unique Patients', align: 'right' as const },
+    { key: 'total', label: 'Total Appointments', align: 'right' as const },
+    { key: 'completed', label: 'Completed', align: 'right' as const },
+    { key: 'cancelled', label: 'Cancelled', align: 'right' as const },
+    { key: 'missed', label: 'Missed', align: 'right' as const },
+    { key: 'percentage', label: 'Share %', align: 'right' as const },
 ];
 
-const timeframe = computed(() => {
-    if (!props.filters.start_date || !props.filters.end_date) {
-        return undefined;
-    }
-    return `${props.filters.start_date} to ${props.filters.end_date}`;
-});
+const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(route('reports.patient-demographics'), payload, {
@@ -68,6 +74,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :academic-terms="academicTerms"
                 :clinics="clinics"
                 current-report-key="patient-demographics"
+                :hide-clinic-filter="!canPickClinic"
+                :initial="filters"
                 @run="runReport"
             />
 

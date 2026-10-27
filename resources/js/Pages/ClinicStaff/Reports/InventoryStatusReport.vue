@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
@@ -14,7 +14,6 @@ interface InventoryRow {
     category: string;
     critical_threshold: number;
     quantity: number;
-    status: string;
     [key: string]: string | number;
 }
 
@@ -25,6 +24,8 @@ const props = defineProps<{
     rows: InventoryRow[];
 }>();
 
+const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
+
 const selectedCategory = ref<string>(props.filters.category || '');
 const selectedStockStatus = ref<string>(props.filters.stock_status || 'all');
 
@@ -33,7 +34,6 @@ const columns = [
     { key: 'category', label: 'Category' },
     { key: 'critical_threshold', label: 'Critical Threshold', align: 'right' as const },
     { key: 'quantity', label: 'Current Quantity', align: 'right' as const },
-    { key: 'status', label: 'Status', align: 'center' as const },
 ];
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
@@ -67,6 +67,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :clinics="clinics"
                 current-report-key="inventory-status"
                 hide-date-filters
+                :hide-clinic-filter="!canPickClinic"
                 @run="runReport"
             >
                 <template #filters>
@@ -96,7 +97,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Inventory Status Report" timeframe="Real-time snapshot">
+            <ReportCanvas title="Inventory Status Report">
                 <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>

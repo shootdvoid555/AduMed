@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
+import AlertBanner from '@/Components/AlertBanner.vue';
+import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -22,7 +24,10 @@ const props = defineProps<{
     categories: string[];
     filters: { start_date?: string; end_date?: string; clinic_id?: number | null; category?: string };
     rows: DispensationRow[];
+    warnings?: string[];
 }>();
+
+const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
 const selectedCategory = ref<string>(props.filters.category || '');
 
@@ -32,12 +37,7 @@ const columns = [
     { key: 'total_quantity', label: 'Total Qty Dispensed', align: 'right' as const },
 ];
 
-const timeframe = computed(() => {
-    if (!props.filters.start_date || !props.filters.end_date) {
-        return undefined;
-    }
-    return `${props.filters.start_date} to ${props.filters.end_date}`;
-});
+const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(
@@ -68,6 +68,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :academic-terms="academicTerms"
                 :clinics="clinics"
                 current-report-key="dispensation-summary"
+                :hide-clinic-filter="!canPickClinic"
+                :initial="filters"
                 @run="runReport"
             >
                 <template #filters>
@@ -87,6 +89,9 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             </ReportFilterBar>
 
             <ReportCanvas title="Clinic Dispensation Summary" :timeframe="timeframe">
+                <AlertBanner v-if="warnings && warnings.length" tone="warning" class="mb-4">
+                    <p v-for="warning in warnings" :key="warning">{{ warning }}</p>
+                </AlertBanner>
                 <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>

@@ -34,6 +34,7 @@ const props = withDefaults(
         currentReportKey?: string;
         hideDateFilters?: boolean;
         hideClinicFilter?: boolean;
+        initial?: { start_date?: string; end_date?: string; clinic_id?: number | null };
     }>(),
     {
         hideDateFilters: false,
@@ -68,8 +69,39 @@ const customStartDate = ref<string>('');
 const customEndDate = ref<string>('');
 
 const selectedClinicId = ref<number | null>(null);
+const error = ref('');
 
 const exportDisabled = true;
+
+(function restore() {
+    const i = props.initial;
+    if (!i) return;
+    if (i.clinic_id) selectedClinicId.value = Number(i.clinic_id);
+    if (!i.start_date || !i.end_date) return;
+    const term = props.academicTerms.find(
+        (t) => t.start_date.slice(0, 10) === i.start_date && t.end_date.slice(0, 10) === i.end_date,
+    );
+    if (term) {
+        mode.value = 'academic';
+        selectedSchoolYear.value = term.school_year;
+        selectedTermId.value = term.id;
+        return;
+    }
+    for (const t of props.academicTerms) {
+        const p = t.periods.find((x) => x.start_date.slice(0, 10) === i.start_date && x.end_date.slice(0, 10) === i.end_date);
+        if (p) {
+            mode.value = 'academic';
+            selectedSchoolYear.value = t.school_year;
+            selectedTermId.value = t.id;
+            selectedPeriodId.value = p.id;
+            return;
+        }
+    }
+    mode.value = 'calendar';
+    calendarPreset.value = 'custom';
+    customStartDate.value = i.start_date;
+    customEndDate.value = i.end_date;
+})();
 
 function resolveAcademicRange(): { start_date: string; end_date: string } | null {
     if (selectedPeriodId.value !== null) {
@@ -102,7 +134,8 @@ function resolveCalendarRange(): { start_date: string; end_date: string } {
         start.setDate(1);
     }
 
-    const toDateString = (date: Date) => date.toISOString().slice(0, 10);
+    const toDateString = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
     return { start_date: toDateString(start), end_date: toDateString(end) };
 }
@@ -110,6 +143,7 @@ function resolveCalendarRange(): { start_date: string; end_date: string } {
 function runReport(): void {
     // When date filters are hidden, use empty dates (e.g., for real-time snapshots like inventory status)
     if (props.hideDateFilters) {
+        error.value = '';
         emit('run', { start_date: '', end_date: '', clinic_id: selectedClinicId.value });
         return;
     }
@@ -117,9 +151,11 @@ function runReport(): void {
     const range = mode.value === 'academic' ? resolveAcademicRange() : resolveCalendarRange();
 
     if (!range || !range.start_date || !range.end_date) {
+        error.value = 'Choose a school year and semester, or a date range.';
         return;
     }
 
+    error.value = '';
     emit('run', { ...range, clinic_id: selectedClinicId.value });
 }
 
@@ -220,7 +256,10 @@ function printReport(): void {
         </div>
 
         <div class="flex items-center justify-between gap-4 bg-slate-50 px-4 py-3">
-            <PrimaryButton type="button" @click="runReport">Run Report</PrimaryButton>
+            <div class="flex items-center gap-3">
+                <PrimaryButton type="button" @click="runReport">Run Report</PrimaryButton>
+                <p v-if="error" class="text-xs text-red-600">{{ error }}</p>
+            </div>
 
             <div class="flex items-center gap-2">
                 <select

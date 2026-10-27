@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
@@ -23,6 +23,8 @@ const props = defineProps<{
     filters: { clinic_id?: number | null; months_window?: number };
     rows: ExpiringMedicineRow[];
 }>();
+
+const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
 const selectedWindow = ref<number>(props.filters.months_window || 3);
 
@@ -64,6 +66,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :clinics="clinics"
                 current-report-key="expiring-medicines"
                 hide-date-filters
+                :hide-clinic-filter="!canPickClinic"
                 @run="runReport"
             >
                 <template #filters>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
+import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -42,19 +43,17 @@ const props = defineProps<{
     clinics: ClinicOption[];
     filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
     rows: DiseaseRow[];
+    provenance?: { updated_at: string | null; last_consultation_at: string | null };
 }>();
+
+const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
 const columns = [
     { key: 'disease', label: 'Disease / Symptom' },
     { key: 'total', label: 'Total Cases', align: 'right' as const },
 ];
 
-const timeframe = computed(() => {
-    if (!props.filters.start_date || !props.filters.end_date) {
-        return undefined;
-    }
-    return `${props.filters.start_date} to ${props.filters.end_date}`;
-});
+const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(route('reports.disease-trend'), payload, {
@@ -66,7 +65,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
 </script>
 
 <template>
-    <Head title="Annual Disease Trend Summary" />
+    <Head title="Disease Trend Analysis" />
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
@@ -78,10 +77,15 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :academic-terms="academicTerms"
                 :clinics="clinics"
                 current-report-key="disease-trend"
+                :hide-clinic-filter="!canPickClinic"
+                :initial="filters"
                 @run="runReport"
             />
 
-            <ReportCanvas title="Annual Disease Trend Summary" :timeframe="timeframe">
+            <ReportCanvas title="Disease Trend Analysis" :timeframe="timeframe">
+                <p class="text-xs text-slate-500">
+                    All recorded symptoms. The dashboard counts outbreak-tracked symptoms only, so totals can differ.
+                </p>
                 <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>
