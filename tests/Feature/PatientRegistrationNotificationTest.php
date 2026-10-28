@@ -126,6 +126,7 @@ it('lets a patient activate their account through the signed link', function () 
         'password' => 'a-password-of-their-own',
         'password_confirmation' => 'a-password-of-their-own',
         'verified' => true,
+        'privacy_consent' => true,
     ])->assertRedirect(route('student.home'));
 
     $student->refresh();

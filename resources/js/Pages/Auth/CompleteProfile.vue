@@ -5,9 +5,10 @@ import InputLabel from '@/Components/InputLabel.vue';
 import type { Department } from '@/Components/DepartmentSelect.vue';
 import PatientProfileFields from '@/Components/PatientProfileFields.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { type PatientProfile, usePatientProfileForm } from '@/composables/usePatientProfileForm';
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -63,10 +64,14 @@ const submit = () => {
 
             <PatientProfileFields :form="form" :id-label="props.idLabel" :id-number="props.idNumber" :is-student="props.isStudent" :departments="props.departments" />
 
-            <div class="mt-4 flex items-center justify-end">
+            <div class="mt-4 flex items-center justify-between">
+                <Link :href="route('patient.logout')" method="post" as="button">
+                    <SecondaryButton type="button">Log out</SecondaryButton>
+                </Link>
+
                 <PrimaryButton
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
+                    :class="{ 'opacity-25': form.processing || !form.privacy_consent }"
+                    :disabled="form.processing || !form.privacy_consent"
                 >
                     Save and Continue
                 </PrimaryButton>

@@ -43,8 +43,8 @@ const submit = () => {
 
             <div class="mt-4 flex items-center justify-end">
                 <PrimaryButton
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
+                    :class="{ 'opacity-25': form.processing || !form.privacy_consent }"
+                    :disabled="form.processing || !form.privacy_consent"
                 >
                     Activate Account
                 </PrimaryButton>

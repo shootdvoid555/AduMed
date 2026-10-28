@@ -6,6 +6,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
 import type { PatientProfileForm } from '@/composables/usePatientProfileForm';
+import { privacyConsentStatement } from '@/data/privacyPolicyContent';
 
 defineProps<{
     form: PatientProfileForm;
@@ -99,6 +100,23 @@ defineProps<{
                 <span>I confirm the information above is correct. <span class="text-red-600">*</span></span>
             </label>
             <InputError class="mt-2" :message="form.errors.verified" />
+        </div>
+
+        <div class="mt-4">
+            <label class="flex items-start gap-2 text-sm text-slate-700">
+                <Checkbox v-model:checked="form.privacy_consent" class="mt-0.5" />
+                <span>
+                    {{ privacyConsentStatement }}
+                    <span class="text-red-600">*</span>
+                    <a
+                        href="/privacy-policy"
+                        target="_blank"
+                        rel="noopener"
+                        class="ml-1 whitespace-nowrap font-medium text-slate-900 underline"
+                    >Read the Data Privacy Policy</a>
+                </span>
+            </label>
+            <InputError class="mt-2" :message="form.errors.privacy_consent" />
         </div>
     </div>
 </template>
