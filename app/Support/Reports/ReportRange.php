@@ -2,6 +2,7 @@
 
 namespace App\Support\Reports;
 
+use App\Models\AcademicTerm;
 use Carbon\CarbonImmutable;
 
 /**
@@ -56,9 +57,43 @@ final class ReportRange
         );
     }
 
+    /** Same dates one year earlier. 29 Feb clamps to 28 Feb when last year was not a leap year. */
     public function sameDatesLastYear(): self
     {
-        return new self($this->start->subYear()->startOfDay(), $this->end->subYear()->endOfDay());
+        return new self($this->start->subYearNoOverflow()->startOfDay(), $this->end->subYearNoOverflow()->endOfDay());
+    }
+
+    /**
+     * The academic term with the same semester, one school year earlier than
+     * whichever term contains this range. Null if this range falls outside
+     * every term, or no term matches that semester one school year back.
+     */
+    public function sameSemesterLastSchoolYear(): ?self
+    {
+        $term = AcademicTerm::query()
+            ->whereDate('start_date', '<=', $this->start)
+            ->whereDate('end_date', '>=', $this->end)
+            ->first();
+
+        if (! $term || ! preg_match('/^(\d{4})-(\d{4})$/', $term->school_year, $m)) {
+            return null;
+        }
+
+        $previousSchoolYear = ((int) $m[1] - 1).'-'.((int) $m[2] - 1);
+
+        $previousTerm = AcademicTerm::query()
+            ->where('semester', $term->semester)
+            ->where('school_year', $previousSchoolYear)
+            ->first();
+
+        if (! $previousTerm) {
+            return null;
+        }
+
+        return new self(
+            CarbonImmutable::parse($previousTerm->start_date)->startOfDay(),
+            CarbonImmutable::parse($previousTerm->end_date)->endOfDay(),
+        );
     }
 
     /** Plain Y-m-d values for links, exports and audit logs. */

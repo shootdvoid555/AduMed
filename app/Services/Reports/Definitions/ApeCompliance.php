@@ -7,6 +7,7 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Services\Reports\Definitions\Concerns\NoCompare;
 use App\Services\Reports\ReportDefinition;
 use App\Support\AcademicYear;
 use App\Support\Reports\ReportRange;
@@ -14,6 +15,8 @@ use Illuminate\Support\Collection;
 
 final class ApeCompliance implements ReportDefinition
 {
+    use NoCompare;
+
     public const PERSON_TYPES = ['students', 'student_assistants', 'employees'];
 
     public function key(): string

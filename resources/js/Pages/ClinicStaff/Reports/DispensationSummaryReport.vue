@@ -10,16 +10,10 @@ import AlertBanner from '@/Components/AlertBanner.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
-interface DispensationRow {
-    item_name: string;
-    category: string;
-    total_quantity: number;
-    [key: string]: string | number;
-}
-
 interface ReportPreview {
     schoolYearLine?: string;
     rangeLine?: string;
+    compareLine?: string;
     filterLines?: string[];
     generatedAt: string;
     generatedBy: string;
@@ -33,35 +27,41 @@ interface Approver {
     role_label: string;
 }
 
+interface CompareOption {
+    value: string;
+    label: string;
+}
+
 const props = defineProps<{
     academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
     clinics: { id: number; name: string }[];
     categories: string[];
-    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; category?: string };
-    rows: DispensationRow[];
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; category?: string; compare?: string; compare_start?: string; compare_end?: string };
+    columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
+    rows: Record<string, string | number>[];
+    totals?: Record<string, string | number>;
     warnings?: string[];
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
+    supportsCompare: boolean;
+    availableCompare: CompareOption[];
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
 const selectedCategory = ref<string>(props.filters.category || '');
 
-const columns = [
-    { key: 'item_name', label: 'Item Name' },
-    { key: 'category', label: 'Category' },
-    { key: 'total_quantity', label: 'Total Qty Dispensed', align: 'right' as const },
-];
-
 const exportParams = computed(() => ({
     start_date: props.filters.start_date,
     end_date: props.filters.end_date,
     clinic_id: props.filters.clinic_id,
     category: selectedCategory.value || undefined,
+    compare: props.filters.compare,
+    compare_start: props.filters.compare_start,
+    compare_end: props.filters.compare_end,
 }));
 
-function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null; compare: string; compare_start?: string; compare_end?: string }): void {
     router.get(
         route('reports.dispensation-summary'),
         {
@@ -71,7 +71,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'preview'],
+            only: ['rows', 'filters', 'columns', 'totals', 'preview'],
         },
     );
 }
@@ -94,6 +94,9 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :initial="filters"
                 :approvers="approvers"
                 :export-params="exportParams"
+                :supports-compare="supportsCompare"
+                :available-compare="availableCompare"
+                :compare-initial="filters"
                 @run="runReport"
             >
                 <template #filters>
@@ -116,7 +119,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 <AlertBanner v-if="warnings && warnings.length" tone="warning" class="mb-4">
                     <p v-for="warning in warnings" :key="warning">{{ warning }}</p>
                 </AlertBanner>
-                <DataTable :columns="columns" :rows="rows" />
+                <DataTable :columns="columns" :rows="rows" :totals="totals" />
             </ReportCanvas>
         </div>
     </div>
