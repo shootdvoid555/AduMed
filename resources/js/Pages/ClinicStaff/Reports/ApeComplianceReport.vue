@@ -29,6 +29,22 @@ interface SummaryRow {
 
 type PersonType = 'students' | 'student_assistants' | 'employees';
 
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     academic_years: string[];
     unitOptions: string[];
@@ -37,6 +53,8 @@ const props = defineProps<{
     rows: ApeRow[];
     summaryColumns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
     summaryRows: SummaryRow[];
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 const selectedYear = ref<string>(props.filters.academic_year || '');
@@ -54,6 +72,13 @@ const unitLabel = computed(
     () => ({ students: 'College', student_assistants: 'Assigned Department', employees: 'Department / Office' })[selectedPersonType.value],
 );
 
+const exportParams = computed(() => ({
+    academic_year: selectedYear.value || undefined,
+    person_type: selectedPersonType.value,
+    unit: selectedUnit.value || undefined,
+    compliance_status: selectedStatus.value === 'all' ? undefined : selectedStatus.value,
+}));
+
 function runReport(): void {
     router.get(
         route('reports.ape-compliance'),
@@ -66,7 +91,7 @@ function runReport(): void {
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'columns', 'summaryRows', 'summaryColumns', 'unitOptions'],
+            only: ['rows', 'filters', 'columns', 'summaryRows', 'summaryColumns', 'unitOptions', 'preview'],
         },
     );
 }
@@ -87,6 +112,8 @@ function runReport(): void {
                 current-report-key="ape-compliance"
                 hide-date-filters
                 hide-clinic-filter
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             >
                 <template #filters>
@@ -146,7 +173,7 @@ function runReport(): void {
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Annual Physical Exam Compliance Report" timeframe="By academic year">
+            <ReportCanvas title="Annual Physical Exam Compliance Report" v-bind="preview">
                 <h2 class="mb-2 text-sm font-semibold text-slate-700">Totals by {{ unitLabel.toLowerCase() }}</h2>
                 <DataTable :columns="summaryColumns" :rows="summaryRows" />
                 <p class="mt-2 text-xs text-slate-500">

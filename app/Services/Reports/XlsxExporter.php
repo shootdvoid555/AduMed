@@ -114,6 +114,54 @@ final class XlsxExporter
         // Deterrent against accidental edits. The PDF is the official copy.
         $sheet->getProtection()->setSheet(true)->setPassword(Str::random(32));
 
+        foreach ($doc->sections as $section) {
+            $this->renderSectionSheet($book, $section);
+        }
+
         return new Xlsx($book);
+    }
+
+    /** A section (e.g. the APE summary table, or Provider Utilization's by-staff table) gets its own sheet, same styling as the main table. */
+    private function renderSectionSheet(Spreadsheet $book, array $section): void
+    {
+        $columns = $section['columns'];
+        $rows = $section['rows'];
+        $cols = count($columns);
+        $last = Coordinate::stringFromColumnIndex($cols);
+
+        $sheet = $book->createSheet()->setTitle(Str::limit(preg_replace('/[\\\\\/?*\[\]:]/', '', $section['title'] ?? 'Summary'), 31, ''));
+
+        foreach ($columns as $i => $c) {
+            $cell = Coordinate::stringFromColumnIndex($i + 1).'1';
+            $sheet->setCellValueExplicit($cell, (string) $c['label'], DataType::TYPE_STRING)
+                ->getStyle($cell)->applyFromArray([
+                    'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '404040']],
+                    'alignment' => ['horizontal' => match ($c['align'] ?? 'left') { 'right' => 'right', 'center' => 'center', default => 'left' }],
+                ]);
+        }
+
+        $row = 2;
+        foreach ($rows as $n => $data) {
+            foreach ($columns as $i => $c) {
+                $cell = Coordinate::stringFromColumnIndex($i + 1).$row;
+                $v = $data[$c['key']] ?? '';
+                is_int($v) || is_float($v)
+                    ? $sheet->setCellValue($cell, $v)
+                    : $sheet->setCellValueExplicit($cell, (string) $v, DataType::TYPE_STRING);
+                $sheet->getStyle($cell)->getAlignment()->setHorizontal(match ($c['align'] ?? 'left') { 'right' => 'right', 'center' => 'center', default => 'left' });
+            }
+            if ($n % 2) {
+                $sheet->getStyle("A{$row}:{$last}{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F2F2F2');
+            }
+            $sheet->getStyle("A{$row}:{$last}{$row}")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('BFBFBF');
+            $row++;
+        }
+
+        foreach (range(1, $cols) as $i) {
+            $sheet->getColumnDimensionByColumn($i)->setAutoSize(true);
+        }
+
+        $sheet->getProtection()->setSheet(true)->setPassword(Str::random(32));
     }
 }

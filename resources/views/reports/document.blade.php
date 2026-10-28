@@ -66,6 +66,12 @@
     </script>
 </footer>
 
+@foreach($doc->sections as $section)
+    @if(($section['position'] ?? 'after') === 'before')
+        @include('reports.partials.table', ['title' => $section['title'] ?? null, 'columns' => $section['columns'], 'rows' => $section['rows'], 'note' => $section['note'] ?? null])
+    @endif
+@endforeach
+
 <table class="data">
     <thead><tr>
         @foreach($doc->columns as $c)
@@ -91,6 +97,12 @@
         @endif
     </tbody>
 </table>
+
+@foreach($doc->sections as $section)
+    @if(($section['position'] ?? 'after') === 'after')
+        @include('reports.partials.table', ['title' => $section['title'] ?? null, 'columns' => $section['columns'], 'rows' => $section['rows'], 'note' => $section['note'] ?? null])
+    @endif
+@endforeach
 
 @if($doc->truncated)
     <div class="note">Showing the first {{ count($doc->rows) }} of {{ $doc->totalRows }} rows. Narrow the filters or export to Excel.</div>

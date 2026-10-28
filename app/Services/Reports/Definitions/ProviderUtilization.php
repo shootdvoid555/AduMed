@@ -5,6 +5,7 @@ namespace App\Services\Reports\Definitions;
 use App\Models\Clinic;
 use App\Models\StudentAppointment;
 use App\Services\Reports\ReportDefinition;
+use App\Support\Rbac\Role;
 use App\Support\Reports\ReportRange;
 use Illuminate\Support\Collection;
 
@@ -23,7 +24,7 @@ final class ProviderUtilization implements ReportDefinition
 
     public function title(): string
     {
-        return 'Provider Service Utilization';
+        return 'Provider Utilization';
     }
 
     public function usesDateRange(): bool
@@ -85,5 +86,62 @@ final class ProviderUtilization implements ReportDefinition
         }
 
         return $rows->sortByDesc('total')->values();
+    }
+
+    /** @return list<array{key: string, label: string, align?: string}> */
+    public function byStaffColumns(): array
+    {
+        return [
+            ['key' => 'staff', 'label' => 'Staff'],
+            ['key' => 'role', 'label' => 'Role'],
+            ['key' => 'clinic', 'label' => 'Clinic'],
+            ['key' => 'completed', 'label' => 'Completed', 'align' => 'right'],
+            ['key' => 'share_pct', 'label' => 'Share of Clinic Completed (%)', 'align' => 'right'],
+        ];
+    }
+
+    /**
+     * Completed appointments grouped by the staff member who completed them
+     * (student_appointments.completed_by, added in the audit-trail PR).
+     * Appointments completed before that column existed have no completed_by
+     * and are grouped under "Not recorded", per the audit trail PR's own note.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function byStaff(array $filters, ?ReportRange $range, ?int $clinicId): Collection
+    {
+        if (! $range) {
+            return collect();
+        }
+
+        $clinicNames = Clinic::pluck('name', 'id');
+
+        $appointments = StudentAppointment::query()
+            ->inReportRange($range)
+            ->where('status', 'completed')
+            ->when($clinicId, fn ($q) => $q->where('clinic_id', $clinicId))
+            ->with('completedBy.user')
+            ->get(['id', 'clinic_id', 'completed_by']);
+
+        $completedPerClinic = $appointments->countBy('clinic_id');
+
+        return $appointments
+            ->groupBy(fn (StudentAppointment $a) => $a->completed_by ?? 'unrecorded')
+            ->map(function (Collection $group) use ($clinicNames, $completedPerClinic) {
+                $staff = $group->first()->completedBy;
+                $appointmentClinicId = $group->first()->clinic_id;
+                $completed = $group->count();
+                $clinicTotal = $completedPerClinic->get($appointmentClinicId) ?? 0;
+
+                return [
+                    'staff' => $staff?->user?->name ?? 'Not recorded',
+                    'role' => $staff ? (Role::LABELS[$staff->role] ?? ucfirst((string) $staff->role)) : '',
+                    'clinic' => $clinicNames->get($appointmentClinicId, 'Unknown'),
+                    'completed' => $completed,
+                    'share_pct' => $clinicTotal > 0 ? round($completed / $clinicTotal * 100, 1) : 0,
+                ];
+            })
+            ->sortByDesc('completed')
+            ->values();
     }
 }

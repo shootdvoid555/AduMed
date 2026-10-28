@@ -7,21 +7,27 @@ use App\Models\StudentAppointment;
 use App\Services\Analytics\AnalyticsAuditLogger;
 use App\Services\Analytics\AnalyticsFilters;
 use App\Services\Analytics\AnalyticsQueryService;
+use App\Services\Reports\DocumentBuilder;
+use App\Services\Reports\PageSetup;
+use App\Services\Reports\PdfExporter;
+use App\Services\Reports\XlsxExporter;
+use App\Support\Analytics\AnalyticsTables;
 use App\Support\Analytics\PatientIdMasker;
+use App\Support\Reports\ReportRange;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class AnalyticsDrillThroughController extends Controller
 {
-    private const EXPORT_LIMIT = 50000;
-
     public function __construct(
         private AnalyticsQueryService $analytics,
         private AnalyticsAuditLogger $audit,
+        private DocumentBuilder $documentBuilder,
     ) {}
 
     public function index(Request $request): Response|JsonResponse
@@ -63,6 +69,7 @@ class AnalyticsDrillThroughController extends Controller
             'canReveal' => $this->canReveal($request),
             'canOpenRecord' => $this->canReveal($request) && $this->hasAnyPermission($request, ['clinical_triage', 'consultation_dispensing']),
             'provenance' => $this->analytics->provenance(),
+            'approvers' => DocumentBuilder::approvers(),
         ];
 
         // The dashboard's drill-through modal fetches this same payload with
@@ -76,47 +83,96 @@ class AnalyticsDrillThroughController extends Controller
         return Inertia::render('ClinicStaff/DrillThrough', $props);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): HttpResponse
     {
-        [$filters, $options] = $this->resolve($request);
+        [$filters, $options, $meta] = $this->resolve($request);
         $reveal = $this->wantsReveal($request);
+        $format = $request->query('format') === 'pdf' ? 'pdf' : 'xlsx';
+        $cap = $format === 'pdf' ? DocumentBuilder::PDF_ROW_CAP : DocumentBuilder::XLSX_ROW_CAP;
 
         $page = 1;
         $rows = collect();
+        $total = 0;
         do {
             $request->query->set('page', $page);
             $chunk = $this->analytics->drillThrough($filters, $options, (string) $request->query('sort', 'consulted_at'), (string) $request->query('dir', 'desc'), 500);
+            $total = $chunk->total();
             $rows = $rows->concat($chunk->getCollection());
             $page++;
-        } while ($chunk->hasMorePages() && $rows->count() < self::EXPORT_LIMIT);
+        } while ($chunk->hasMorePages() && $rows->count() < $cap);
+
+        $rows = $rows->take($cap);
 
         $full = $reveal ? $this->analytics->fullPatientIds($rows->pluck('consultation_id')->all()) : [];
 
-        $this->audit->log($request, AnalyticsAuditLog::ACTION_CSV_EXPORTED, $this->auditFilters($filters, $options), $rows->count());
+        $this->audit->log($request, AnalyticsAuditLog::ACTION_DRILL_EXPORTED, $this->auditFilters($filters, $options) + ['format' => $format], $rows->count());
         if ($reveal) {
             $this->audit->log($request, AnalyticsAuditLog::ACTION_ID_REVEALED, $this->auditFilters($filters, $options), $rows->count());
         }
 
-        $headers = ['Date and time', 'Consultation ID', 'Patient ID', 'Patient type', 'College or office', 'Symptoms', 'Branch', 'Source', 'Attending staff'];
+        $columns = [
+            ['key' => 'consulted_at', 'label' => 'Date and Time'],
+            ['key' => 'consultation_id', 'label' => 'Consultation ID'],
+            ['key' => 'patient_id', 'label' => 'Patient ID'],
+            ['key' => 'patient_type', 'label' => 'Patient Type'],
+            ['key' => 'unit', 'label' => 'College or Office'],
+            ['key' => 'symptoms', 'label' => 'Symptoms'],
+            ['key' => 'branch', 'label' => 'Branch'],
+            ['key' => 'source', 'label' => 'Source'],
+            ['key' => 'staff', 'label' => 'Attending Staff'],
+        ];
 
-        return response()->streamDownload(function () use ($rows, $headers, $reveal, $full) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, $headers);
-            foreach ($rows as $row) {
-                fputcsv($out, array_map([$this, 'csvSafe'], [
-                    $row['consulted_at'],
-                    $row['consultation_id'],
-                    $reveal ? ($full[$row['consultation_id']] ?? $row['patient_id']) : $row['patient_id'],
-                    $row['patient_type'],
-                    $row['unit'],
-                    implode('; ', $row['symptoms']),
-                    $row['branch'],
-                    $row['source'],
-                    $row['staff'] ?? 'Not recorded',
-                ]));
-            }
-            fclose($out);
-        }, 'outbreak-analytics-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $data = $rows->map(fn (array $r) => [
+            'consulted_at' => $r['consulted_at'],
+            'consultation_id' => $r['consultation_id'],
+            'patient_id' => $reveal ? ($full[$r['consultation_id']] ?? $r['patient_id']) : $r['patient_id'],
+            'patient_type' => $r['patient_type'],
+            'unit' => $r['unit'],
+            'symptoms' => implode('; ', $r['symptoms']),
+            'branch' => $r['branch'] ?? 'Not recorded',
+            'source' => $r['source'],
+            'staff' => $r['staff'] ?? 'Not recorded',
+        ])->values()->all();
+
+        [$windowStart, $windowEnd] = $filters->window();
+        $range = $meta['drill']['day']
+            ? ReportRange::fromInput($meta['drill']['day'], $meta['drill']['day'])
+            : new ReportRange($windowStart, $windowEnd);
+
+        $doc = $this->documentBuilder->fromRows(
+            title: $meta['title'],
+            range: $range,
+            columns: $columns,
+            rows: $data,
+            totalRows: $total,
+            filterLines: [$reveal ? 'Full patient IDs' : 'Patient IDs masked'],
+            approverId: $request->integer('approved_by') ?: null,
+            showApproved: $request->boolean('show_approved', true),
+            branchLabel: $this->branchLabel($filters->branches),
+        );
+
+        $setup = PageSetup::fromRequest($request, 'landscape');   // wide table, landscape by default
+        $name = 'outbreak-analytics-'.now()->format('Ymd-His');
+
+        return $format === 'pdf'
+            ? (new PdfExporter)->render($doc, $setup)->stream("{$name}.pdf")
+            : response()->streamDownload(fn () => (new XlsxExporter)->render($doc, $setup)->save('php://output'), "{$name}.xlsx", [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ]);
+    }
+
+    /** @param  list<int>  $branchKeys */
+    private function branchLabel(array $branchKeys): string
+    {
+        if ($branchKeys === []) {
+            return 'All Satellites';
+        }
+
+        return DB::table(AnalyticsTables::table(AnalyticsTables::DIM_BRANCH))
+            ->whereIn('branch_key', $branchKeys)
+            ->orderBy('name')
+            ->pluck('name')
+            ->implode(', ');
     }
 
     /**
@@ -187,12 +243,6 @@ class AnalyticsDrillThroughController extends Controller
         $permissions = app(\App\Services\Rbac\PermissionResolver::class)->resolve($request->user()->clinicStaff);
 
         return count(array_intersect($keys, $permissions)) > 0;
-    }
-
-    /** Spreadsheet formula characters at the start of a cell are neutralised. */
-    private function csvSafe(mixed $value): mixed
-    {
-        return is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$value : $value;
     }
 
     private function auditFilters(AnalyticsFilters $filters, array $options): array

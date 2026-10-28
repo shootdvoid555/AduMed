@@ -17,17 +17,41 @@ interface InventoryRow {
     [key: string]: string | number;
 }
 
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     clinics: { id: number; name: string }[];
     categories: string[];
     filters: { clinic_id?: number | null; category?: string; stock_status?: string };
     rows: InventoryRow[];
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
 const selectedCategory = ref<string>(props.filters.category || '');
 const selectedStockStatus = ref<string>(props.filters.stock_status || 'all');
+
+const exportParams = computed(() => ({
+    clinic_id: props.filters.clinic_id,
+    category: selectedCategory.value || undefined,
+    stock_status: selectedStockStatus.value === 'all' ? undefined : selectedStockStatus.value,
+}));
 
 const columns = [
     { key: 'item_name', label: 'Item Name' },
@@ -47,7 +71,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters'],
+            only: ['rows', 'filters', 'preview'],
         },
     );
 }
@@ -68,6 +92,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 current-report-key="inventory-status"
                 hide-date-filters
                 :hide-clinic-filter="!canPickClinic"
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             >
                 <template #filters>
@@ -97,7 +123,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Inventory Status Report">
+            <ReportCanvas title="Inventory Status Report" v-bind="preview">
                 <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>

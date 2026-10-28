@@ -6,7 +6,6 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
-import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -22,11 +21,40 @@ interface ProviderRow {
     [key: string]: string | number;
 }
 
+interface ByStaffRow {
+    staff: string;
+    role: string;
+    clinic: string;
+    completed: number;
+    share_pct: number;
+    [key: string]: string | number;
+}
+
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
     clinics: { id: number; name: string }[];
     filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
     rows: ProviderRow[];
+    byStaffColumns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
+    byStaffRows: ByStaffRow[];
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
@@ -42,19 +70,23 @@ const columns = [
     { key: 'no_show_rate', label: 'No-show Rate (%)', align: 'right' as const },
 ];
 
-const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
+const exportParams = computed(() => ({
+    start_date: props.filters.start_date,
+    end_date: props.filters.end_date,
+    clinic_id: props.filters.clinic_id,
+}));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(route('reports.provider-utilization'), payload, {
         preserveState: true,
         preserveScroll: true,
-        only: ['rows', 'filters'],
+        only: ['rows', 'filters', 'byStaffRows', 'preview'],
     });
 }
 </script>
 
 <template>
-    <Head title="Provider Service Utilization" />
+    <Head title="Provider Utilization" />
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
@@ -68,14 +100,20 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 current-report-key="provider-utilization"
                 :hide-clinic-filter="!canPickClinic"
                 :initial="filters"
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             />
 
-            <ReportCanvas title="Provider Service Utilization" :timeframe="timeframe">
-                <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
-                    <strong>Note:</strong> Appointments are attributed by branch and specialty, not by individual provider — the system does not yet record which staff member handled each visit.
-                </div>
+            <ReportCanvas title="Provider Utilization" v-bind="preview">
                 <DataTable :columns="columns" :rows="rows" />
+
+                <h2 class="mt-8 mb-2 text-sm font-semibold text-slate-700">By staff</h2>
+                <p class="mb-2 text-xs text-slate-500">
+                    Appointments completed before the system started recording which staff member handled each
+                    visit appear as "Not recorded".
+                </p>
+                <DataTable :columns="byStaffColumns" :rows="byStaffRows" />
             </ReportCanvas>
         </div>
     </div>

@@ -18,15 +18,38 @@ interface ExpiringMedicineRow {
     [key: string]: string | number;
 }
 
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     clinics: { id: number; name: string }[];
     filters: { clinic_id?: number | null; months_window?: number };
     rows: ExpiringMedicineRow[];
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
 const selectedWindow = ref<number>(props.filters.months_window || 3);
+
+const exportParams = computed(() => ({
+    clinic_id: props.filters.clinic_id,
+    months_window: selectedWindow.value,
+}));
 
 const columns = [
     { key: 'item_name', label: 'Item Name' },
@@ -46,7 +69,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters'],
+            only: ['rows', 'filters', 'preview'],
         },
     );
 }
@@ -67,6 +90,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 current-report-key="expiring-medicines"
                 hide-date-filters
                 :hide-clinic-filter="!canPickClinic"
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             >
                 <template #filters>
@@ -84,7 +109,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Expiring Medicines List (Batches)" timeframe="Stock expiring soon">
+            <ReportCanvas title="Expiring Medicines List (Batches)" v-bind="preview">
                 <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>

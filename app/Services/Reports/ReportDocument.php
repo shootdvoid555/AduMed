@@ -11,6 +11,10 @@ final class ReportDocument
      * @param  list<array<string, mixed>>  $rows
      * @param  list<string>  $filterLines  e.g. ["Category: Medicines"]
      * @param  array{name: string, role: string}|null  $approvedBy
+     * @param  list<array{title: string, columns: array, rows: array, note?: string, position?: 'before'|'after', sheet?: bool}>  $sections
+     *         Extra tables alongside the main one (e.g. the APE summary table, or Provider
+     *         Utilization's by-staff table). 'position' places the table before or after the
+     *         main table in the PDF (default 'after'); 'sheet' puts it on its own sheet in Excel.
      */
     public function __construct(
         public readonly string $title,
@@ -28,6 +32,7 @@ final class ReportDocument
         public readonly ?string $dataAsOf = null,
         public readonly int $totalRows = 0,        // rows before any cap
         public readonly bool $truncated = false,
+        public readonly array $sections = [],
     ) {}
 
     public function dateLabel(): string

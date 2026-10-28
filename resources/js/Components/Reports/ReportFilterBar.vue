@@ -161,9 +161,6 @@ function runReport(): void {
     emit('run', { ...range, clinic_id: selectedClinicId.value });
 }
 
-function printReport(): void {
-    window.print();
-}
 </script>
 
 <template>
@@ -263,17 +260,12 @@ function printReport(): void {
                 <p v-if="error" class="text-xs text-red-600">{{ error }}</p>
             </div>
 
-            <div class="flex items-center gap-2">
-                <select
-                    disabled
-                    :title="exportDisabled ? 'Export is coming soon' : undefined"
-                    class="rounded-md border-slate-300 text-sm text-slate-400 shadow-sm"
-                >
-                    <option>Export...</option>
-                </select>
-                <SecondaryButton type="button" @click="printReport">
-                    <AppIcon name="printer" class="h-4 w-4" />
-                </SecondaryButton>
+            <div v-if="approvers" class="flex items-center gap-2">
+                <ExportMenu
+                    :url="(format) => route('reports.export', { report: currentReportKey, format })"
+                    :params="exportParams ?? {}"
+                    :approvers="approvers"
+                />
             </div>
         </div>
     </div>

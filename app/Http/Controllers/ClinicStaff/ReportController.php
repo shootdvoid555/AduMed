@@ -11,6 +11,7 @@ use App\Services\Analytics\AnalyticsQueryService;
 use App\Services\Reports\Definitions\ApeCompliance;
 use App\Services\Reports\Definitions\DispensationSummary;
 use App\Services\Reports\Definitions\FootTraffic;
+use App\Services\Reports\Definitions\ProviderUtilization;
 use App\Services\Reports\DocumentBuilder;
 use App\Services\Reports\ReportRegistry;
 use App\Support\AcademicYear;
@@ -161,12 +162,15 @@ class ReportController extends Controller
     public function providerUtilization(Request $request): Response
     {
         [$filters, $range, $clinicId] = $this->prepare($request);
+        $definition = app(ProviderUtilization::class);
 
         return Inertia::render('ClinicStaff/Reports/ProviderUtilizationReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
             'rows' => ReportRegistry::find('provider-utilization')->rows($filters, $range, $clinicId),
+            'byStaffColumns' => $definition->byStaffColumns(),
+            'byStaffRows' => $definition->byStaff($filters, $range, $clinicId),
             'approvers' => DocumentBuilder::approvers(),
             'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
         ]);

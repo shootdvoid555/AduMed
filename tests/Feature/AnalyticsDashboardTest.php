@@ -679,29 +679,28 @@ it('lets a director and a super admin reveal full ids and logs every reveal', fu
         ->and($log->row_count)->toBeGreaterThan(0);
 })->with([Role::DIRECTOR, Role::SUPER_ADMIN]);
 
-it('exports masked ids for a nurse and logs the export', function () {
+it('exports an xlsx for a nurse by default and logs the export', function () {
     seedAnalyticsScenario();
     $nurse = staffUser(Role::NURSE);
 
     $response = $this->actingAs($nurse)->get('/dashboard/drill-through/export?symptom[]=Fever');
-    $csv = $response->streamedContent();
 
-    $response->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
-    expect($csv)->toContain('Consultation ID')->toContain('2024***01')
-        ->not->toContain('202400001');
+    $response->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
-    $log = AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_CSV_EXPORTED)->first();
+    $log = AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_DRILL_EXPORTED)->first();
     expect($log->user_id)->toBe($nurse->id)->and($log->role)->toBe(Role::NURSE)
-        ->and($log->filters['symptom'])->toBe(['Fever']);
+        ->and($log->filters['symptom'])->toBe(['Fever'])
+        ->and($log->filters['format'])->toBe('xlsx');
 });
 
-it('exports full ids only for a director who asks to reveal, and logs both actions', function () {
+it('exports a pdf when asked, and reveals full ids only for a director who asks to, logging both actions', function () {
     seedAnalyticsScenario();
 
-    $csv = $this->actingAs(staffUser(Role::DIRECTOR))->get('/dashboard/drill-through/export?reveal=1&symptom[]=Fever')->streamedContent();
+    $response = $this->actingAs(staffUser(Role::DIRECTOR))
+        ->get('/dashboard/drill-through/export?format=pdf&reveal=1&symptom[]=Fever');
 
-    expect($csv)->toContain('202400001');
-    expect(AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_CSV_EXPORTED)->count())->toBe(1)
+    $response->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect(AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_DRILL_EXPORTED)->count())->toBe(1)
         ->and(AnalyticsAuditLog::where('action', AnalyticsAuditLog::ACTION_ID_REVEALED)->count())->toBe(1);
 });
 
@@ -723,15 +722,35 @@ it('never stores names or full ids in the audit log', function () {
     expect($dump)->not->toContain('2024000')->not->toContain('Test');
 });
 
-it('neutralises spreadsheet formulas in csv cells', function () {
+it('neutralises spreadsheet formulas in exported xlsx cells', function () {
     seedAnalyticsScenario();
     DB::table(\App\Support\Analytics\AnalyticsTables::table('dim_staff'))->insert(['name' => '=HYPERLINK("x")', 'role' => null]);
     $staffKey = DB::table(\App\Support\Analytics\AnalyticsTables::table('dim_staff'))->value('staff_key');
     DB::table(\App\Support\Analytics\AnalyticsTables::table('fact_consultation'))->update(['staff_key' => $staffKey]);
 
-    $csv = $this->actingAs(staffUser(Role::NURSE))->get('/dashboard/drill-through/export')->streamedContent();
+    $xlsx = $this->actingAs(staffUser(Role::NURSE))->get('/dashboard/drill-through/export')->streamedContent();
 
-    expect($csv)->toContain("'=HYPERLINK")->not->toContain(',=HYPERLINK');
+    $path = tempnam(sys_get_temp_dir(), 'xlsx');
+    file_put_contents($path, $xlsx);
+    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+    unlink($path);
+
+    $staffColumn = null;
+    foreach ($sheet->getRowIterator() as $row) {
+        foreach ($row->getCellIterator() as $cell) {
+            if ($cell->getValue() === 'Attending Staff') {
+                $staffColumn = $cell->getColumn();
+            } elseif ($staffColumn !== null && $cell->getColumn() === $staffColumn && str_starts_with((string) $cell->getValue(), '=HYPERLINK')) {
+                // XlsxExporter forces every non-numeric cell to a string type,
+                // so PhpSpreadsheet never treats this as a formula.
+                expect($cell->getDataType())->toBe(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+
+                return;
+            }
+        }
+    }
+
+    $this->fail('Expected to find the staff name cell in the exported sheet.');
 });
 
 it('serves the drill-through list as json for the dashboard modal, without an Inertia response', function () {

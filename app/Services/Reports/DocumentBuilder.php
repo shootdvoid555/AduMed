@@ -19,7 +19,10 @@ final class DocumentBuilder
     /** Owner decision: only the Director and doctors (physician, dentist) can approve. */
     public const APPROVER_ROLES = [Role::DIRECTOR, Role::PHYSICIAN, Role::DENTIST];
 
-    public function build(ReportDefinition $def, array $filters, ?ReportRange $range, ?int $clinicId, ?int $approverId, bool $showApproved, int $rowCap): ReportDocument
+    /**
+     * @param  list<array{title: string, columns: array, rows: array, note?: string, position?: 'before'|'after', sheet?: bool}>  $sections
+     */
+    public function build(ReportDefinition $def, array $filters, ?ReportRange $range, ?int $clinicId, ?int $approverId, bool $showApproved, int $rowCap, array $sections = []): ReportDocument
     {
         $all = $def->rows($filters, $range, $clinicId)->values();
         $rows = $all->take($rowCap)->all();
@@ -45,6 +48,7 @@ final class DocumentBuilder
             approvedBy: $showApproved ? $this->approver($approverId) : null,
             totalRows: $all->count(),
             truncated: $all->count() > $rowCap,
+            sections: $sections,
         );
     }
 
@@ -155,6 +159,16 @@ final class DocumentBuilder
             if (! empty($f[$k]) && $f[$k] !== 'all') {
                 $lines[] = "{$label}: ".ucfirst(str_replace('_', ' ', (string) $f[$k]));
             }
+        }
+
+        // Exact wording to match Foot Traffic's on-screen source toggle subtitle.
+        $sourceLabel = match ($f['source'] ?? null) {
+            'online' => 'Online appointments only',
+            'walk_in' => 'Walk-ins only',
+            default => null,
+        };
+        if ($sourceLabel) {
+            $lines[] = $sourceLabel;
         }
 
         return $lines;
