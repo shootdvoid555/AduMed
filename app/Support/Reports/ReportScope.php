@@ -3,6 +3,7 @@
 namespace App\Support\Reports;
 
 use App\Models\Clinic;
+use App\Services\Reports\ReportDefinition;
 use App\Support\Rbac\Role;
 
 /**
@@ -48,6 +49,19 @@ final class ReportScope
         }
 
         return $requested === $staff->clinic_id ? $requested : $staff->clinic_id;
+    }
+
+    /**
+     * Picks clinicLock() or selectable() for the given report, so the
+     * export endpoint enforces exactly the same rule as the report page
+     * (ReportController::prepare()'s $selectableClinic flag). Disease Trend
+     * is the only university-wide ("selectable") report today.
+     */
+    public static function resolve(ReportDefinition $def, ?int $requested): ?int
+    {
+        return $def->key() === 'disease-trend'
+            ? self::selectable($requested)
+            : self::clinicLock($requested);
     }
 
     /** The dropdown options selectable() will actually honor, built server-side. */
