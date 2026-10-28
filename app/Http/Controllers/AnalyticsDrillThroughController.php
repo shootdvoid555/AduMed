@@ -105,7 +105,11 @@ class AnalyticsDrillThroughController extends Controller
 
         $full = $reveal ? $this->analytics->fullPatientIds($rows->pluck('consultation_id')->all()) : [];
 
-        $this->audit->log($request, AnalyticsAuditLog::ACTION_DRILL_EXPORTED, $this->auditFilters($filters, $options) + ['format' => $format], $rows->count());
+        // A print request still generates a real PDF through the normal format=pdf
+        // path; only the audit label differs, so Print is never a second export path.
+        $auditFormat = $request->boolean('print') ? 'print' : $format;
+
+        $this->audit->log($request, AnalyticsAuditLog::ACTION_DRILL_EXPORTED, $this->auditFilters($filters, $options) + ['format' => $auditFormat], $rows->count());
         if ($reveal) {
             $this->audit->log($request, AnalyticsAuditLog::ACTION_ID_REVEALED, $this->auditFilters($filters, $options), $rows->count());
         }

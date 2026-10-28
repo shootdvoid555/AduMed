@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useToast } from '@/composables/useToast';
 import { computed, onMounted, ref, watch } from 'vue';
 
 type Approver = { id: number; name: string; role_label: string };
+
+const toast = useToast();
 
 const props = defineProps<{
     url: (format: 'pdf' | 'xlsx') => string;      // base export URL, without page setup params
@@ -56,6 +59,61 @@ function exportAs(format: 'pdf' | 'xlsx') {
     else window.location.href = href;
     open.value = false;
 }
+
+const printing = ref(false);
+
+function printFallback(href: string) {
+    window.open(href, '_blank', 'noopener');
+    toast.warning('Your browser blocked direct printing. The PDF opened in a new tab, print it from there.');
+}
+
+async function printDocument() {
+    const base = props.url('pdf');
+    const separator = base.includes('?') ? '&' : '?';
+    const href = `${base}${separator}${query.value}&print=1`;
+
+    printing.value = true;
+
+    try {
+        const response = await fetch(href, { credentials: 'include' });
+        if (!response.ok) throw new Error('Failed to prepare the PDF for printing.');
+
+        const blob = await response.blob();
+        const blobUrl = URL.createObjectURL(blob);
+
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.src = blobUrl;
+
+        let cleaned = false;
+        const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            URL.revokeObjectURL(blobUrl);
+            iframe.remove();
+        };
+
+        iframe.addEventListener('load', () => {
+            try {
+                iframe.contentWindow?.focus();
+                iframe.contentWindow?.print();
+                iframe.contentWindow?.addEventListener('afterprint', cleanup);
+            } catch {
+                cleanup();
+                printFallback(href);
+            }
+        });
+
+        document.body.appendChild(iframe);
+        setTimeout(cleanup, 60000);
+        open.value = false;
+    } catch {
+        printFallback(href);
+        open.value = false;
+    } finally {
+        printing.value = false;
+    }
+}
 </script>
 
 <template>
@@ -89,6 +147,18 @@ function exportAs(format: 'pdf' | 'xlsx') {
                 <button type="button" class="flex-1 rounded-md bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800" @click="exportAs('pdf')">PDF</button>
                 <button type="button" class="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" @click="exportAs('xlsx')">Excel</button>
             </div>
+            <button
+                type="button"
+                :disabled="printing"
+                class="flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                @click="printDocument"
+            >
+                <svg v-if="printing" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                {{ printing ? 'Preparing...' : 'Print' }}
+            </button>
         </div>
     </div>
 </template>

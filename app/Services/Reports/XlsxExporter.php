@@ -45,8 +45,8 @@ final class XlsxExporter
         foreach ($doc->columns as $i => $c) {
             $cell = Coordinate::stringFromColumnIndex($i + 1).$headRow;
             $put($cell, $c['label'], [
-                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '404040']],
+                'font' => ['bold' => true, 'color' => ['rgb' => '000000']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D3DCEB']],
                 'alignment' => ['horizontal' => match ($c['align'] ?? 'left') { 'right' => 'right', 'center' => 'center', default => 'left' }],
             ]);
         }
@@ -63,9 +63,9 @@ final class XlsxExporter
                 $sheet->getStyle($cell)->getAlignment()->setHorizontal(match ($c['align'] ?? 'left') { 'right' => 'right', 'center' => 'center', default => 'left' });
             }
             if ($n % 2) {
-                $sheet->getStyle("A{$row}:{$last}{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F2F2F2');
+                $sheet->getStyle("A{$row}:{$last}{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('EEF2F8');
             }
-            $sheet->getStyle("A{$row}:{$last}{$row}")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('BFBFBF');
+            $sheet->getStyle("A{$row}:{$last}{$row}")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('C5D0E3');
             $row++;
         }
 
@@ -135,8 +135,8 @@ final class XlsxExporter
             $cell = Coordinate::stringFromColumnIndex($i + 1).'1';
             $sheet->setCellValueExplicit($cell, (string) $c['label'], DataType::TYPE_STRING)
                 ->getStyle($cell)->applyFromArray([
-                    'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '404040']],
+                    'font' => ['bold' => true, 'color' => ['rgb' => '000000']],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D3DCEB']],
                     'alignment' => ['horizontal' => match ($c['align'] ?? 'left') { 'right' => 'right', 'center' => 'center', default => 'left' }],
                 ]);
         }
@@ -152,9 +152,9 @@ final class XlsxExporter
                 $sheet->getStyle($cell)->getAlignment()->setHorizontal(match ($c['align'] ?? 'left') { 'right' => 'right', 'center' => 'center', default => 'left' });
             }
             if ($n % 2) {
-                $sheet->getStyle("A{$row}:{$last}{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F2F2F2');
+                $sheet->getStyle("A{$row}:{$last}{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('EEF2F8');
             }
-            $sheet->getStyle("A{$row}:{$last}{$row}")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('BFBFBF');
+            $sheet->getStyle("A{$row}:{$last}{$row}")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('C5D0E3');
             $row++;
         }
 
