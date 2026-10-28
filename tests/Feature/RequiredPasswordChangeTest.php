@@ -28,6 +28,7 @@ function validProfileSubmission(array $overrides = []): array
         'password' => 'brand-new-pass',
         'password_confirmation' => 'brand-new-pass',
         'verified' => true,
+        'privacy_consent' => true,
     ], $overrides);
 }
 

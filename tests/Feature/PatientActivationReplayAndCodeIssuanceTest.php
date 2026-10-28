@@ -43,6 +43,7 @@ function activationForm(string $password, string $email): array
         'password' => $password,
         'password_confirmation' => $password,
         'verified' => true,
+        'privacy_consent' => true,
     ];
 }
 

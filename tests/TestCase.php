@@ -2,6 +2,9 @@
 
 namespace Tests;
 
+use App\Models\Employee;
+use App\Models\Student;
+use App\Support\PrivacyPolicy;
 use Illuminate\Contracts\Auth\Authenticatable as UserContract;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -22,6 +25,16 @@ abstract class TestCase extends BaseTestCase
 
         if ($current?->getAuthIdentifier() !== $user->getAuthIdentifier() && $this->app->bound('session.store')) {
             $this->app['session.store']->forget('password_hash_'.$guardName);
+        }
+
+        // Every other feature test treats "signed in" as "fully onboarded",
+        // predating the privacy consent gate. Record consent for an
+        // already-activated patient automatically so the gate stays an
+        // opt-out concern for the handful of tests that exercise it
+        // directly (they can delete the PrivacyConsent row after acting as
+        // the patient), rather than an opt-in chore for every other test.
+        if (($user instanceof Student || $user instanceof Employee) && ! $user->must_change_password) {
+            PrivacyPolicy::record($user, null);
         }
 
         return parent::be($user, $guard);

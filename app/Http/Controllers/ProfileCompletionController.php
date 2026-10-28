@@ -43,7 +43,7 @@ class ProfileCompletionController extends Controller
             ]);
         }
 
-        PatientProfileSetup::complete($patient, $validated);
+        PatientProfileSetup::complete($patient, $validated, $request->ip());
 
         $routeName = $patient instanceof Student ? 'student.home' : 'employee.home';
 

@@ -25,6 +25,7 @@ use App\Http\Controllers\ClinicStaffDashboardController;
 use App\Http\Controllers\Patient\ApeComplianceController as PatientApeComplianceController;
 use App\Http\Controllers\Patient\PatientAccountController;
 use App\Http\Controllers\Patient\PatientHomeController;
+use App\Http\Controllers\Patient\PrivacyConsentController;
 use App\Http\Controllers\PatientAuth\ActivateAccountController;
 use App\Http\Controllers\PatientAuth\PatientAuthenticatedSessionController;
 use App\Http\Controllers\PatientAuth\PatientForgotPasswordController;
@@ -382,6 +383,16 @@ Route::post('/patient/logout', [PatientAuthenticatedSessionController::class, 'd
     ->middleware('auth:student,employee')
     ->name('patient.logout');
 
+// The consent gate for an already-active patient without current-version
+// consent. Not gated by privacy.consent itself, or every patient would be
+// redirected here in an endless loop.
+Route::middleware('auth:student,employee')->group(function () {
+    Route::get('/patient/privacy-consent', [PrivacyConsentController::class, 'show'])
+        ->name('patient.privacy-consent.show');
+    Route::post('/patient/privacy-consent', [PrivacyConsentController::class, 'store'])
+        ->name('patient.privacy-consent.store');
+});
+
 // Patient password recovery/reset flow (logged out). `web` is included so a
 // signed-in clinic staff user is bounced away — this flow is for patients only.
 Route::middleware('guest:student,employee,web')->group(function () {
@@ -423,7 +434,7 @@ Route::prefix('student')->group(function () {
             ->name('student.profile.complete.store');
     });
 
-    Route::middleware(['auth:student', 'profile.complete'])->group(function () {
+    Route::middleware(['auth:student', 'profile.complete', 'privacy.consent'])->group(function () {
         Route::get('/home', [PatientHomeController::class, 'show'])
             ->name('student.home');
         Route::get('/clinic-traffic', [PatientHomeController::class, 'trafficStatus'])
@@ -489,7 +500,7 @@ Route::prefix('employee')->group(function () {
             ->name('employee.profile.complete.store');
     });
 
-    Route::middleware(['auth:employee', 'profile.complete'])->group(function () {
+    Route::middleware(['auth:employee', 'profile.complete', 'privacy.consent'])->group(function () {
         Route::get('/home', [PatientHomeController::class, 'show'])
             ->name('employee.home');
         Route::get('/clinic-traffic', [PatientHomeController::class, 'trafficStatus'])

@@ -5,13 +5,16 @@ export type PrivacyPolicySection = {
     bullets?: string[];
 };
 
-export const privacyPolicyEffectiveDate = '[DD Month YYYY]';
+export const privacyPolicyEffectiveDate = '27 October 2026';
 export const privacyPolicyVersion = '1.0';
 
 /**
- * Sourced from ACMS_Data_Privacy_Policy.pdf. Two bullets under "Why We
- * Process Your Data" and the "How Long We Keep Your Data" paragraph were
- * marked for verification and are intentionally left out until confirmed.
+ * Sourced from ACMS_Data_Privacy_Policy.pdf. The data retention section is
+ * now confirmed. The Data Protection Officer section (14) and the website
+ * consent statement block below are intentionally left out: the DPO section
+ * until a name, email, office and phone are supplied, and the consent
+ * statement is exported separately below as privacyConsentStatement for use
+ * by the consent checkbox screens.
  */
 export const privacyPolicySections: PrivacyPolicySection[] = [
     {
@@ -40,11 +43,11 @@ export const privacyPolicySections: PrivacyPolicySection[] = [
             'We collect only the data needed to deliver clinic services. Health information is classified as sensitive personal information under the DPA and is given a higher level of protection.',
         ],
         bullets: [
-            'Identity and contact data (full name, student or employee number, birthdate, sex, email address, college or department, employee department assignment): from registration by clinic staff, bulk CSV import from University records, or your own account.',
+            'Identity and contact data (full name, student or employee number, birthdate, email address, college or department, employee department assignment): from registration by clinic staff, or your own account.',
             'Account and access data (username, institutional credentials, assigned role, clinic branch assignment, login activity): from account creation and sign-in.',
             'Appointment data (requested service, preferred date and time, concern details, appointment status, notification history): from your booking through the patient portal.',
             'Clinical and triage data (vital signs, reported symptoms, consultation notes, diagnosis, prescriptions, medicines or supplies dispensed): from clinic personnel during consultation and triage.',
-            'Dental records (dental findings, treatments, and odontogram markings): from dentists.',
+            'Dental records (dental remarks, treatments, and odontogram markings): from dentists.',
             'Annual Physical Examination (APE) data (uploaded results such as blood counts, x-ray, and laboratory results, physician remarks, clearance status): from you and clinic staff through the APE Compliance module.',
             'Uploaded documents (scanned or digital copies of paper-based medical records): from clinic personnel and patients.',
             'Technical and audit data (timestamps of bookings and record updates, user actions traceable to an account, email delivery status): generated automatically by the system.',
@@ -145,7 +148,8 @@ export const privacyPolicySections: PrivacyPolicySection[] = [
         id: 'data-retention',
         heading: '9. How Long We Keep Your Data',
         paragraphs: [
-            '[Content pending verification, to be added once finalized.]',
+            'Your personal data is kept only for as long as it is needed for the purposes stated in this Policy.',
+            'ACMS is currently being used for the implementation and final testing of a Capstone 2 project. After the Capstone 2 project is finished, all data collected during the implementation and final testing, including user accounts, personal information, appointment records, clinical and dental records, uploaded documents, and any other data entered into the system, will be permanently deleted.',
         ],
     },
     {
@@ -191,7 +195,7 @@ export const privacyPolicySections: PrivacyPolicySection[] = [
         id: 'your-rights-note',
         heading: '',
         paragraphs: [
-            'To exercise these rights, contact the Data Protection Officer using the details in Section 14. We will respond within a reasonable period and may ask you to verify your identity first.',
+            'To exercise these rights, contact the University clinic. We will respond within a reasonable period and may ask you to verify your identity first.',
         ],
     },
     {
@@ -208,31 +212,34 @@ export const privacyPolicySections: PrivacyPolicySection[] = [
             'ACMS uses only the session and security cookies needed to keep you signed in and to protect your account. It does not use advertising or third-party tracking cookies.',
         ],
     },
-    {
-        id: 'dpo-and-contact',
-        heading: '14. Data Protection Officer and Contact',
-        paragraphs: [
-            'Questions, concerns, requests, and complaints about this Policy or the handling of your data may be sent to:',
-        ],
-        bullets: [
-            'Data Protection Officer: [Name], Adamson University',
-            'Email: [dpo email address]',
-            'Office: Center for Health Services, Adamson University, [address]',
-            'Phone: [contact number]',
-        ],
-    },
+    // {
+    //     id: 'dpo-and-contact',
+    //     heading: '14. Data Protection Officer and Contact',
+    //     paragraphs: [
+    //         'Questions, concerns, requests, and complaints about this Policy or the handling of your data may be sent to:',
+    //     ],
+    //     bullets: [
+    //         'Data Protection Officer: [Name], Adamson University',
+    //         'Email: [dpo email address]',
+    //         'Office: Center for Health Services, Adamson University, [address]',
+    //         'Phone: [contact number]',
+    //     ],
+    // },
     {
         id: 'changes-to-this-policy',
-        heading: '15. Changes to This Policy',
+        heading: '14. Changes to This Policy',
         paragraphs: [
             'This Policy may be updated to reflect changes in the system, University policy, or law. The latest version will be posted on the ACMS website with its effective date, and significant changes will be announced through the system. Continued use of ACMS after an update means you accept the revised Policy.',
         ],
     },
-    {
-        id: 'consent-statement',
-        heading: 'Consent Statement (for display on the website)',
-        paragraphs: [
-            '"I have read and understood the Adamson University ACMS Data Privacy Policy. I voluntarily consent to the collection, use, storage, and sharing of my personal and sensitive personal information, including my health information, by the Adamson University clinics through ACMS for the purposes stated in the Policy, in accordance with the Data Privacy Act of 2012 (RA 10173)."',
-        ],
-    },
+    // {
+    //     id: 'consent-statement',
+    //     heading: 'Consent Statement (for display on the website)',
+    //     paragraphs: [
+    //         '"I have read and understood the Adamson University ACMS Data Privacy Policy. I voluntarily consent to the collection, use, storage, and sharing of my personal and sensitive personal information, including my health information, by the Adamson University clinics through ACMS for the purposes stated in the Policy, in accordance with the Data Privacy Act of 2012 (RA 10173)."',
+    //     ],
+    // },
 ];
+
+export const privacyConsentStatement =
+    'I have read and understood the Adamson University ACMS Data Privacy Policy. I voluntarily consent to the collection, use, storage, and sharing of my personal and sensitive personal information, including my health information, by the Adamson University clinics through ACMS for the purposes stated in the Policy, in accordance with the Data Privacy Act of 2012 (RA 10173).';

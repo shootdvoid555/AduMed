@@ -74,6 +74,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'profile.complete' => \App\Http\Middleware\EnsureProfileIsComplete::class,
+            'privacy.consent' => \App\Http\Middleware\EnsurePrivacyConsent::class,
             'permission' => \App\Http\Middleware\EnsurePermission::class,
         ]);
 
