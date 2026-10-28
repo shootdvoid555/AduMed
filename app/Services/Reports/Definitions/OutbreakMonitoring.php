@@ -67,6 +67,32 @@ final class OutbreakMonitoring implements ReportDefinition
             ->values();
     }
 
+    public function supportsCompare(): bool
+    {
+        return true;
+    }
+
+    public function compareKey(): string
+    {
+        return 'disease';
+    }
+
+    public function compareValue(): string
+    {
+        return 'total';
+    }
+
+    public function comparesMainTable(): bool
+    {
+        return true;
+    }
+
+    /** Includes the current period's own status column, so DocumentBuilder can pass it through unmerged. */
+    public function compareRows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
+    {
+        return $this->rows($filters, $range, $clinicId);
+    }
+
     /** analytics_dim_branch.clinic_id is unique, so join on it, not on the name. */
     private function branchKeys(?int $clinicId): array
     {

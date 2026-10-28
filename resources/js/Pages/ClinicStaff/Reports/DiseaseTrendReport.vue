@@ -31,15 +31,10 @@ interface ClinicOption {
     name: string;
 }
 
-interface DiseaseRow {
-    disease: string;
-    total: number;
-    [key: string]: string | number;
-}
-
 interface ReportPreview {
     schoolYearLine?: string;
     rangeLine?: string;
+    compareLine?: string;
     filterLines?: string[];
     generatedAt: string;
     generatedBy: string;
@@ -53,48 +48,55 @@ interface Approver {
     role_label: string;
 }
 
+interface CompareOption {
+    value: string;
+    label: string;
+}
+
 const props = defineProps<{
     academicTerms: AcademicTerm[];
     clinicOptions: ClinicOption[];
-    filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
-    rows: DiseaseRow[];
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; compare?: string; compare_start?: string; compare_end?: string };
+    columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
+    rows: Record<string, string | number>[];
+    totals?: Record<string, string | number>;
     provenance?: { updated_at: string | null; last_consultation_at: string | null };
     scopeLabel: string;
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
+    supportsCompare: boolean;
+    availableCompare: CompareOption[];
 }>();
 
 // clinic_id is null whenever no option is picked (university-wide), so start from
 // the server's resolved filter rather than defaulting to the first dropdown entry.
 const selectedClinicId = ref<number | null>(props.filters.clinic_id ?? null);
 
-const columns = [
-    { key: 'disease', label: 'Disease / Symptom' },
-    { key: 'total', label: 'Total Cases', align: 'right' as const },
-];
+const isComparing = computed(() => Boolean(props.filters.compare) && props.filters.compare !== 'none');
 
-const totalRecorded = computed(() => props.rows.reduce((sum, row) => sum + row.total, 0));
+const totalSummary = computed(() => {
+    const cases = props.rows.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
 
-const totalSummary = computed(
-    () => `Total recorded: ${totalRecorded.value.toLocaleString()} cases across ${props.rows.length} symptoms`,
-);
-
-const totals = computed(() => ({ disease: 'Total', total: totalRecorded.value }));
+    return `Total recorded: ${cases.toLocaleString()} cases across ${props.rows.length} symptoms`;
+});
 
 const exportParams = computed(() => ({
     start_date: props.filters.start_date,
     end_date: props.filters.end_date,
     clinic_id: selectedClinicId.value,
+    compare: props.filters.compare,
+    compare_start: props.filters.compare_start,
+    compare_end: props.filters.compare_end,
 }));
 
-function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null; compare: string; compare_start?: string; compare_end?: string }): void {
     router.get(
         route('reports.disease-trend'),
         { ...payload, clinic_id: selectedClinicId.value },
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'scopeLabel', 'preview'],
+            only: ['rows', 'filters', 'columns', 'totals', 'scopeLabel', 'preview'],
         },
     );
 }
@@ -117,6 +119,9 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :initial="filters"
                 :approvers="approvers"
                 :export-params="exportParams"
+                :supports-compare="supportsCompare"
+                :available-compare="availableCompare"
+                :compare-initial="filters"
                 @run="runReport"
             >
                 <template #filters>
@@ -135,7 +140,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             </ReportFilterBar>
 
             <ReportCanvas title="Disease Trend Analysis" v-bind="preview">
-                <p class="text-sm font-semibold text-slate-700">{{ totalSummary }}</p>
+                <p v-if="!isComparing" class="text-sm font-semibold text-slate-700">{{ totalSummary }}</p>
                 <DataTable :columns="columns" :rows="rows" :totals="totals" />
             </ReportCanvas>
         </div>

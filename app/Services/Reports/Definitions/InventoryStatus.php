@@ -4,6 +4,7 @@ namespace App\Services\Reports\Definitions;
 
 use App\Models\InventoryItem;
 use App\Models\Scopes\ClinicScope;
+use App\Services\Reports\Definitions\Concerns\NoCompare;
 use App\Services\Reports\ReportDefinition;
 use App\Support\Rbac\Role;
 use App\Support\Reports\ReportRange;
@@ -12,6 +13,8 @@ use Illuminate\Support\Collection;
 
 final class InventoryStatus implements ReportDefinition
 {
+    use NoCompare;
+
     public function key(): string
     {
         return 'inventory-status';

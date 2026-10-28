@@ -88,6 +88,38 @@ final class ProviderUtilization implements ReportDefinition
         return $rows->sortByDesc('total')->values();
     }
 
+    public function supportsCompare(): bool
+    {
+        return true;
+    }
+
+    public function compareKey(): string
+    {
+        return 'staff';
+    }
+
+    public function compareValue(): string
+    {
+        return 'completed';
+    }
+
+    /**
+     * The main clinic+service table never switches shape; only the by-staff
+     * section (compareRows() below) is compared. Comparing the main table
+     * would need grouping by service across clinics, which this report
+     * never asked for and which would silently drop rows when two clinics
+     * share a service in the same period.
+     */
+    public function comparesMainTable(): bool
+    {
+        return false;
+    }
+
+    public function compareRows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
+    {
+        return $this->byStaff($filters, $range, $clinicId);
+    }
+
     /** @return list<array{key: string, label: string, align?: string}> */
     public function byStaffColumns(): array
     {

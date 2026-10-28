@@ -4,12 +4,15 @@ namespace App\Services\Reports\Definitions;
 
 use App\Models\InventoryBatch;
 use App\Models\Scopes\ClinicScope;
+use App\Services\Reports\Definitions\Concerns\NoCompare;
 use App\Services\Reports\ReportDefinition;
 use App\Support\Reports\ReportRange;
 use Illuminate\Support\Collection;
 
 final class ExpiringMedicines implements ReportDefinition
 {
+    use NoCompare;
+
     public function key(): string
     {
         return 'expiring-medicines';

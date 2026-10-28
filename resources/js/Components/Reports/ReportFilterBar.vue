@@ -29,6 +29,11 @@ interface ClinicOption {
     name: string;
 }
 
+interface CompareOption {
+    value: string;
+    label: string;
+}
+
 const props = withDefaults(
     defineProps<{
         academicTerms: AcademicTerm[];
@@ -39,15 +44,20 @@ const props = withDefaults(
         initial?: { start_date?: string; end_date?: string; clinic_id?: number | null };
         approvers?: { list: { id: number; name: string; role_label: string }[]; default_id: number | null };
         exportParams?: Record<string, string | number | null | undefined>;
+        supportsCompare?: boolean;
+        availableCompare?: CompareOption[];
+        compareInitial?: { compare?: string; compare_start?: string; compare_end?: string };
     }>(),
     {
         hideDateFilters: false,
         hideClinicFilter: false,
+        supportsCompare: false,
+        availableCompare: () => [],
     },
 );
 
 const emit = defineEmits<{
-    run: [payload: { start_date: string; end_date: string; clinic_id: number | null }];
+    run: [payload: { start_date: string; end_date: string; clinic_id: number | null; compare: string; compare_start?: string; compare_end?: string }];
 }>();
 
 type Mode = 'academic' | 'calendar';
@@ -74,6 +84,18 @@ const customEndDate = ref<string>('');
 
 const selectedClinicId = ref<number | null>(null);
 const error = ref('');
+
+const selectedCompare = ref<string>('none');
+const compareStart = ref<string>('');
+const compareEnd = ref<string>('');
+
+(function restoreCompare() {
+    const c = props.compareInitial;
+    if (!c) return;
+    if (c.compare) selectedCompare.value = c.compare;
+    if (c.compare_start) compareStart.value = c.compare_start;
+    if (c.compare_end) compareEnd.value = c.compare_end;
+})();
 
 (function restore() {
     const i = props.initial;
@@ -142,11 +164,21 @@ function resolveCalendarRange(): { start_date: string; end_date: string } {
     return { start_date: toDateString(start), end_date: toDateString(end) };
 }
 
+function compareFields(): { compare: string; compare_start?: string; compare_end?: string } {
+    if (!props.supportsCompare || selectedCompare.value === 'none') {
+        return { compare: 'none' };
+    }
+
+    return selectedCompare.value === 'custom'
+        ? { compare: 'custom', compare_start: compareStart.value, compare_end: compareEnd.value }
+        : { compare: selectedCompare.value };
+}
+
 function runReport(): void {
     // When date filters are hidden, use empty dates (e.g., for real-time snapshots like inventory status)
     if (props.hideDateFilters) {
         error.value = '';
-        emit('run', { start_date: '', end_date: '', clinic_id: selectedClinicId.value });
+        emit('run', { start_date: '', end_date: '', clinic_id: selectedClinicId.value, ...compareFields() });
         return;
     }
 
@@ -158,7 +190,7 @@ function runReport(): void {
     }
 
     error.value = '';
-    emit('run', { ...range, clinic_id: selectedClinicId.value });
+    emit('run', { ...range, clinic_id: selectedClinicId.value, ...compareFields() });
 }
 
 </script>
@@ -242,6 +274,27 @@ function runReport(): void {
             </template>
 
             <slot name="filters" />
+
+            <div v-if="supportsCompare">
+                <label :for="`${uid}-compare`" class="block text-xs font-medium text-slate-500">Compare to</label>
+                <select :id="`${uid}-compare`" v-model="selectedCompare" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                    <option value="none">No comparison</option>
+                    <option v-for="option in availableCompare" :key="option.value" :value="option.value">
+                        {{ option.label }}
+                    </option>
+                </select>
+            </div>
+
+            <template v-if="supportsCompare && selectedCompare === 'custom'">
+                <div>
+                    <label :for="`${uid}-compare-start`" class="block text-xs font-medium text-slate-500">Compare Start</label>
+                    <input :id="`${uid}-compare-start`" v-model="compareStart" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
+                </div>
+                <div>
+                    <label :for="`${uid}-compare-end`" class="block text-xs font-medium text-slate-500">Compare End</label>
+                    <input :id="`${uid}-compare-end`" v-model="compareEnd" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
+                </div>
+            </template>
 
             <div v-if="!hideClinicFilter">
                 <label :for="`${uid}-clinic-branch`" class="block text-xs font-medium text-slate-500">Clinic Branch</label>

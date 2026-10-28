@@ -5,10 +5,12 @@ namespace App\Services\Reports;
 use App\Models\AcademicTerm;
 use App\Models\Clinic;
 use App\Models\ClinicStaff;
+use App\Services\Reports\Definitions\OutbreakMonitoring;
 use App\Support\AcademicYear;
 use App\Support\Rbac\Role;
 use App\Support\Reports\ReportRange;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 final class DocumentBuilder
 {
@@ -22,34 +24,138 @@ final class DocumentBuilder
     /**
      * @param  list<array{title: string, columns: array, rows: array, note?: string, position?: 'before'|'after', sheet?: bool}>  $sections
      */
-    public function build(ReportDefinition $def, array $filters, ?ReportRange $range, ?int $clinicId, ?int $approverId, bool $showApproved, int $rowCap, array $sections = []): ReportDocument
+    public function build(ReportDefinition $def, array $filters, ?ReportRange $range, ?ReportRange $compareRange, ?int $clinicId, ?int $approverId, bool $showApproved, int $rowCap, array $sections = []): ReportDocument
     {
-        $all = $def->rows($filters, $range, $clinicId)->values();
-        $rows = $all->take($rowCap)->all();
+        $table = $this->tableData($def, $filters, $range, $compareRange, $clinicId);
+        $rows = array_slice($table['rows'], 0, $rowCap);
+        $totalRows = count($table['rows']);
         $user = auth()->user();
         $staff = $user?->clinicStaff;
-        // Some definitions (e.g. FootTraffic) take the filters to vary their
-        // column set; PHP allows the extra argument even for definitions
-        // whose columns() does not declare it.
-        $columns = $def->columns($filters);
+
+        $filterLines = $this->filterLines($filters);
+        if ($table['note']) {
+            $filterLines[] = $table['note'];
+        }
 
         return new ReportDocument(
             title: $def->title(),
             schoolYearLine: $range ? $this->schoolYearLine($range) : '',
             rangeLine: trim(($range ? $range->label() : 'As of '.now()->format('M j, Y')).'  |  '.$this->branchLabel($clinicId)),
-            compareLine: null,
-            filterLines: $this->filterLines($filters),
-            columns: $columns,
+            compareLine: $table['compareLine'],
+            filterLines: $filterLines,
+            columns: $table['columns'],
             rows: $rows,
-            totals: $this->totals($columns, $all),
+            totals: $table['totals'],
             generatedAt: CarbonImmutable::now(config('app.timezone')),
             generatedBy: $user?->name ?? 'Unknown',
             generatedByRole: Role::LABELS[$staff?->role ?? ''] ?? '',
             approvedBy: $showApproved ? $this->approver($approverId) : null,
-            totalRows: $all->count(),
-            truncated: $all->count() > $rowCap,
+            totalRows: $totalRows,
+            truncated: $totalRows > $rowCap,
             sections: $sections,
         );
+    }
+
+    /**
+     * The single source of truth for a report's main table: the normal
+     * columns()/rows()/totals() shape, or the Current/Compared/Change/Change %
+     * comparison shape when a compare range applies to this definition's main
+     * table. Used by both build() (export) and ReportController (screen), so
+     * all three outputs always agree.
+     *
+     * @return array{columns: array, rows: array, totals: ?array, compareLine: ?string, note: ?string}
+     */
+    public function tableData(ReportDefinition $def, array $filters, ?ReportRange $range, ?ReportRange $compareRange, ?int $clinicId): array
+    {
+        // Some definitions (e.g. FootTraffic) take the filters to vary their
+        // column set; PHP allows the extra argument even for definitions
+        // whose columns() does not declare it.
+        $columns = $def->columns($filters);
+
+        if (! $compareRange || ! $def->supportsCompare() || ! $def->comparesMainTable()) {
+            $rows = $def->rows($filters, $range, $clinicId)->values();
+
+            return [
+                'columns' => $columns,
+                'rows' => $rows->all(),
+                'totals' => $this->totals($columns, $rows),
+                'compareLine' => null,
+                'note' => null,
+            ];
+        }
+
+        $current = $def->compareRows($filters, $range, $clinicId);
+        $compared = $def->compareRows($filters, $compareRange, $clinicId);
+        $table = $this->compareTable($current, $compared, $def->compareKey(), $columns[0]['label'], $def->compareValue());
+
+        // Outbreak Monitoring's status column shows the current period's
+        // status only, passed through rather than merged.
+        if ($def instanceof OutbreakMonitoring) {
+            $statusByKey = $current->keyBy($def->compareKey())->map(fn ($r) => $r['status'] ?? 'Not tracked');
+            $table['columns'][] = ['key' => 'status', 'label' => 'Status', 'align' => 'center'];
+            $table['rows'] = collect($table['rows'])->map(function ($row) use ($statusByKey, $def) {
+                $row['status'] = $statusByKey[$row[$def->compareKey()]] ?? 'Not tracked';
+
+                return $row;
+            })->all();
+        }
+
+        return [
+            'columns' => $table['columns'],
+            'rows' => $table['rows'],
+            'totals' => $table['totals'],
+            'compareLine' => 'Compared with '.$compareRange->label(),
+            'note' => $this->compareNote($range, $compareRange),
+        ];
+    }
+
+    /**
+     * Shapes two row sets into the Current/Compared/Change/Change % table:
+     * merges them via ComparisonMerger, then adds the column set and a
+     * "Total recorded" totals row. Reused for a definition's main table
+     * (tableData() above) and for a section compared on its own, such as
+     * Provider Utilization's by-staff table.
+     *
+     * @return array{columns: array, rows: array, totals: ?array}
+     */
+    public function compareTable(Collection $current, Collection $compared, string $key, string $keyLabel, string $value): array
+    {
+        $merged = ComparisonMerger::merge($current, $compared, $key, $value);
+
+        $columns = [
+            ['key' => $key, 'label' => $keyLabel],
+            ['key' => 'current', 'label' => 'Current', 'align' => 'right'],
+            ['key' => 'compared', 'label' => 'Compared', 'align' => 'right'],
+            ['key' => 'change', 'label' => 'Change', 'align' => 'right'],
+            ['key' => 'change_pct', 'label' => 'Change %', 'align' => 'right'],
+        ];
+
+        $totalCurrent = (int) $merged->sum('current');
+        $totalCompared = (int) $merged->sum('compared');
+        $totals = $merged->isEmpty() ? null : [
+            $key => 'Total recorded',
+            'current' => $totalCurrent,
+            'compared' => $totalCompared,
+            'change' => $totalCurrent - $totalCompared,
+            'change_pct' => $totalCompared === 0
+                ? ($totalCurrent === 0 ? '0.0%' : 'New')
+                : sprintf('%+.1f%%', ($totalCurrent - $totalCompared) / $totalCompared * 100),
+        ];
+
+        return [
+            'columns' => $columns,
+            'rows' => $merged->values()->all(),
+            'totals' => $totals,
+        ];
+    }
+
+    private function compareNote(?ReportRange $range, ?ReportRange $compareRange): ?string
+    {
+        if (! $range || ! $compareRange || $range->days() === $compareRange->days()) {
+            return null;
+        }
+
+        return "The compared period has a different length ({$range->days()} days vs {$compareRange->days()} days).";
     }
 
     /**
@@ -58,17 +164,28 @@ final class DocumentBuilder
      * does not need the row data twice (DataTable already has it from the
      * page's own rows prop), so this skips re-running the definition's query.
      *
-     * @return array{schoolYearLine: string, rangeLine: string, filterLines: list<string>, generatedAt: string, generatedBy: string, generatedByRole: string, approvedBy: array{name: string, role: string}|null}
+     * @return array{schoolYearLine: string, rangeLine: string, compareLine: ?string, filterLines: list<string>, generatedAt: string, generatedBy: string, generatedByRole: string, approvedBy: array{name: string, role: string}|null}
      */
-    public function meta(array $filters, ?ReportRange $range, ?int $clinicId, ?int $approverId, bool $showApproved): array
+    public function meta(array $filters, ?ReportRange $range, ?ReportRange $compareRange, ?int $clinicId, ?int $approverId, bool $showApproved): array
     {
         $user = auth()->user();
         $staff = $user?->clinicStaff;
 
+        $filterLines = $this->filterLines($filters);
+        $compareLine = null;
+
+        if ($compareRange) {
+            $compareLine = 'Compared with '.$compareRange->label();
+            if ($note = $this->compareNote($range, $compareRange)) {
+                $filterLines[] = $note;
+            }
+        }
+
         return [
             'schoolYearLine' => $range ? $this->schoolYearLine($range) : '',
             'rangeLine' => trim(($range ? $range->label() : 'As of '.now()->format('M j, Y')).'  |  '.$this->branchLabel($clinicId)),
-            'filterLines' => $this->filterLines($filters),
+            'compareLine' => $compareLine,
+            'filterLines' => $filterLines,
             'generatedAt' => CarbonImmutable::now(config('app.timezone'))->toIso8601String(),
             'generatedBy' => $user?->name ?? 'Unknown',
             'generatedByRole' => Role::LABELS[$staff?->role ?? ''] ?? '',

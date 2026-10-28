@@ -21,18 +21,10 @@ interface ProviderRow {
     [key: string]: string | number;
 }
 
-interface ByStaffRow {
-    staff: string;
-    role: string;
-    clinic: string;
-    completed: number;
-    share_pct: number;
-    [key: string]: string | number;
-}
-
 interface ReportPreview {
     schoolYearLine?: string;
     rangeLine?: string;
+    compareLine?: string;
     filterLines?: string[];
     generatedAt: string;
     generatedBy: string;
@@ -46,15 +38,22 @@ interface Approver {
     role_label: string;
 }
 
+interface CompareOption {
+    value: string;
+    label: string;
+}
+
 const props = defineProps<{
     academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
     clinics: { id: number; name: string }[];
-    filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; compare?: string; compare_start?: string; compare_end?: string };
     rows: ProviderRow[];
     byStaffColumns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
-    byStaffRows: ByStaffRow[];
+    byStaffRows: Record<string, string | number>[];
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
+    supportsCompare: boolean;
+    availableCompare: CompareOption[];
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
@@ -70,17 +69,22 @@ const columns = [
     { key: 'no_show_rate', label: 'No-show Rate (%)', align: 'right' as const },
 ];
 
+const isComparing = computed(() => Boolean(props.filters.compare) && props.filters.compare !== 'none');
+
 const exportParams = computed(() => ({
     start_date: props.filters.start_date,
     end_date: props.filters.end_date,
     clinic_id: props.filters.clinic_id,
+    compare: props.filters.compare,
+    compare_start: props.filters.compare_start,
+    compare_end: props.filters.compare_end,
 }));
 
-function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null; compare: string; compare_start?: string; compare_end?: string }): void {
     router.get(route('reports.provider-utilization'), payload, {
         preserveState: true,
         preserveScroll: true,
-        only: ['rows', 'filters', 'byStaffRows', 'preview'],
+        only: ['rows', 'filters', 'byStaffColumns', 'byStaffRows', 'preview'],
     });
 }
 </script>
@@ -102,6 +106,9 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :initial="filters"
                 :approvers="approvers"
                 :export-params="exportParams"
+                :supports-compare="supportsCompare"
+                :available-compare="availableCompare"
+                :compare-initial="filters"
                 @run="runReport"
             />
 
@@ -109,7 +116,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 <DataTable :columns="columns" :rows="rows" />
 
                 <h2 class="mt-8 mb-2 text-sm font-semibold text-slate-700">By staff</h2>
-                <p class="mb-2 text-xs text-slate-500">
+                <p v-if="!isComparing" class="mb-2 text-xs text-slate-500">
                     Appointments completed before the system started recording which staff member handled each
                     visit appear as "Not recorded".
                 </p>
