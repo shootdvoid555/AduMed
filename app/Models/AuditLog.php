@@ -58,4 +58,5 @@ class AuditLog extends Model
     public const APE_CLEARED = 'ape.cleared';
     public const REPORT_EXPORTED = 'report.exported';
     public const DRILL_EXPORTED = 'drill_through.exported';
+    public const PRIVACY_CONSENT_ACCEPTED = 'privacy.consent_accepted';
 }

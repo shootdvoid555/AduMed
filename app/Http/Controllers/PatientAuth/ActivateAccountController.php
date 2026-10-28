@@ -53,7 +53,7 @@ class ActivateAccountController extends Controller
 
         $validated = $request->validate(PatientProfileSetup::rules($patient));
 
-        PatientProfileSetup::complete($patient, $validated);
+        PatientProfileSetup::complete($patient, $validated, $request->ip());
 
         $guard = $patient instanceof Student ? 'student' : 'employee';
 

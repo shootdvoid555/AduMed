@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Support\EmailHash;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -35,6 +36,7 @@ class PatientProfileSetup
             ...self::profileRules($patient),
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'verified' => ['accepted'],
+            'privacy_consent' => ['accepted'],
         ];
     }
 
@@ -84,25 +86,30 @@ class PatientProfileSetup
 
     /**
      * Store the verified details and the patient's own password, ending the
-     * first-login requirement.
+     * first-login requirement. Recording privacy policy consent happens in
+     * the same transaction, so a failure on either side rolls back both.
      *
      * @param  array<string, mixed>  $validated  Output of validating rules().
      */
-    public static function complete(Student|Employee $patient, array $validated): void
+    public static function complete(Student|Employee $patient, array $validated, ?string $ip = null): void
     {
-        $patient->update([
-            ...($patient instanceof Student
-                ? StudentRoleFields::attributes($validated)
-                : ['department_id' => $validated['department_id'] ?? null]),
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'],
-            'middle_initial' => $validated['middle_initial'] ?? null,
-            'suffix' => $validated['suffix'] ?? null,
-            'birthdate' => $validated['birthdate'],
-            'email' => Str::lower($validated['email']),
-            'password' => Hash::make($validated['password']),
-            'must_change_password' => false,
-        ]);
+        DB::transaction(function () use ($patient, $validated, $ip) {
+            $patient->update([
+                ...($patient instanceof Student
+                    ? StudentRoleFields::attributes($validated)
+                    : ['department_id' => $validated['department_id'] ?? null]),
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'middle_initial' => $validated['middle_initial'] ?? null,
+                'suffix' => $validated['suffix'] ?? null,
+                'birthdate' => $validated['birthdate'],
+                'email' => Str::lower($validated['email']),
+                'password' => Hash::make($validated['password']),
+                'must_change_password' => false,
+            ]);
+
+            PrivacyPolicy::record($patient, $ip);
+        });
     }
 
     /**

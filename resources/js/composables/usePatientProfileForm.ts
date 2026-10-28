@@ -36,6 +36,7 @@ export function usePatientProfileForm(profile: PatientProfile) {
         password: '',
         password_confirmation: '',
         verified: false,
+        privacy_consent: false,
     });
 }
 

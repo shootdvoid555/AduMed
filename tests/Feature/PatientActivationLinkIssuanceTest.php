@@ -143,6 +143,7 @@ it('sends a link that activates once, and cannot be replayed or used after expir
         'password' => 'their-own-password',
         'password_confirmation' => 'their-own-password',
         'verified' => true,
+        'privacy_consent' => true,
     ])->assertRedirect(route('student.home'));
 
     expect($patient->fresh()->must_change_password)->toBeFalse();

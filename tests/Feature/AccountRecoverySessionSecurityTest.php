@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Notification;
 
 function securityStudent(int $number = 202609000): Student
 {
-    return Student::query()->create([
+    $student = Student::query()->create([
         'student_number' => $number,
         'first_name' => 'Secure',
         'last_name' => 'Student',
@@ -21,11 +21,15 @@ function securityStudent(int $number = 202609000): Student
         'college_id' => collegeId('College of Science'),
         'department' => 'IT',
     ]);
+
+    \App\Support\PrivacyPolicy::record($student, null);
+
+    return $student;
 }
 
 function securityEmployee(int $number = 2026090001): Employee
 {
-    return Employee::query()->create([
+    $employee = Employee::query()->create([
         'employee_number' => $number,
         'first_name' => 'Secure',
         'last_name' => 'Employee',
@@ -34,6 +38,10 @@ function securityEmployee(int $number = 2026090001): Employee
         'birthdate' => '1990-01-01',
         'department_id' => departmentId('Registrar'),
     ]);
+
+    \App\Support\PrivacyPolicy::record($employee, null);
+
+    return $employee;
 }
 
 /**
