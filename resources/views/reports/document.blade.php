@@ -19,11 +19,11 @@
     .right { text-align: right; }
     .lbl { font-size: 7.5pt; }
     .val { font-size: 9.5pt; font-weight: bold; margin-bottom: 4px; }
-    .rule { border-top: 1.5pt solid #000; margin-top: 6px; }
+    .rule { border-top: 1.5pt solid #5E7BAB; margin-top: 6px; }
     table.data { width: 100%; border-collapse: collapse; }
-    table.data th { background: #404040; color: #fff; font-weight: bold; padding: 6px 7px; text-align: left; }
-    table.data td { padding: 5px 7px; border-bottom: 0.5pt solid #BFBFBF; }
-    table.data tr.zebra td { background: #F2F2F2; }
+    table.data th { background: #D3DCEB; color: #000; font-weight: bold; padding: 6px 7px; text-align: left; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    table.data td { padding: 5px 7px; border-bottom: 0.5pt solid #C5D0E3; }
+    table.data tr.zebra td { background: #EEF2F8; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     table.data tr.total td { border-top: 1pt solid #000; border-bottom: none; font-weight: bold; }
     .r { text-align: right !important; } .c { text-align: center !important; }
     .end { text-align: center; font-style: italic; margin: 14px 0 6px; }

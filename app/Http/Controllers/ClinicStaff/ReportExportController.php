@@ -37,7 +37,11 @@ class ReportExportController extends Controller
             $this->sections($def, $filters, $range, $compareRange, $clinicId, $builder),
         );
 
-        Audit::record(AuditLog::REPORT_EXPORTED, null, ['report' => $report, 'format' => $format, 'paper' => $setup->paper, 'orientation' => $setup->orientation, 'rows' => count($doc->rows), 'compare' => $filters['compare'] ?? 'none'] + array_diff_key($filters, ['clinic_id' => 0]), $clinicId);
+        // A print request still generates a real PDF through the normal format=pdf
+        // path; only the audit label differs, so Print is never a second export path.
+        $auditFormat = $request->boolean('print') ? 'print' : $format;
+
+        Audit::record(AuditLog::REPORT_EXPORTED, null, ['report' => $report, 'format' => $auditFormat, 'paper' => $setup->paper, 'orientation' => $setup->orientation, 'rows' => count($doc->rows), 'compare' => $filters['compare'] ?? 'none'] + array_diff_key($filters, ['clinic_id' => 0]), $clinicId);
 
         $name = $report.'-'.now()->format('Ymd-His');
 
