@@ -85,4 +85,29 @@ final class DispensationSummary implements ReportDefinition
 
         return collect($summary)->sortByDesc('total_quantity')->values();
     }
+
+    public function supportsCompare(): bool
+    {
+        return true;
+    }
+
+    public function compareKey(): string
+    {
+        return 'item_name';
+    }
+
+    public function compareValue(): string
+    {
+        return 'total_quantity';
+    }
+
+    public function comparesMainTable(): bool
+    {
+        return true;
+    }
+
+    public function compareRows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
+    {
+        return $this->rows($filters, $range, $clinicId);
+    }
 }

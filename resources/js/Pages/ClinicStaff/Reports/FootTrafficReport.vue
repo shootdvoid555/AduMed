@@ -9,24 +9,12 @@ import DataTable from '@/Components/Reports/DataTable.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
-interface FootTrafficRow {
-    date: string;
-    total: number;
-    online?: number;
-    walk_in?: number;
-    completed: number;
-    cancelled: number;
-    missed: number;
-    rejected?: number;
-    other?: number;
-    [key: string]: string | number | undefined;
-}
-
 type SourceView = 'all' | 'online' | 'walk_in';
 
 interface ReportPreview {
     schoolYearLine?: string;
     rangeLine?: string;
+    compareLine?: string;
     filterLines?: string[];
     generatedAt: string;
     generatedBy: string;
@@ -40,14 +28,22 @@ interface Approver {
     role_label: string;
 }
 
+interface CompareOption {
+    value: string;
+    label: string;
+}
+
 const props = defineProps<{
     academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
     clinics: { id: number; name: string }[];
-    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; source?: SourceView };
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; source?: SourceView; compare?: string; compare_start?: string; compare_end?: string };
     columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
-    rows: FootTrafficRow[];
+    rows: Record<string, string | number>[];
+    totals?: Record<string, string | number>;
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
+    supportsCompare: boolean;
+    availableCompare: CompareOption[];
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
@@ -59,16 +55,19 @@ const exportParams = computed(() => ({
     end_date: props.filters.end_date,
     clinic_id: props.filters.clinic_id,
     source: selectedSource.value,
+    compare: props.filters.compare,
+    compare_start: props.filters.compare_start,
+    compare_end: props.filters.compare_end,
 }));
 
-function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null; compare: string; compare_start?: string; compare_end?: string }): void {
     router.get(
         route('reports.foot-traffic'),
         { ...payload, source: selectedSource.value },
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'columns', 'preview'],
+            only: ['rows', 'filters', 'columns', 'totals', 'preview'],
         },
     );
 }
@@ -91,6 +90,9 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :initial="filters"
                 :approvers="approvers"
                 :export-params="exportParams"
+                :supports-compare="supportsCompare"
+                :available-compare="availableCompare"
+                :compare-initial="filters"
                 @run="runReport"
             >
                 <template #filters>
@@ -113,7 +115,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             </ReportFilterBar>
 
             <ReportCanvas title="Daily Clinic Foot Traffic" v-bind="preview">
-                <DataTable :columns="columns" :rows="rows" />
+                <DataTable :columns="columns" :rows="rows" :totals="totals" />
             </ReportCanvas>
         </div>
     </div>

@@ -68,4 +68,29 @@ final class PatientDemographics implements ReportDefinition
             ];
         })->sortByDesc('total')->values();
     }
+
+    public function supportsCompare(): bool
+    {
+        return true;
+    }
+
+    public function compareKey(): string
+    {
+        return 'college';
+    }
+
+    public function compareValue(): string
+    {
+        return 'total';
+    }
+
+    public function comparesMainTable(): bool
+    {
+        return true;
+    }
+
+    public function compareRows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
+    {
+        return $this->rows($filters, $range, $clinicId);
+    }
 }

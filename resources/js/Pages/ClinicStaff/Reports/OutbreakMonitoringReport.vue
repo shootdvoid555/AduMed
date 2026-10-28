@@ -31,16 +31,10 @@ interface ClinicOption {
     name: string;
 }
 
-interface DiseaseRow {
-    disease: string;
-    total: number;
-    status: string;
-    [key: string]: string | number;
-}
-
 interface ReportPreview {
     schoolYearLine?: string;
     rangeLine?: string;
+    compareLine?: string;
     filterLines?: string[];
     generatedAt: string;
     generatedBy: string;
@@ -54,34 +48,40 @@ interface Approver {
     role_label: string;
 }
 
+interface CompareOption {
+    value: string;
+    label: string;
+}
+
 const props = defineProps<{
     academicTerms: AcademicTerm[];
     clinics: ClinicOption[];
-    filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
-    rows: DiseaseRow[];
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; compare?: string; compare_start?: string; compare_end?: string };
+    columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
+    rows: Record<string, string | number>[];
+    totals?: Record<string, string | number>;
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
+    supportsCompare: boolean;
+    availableCompare: CompareOption[];
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
-
-const columns = [
-    { key: 'disease', label: 'Disease / Condition' },
-    { key: 'total', label: 'Cases in Date Range', align: 'right' as const },
-    { key: 'status', label: 'Status', align: 'center' as const },
-];
 
 const exportParams = computed(() => ({
     start_date: props.filters.start_date,
     end_date: props.filters.end_date,
     clinic_id: props.filters.clinic_id,
+    compare: props.filters.compare,
+    compare_start: props.filters.compare_start,
+    compare_end: props.filters.compare_end,
 }));
 
-function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null; compare: string; compare_start?: string; compare_end?: string }): void {
     router.get(route('reports.outbreak-monitoring'), payload, {
         preserveState: true,
         preserveScroll: true,
-        only: ['rows', 'filters', 'preview'],
+        only: ['rows', 'filters', 'columns', 'totals', 'preview'],
     });
 }
 </script>
@@ -103,6 +103,9 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :initial="filters"
                 :approvers="approvers"
                 :export-params="exportParams"
+                :supports-compare="supportsCompare"
+                :available-compare="availableCompare"
+                :compare-initial="filters"
                 @run="runReport"
             />
 
@@ -111,7 +114,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                     All recorded symptoms. The dashboard counts outbreak-tracked symptoms only, so totals can differ.
                     Status applies the outbreak rule only to outbreak-tracked symptoms; other symptoms show as Not tracked.
                 </p>
-                <DataTable :columns="columns" :rows="rows" />
+                <DataTable :columns="columns" :rows="rows" :totals="totals" />
             </ReportCanvas>
         </div>
     </div>

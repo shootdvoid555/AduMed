@@ -19,20 +19,10 @@ interface AcademicTerm {
     periods: { id: number; name: string; start_date: string; end_date: string }[];
 }
 
-interface DemographicsRow {
-    college: string;
-    unique_patients: number;
-    total: number;
-    completed: number;
-    cancelled: number;
-    missed: number;
-    percentage: number;
-    [key: string]: string | number;
-}
-
 interface ReportPreview {
     schoolYearLine?: string;
     rangeLine?: string;
+    compareLine?: string;
     filterLines?: string[];
     generatedAt: string;
     generatedBy: string;
@@ -46,38 +36,40 @@ interface Approver {
     role_label: string;
 }
 
+interface CompareOption {
+    value: string;
+    label: string;
+}
+
 const props = defineProps<{
     academicTerms: AcademicTerm[];
     clinics: { id: number; name: string }[];
-    filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
-    rows: DemographicsRow[];
+    filters: { start_date?: string; end_date?: string; clinic_id?: number | null; compare?: string; compare_start?: string; compare_end?: string };
+    columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
+    rows: Record<string, string | number>[];
+    totals?: Record<string, string | number>;
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
+    supportsCompare: boolean;
+    availableCompare: CompareOption[];
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
-
-const columns = [
-    { key: 'college', label: 'College or Office' },
-    { key: 'unique_patients', label: 'Unique Patients', align: 'right' as const },
-    { key: 'total', label: 'Total Appointments', align: 'right' as const },
-    { key: 'completed', label: 'Completed', align: 'right' as const },
-    { key: 'cancelled', label: 'Cancelled', align: 'right' as const },
-    { key: 'missed', label: 'Missed', align: 'right' as const },
-    { key: 'percentage', label: 'Share %', align: 'right' as const },
-];
 
 const exportParams = computed(() => ({
     start_date: props.filters.start_date,
     end_date: props.filters.end_date,
     clinic_id: props.filters.clinic_id,
+    compare: props.filters.compare,
+    compare_start: props.filters.compare_start,
+    compare_end: props.filters.compare_end,
 }));
 
-function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
+function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null; compare: string; compare_start?: string; compare_end?: string }): void {
     router.get(route('reports.patient-demographics'), payload, {
         preserveState: true,
         preserveScroll: true,
-        only: ['rows', 'filters', 'preview'],
+        only: ['rows', 'filters', 'columns', 'totals', 'preview'],
     });
 }
 </script>
@@ -99,11 +91,14 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 :initial="filters"
                 :approvers="approvers"
                 :export-params="exportParams"
+                :supports-compare="supportsCompare"
+                :available-compare="availableCompare"
+                :compare-initial="filters"
                 @run="runReport"
             />
 
             <ReportCanvas title="Patient Demographics by College" v-bind="preview">
-                <DataTable :columns="columns" :rows="rows" />
+                <DataTable :columns="columns" :rows="rows" :totals="totals" />
             </ReportCanvas>
         </div>
     </div>

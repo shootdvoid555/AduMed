@@ -48,6 +48,31 @@ final class DiseaseTrend implements ReportDefinition
         return $this->analytics->symptomTotals($f, $range->start, $range->end, casesOnly: false);
     }
 
+    public function supportsCompare(): bool
+    {
+        return true;
+    }
+
+    public function compareKey(): string
+    {
+        return 'disease';
+    }
+
+    public function compareValue(): string
+    {
+        return 'total';
+    }
+
+    public function comparesMainTable(): bool
+    {
+        return true;
+    }
+
+    public function compareRows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
+    {
+        return $this->rows($filters, $range, $clinicId);
+    }
+
     /** analytics_dim_branch.clinic_id is unique, so join on it, not on the name. */
     private function branchKeys(?int $clinicId): array
     {

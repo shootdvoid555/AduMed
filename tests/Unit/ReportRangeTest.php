@@ -50,3 +50,14 @@ it('serializes to plain Y-m-d query values', function () {
 
     expect($range->toQuery())->toBe(['start_date' => '2026-09-04', 'end_date' => '2026-12-12']);
 });
+
+it('shifts the same dates back one year, clamping 29 Feb to 28 Feb', function () {
+    $range = ReportRange::fromInput('2026-09-04', '2026-09-10');
+    $previous = $range->sameDatesLastYear();
+
+    expect($previous->start->toDateString())->toBe('2025-09-04');
+    expect($previous->end->toDateString())->toBe('2025-09-10');
+
+    $leapDay = ReportRange::fromInput('2028-02-29', '2028-02-29');
+    expect($leapDay->sameDatesLastYear()->start->toDateString())->toBe('2027-02-28');
+});

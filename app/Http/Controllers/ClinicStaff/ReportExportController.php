@@ -26,21 +26,22 @@ class ReportExportController extends Controller
         $filters = ReportController::validatedFilters($request);          // same rules as the page (task 3)
         $range = ReportRange::fromInput($filters['start_date'] ?? null, $filters['end_date'] ?? null);
         $clinicId = ReportScope::resolve($def, $filters['clinic_id'] ?? null);   // same rule as the page
+        $compareRange = ReportController::resolveCompareRange($filters, $range);   // same rule and 422s as the page
 
         $setup = PageSetup::fromRequest($request);
         $doc = $builder->build(
-            $def, $filters, $range, $clinicId,
+            $def, $filters, $range, $compareRange, $clinicId,
             $request->integer('approved_by') ?: null,
             $request->boolean('show_approved', true),
             $format === 'pdf' ? DocumentBuilder::PDF_ROW_CAP : DocumentBuilder::XLSX_ROW_CAP,
-            $this->sections($def, $filters, $range, $clinicId),
+            $this->sections($def, $filters, $range, $compareRange, $clinicId, $builder),
         );
 
         // A print request still generates a real PDF through the normal format=pdf
         // path; only the audit label differs, so Print is never a second export path.
         $auditFormat = $request->boolean('print') ? 'print' : $format;
 
-        Audit::record(AuditLog::REPORT_EXPORTED, null, ['report' => $report, 'format' => $auditFormat, 'paper' => $setup->paper, 'orientation' => $setup->orientation, 'rows' => count($doc->rows)] + array_diff_key($filters, ['clinic_id' => 0]), $clinicId);
+        Audit::record(AuditLog::REPORT_EXPORTED, null, ['report' => $report, 'format' => $auditFormat, 'paper' => $setup->paper, 'orientation' => $setup->orientation, 'rows' => count($doc->rows), 'compare' => $filters['compare'] ?? 'none'] + array_diff_key($filters, ['clinic_id' => 0]), $clinicId);
 
         $name = $report.'-'.now()->format('Ymd-His');
 
@@ -60,7 +61,7 @@ class ReportExportController extends Controller
      *
      * @return list<array{title: string, columns: array, rows: array, position?: 'before'|'after'}>
      */
-    private function sections(ReportDefinition $def, array $filters, ?ReportRange $range, ?int $clinicId): array
+    private function sections(ReportDefinition $def, array $filters, ?ReportRange $range, ?ReportRange $compareRange, ?int $clinicId, DocumentBuilder $builder): array
     {
         if ($def instanceof ApeCompliance) {
             $personType = $filters['person_type'] ?? 'students';
@@ -75,10 +76,24 @@ class ReportExportController extends Controller
         }
 
         if ($def instanceof ProviderUtilization) {
+            $current = $def->byStaff($filters, $range, $clinicId);
+
+            if ($compareRange) {
+                $compared = $def->byStaff($filters, $compareRange, $clinicId);
+                $table = $builder->compareTable($current, $compared, $def->compareKey(), 'Staff', $def->compareValue());
+
+                return [[
+                    'title' => 'By staff',
+                    'columns' => $table['columns'],
+                    'rows' => $table['rows'],
+                    'position' => 'after',
+                ]];
+            }
+
             return [[
                 'title' => 'By staff',
                 'columns' => $def->byStaffColumns(),
-                'rows' => $def->byStaff($filters, $range, $clinicId)->all(),
+                'rows' => $current->all(),
                 'position' => 'after',
             ]];
         }

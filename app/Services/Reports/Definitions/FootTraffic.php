@@ -96,4 +96,43 @@ final class FootTraffic implements ReportDefinition
             ->sortByDesc('date')
             ->values();
     }
+
+    public function supportsCompare(): bool
+    {
+        return true;
+    }
+
+    public function compareKey(): string
+    {
+        return 'bucket';
+    }
+
+    public function compareValue(): string
+    {
+        return 'total';
+    }
+
+    public function comparesMainTable(): bool
+    {
+        return true;
+    }
+
+    /**
+     * rows() is per date, and merging by date is not meaningful across two
+     * different periods, so compare instead sums each status-bucket column
+     * (whichever the current source filter includes) across the whole range
+     * into one row per bucket.
+     */
+    public function compareRows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
+    {
+        $rows = $this->rows($filters, $range, $clinicId);
+
+        return collect($this->columns($filters))
+            ->filter(fn (array $c) => $c['key'] !== 'date')
+            ->map(fn (array $c) => [
+                'bucket' => $c['label'],
+                'total' => $rows->sum($c['key']),
+            ])
+            ->values();
+    }
 }

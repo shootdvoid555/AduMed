@@ -13,6 +13,7 @@ use App\Services\Reports\Definitions\DispensationSummary;
 use App\Services\Reports\Definitions\FootTraffic;
 use App\Services\Reports\Definitions\ProviderUtilization;
 use App\Services\Reports\DocumentBuilder;
+use App\Services\Reports\ReportDefinition;
 use App\Services\Reports\ReportRegistry;
 use App\Support\AcademicYear;
 use App\Support\Reports\ReportRange;
@@ -32,45 +33,63 @@ class ReportController extends Controller
 
     public function diseaseTrend(Request $request): Response
     {
-        [$filters, $range, $clinicId] = $this->prepare($request, selectableClinic: true);
+        [$filters, $range, $clinicId, $compareRange] = $this->prepare($request, selectableClinic: true);
+        $def = ReportRegistry::find('disease-trend');
+        $table = $this->documentBuilder->tableData($def, $filters, $range, $compareRange, $clinicId);
 
         return Inertia::render('ClinicStaff/Reports/DiseaseTrendReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinicOptions' => ReportScope::selectableOptions(),
             'filters' => $filters,
-            'rows' => ReportRegistry::find('disease-trend')->rows($filters, $range, $clinicId),
+            'columns' => $table['columns'],
+            'rows' => $table['rows'],
+            'totals' => $table['totals'],
             'provenance' => app(AnalyticsQueryService::class)->provenance(),
             'scopeLabel' => ReportScope::label($clinicId),
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
+            'supportsCompare' => $def->supportsCompare(),
+            'availableCompare' => $this->compareOptions($def, $range),
+            'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
         ]);
     }
 
     public function outbreakMonitoring(Request $request): Response
     {
-        [$filters, $range, $clinicId] = $this->prepare($request);
+        [$filters, $range, $clinicId, $compareRange] = $this->prepare($request);
+        $def = ReportRegistry::find('outbreak-monitoring');
+        $table = $this->documentBuilder->tableData($def, $filters, $range, $compareRange, $clinicId);
 
         return Inertia::render('ClinicStaff/Reports/OutbreakMonitoringReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
-            'rows' => ReportRegistry::find('outbreak-monitoring')->rows($filters, $range, $clinicId),
+            'columns' => $table['columns'],
+            'rows' => $table['rows'],
+            'totals' => $table['totals'],
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
+            'supportsCompare' => $def->supportsCompare(),
+            'availableCompare' => $this->compareOptions($def, $range),
+            'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
         ]);
     }
 
     public function patientDemographics(Request $request): Response
     {
-        [$filters, $range, $clinicId] = $this->prepare($request);
+        [$filters, $range, $clinicId, $compareRange] = $this->prepare($request);
+        $def = ReportRegistry::find('patient-demographics');
+        $table = $this->documentBuilder->tableData($def, $filters, $range, $compareRange, $clinicId);
 
         return Inertia::render('ClinicStaff/Reports/PatientDemographicsReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
-            'rows' => ReportRegistry::find('patient-demographics')->rows($filters, $range, $clinicId),
+            'columns' => $table['columns'],
+            'rows' => $table['rows'],
+            'totals' => $table['totals'],
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
+            'supportsCompare' => $def->supportsCompare(),
+            'availableCompare' => $this->compareOptions($def, $range),
+            'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
         ]);
     }
 
@@ -84,16 +103,16 @@ class ReportController extends Controller
             'filters' => $filters,
             'rows' => ReportRegistry::find('inventory-status')->rows($filters, null, $clinicId),
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, null, $clinicId, null, true),
+            'preview' => $this->documentBuilder->meta($filters, null, null, $clinicId, null, true),
         ]);
     }
 
     public function dispensationSummary(Request $request): Response
     {
-        [$filters, $range, $clinicId] = $this->prepare($request);
+        [$filters, $range, $clinicId, $compareRange] = $this->prepare($request);
 
         $definition = app(DispensationSummary::class);
-        $rows = $definition->rows($filters, $range, $clinicId);
+        $table = $this->documentBuilder->tableData($definition, $filters, $range, $compareRange, $clinicId);
         $warnings = $definition->unreadableCount
             ? ["{$definition->unreadableCount} dispensing record(s) could not be read and are not counted."]
             : [];
@@ -103,10 +122,14 @@ class ReportController extends Controller
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'categories' => InventoryItem::distinct()->pluck('category'),
             'filters' => $filters,
-            'rows' => $rows,
+            'columns' => $table['columns'],
+            'rows' => $table['rows'],
+            'totals' => $table['totals'],
             'warnings' => $warnings,
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
+            'supportsCompare' => $definition->supportsCompare(),
+            'availableCompare' => $this->compareOptions($definition, $range),
+            'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
         ]);
     }
 
@@ -119,23 +142,27 @@ class ReportController extends Controller
             'filters' => $filters,
             'rows' => ReportRegistry::find('expiring-medicines')->rows($filters, null, $clinicId),
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, null, $clinicId, null, true),
+            'preview' => $this->documentBuilder->meta($filters, null, null, $clinicId, null, true),
         ]);
     }
 
     public function footTraffic(Request $request): Response
     {
-        [$filters, $range, $clinicId] = $this->prepare($request);
+        [$filters, $range, $clinicId, $compareRange] = $this->prepare($request);
         $definition = app(FootTraffic::class);
+        $table = $this->documentBuilder->tableData($definition, $filters, $range, $compareRange, $clinicId);
 
         return Inertia::render('ClinicStaff/Reports/FootTrafficReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
-            'columns' => $definition->columns($filters),
-            'rows' => $definition->rows($filters, $range, $clinicId),
+            'columns' => $table['columns'],
+            'rows' => $table['rows'],
+            'totals' => $table['totals'],
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
+            'supportsCompare' => $definition->supportsCompare(),
+            'availableCompare' => $this->compareOptions($definition, $range),
+            'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
         ]);
     }
 
@@ -155,35 +182,52 @@ class ReportController extends Controller
             'summaryColumns' => $definition->summaryColumns($personType),
             'summaryRows' => $definition->summaryRows($filters),
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, null, null, null, true),
+            'preview' => $this->documentBuilder->meta($filters, null, null, null, null, true),
         ]);
     }
 
     public function providerUtilization(Request $request): Response
     {
-        [$filters, $range, $clinicId] = $this->prepare($request);
+        [$filters, $range, $clinicId, $compareRange] = $this->prepare($request);
         $definition = app(ProviderUtilization::class);
+
+        $byStaffCurrent = $definition->byStaff($filters, $range, $clinicId);
+
+        if ($compareRange) {
+            $byStaffCompared = $definition->byStaff($filters, $compareRange, $clinicId);
+            $byStaffTable = $this->documentBuilder->compareTable(
+                $byStaffCurrent, $byStaffCompared, $definition->compareKey(), 'Staff', $definition->compareValue(),
+            );
+            $byStaffColumns = $byStaffTable['columns'];
+            $byStaffRows = $byStaffTable['rows'];
+        } else {
+            $byStaffColumns = $definition->byStaffColumns();
+            $byStaffRows = $byStaffCurrent->values()->all();
+        }
 
         return Inertia::render('ClinicStaff/Reports/ProviderUtilizationReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
             'rows' => ReportRegistry::find('provider-utilization')->rows($filters, $range, $clinicId),
-            'byStaffColumns' => $definition->byStaffColumns(),
-            'byStaffRows' => $definition->byStaff($filters, $range, $clinicId),
+            'byStaffColumns' => $byStaffColumns,
+            'byStaffRows' => $byStaffRows,
             'approvers' => DocumentBuilder::approvers(),
-            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
+            'supportsCompare' => $definition->supportsCompare(),
+            'availableCompare' => $this->compareOptions($definition, $range),
+            'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
         ]);
     }
 
     /**
-     * Shared validation, date-range parsing and clinic scoping for every report.
+     * Shared validation, date-range parsing, compare-range resolution and
+     * clinic scoping for every report.
      *
      * selectableClinic: true uses ReportScope::selectable() (university-wide
      * reports, where null is always allowed) instead of ReportScope::clinicLock()
      * (every other clinic-filtered report, which locks branch staff to their own clinic).
      *
-     * @return array{0: array<string, mixed>, 1: ?ReportRange, 2: ?int}
+     * @return array{0: array<string, mixed>, 1: ?ReportRange, 2: ?int, 3: ?ReportRange}
      */
     private function prepare(Request $request, bool $selectableClinic = false): array
     {
@@ -199,7 +243,9 @@ class ReportController extends Controller
             : ReportScope::clinicLock($filters['clinic_id'] ?? null);
         $filters['clinic_id'] = $clinicId;
 
-        return [$filters, $range, $clinicId];
+        $compareRange = self::resolveCompareRange($filters, $range);
+
+        return [$filters, $range, $clinicId, $compareRange];
     }
 
     /**
@@ -223,6 +269,75 @@ class ReportController extends Controller
             'source' => ['nullable', 'string', 'in:all,online,walk_in'],
             'person_type' => ['nullable', 'string', 'in:students,student_assistants,employees'],
             'unit' => ['nullable', 'string'],
+            'compare' => ['nullable', 'string', 'in:none,previous_period,previous_month,last_year,same_semester_last_year,custom'],
+            'compare_start' => ['nullable', 'date', 'required_if:compare,custom'],
+            'compare_end' => ['nullable', 'date', 'required_if:compare,custom', 'after_or_equal:compare_start'],
         ]);
+    }
+
+    /**
+     * Resolves the validated compare filters into a second ReportRange, or
+     * null when comparison is off. Shared by every report page (via
+     * prepare()) and ReportExportController, so the screen and the exports
+     * always resolve the same compared range, with the same 422s.
+     */
+    public static function resolveCompareRange(array $filters, ?ReportRange $range): ?ReportRange
+    {
+        $mode = $filters['compare'] ?? 'none';
+
+        if ($mode === 'none' || ! $range) {
+            return null;
+        }
+
+        if ($mode === 'custom') {
+            $compareRange = ReportRange::fromInput($filters['compare_start'] ?? null, $filters['compare_end'] ?? null);
+
+            if ($compareRange && $compareRange->start->lte($range->end) && $range->start->lte($compareRange->end)) {
+                abort(422, 'The compared range overlaps the current range.');
+            }
+
+            return $compareRange;
+        }
+
+        $compareRange = match ($mode) {
+            'previous_period' => $range->previousPeriod(),
+            'previous_month' => $range->previousMonth(),
+            'last_year' => $range->sameDatesLastYear(),
+            'same_semester_last_year' => $range->sameSemesterLastSchoolYear(),
+            default => null,
+        };
+
+        if ($mode === 'same_semester_last_year' && ! $compareRange) {
+            abort(422, 'No matching semester found for the previous school year.');
+        }
+
+        return $compareRange;
+    }
+
+    /**
+     * The "Compare to" options to offer the client for this report and
+     * range, so the client never has to guess what is available.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private function compareOptions(ReportDefinition $def, ?ReportRange $range): array
+    {
+        if (! $def->supportsCompare()) {
+            return [];
+        }
+
+        $options = [
+            ['value' => 'previous_period', 'label' => 'Previous period'],
+            ['value' => 'previous_month', 'label' => 'Previous month'],
+            ['value' => 'last_year', 'label' => 'Same dates last year'],
+            ['value' => 'same_semester_last_year', 'label' => 'Same semester, previous school year'],
+            ['value' => 'custom', 'label' => 'Custom range'],
+        ];
+
+        if (! $range || ! $range->sameSemesterLastSchoolYear()) {
+            $options = array_values(array_filter($options, fn ($o) => $o['value'] !== 'same_semester_last_year'));
+        }
+
+        return $options;
     }
 }
