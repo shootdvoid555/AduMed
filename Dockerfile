@@ -12,7 +12,8 @@ COPY database/ database/
 # package silently expected a PHP 8.4 builtin. composer.json pins
 # config.platform.php to the runtime version, so this resolves and validates
 # against exactly what stage 3 runs, whatever PHP the composer image ships.
-RUN composer install --no-dev --no-scripts --optimize-autoloader
+RUN composer install --no-dev --no-scripts --optimize-autoloader \
+    --ignore-platform-req=ext-gd --ignore-platform-req=ext-zip
 
 ########################################
 # Stage 2: build frontend assets
@@ -35,6 +36,10 @@ FROM php:8.4-cli AS app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
+    libzip-dev \
+    libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
     unzip \
     git \
     tini \
@@ -42,7 +47,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # without it a hung provider call blocks the worker indefinitely. It only
     # ever applies in CLI processes: the queue is never worked inside a web
     # request (see App\Support\QueueDrain\QueueDrainLauncher).
-    && docker-php-ext-install pdo_pgsql pcntl \
+    # gd and zip back the PDF and Excel report exports (DomPDF, PhpSpreadsheet).
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_pgsql pcntl zip gd \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html

@@ -6,7 +6,6 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
-import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -25,24 +24,42 @@ interface FootTrafficRow {
 
 type SourceView = 'all' | 'online' | 'walk_in';
 
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
     clinics: { id: number; name: string }[];
     filters: { start_date?: string; end_date?: string; clinic_id?: number | null; source?: SourceView };
     columns: { key: string; label: string; align?: 'left' | 'right' | 'center' }[];
     rows: FootTrafficRow[];
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
 const selectedSource = ref<SourceView>(props.filters.source ?? 'all');
 
-const timeframe = computed(() => {
-    const range = formatReportRange(props.filters.start_date, props.filters.end_date);
-    const viewLabel = { all: null, online: 'Online appointments only', walk_in: 'Walk-ins only' }[selectedSource.value];
-
-    return [range, viewLabel].filter(Boolean).join(', ') || undefined;
-});
+const exportParams = computed(() => ({
+    start_date: props.filters.start_date,
+    end_date: props.filters.end_date,
+    clinic_id: props.filters.clinic_id,
+    source: selectedSource.value,
+}));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(
@@ -51,7 +68,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'columns'],
+            only: ['rows', 'filters', 'columns', 'preview'],
         },
     );
 }
@@ -72,6 +89,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 current-report-key="foot-traffic"
                 :hide-clinic-filter="!canPickClinic"
                 :initial="filters"
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             >
                 <template #filters>
@@ -93,7 +112,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Daily Clinic Foot Traffic" :timeframe="timeframe">
+            <ReportCanvas title="Daily Clinic Foot Traffic" v-bind="preview">
                 <DataTable :columns="columns" :rows="rows" />
             </ReportCanvas>
         </div>

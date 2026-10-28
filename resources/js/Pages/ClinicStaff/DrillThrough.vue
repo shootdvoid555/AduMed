@@ -3,6 +3,7 @@ import FilterChips, {
     type ExtraChip,
 } from '@/Components/Analytics/FilterChips.vue';
 import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
+import ExportMenu from '@/Components/Reports/ExportMenu.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
@@ -66,6 +67,7 @@ const props = defineProps<{
     canReveal: boolean;
     canOpenRecord: boolean;
     provenance: Provenance;
+    approvers: { list: { id: number; name: string; role_label: string }[]; default_id: number | null };
 }>();
 
 const drillExtras = (extra: Record<string, string | undefined> = {}) => ({
@@ -96,19 +98,22 @@ const dashboardHref = computed(() =>
     withQuery(route('dashboard'), toSearchParams(props.filters)),
 );
 
-const exportHref = computed(() =>
-    withQuery(
-        route('dashboard.drill-through.export'),
-        toSearchParams(
-            props.filters,
-            drillExtras({
-                sort: props.sort,
-                dir: props.dir,
-                reveal: props.revealed ? '1' : undefined,
-            }),
-        ),
+const exportParams = computed(() =>
+    toSearchParams(
+        props.filters,
+        drillExtras({
+            sort: props.sort,
+            dir: props.dir,
+            reveal: props.revealed ? '1' : undefined,
+        }),
     ),
 );
+
+// The export URL already carries its own query string (the drill-through
+// filters), so ExportMenu appends its page-setup params with "&" rather than
+// assuming a bare base URL.
+const exportUrl = (format: 'pdf' | 'xlsx') =>
+    withQuery(route('dashboard.drill-through.export'), new URLSearchParams({ format }));
 
 const toggleReveal = () =>
     go(props.filters, { reveal: props.revealed ? undefined : '1' });
@@ -289,12 +294,12 @@ const patientIdText = (row: Row) =>
                         >
                             {{ revealed ? 'Hide full IDs' : 'Show full IDs' }}
                         </button>
-                        <a
-                            :href="exportHref"
-                            class="rounded-lg border border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                        >
-                            Export CSV
-                        </a>
+                        <ExportMenu
+                            :url="exportUrl"
+                            :params="exportParams"
+                            :approvers="approvers"
+                            default-orientation="landscape"
+                        />
                     </div>
                 </div>
 

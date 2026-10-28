@@ -6,7 +6,6 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
-import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -38,6 +37,22 @@ interface DiseaseRow {
     [key: string]: string | number;
 }
 
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     academicTerms: AcademicTerm[];
     clinicOptions: ClinicOption[];
@@ -45,6 +60,8 @@ const props = defineProps<{
     rows: DiseaseRow[];
     provenance?: { updated_at: string | null; last_consultation_at: string | null };
     scopeLabel: string;
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 // clinic_id is null whenever no option is picked (university-wide), so start from
@@ -56,17 +73,19 @@ const columns = [
     { key: 'total', label: 'Total Cases', align: 'right' as const },
 ];
 
-const timeframe = computed(() => {
-    const range = formatReportRange(props.filters.start_date, props.filters.end_date);
-
-    return range ? `${range}, ${props.scopeLabel}` : props.scopeLabel;
-});
-
 const totalRecorded = computed(() => props.rows.reduce((sum, row) => sum + row.total, 0));
 
 const totalSummary = computed(
     () => `Total recorded: ${totalRecorded.value.toLocaleString()} cases across ${props.rows.length} symptoms`,
 );
+
+const totals = computed(() => ({ disease: 'Total', total: totalRecorded.value }));
+
+const exportParams = computed(() => ({
+    start_date: props.filters.start_date,
+    end_date: props.filters.end_date,
+    clinic_id: selectedClinicId.value,
+}));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(
@@ -75,7 +94,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'scopeLabel'],
+            only: ['rows', 'filters', 'scopeLabel', 'preview'],
         },
     );
 }
@@ -96,6 +115,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 current-report-key="disease-trend"
                 hide-clinic-filter
                 :initial="filters"
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             >
                 <template #filters>
@@ -113,13 +134,9 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Disease Trend Analysis" :timeframe="timeframe">
+            <ReportCanvas title="Disease Trend Analysis" v-bind="preview">
                 <p class="text-sm font-semibold text-slate-700">{{ totalSummary }}</p>
-                <DataTable :columns="columns" :rows="rows" />
-                <div class="flex items-center justify-between border-t border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">
-                    <span>Total recorded</span>
-                    <span>{{ totalRecorded.toLocaleString() }}</span>
-                </div>
+                <DataTable :columns="columns" :rows="rows" :totals="totals" />
             </ReportCanvas>
         </div>
     </div>

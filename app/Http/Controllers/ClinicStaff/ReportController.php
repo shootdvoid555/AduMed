@@ -11,6 +11,8 @@ use App\Services\Analytics\AnalyticsQueryService;
 use App\Services\Reports\Definitions\ApeCompliance;
 use App\Services\Reports\Definitions\DispensationSummary;
 use App\Services\Reports\Definitions\FootTraffic;
+use App\Services\Reports\Definitions\ProviderUtilization;
+use App\Services\Reports\DocumentBuilder;
 use App\Services\Reports\ReportRegistry;
 use App\Support\AcademicYear;
 use App\Support\Reports\ReportRange;
@@ -21,6 +23,8 @@ use Inertia\Response;
 
 class ReportController extends Controller
 {
+    public function __construct(private DocumentBuilder $documentBuilder) {}
+
     public function index(): Response
     {
         return Inertia::render('ClinicStaff/Reports/ReportsIndex');
@@ -37,6 +41,8 @@ class ReportController extends Controller
             'rows' => ReportRegistry::find('disease-trend')->rows($filters, $range, $clinicId),
             'provenance' => app(AnalyticsQueryService::class)->provenance(),
             'scopeLabel' => ReportScope::label($clinicId),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
         ]);
     }
 
@@ -49,6 +55,8 @@ class ReportController extends Controller
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
             'rows' => ReportRegistry::find('outbreak-monitoring')->rows($filters, $range, $clinicId),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
         ]);
     }
 
@@ -61,6 +69,8 @@ class ReportController extends Controller
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
             'rows' => ReportRegistry::find('patient-demographics')->rows($filters, $range, $clinicId),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
         ]);
     }
 
@@ -73,6 +83,8 @@ class ReportController extends Controller
             'categories' => InventoryItem::distinct()->pluck('category'),
             'filters' => $filters,
             'rows' => ReportRegistry::find('inventory-status')->rows($filters, null, $clinicId),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, null, $clinicId, null, true),
         ]);
     }
 
@@ -93,6 +105,8 @@ class ReportController extends Controller
             'filters' => $filters,
             'rows' => $rows,
             'warnings' => $warnings,
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
         ]);
     }
 
@@ -104,6 +118,8 @@ class ReportController extends Controller
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
             'rows' => ReportRegistry::find('expiring-medicines')->rows($filters, null, $clinicId),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, null, $clinicId, null, true),
         ]);
     }
 
@@ -118,6 +134,8 @@ class ReportController extends Controller
             'filters' => $filters,
             'columns' => $definition->columns($filters),
             'rows' => $definition->rows($filters, $range, $clinicId),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
         ]);
     }
 
@@ -136,18 +154,25 @@ class ReportController extends Controller
             'rows' => $definition->rows($filters, null, null),
             'summaryColumns' => $definition->summaryColumns($personType),
             'summaryRows' => $definition->summaryRows($filters),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, null, null, null, true),
         ]);
     }
 
     public function providerUtilization(Request $request): Response
     {
         [$filters, $range, $clinicId] = $this->prepare($request);
+        $definition = app(ProviderUtilization::class);
 
         return Inertia::render('ClinicStaff/Reports/ProviderUtilizationReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
             'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
             'rows' => ReportRegistry::find('provider-utilization')->rows($filters, $range, $clinicId),
+            'byStaffColumns' => $definition->byStaffColumns(),
+            'byStaffRows' => $definition->byStaff($filters, $range, $clinicId),
+            'approvers' => DocumentBuilder::approvers(),
+            'preview' => $this->documentBuilder->meta($filters, $range, $clinicId, null, true),
         ]);
     }
 
@@ -162,7 +187,7 @@ class ReportController extends Controller
      */
     private function prepare(Request $request, bool $selectableClinic = false): array
     {
-        $filters = $this->validated($request);
+        $filters = self::validatedFilters($request);
         $range = ReportRange::fromInput($filters['start_date'] ?? null, $filters['end_date'] ?? null);
 
         if ($range) {
@@ -177,8 +202,14 @@ class ReportController extends Controller
         return [$filters, $range, $clinicId];
     }
 
-    /** @return array<string, mixed> */
-    private function validated(Request $request): array
+    /**
+     * Shared validation rules, reused as-is by the export endpoint
+     * (ReportExportController) so a report page and its exports always
+     * accept the same query string.
+     *
+     * @return array<string, mixed>
+     */
+    public static function validatedFilters(Request $request): array
     {
         return $request->validate([
             'start_date' => ['nullable', 'date'],

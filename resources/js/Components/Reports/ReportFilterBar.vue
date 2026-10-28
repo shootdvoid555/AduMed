@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
-import SecondaryButton from '@/Components/SecondaryButton.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
-import AppIcon from '@/Components/AppIcon.vue';
 import ReportSwitcher from '@/Components/Reports/ReportSwitcher.vue';
+import ExportMenu from '@/Components/Reports/ExportMenu.vue';
 
 // Unique per instance, so labels stay linked when this component renders more than once on a page.
 const uid = useId();
@@ -38,6 +37,8 @@ const props = withDefaults(
         hideDateFilters?: boolean;
         hideClinicFilter?: boolean;
         initial?: { start_date?: string; end_date?: string; clinic_id?: number | null };
+        approvers?: { list: { id: number; name: string; role_label: string }[]; default_id: number | null };
+        exportParams?: Record<string, string | number | null | undefined>;
     }>(),
     {
         hideDateFilters: false,
@@ -73,8 +74,6 @@ const customEndDate = ref<string>('');
 
 const selectedClinicId = ref<number | null>(null);
 const error = ref('');
-
-const exportDisabled = true;
 
 (function restore() {
     const i = props.initial;
@@ -162,9 +161,6 @@ function runReport(): void {
     emit('run', { ...range, clinic_id: selectedClinicId.value });
 }
 
-function printReport(): void {
-    window.print();
-}
 </script>
 
 <template>
@@ -264,17 +260,12 @@ function printReport(): void {
                 <p v-if="error" class="text-xs text-red-600">{{ error }}</p>
             </div>
 
-            <div class="flex items-center gap-2">
-                <select
-                    disabled
-                    :title="exportDisabled ? 'Export is coming soon' : undefined"
-                    class="rounded-md border-slate-300 text-sm text-slate-400 shadow-sm"
-                >
-                    <option>Export...</option>
-                </select>
-                <SecondaryButton type="button" @click="printReport">
-                    <AppIcon name="printer" class="h-4 w-4" />
-                </SecondaryButton>
+            <div v-if="approvers" class="flex items-center gap-2">
+                <ExportMenu
+                    :url="(format) => route('reports.export', { report: currentReportKey, format })"
+                    :params="exportParams ?? {}"
+                    :approvers="approvers"
+                />
             </div>
         </div>
     </div>

@@ -10,6 +10,9 @@ class AnalyticsAuditLog extends Model
 
     public const ACTION_CSV_EXPORTED = 'csv_exported';
 
+    /** Replaces ACTION_CSV_EXPORTED for the PDF/Excel export; kept alongside it so old tests and rows keep meaning what they meant. */
+    public const ACTION_DRILL_EXPORTED = 'drill_through_exported';
+
     public const ACTION_ID_REVEALED = 'id_revealed';
 
     public const UPDATED_AT = null;

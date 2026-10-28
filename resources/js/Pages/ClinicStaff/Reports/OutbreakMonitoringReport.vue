@@ -6,7 +6,6 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
-import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -39,11 +38,29 @@ interface DiseaseRow {
     [key: string]: string | number;
 }
 
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     academicTerms: AcademicTerm[];
     clinics: ClinicOption[];
     filters: { start_date?: string; end_date?: string; clinic_id?: number | null };
     rows: DiseaseRow[];
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
@@ -54,13 +71,17 @@ const columns = [
     { key: 'status', label: 'Status', align: 'center' as const },
 ];
 
-const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
+const exportParams = computed(() => ({
+    start_date: props.filters.start_date,
+    end_date: props.filters.end_date,
+    clinic_id: props.filters.clinic_id,
+}));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(route('reports.outbreak-monitoring'), payload, {
         preserveState: true,
         preserveScroll: true,
-        only: ['rows', 'filters'],
+        only: ['rows', 'filters', 'preview'],
     });
 }
 </script>
@@ -80,10 +101,12 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 current-report-key="outbreak-monitoring"
                 :hide-clinic-filter="!canPickClinic"
                 :initial="filters"
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             />
 
-            <ReportCanvas title="Outbreak Monitoring & Threshold Alerts" :timeframe="timeframe">
+            <ReportCanvas title="Outbreak Monitoring & Threshold Alerts" v-bind="preview">
                 <p class="text-xs text-slate-500">
                     All recorded symptoms. The dashboard counts outbreak-tracked symptoms only, so totals can differ.
                     Status applies the outbreak rule only to outbreak-tracked symptoms; other symptoms show as Not tracked.

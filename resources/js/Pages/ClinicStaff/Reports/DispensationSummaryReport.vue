@@ -7,7 +7,6 @@ import ReportFilterBar from '@/Components/Reports/ReportFilterBar.vue';
 import ReportCanvas from '@/Components/Reports/ReportCanvas.vue';
 import DataTable from '@/Components/Reports/DataTable.vue';
 import AlertBanner from '@/Components/AlertBanner.vue';
-import { formatReportRange } from '@/composables/useReportFormat';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -18,6 +17,22 @@ interface DispensationRow {
     [key: string]: string | number;
 }
 
+interface ReportPreview {
+    schoolYearLine?: string;
+    rangeLine?: string;
+    filterLines?: string[];
+    generatedAt: string;
+    generatedBy: string;
+    generatedByRole?: string;
+    approvedBy?: { name: string; role: string } | null;
+}
+
+interface Approver {
+    id: number;
+    name: string;
+    role_label: string;
+}
+
 const props = defineProps<{
     academicTerms: { id: number; school_year: string; semester: string; start_date: string; end_date: string; is_active: boolean; periods: any[] }[];
     clinics: { id: number; name: string }[];
@@ -25,6 +40,8 @@ const props = defineProps<{
     filters: { start_date?: string; end_date?: string; clinic_id?: number | null; category?: string };
     rows: DispensationRow[];
     warnings?: string[];
+    preview: ReportPreview;
+    approvers: { list: Approver[]; default_id: number | null };
 }>();
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
@@ -37,7 +54,12 @@ const columns = [
     { key: 'total_quantity', label: 'Total Qty Dispensed', align: 'right' as const },
 ];
 
-const timeframe = computed(() => formatReportRange(props.filters.start_date, props.filters.end_date));
+const exportParams = computed(() => ({
+    start_date: props.filters.start_date,
+    end_date: props.filters.end_date,
+    clinic_id: props.filters.clinic_id,
+    category: selectedCategory.value || undefined,
+}));
 
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(
@@ -49,7 +71,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters'],
+            only: ['rows', 'filters', 'preview'],
         },
     );
 }
@@ -70,6 +92,8 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 current-report-key="dispensation-summary"
                 :hide-clinic-filter="!canPickClinic"
                 :initial="filters"
+                :approvers="approvers"
+                :export-params="exportParams"
                 @run="runReport"
             >
                 <template #filters>
@@ -88,7 +112,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Clinic Dispensation Summary" :timeframe="timeframe">
+            <ReportCanvas title="Clinic Dispensation Summary" v-bind="preview">
                 <AlertBanner v-if="warnings && warnings.length" tone="warning" class="mb-4">
                     <p v-for="warning in warnings" :key="warning">{{ warning }}</p>
                 </AlertBanner>

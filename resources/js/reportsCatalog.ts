@@ -61,7 +61,7 @@ export const reportsCatalog: Report[] = [
     },
     {
         key: 'provider-utilization',
-        name: 'Provider Service Utilization',
+        name: 'Provider Utilization',
         category: 'operations',
         routeName: 'reports.provider-utilization',
         built: true,

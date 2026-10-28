@@ -350,6 +350,10 @@ Route::middleware(['auth', 'permission:reports'])->prefix('reports')->name('repo
     Route::get('/foot-traffic', [ReportController::class, 'footTraffic'])->name('foot-traffic');
     Route::get('/ape-compliance', [ReportController::class, 'apeCompliance'])->name('ape-compliance');
     Route::get('/provider-utilization', [ReportController::class, 'providerUtilization'])->name('provider-utilization');
+
+    Route::get('/{report}/export/{format}', \App\Http\Controllers\ClinicStaff\ReportExportController::class)
+        ->whereIn('format', ['pdf', 'xlsx'])
+        ->name('export');
 });
 
 Route::middleware(['auth', 'permission:audit_log'])->get('/audit-log', \App\Http\Controllers\ClinicStaff\AuditLogController::class)->name('audit.index');

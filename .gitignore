@@ -20,6 +20,9 @@
 /storage/*.key
 /storage/pail
 /storage/debugbar
+# DomPDF's font cache, regenerated on first use; resources/fonts/ holds the real files.
+/storage/fonts/*
+!/storage/fonts/.gitkeep
 /vendor
 _ide_helper.php
 Homestead.json
