@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -18,7 +19,7 @@ class PatientNewPasswordController extends Controller
     {
         $verifiedAt = $request->session()->get('patient_password_reset.verified_at');
 
-        if (! $verifiedAt || now()->diffInMinutes($verifiedAt) > 15) {
+        if (! $verifiedAt || Carbon::parse($verifiedAt)->addMinutes(15)->isPast()) {
             return redirect()->route('patient.password.request')
                 ->with('status', 'Your verification has expired. Please start over.');
         }
@@ -32,7 +33,7 @@ class PatientNewPasswordController extends Controller
         $verifiedNumber = $request->session()->get('patient_password_reset.verified_number');
         $verifiedAt = $request->session()->get('patient_password_reset.verified_at');
 
-        if (! $verifiedType || ! $verifiedNumber || ! $verifiedAt || now()->diffInMinutes($verifiedAt) > 15) {
+        if (! $verifiedType || ! $verifiedNumber || ! $verifiedAt || Carbon::parse($verifiedAt)->addMinutes(15)->isPast()) {
             return redirect()->route('patient.password.request')
                 ->with('status', 'Your verification has expired. Please start over.');
         }
@@ -57,7 +58,10 @@ class PatientNewPasswordController extends Controller
 
         $patient->update(['password' => Hash::make($validated['password'])]);
 
-        $request->session()->forget('patient_password_reset.*');
+        // Drop the verified state and move to a fresh session id, retiring the
+        // old one, so the session that redeemed the code can't reset again.
+        $request->session()->forget('patient_password_reset');
+        $request->session()->regenerate(true);
 
         return redirect()
             ->route('patient.login')

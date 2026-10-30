@@ -123,6 +123,60 @@ it('changes the password through the code verification flow', function () {
     expect(Hash::check('a-much-longer-password', $student->refresh()->password))->toBeTrue();
 });
 
+/** Send and redeem a signed-in password code for this student. */
+function verifyAccountCodeFor($test, Student $student): void
+{
+    Notification::fake();
+
+    $test->actingAs($student, 'student')->post(route('student.account.password.code'));
+
+    $code = null;
+    Notification::assertSentTo($student, \App\Notifications\PatientPasswordResetCodeNotification::class, function ($notification) use (&$code) {
+        $code = $notification->code;
+        return true;
+    });
+
+    $test->actingAs($student, 'student')
+        ->post(route('student.account.password.verify'), ['code' => $code])
+        ->assertSessionHasNoErrors();
+}
+
+it('expires a signed-in password verification after 15 minutes', function () {
+    $student = accountStudent();
+    verifyAccountCodeFor($this, $student);
+
+    $this->travel(16)->minutes();
+
+    $this->actingAs($student, 'student')
+        ->put(route('student.account.password'), [
+            'password' => 'a-much-longer-password',
+            'password_confirmation' => 'a-much-longer-password',
+        ])
+        ->assertSessionHasErrors(['password' => 'Your verification has expired. Please request a new code.']);
+
+    expect(Hash::check('password', $student->refresh()->password))->toBeTrue();
+});
+
+it('keeps the patient signed in but spends the verification after a password change', function () {
+    $student = accountStudent();
+    verifyAccountCodeFor($this, $student);
+
+    $this->put(route('student.account.password'), [
+        'password' => 'a-much-longer-password',
+        'password_confirmation' => 'a-much-longer-password',
+    ])->assertSessionHasNoErrors();
+
+    $this->assertAuthenticatedAs($student, 'student');
+    $this->get(route('student.account.edit'))->assertOk();
+
+    $this->put(route('student.account.password'), [
+        'password' => 'yet-another-password',
+        'password_confirmation' => 'yet-another-password',
+    ])->assertSessionHasErrors('password');
+
+    expect(Hash::check('a-much-longer-password', $student->refresh()->password))->toBeTrue();
+});
+
 it('refuses password update without code verification', function () {
     $student = accountStudent();
 
