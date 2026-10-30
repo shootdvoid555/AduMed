@@ -15,6 +15,14 @@ width: 100% !important;
 .footer {
 width: 100% !important;
 }
+
+.content-cell {
+padding: 20px !important;
+}
+
+.body {
+padding: 16px 8px 0 !important;
+}
 }
 
 @media only screen and (max-width: 500px) {
