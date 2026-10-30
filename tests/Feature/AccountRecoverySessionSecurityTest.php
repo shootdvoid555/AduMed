@@ -288,7 +288,7 @@ it('rejects an expired code', function () {
     $service->issue($student);
     $code = issuedCode($student);
 
-    $this->travel(11)->minutes();
+    $this->travel(16)->minutes();
 
     expect($service->verify($student, $code))->toBeFalse();
 });

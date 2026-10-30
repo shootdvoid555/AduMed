@@ -11,6 +11,7 @@ use App\Services\PatientPasswordReset\PatientPasswordResetCodeService;
 use App\Services\PatientPasswordReset\ResetCodeDeliveryFailed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -121,7 +122,7 @@ class PatientAccountController extends Controller
         $patient = $this->resolvePatient($request);
 
         $verifiedAt = $request->session()->get('patient_password_reset.logged_in_verified_at');
-        if (! $verifiedAt || now()->diffInMinutes($verifiedAt) > 15) {
+        if (! $verifiedAt || Carbon::parse($verifiedAt)->addMinutes(15)->isPast()) {
             throw ValidationException::withMessages([
                 'password' => 'Your verification has expired. Please request a new code.',
             ]);
@@ -135,7 +136,7 @@ class PatientAccountController extends Controller
         // patient never reaches it, and changing a password activates nothing.
         $patient->update(['password' => Hash::make($validated['password'])]);
 
-        $request->session()->forget('patient_password_reset.*');
+        $request->session()->forget('patient_password_reset');
         $request->session()->regenerate();
 
         return $this->backToAccount($patient, 'Password updated.');

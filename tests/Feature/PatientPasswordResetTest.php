@@ -245,34 +245,107 @@ it('rejects password reset without prior verification', function () {
         ->assertRedirect(route('patient.password.request'));
 });
 
-it('expires verification after 15 minutes', function () {
+/** Request and redeem a code for this patient, leaving the session verified. */
+function verifyResetFor($test, Student|Employee $patient): void
+{
     Notification::fake();
 
-    $student = resetStudent();
-
-    $this->post(route('patient.password.email'), ['email' => $student->email]);
+    $test->post(route('patient.password.email'), ['email' => $patient->email]);
 
     $code = null;
-    Notification::assertSentTo($student, PatientPasswordResetCodeNotification::class, function ($notification) use (&$code) {
+    Notification::assertSentTo($patient, PatientPasswordResetCodeNotification::class, function ($notification) use (&$code) {
         $code = $notification->code;
         return true;
     });
 
-    $this->post(route('patient.password.verify.store'), ['code' => $code]);
+    $test->post(route('patient.password.verify.store'), ['code' => $code])
+        ->assertRedirect(route('patient.password.reset'));
+}
 
-    // Set verification to 16 minutes ago by manipulating the session directly
-    $this->withSession(['patient_password_reset.verified_at' => now()->subMinutes(16)])
-        ->withSession(['patient_password_reset.verified_type' => 'student'])
-        ->withSession(['patient_password_reset.verified_number' => $student->student_number]);
+it('expires verification after 15 minutes', function (string $type) {
+    $patient = $type === 'student' ? resetStudent() : resetEmployee();
+    verifyResetFor($this, $patient);
 
-    // Now the reset should fail due to expired verification
-    session(['patient_password_reset.verified_at' => now()->subMinutes(16)]);
+    $this->travel(16)->minutes();
+
+    $this->get(route('patient.password.reset'))
+        ->assertRedirect(route('patient.password.request'))
+        ->assertSessionHas('status', 'Your verification has expired. Please start over.');
 
     $this->post(route('patient.password.reset.store'), [
         'password' => 'new-password',
         'password_confirmation' => 'new-password',
     ])
-        ->assertRedirect(route('patient.login'));
+        ->assertRedirect(route('patient.password.request'))
+        ->assertSessionHas('status', 'Your verification has expired. Please start over.');
+
+    expect(Hash::check('old-password', $patient->refresh()->password))->toBeTrue();
+})->with(['student', 'employee']);
+
+it('still honours a verification just inside 15 minutes', function () {
+    $student = resetStudent();
+    verifyResetFor($this, $student);
+
+    $this->travel(14)->minutes();
+
+    $this->post(route('patient.password.reset.store'), [
+        'password' => 'new-secure-password',
+        'password_confirmation' => 'new-secure-password',
+    ])->assertRedirect(route('patient.login'));
+
+    expect(Hash::check('new-secure-password', $student->refresh()->password))->toBeTrue();
+});
+
+it('does not let a verified session reset the password twice', function () {
+    $student = resetStudent();
+    verifyResetFor($this, $student);
+
+    $this->post(route('patient.password.reset.store'), [
+        'password' => 'first-new-password',
+        'password_confirmation' => 'first-new-password',
+    ])->assertRedirect(route('patient.login'));
+
+    $this->assertFalse(session()->has('patient_password_reset'));
+
+    $this->get(route('patient.password.reset'))->assertRedirect(route('patient.password.request'));
+    $this->post(route('patient.password.reset.store'), [
+        'password' => 'second-new-password',
+        'password_confirmation' => 'second-new-password',
+    ])->assertRedirect(route('patient.password.request'));
+
+    expect(Hash::check('first-new-password', $student->refresh()->password))->toBeTrue();
+});
+
+it('allows a fresh verification after a completed reset', function () {
+    $student = resetStudent();
+    verifyResetFor($this, $student);
+    $this->post(route('patient.password.reset.store'), [
+        'password' => 'first-new-password',
+        'password_confirmation' => 'first-new-password',
+    ]);
+
+    $this->travel(2)->minutes(); // past the code-issue cooldown
+    verifyResetFor($this, $student);
+
+    $this->post(route('patient.password.reset.store'), [
+        'password' => 'second-new-password',
+        'password_confirmation' => 'second-new-password',
+    ])->assertRedirect(route('patient.login'));
+
+    expect(Hash::check('second-new-password', $student->refresh()->password))->toBeTrue();
+});
+
+it('moves to a new session id after a reset', function () {
+    $student = resetStudent();
+    verifyResetFor($this, $student);
+    $before = session()->getId();
+
+    $this->post(route('patient.password.reset.store'), [
+        'password' => 'new-secure-password',
+        'password_confirmation' => 'new-secure-password',
+    ])->assertRedirect(route('patient.login'));
+
+    expect(session()->getId())->not->toBe($before);
 });
 
 it('prevents verification code attempts from exceeding limit', function () {
