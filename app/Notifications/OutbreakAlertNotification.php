@@ -44,12 +44,12 @@ class OutbreakAlertNotification extends Notification implements ShouldQueue
         $message = (new MailMessage)
             ->error()
             ->subject(sprintf(
-                'Outbreak alert: %d area(s) above the 5%% attack-rate threshold',
+                'Outbreak alert: %d area(s) above the attack-rate threshold',
                 $this->summary['active_outbreaks'],
             ))
             ->greeting('Outbreak threshold exceeded')
             ->line(sprintf(
-                '%d area(s) have crossed the 5.0%% attack-rate threshold, across %d case(s) in the last 7 days.',
+                '%d area(s) have crossed the attack-rate threshold, across %d case(s) in the last 7 days.',
                 $this->summary['active_outbreaks'],
                 $this->summary['total_cases_7d'],
             ))
@@ -82,7 +82,7 @@ class OutbreakAlertNotification extends Notification implements ShouldQueue
     {
         return [
             'title' => 'Outbreak threshold exceeded',
-            'message' => "Active outbreak detected: {$this->summary['active_outbreaks']} area(s) exceeded the 5.0% attack-rate threshold.",
+            'message' => "Active outbreak detected: {$this->summary['active_outbreaks']} area(s) exceeded the attack-rate threshold.",
             'active_outbreaks' => $this->summary['active_outbreaks'],
             'total_cases_7d' => $this->summary['total_cases_7d'],
             'highest_risk_area' => $this->summary['highest_risk_area'],
