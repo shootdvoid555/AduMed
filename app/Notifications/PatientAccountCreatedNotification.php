@@ -52,7 +52,7 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
     {
         $message = (new MailMessage)
             ->subject('Activate your Adamson University clinic account')
-            ->greeting('Hello '.($notifiable->first_name ?? $notifiable->name ?? 'there').',')
+            ->greeting('Hello Klasmeyt '.($notifiable->first_name ?? $notifiable->name ?? 'there').',')
             ->line('The Adamson University clinic has created a patient portal account for you. Use the link below to set your own password and finish activating it.')
             ->action('Activate my account', $this->activationUrl($notifiable))
             ->line('This link expires in '.self::LINK_LIFETIME_DAYS.' days and works only once. If it has expired, contact the clinic for help getting into your account.')

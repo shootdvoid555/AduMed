@@ -58,7 +58,7 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
 
         $message = match ($this->status) {
             'approved' => $message
-                ->line('Good news — the clinic has approved your appointment request.')
+                ->line('Good news Klasmeyt! the clinic has approved your appointment request.')
                 ->line('**Date:** '.$when->format('l, F j, Y'))
                 ->line('**Time:** '.$when->format('g:i A'))
                 ->line('**Branch:** '.($this->appointment->clinic_branch ?? 'To be confirmed'))

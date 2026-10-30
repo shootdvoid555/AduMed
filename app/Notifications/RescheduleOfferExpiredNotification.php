@@ -50,7 +50,7 @@ class RescheduleOfferExpiredNotification extends Notification implements ShouldQ
     {
         $message = (new MailMessage)
             ->subject('Your reschedule offer has expired')
-            ->greeting('Hello '.($notifiable->first_name ?? $notifiable->name ?? 'there').',');
+            ->greeting('Hello Klasmeyt '.($notifiable->first_name ?? $notifiable->name ?? 'there').',');
 
         if ($this->proposed !== null) {
             $message->line('The slot the clinic offered you — '.$this->proposed->format('l, F j, Y').' at '.$this->proposed->format('g:i A').' — was not accepted in time, so it has been released for other patients.');
