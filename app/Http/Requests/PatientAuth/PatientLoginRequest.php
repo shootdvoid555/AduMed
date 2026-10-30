@@ -54,7 +54,11 @@ class PatientLoginRequest extends FormRequest
         $guard = $this->guardName();
         $credentialKey = $guard === 'student' ? 'student_number' : 'employee_number';
 
-        if (! Auth::guard($guard)->attempt([$credentialKey => $this->input('id_number'), 'password' => $this->input('password')])) {
+        // A deactivated patient fails exactly like a wrong password, so the
+        // response doesn't reveal that the account exists.
+        $isActive = fn ($patient) => $patient->is_active !== false;
+
+        if (! Auth::guard($guard)->attemptWhen([$credentialKey => $this->input('id_number'), 'password' => $this->input('password')], $isActive)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
