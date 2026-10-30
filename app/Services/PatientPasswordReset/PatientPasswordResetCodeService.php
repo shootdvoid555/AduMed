@@ -72,7 +72,7 @@ class PatientPasswordResetCodeService
             'patient_type' => $patientType,
             'patient_number' => $patientNumber,
             'code_hash' => Hash::make($code),
-            'expires_at' => now()->addMinutes(10),
+            'expires_at' => now()->addMinutes(15),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
