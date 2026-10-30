@@ -87,8 +87,7 @@ const itemsSummary = computed(() =>
             <h3
                 class="text-sm font-bold uppercase tracking-wide text-slate-900"
             >
-                <span class="text-brand-700">02</span> Dispense Medicine /
-                Supplies
+                Dispense Medicine / Supplies
             </h3>
         </div>
 
