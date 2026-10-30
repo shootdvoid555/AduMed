@@ -57,6 +57,12 @@ class ActivateAccountController extends Controller
 
         $guard = $patient instanceof Student ? 'student' : 'employee';
 
+        // Same as patient login: a staff session in this browser must not
+        // survive into the patient one.
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         Auth::guard($guard)->login($patient);
         $request->session()->regenerate();
 
@@ -71,7 +77,8 @@ class ActivateAccountController extends Controller
      * completion) is treated as an invalid link: `signed` proves the
      * URL is genuine, not that it hasn't been used, and store() would
      * otherwise let any holder of an old link reset the password and email
-     * and be signed straight in.
+     * and be signed straight in. A deactivated account is likewise refused,
+     * so a still-valid link can't sign it in.
      */
     private function resolvePatient(string $type, string $id): Student|Employee|null
     {
@@ -81,6 +88,6 @@ class ActivateAccountController extends Controller
             default => null,
         };
 
-        return $patient?->must_change_password ? $patient : null;
+        return $patient?->must_change_password && $patient->is_active !== false ? $patient : null;
     }
 }

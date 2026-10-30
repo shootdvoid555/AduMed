@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \App\Http\Middleware\EnsureStaffIsActive::class,
+            \App\Http\Middleware\EnsurePatientIsActive::class,
             // Ends every other session of an account once its password
             // changes (any of the four reset paths): each session carries the
             // password hash it was signed in under, and a mismatch logs it
