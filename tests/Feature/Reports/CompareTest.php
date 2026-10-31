@@ -215,7 +215,7 @@ it('shows the length-mismatch note when the compared period has a different leng
         ->assertInertia(fn (Assert $page) => $page->where('preview.filterLines', fn ($lines) => collect($lines)->contains(fn ($l) => str_contains($l, 'different length'))));
 });
 
-it('rejects a custom compare range that overlaps the current range', function () {
+it('shows a non-fatal note instead of erroring when a custom compare range overlaps the current range', function () {
     $current = CarbonImmutable::parse('2026-07-08');
 
     $this->actingAs(staffUser(Role::DIRECTOR))
@@ -226,19 +226,21 @@ it('rejects a custom compare range that overlaps the current range', function ()
             'compare_start' => $current->toDateString(),
             'compare_end' => $current->addDays(2)->toDateString(),
         ]))
-        ->assertStatus(422);
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where(
+            'preview.filterLines',
+            fn ($lines) => collect($lines)->contains(fn ($l) => str_contains($l, 'overlaps'))
+        ));
 });
 
-it('rejects same_semester_last_year when no matching term exists, with the exact message', function () {
+it('flashes a validation error instead of erroring when same_semester_last_year has no matching term', function () {
     $current = CarbonImmutable::parse('2026-07-15');
 
-    $response = $this->actingAs(staffUser(Role::DIRECTOR))
+    $this->actingAs(staffUser(Role::DIRECTOR))
         ->get(route('reports.disease-trend', [
             'start_date' => $current->toDateString(),
             'end_date' => $current->addDays(6)->toDateString(),
             'compare' => 'same_semester_last_year',
-        ]));
-
-    $response->assertStatus(422);
-    expect($response->getContent())->toContain('No matching semester found for the previous school year.');
+        ]))
+        ->assertSessionHasErrors('compare');
 });

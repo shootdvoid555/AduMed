@@ -36,7 +36,7 @@ interface Approver {
 
 const props = defineProps<{
     clinics: { id: number; name: string }[];
-    filters: { clinic_id?: number | null; months_window?: number };
+    filters: { clinic_id?: number | null; expiry_window?: string; expiry_from?: string; expiry_to?: string };
     rows: ExpiringMedicineRow[];
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
@@ -44,11 +44,26 @@ const props = defineProps<{
 
 const canPickClinic = computed(() => usePage().props.auth.staff?.clinic_branch == null);
 
-const selectedWindow = ref<number>(props.filters.months_window || 3);
+const windowOptions = [
+    { value: 'next_week', label: 'Next week' },
+    { value: 'next_month', label: 'Next month' },
+    { value: '3_months', label: '3 months' },
+    { value: '6_months', label: '6 months' },
+    { value: '12_months', label: '12 months' },
+    { value: 'custom', label: 'Custom range' },
+];
+
+const selectedWindow = ref<string>(props.filters.expiry_window || 'next_month');
+const customFrom = ref<string>(props.filters.expiry_from || '');
+const customTo = ref<string>(props.filters.expiry_to || '');
+
+const serverErrors = computed(() => (usePage().props?.errors ?? {}) as Record<string, string>);
 
 const exportParams = computed(() => ({
     clinic_id: props.filters.clinic_id,
-    months_window: selectedWindow.value,
+    expiry_window: selectedWindow.value,
+    expiry_from: selectedWindow.value === 'custom' ? customFrom.value : undefined,
+    expiry_to: selectedWindow.value === 'custom' ? customTo.value : undefined,
 }));
 
 const columns = [
@@ -64,12 +79,14 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         route('reports.expiring-medicines'),
         {
             clinic_id: payload.clinic_id,
-            months_window: selectedWindow.value,
+            expiry_window: selectedWindow.value,
+            expiry_from: selectedWindow.value === 'custom' ? customFrom.value : undefined,
+            expiry_to: selectedWindow.value === 'custom' ? customTo.value : undefined,
         },
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'preview'],
+            only: ['rows', 'filters', 'preview', 'errors'],
         },
     );
 }
@@ -98,14 +115,30 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                     <div>
                         <label for="expiring-report-window" class="block text-xs font-medium text-slate-500">Time to Expiry</label>
                         <select id="expiring-report-window"
-                            v-model.number="selectedWindow"
+                            v-model="selectedWindow"
                             class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                         >
-                            <option :value="3">3 months</option>
-                            <option :value="6">6 months</option>
-                            <option :value="12">12 months</option>
+                            <option v-for="option in windowOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                         </select>
+                        <p v-if="serverErrors.expiry_window" class="mt-1 text-xs text-red-600">{{ serverErrors.expiry_window }}</p>
                     </div>
+
+                    <template v-if="selectedWindow === 'custom'">
+                        <div>
+                            <label for="expiring-report-from" class="block text-xs font-medium text-slate-500">From</label>
+                            <input id="expiring-report-from" type="date" v-model="customFrom"
+                                class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <p v-if="serverErrors.expiry_from" class="mt-1 text-xs text-red-600">{{ serverErrors.expiry_from }}</p>
+                        </div>
+                        <div>
+                            <label for="expiring-report-to" class="block text-xs font-medium text-slate-500">To</label>
+                            <input id="expiring-report-to" type="date" v-model="customTo"
+                                class="mt-1 rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <p v-if="serverErrors.expiry_to" class="mt-1 text-xs text-red-600">{{ serverErrors.expiry_to }}</p>
+                        </div>
+                    </template>
                 </template>
             </ReportFilterBar>
 

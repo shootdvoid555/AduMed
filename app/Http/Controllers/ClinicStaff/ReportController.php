@@ -5,7 +5,6 @@ namespace App\Http\Controllers\ClinicStaff;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicTerm;
 use App\Models\ApeRecord;
-use App\Models\Clinic;
 use App\Models\InventoryItem;
 use App\Services\Analytics\AnalyticsQueryService;
 use App\Services\Reports\Definitions\ApeCompliance;
@@ -18,7 +17,9 @@ use App\Services\Reports\ReportRegistry;
 use App\Support\AcademicYear;
 use App\Support\Reports\ReportRange;
 use App\Support\Reports\ReportScope;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,7 +47,7 @@ class ReportController extends Controller
             'totals' => $table['totals'],
             'provenance' => app(AnalyticsQueryService::class)->provenance(),
             'scopeLabel' => ReportScope::label($clinicId),
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'supportsCompare' => $def->supportsCompare(),
             'availableCompare' => $this->compareOptions($def, $range),
             'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
@@ -61,12 +62,12 @@ class ReportController extends Controller
 
         return Inertia::render('ClinicStaff/Reports/OutbreakMonitoringReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinics' => ReportScope::lockedOptions(),
             'filters' => $filters,
             'columns' => $table['columns'],
             'rows' => $table['rows'],
             'totals' => $table['totals'],
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'supportsCompare' => $def->supportsCompare(),
             'availableCompare' => $this->compareOptions($def, $range),
             'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
@@ -81,12 +82,12 @@ class ReportController extends Controller
 
         return Inertia::render('ClinicStaff/Reports/PatientDemographicsReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinics' => ReportScope::lockedOptions(),
             'filters' => $filters,
             'columns' => $table['columns'],
             'rows' => $table['rows'],
             'totals' => $table['totals'],
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'supportsCompare' => $def->supportsCompare(),
             'availableCompare' => $this->compareOptions($def, $range),
             'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
@@ -98,11 +99,11 @@ class ReportController extends Controller
         [$filters, , $clinicId] = $this->prepare($request);
 
         return Inertia::render('ClinicStaff/Reports/InventoryStatusReport', [
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinics' => ReportScope::lockedOptions(),
             'categories' => InventoryItem::distinct()->pluck('category'),
             'filters' => $filters,
             'rows' => ReportRegistry::find('inventory-status')->rows($filters, null, $clinicId),
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'preview' => $this->documentBuilder->meta($filters, null, null, $clinicId, null, true),
         ]);
     }
@@ -119,14 +120,14 @@ class ReportController extends Controller
 
         return Inertia::render('ClinicStaff/Reports/DispensationSummaryReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinics' => ReportScope::lockedOptions(),
             'categories' => InventoryItem::distinct()->pluck('category'),
             'filters' => $filters,
             'columns' => $table['columns'],
             'rows' => $table['rows'],
             'totals' => $table['totals'],
             'warnings' => $warnings,
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'supportsCompare' => $definition->supportsCompare(),
             'availableCompare' => $this->compareOptions($definition, $range),
             'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
@@ -136,12 +137,13 @@ class ReportController extends Controller
     public function expiringMedicines(Request $request): Response
     {
         [$filters, , $clinicId] = $this->prepare($request);
+        self::resolveExpiryWindow($filters);
 
         return Inertia::render('ClinicStaff/Reports/ExpiringMedicinesReport', [
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinics' => ReportScope::lockedOptions(),
             'filters' => $filters,
             'rows' => ReportRegistry::find('expiring-medicines')->rows($filters, null, $clinicId),
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'preview' => $this->documentBuilder->meta($filters, null, null, $clinicId, null, true),
         ]);
     }
@@ -154,12 +156,12 @@ class ReportController extends Controller
 
         return Inertia::render('ClinicStaff/Reports/FootTrafficReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinics' => ReportScope::lockedOptions(),
             'filters' => $filters,
             'columns' => $table['columns'],
             'rows' => $table['rows'],
             'totals' => $table['totals'],
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'supportsCompare' => $definition->supportsCompare(),
             'availableCompare' => $this->compareOptions($definition, $range),
             'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
@@ -168,6 +170,9 @@ class ReportController extends Controller
 
     public function apeCompliance(Request $request): Response
     {
+        // APE Compliance has no clinic/branch dimension in its data model
+        // (ApeRecord/Student/Employee are university-wide); every role sees
+        // the full population, by design. See the PR description.
         [$filters] = $this->prepare($request);
 
         $definition = app(ApeCompliance::class);
@@ -207,12 +212,12 @@ class ReportController extends Controller
 
         return Inertia::render('ClinicStaff/Reports/ProviderUtilizationReport', [
             'academicTerms' => AcademicTerm::with('periods')->orderByDesc('start_date')->get(),
-            'clinics' => Clinic::orderBy('name')->get(['id', 'name']),
+            'clinics' => ReportScope::lockedOptions(),
             'filters' => $filters,
             'rows' => ReportRegistry::find('provider-utilization')->rows($filters, $range, $clinicId),
             'byStaffColumns' => $byStaffColumns,
             'byStaffRows' => $byStaffRows,
-            'approvers' => DocumentBuilder::approvers(),
+            'approvers' => DocumentBuilder::approvers($clinicId),
             'supportsCompare' => $definition->supportsCompare(),
             'availableCompare' => $this->compareOptions($definition, $range),
             'preview' => $this->documentBuilder->meta($filters, $range, $compareRange, $clinicId, null, true),
@@ -263,7 +268,9 @@ class ReportController extends Controller
             'clinic_id' => ['nullable', 'integer', 'exists:clinics,id'],
             'category' => ['nullable', 'string'],
             'stock_status' => ['nullable', 'string', 'in:all,in_stock,out_of_stock'],
-            'months_window' => ['nullable', 'integer', 'in:3,6,12'],
+            'expiry_window' => ['nullable', 'string', 'in:next_week,next_month,3_months,6_months,12_months,custom'],
+            'expiry_from' => ['nullable', 'date', 'required_if:expiry_window,custom'],
+            'expiry_to' => ['nullable', 'date', 'required_if:expiry_window,custom', 'after_or_equal:expiry_from'],
             'academic_year' => ['nullable', 'string'],
             'compliance_status' => ['nullable', 'string', 'in:pending,cleared'],
             'source' => ['nullable', 'string', 'in:all,online,walk_in'],
@@ -290,13 +297,7 @@ class ReportController extends Controller
         }
 
         if ($mode === 'custom') {
-            $compareRange = ReportRange::fromInput($filters['compare_start'] ?? null, $filters['compare_end'] ?? null);
-
-            if ($compareRange && $compareRange->start->lte($range->end) && $range->start->lte($compareRange->end)) {
-                abort(422, 'The compared range overlaps the current range.');
-            }
-
-            return $compareRange;
+            return ReportRange::fromInput($filters['compare_start'] ?? null, $filters['compare_end'] ?? null);
         }
 
         $compareRange = match ($mode) {
@@ -308,10 +309,45 @@ class ReportController extends Controller
         };
 
         if ($mode === 'same_semester_last_year' && ! $compareRange) {
-            abort(422, 'No matching semester found for the previous school year.');
+            throw ValidationException::withMessages([
+                'compare' => 'No matching semester found for the previous school year.',
+            ]);
         }
 
         return $compareRange;
+    }
+
+    /**
+     * Resolves Expiring Medicines' expiry_window filter into concrete
+     * expiry_from/expiry_to (Y-m-d) values merged back into $filters,
+     * mirroring how prepare() merges the main date range. Shared by the
+     * report page and ReportExportController so both resolve the same
+     * window. A no-op for every other report (the filter keys are absent).
+     */
+    public static function resolveExpiryWindow(array &$filters): void
+    {
+        $window = $filters['expiry_window'] ?? 'next_month';
+        $filters['expiry_window'] = $window;
+
+        if ($window === 'custom') {
+            $range = ReportRange::fromInput($filters['expiry_from'] ?? null, $filters['expiry_to'] ?? null);
+        } elseif ($window === 'next_week') {
+            $range = ReportRange::fromToday(7);
+        } else {
+            $start = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+            $end = match ($window) {
+                '3_months' => $start->addMonthsNoOverflow(3),
+                '6_months' => $start->addMonthsNoOverflow(6),
+                '12_months' => $start->addMonthsNoOverflow(12),
+                default => $start->addMonthNoOverflow(),
+            };
+            $range = new ReportRange($start, $end->endOfDay());
+        }
+
+        if ($range) {
+            $filters['expiry_from'] = $range->start->toDateString();
+            $filters['expiry_to'] = $range->end->toDateString();
+        }
     }
 
     /**

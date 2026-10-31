@@ -24,6 +24,9 @@ class ReportExportController extends Controller
     {
         $def = ReportRegistry::find($report);
         $filters = ReportController::validatedFilters($request);          // same rules as the page (task 3)
+        if ($report === 'expiring-medicines') {
+            ReportController::resolveExpiryWindow($filters);
+        }
         $range = ReportRange::fromInput($filters['start_date'] ?? null, $filters['end_date'] ?? null);
         $clinicId = ReportScope::resolve($def, $filters['clinic_id'] ?? null);   // same rule as the page
         $compareRange = ReportController::resolveCompareRange($filters, $range);   // same rule and 422s as the page

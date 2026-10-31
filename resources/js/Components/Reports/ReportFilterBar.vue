@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import ReportSwitcher from '@/Components/Reports/ReportSwitcher.vue';
 import ExportMenu from '@/Components/Reports/ExportMenu.vue';
@@ -84,6 +85,8 @@ const customEndDate = ref<string>('');
 
 const selectedClinicId = ref<number | null>(null);
 const error = ref('');
+
+const serverErrors = computed(() => (usePage().props?.errors ?? {}) as Record<string, string>);
 
 const selectedCompare = ref<string>('none');
 const compareStart = ref<string>('');
@@ -283,20 +286,23 @@ function runReport(): void {
                         {{ option.label }}
                     </option>
                 </select>
+                <p v-if="serverErrors.compare" class="mt-1 text-xs text-red-600">{{ serverErrors.compare }}</p>
             </div>
 
             <template v-if="supportsCompare && selectedCompare === 'custom'">
                 <div>
                     <label :for="`${uid}-compare-start`" class="block text-xs font-medium text-slate-500">Compare Start</label>
                     <input :id="`${uid}-compare-start`" v-model="compareStart" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
+                    <p v-if="serverErrors.compare_start" class="mt-1 text-xs text-red-600">{{ serverErrors.compare_start }}</p>
                 </div>
                 <div>
                     <label :for="`${uid}-compare-end`" class="block text-xs font-medium text-slate-500">Compare End</label>
                     <input :id="`${uid}-compare-end`" v-model="compareEnd" type="date" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600" />
+                    <p v-if="serverErrors.compare_end" class="mt-1 text-xs text-red-600">{{ serverErrors.compare_end }}</p>
                 </div>
             </template>
 
-            <div v-if="!hideClinicFilter">
+            <div v-if="!hideClinicFilter && clinics.length > 1">
                 <label :for="`${uid}-clinic-branch`" class="block text-xs font-medium text-slate-500">Clinic Branch</label>
                 <select :id="`${uid}-clinic-branch`" v-model="selectedClinicId" class="mt-1 block rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
                     <option :value="null">All Branches</option>
@@ -304,6 +310,10 @@ function runReport(): void {
                         {{ clinic.name }}
                     </option>
                 </select>
+            </div>
+            <div v-else-if="!hideClinicFilter && clinics.length === 1">
+                <span class="block text-xs font-medium text-slate-500">Clinic Branch</span>
+                <p class="mt-1 py-1.5 text-sm text-slate-700">{{ clinics[0].name }}</p>
             </div>
         </div>
 
