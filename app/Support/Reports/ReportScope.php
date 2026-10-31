@@ -86,6 +86,32 @@ final class ReportScope
         return $options;
     }
 
+    /**
+     * The dropdown options clinicLock() will actually honor: a branch user
+     * sees only their own branch (no "All Satellites"), global staff see
+     * "All Satellites" plus every active clinic.
+     */
+    public static function lockedOptions(): array
+    {
+        $staff = auth()->user()?->clinicStaff;
+        $isGlobal = ! $staff || $staff->role === Role::SUPER_ADMIN || $staff->isGlobal();
+
+        if ($isGlobal) {
+            $options = [['id' => null, 'name' => 'All Satellites (university-wide)']];
+            foreach (Clinic::where('is_active', true)->orderBy('name')->get(['id', 'name']) as $clinic) {
+                $options[] = ['id' => $clinic->id, 'name' => $clinic->name];
+            }
+
+            return $options;
+        }
+
+        if ($staff->clinic_id && $clinic = Clinic::find($staff->clinic_id)) {
+            return [['id' => $clinic->id, 'name' => $clinic->name]];
+        }
+
+        return [];
+    }
+
     /** "All Satellites" or the clinic's name, for report headers and (later) exports. */
     public static function label(?int $clinicId): string
     {

@@ -101,4 +101,18 @@ final class ReportRange
     {
         return ['start_date' => $this->start->toDateString(), 'end_date' => $this->end->toDateString()];
     }
+
+    /** Whether any day is shared between this range and the other. */
+    public function overlaps(self $other): bool
+    {
+        return $this->start->lte($other->end) && $other->start->lte($this->end);
+    }
+
+    /** From the start of today through the end of today + $days. */
+    public static function fromToday(int $days): self
+    {
+        $start = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+
+        return new self($start, $start->addDays($days)->endOfDay());
+    }
 }

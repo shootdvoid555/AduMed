@@ -33,9 +33,7 @@ final class DocumentBuilder
         $staff = $user?->clinicStaff;
 
         $filterLines = $this->filterLines($filters);
-        if ($table['note']) {
-            $filterLines[] = $table['note'];
-        }
+        $filterLines = array_merge($filterLines, $table['notes']);
 
         return new ReportDocument(
             title: $def->title(),
@@ -49,7 +47,7 @@ final class DocumentBuilder
             generatedAt: CarbonImmutable::now(config('app.timezone')),
             generatedBy: $user?->name ?? 'Unknown',
             generatedByRole: Role::LABELS[$staff?->role ?? ''] ?? '',
-            approvedBy: $showApproved ? $this->approver($approverId) : null,
+            approvedBy: $showApproved ? $this->approver($approverId, $clinicId) : null,
             totalRows: $totalRows,
             truncated: $totalRows > $rowCap,
             sections: $sections,
@@ -63,7 +61,7 @@ final class DocumentBuilder
      * table. Used by both build() (export) and ReportController (screen), so
      * all three outputs always agree.
      *
-     * @return array{columns: array, rows: array, totals: ?array, compareLine: ?string, note: ?string}
+     * @return array{columns: array, rows: array, totals: ?array, compareLine: ?string, notes: list<string>}
      */
     public function tableData(ReportDefinition $def, array $filters, ?ReportRange $range, ?ReportRange $compareRange, ?int $clinicId): array
     {
@@ -80,7 +78,7 @@ final class DocumentBuilder
                 'rows' => $rows->all(),
                 'totals' => $this->totals($columns, $rows),
                 'compareLine' => null,
-                'note' => null,
+                'notes' => [],
             ];
         }
 
@@ -105,7 +103,7 @@ final class DocumentBuilder
             'rows' => $table['rows'],
             'totals' => $table['totals'],
             'compareLine' => 'Compared with '.$compareRange->label(),
-            'note' => $this->compareNote($range, $compareRange),
+            'notes' => $this->compareNotes($range, $compareRange),
         ];
     }
 
@@ -149,13 +147,24 @@ final class DocumentBuilder
         ];
     }
 
-    private function compareNote(?ReportRange $range, ?ReportRange $compareRange): ?string
+    /** @return list<string> */
+    private function compareNotes(?ReportRange $range, ?ReportRange $compareRange): array
     {
-        if (! $range || ! $compareRange || $range->days() === $compareRange->days()) {
-            return null;
+        if (! $range || ! $compareRange) {
+            return [];
         }
 
-        return "The compared period has a different length ({$range->days()} days vs {$compareRange->days()} days).";
+        $notes = [];
+
+        if ($range->overlaps($compareRange)) {
+            $notes[] = 'The compared period overlaps the current period.';
+        }
+
+        if ($range->days() !== $compareRange->days()) {
+            $notes[] = "The compared period has a different length ({$range->days()} days vs {$compareRange->days()} days).";
+        }
+
+        return $notes;
     }
 
     /**
@@ -176,9 +185,7 @@ final class DocumentBuilder
 
         if ($compareRange) {
             $compareLine = 'Compared with '.$compareRange->label();
-            if ($note = $this->compareNote($range, $compareRange)) {
-                $filterLines[] = $note;
-            }
+            $filterLines = array_merge($filterLines, $this->compareNotes($range, $compareRange));
         }
 
         return [
@@ -189,7 +196,7 @@ final class DocumentBuilder
             'generatedAt' => CarbonImmutable::now(config('app.timezone'))->toIso8601String(),
             'generatedBy' => $user?->name ?? 'Unknown',
             'generatedByRole' => Role::LABELS[$staff?->role ?? ''] ?? '',
-            'approvedBy' => $showApproved ? $this->approver($approverId) : null,
+            'approvedBy' => $showApproved ? $this->approver($approverId, $clinicId) : null,
         ];
     }
 
@@ -231,20 +238,27 @@ final class DocumentBuilder
     }
 
     /** Server lookup by id. The client never sends a name. */
-    private function approver(?int $id): ?array
+    private function approver(?int $id, ?int $clinicId = null): ?array
     {
         $q = ClinicStaff::query()->with('user:id,name')->where('is_active', true)
             ->whereIn('role', self::APPROVER_ROLES);   // an id outside these roles is ignored
+        if ($clinicId !== null) {
+            $q->where(fn ($q) => $q->where('clinic_id', $clinicId)->orWhereNull('clinic_id'));
+        }
         $staff = ($id ? (clone $q)->find($id) : null) ?? (clone $q)->where('role', Role::DIRECTOR)->first();
 
         return $staff?->user ? ['name' => $staff->user->name, 'role' => Role::LABELS[$staff->role] ?? ''] : null;
     }
 
     /** Eligible staff for the dropdown, Director first as the default. */
-    public static function approvers(): array
+    public static function approvers(?int $clinicId = null): array
     {
-        $list = ClinicStaff::query()->with('user:id,name')->where('is_active', true)
-            ->whereIn('role', self::APPROVER_ROLES)->get()
+        $q = ClinicStaff::query()->with('user:id,name')->where('is_active', true)
+            ->whereIn('role', self::APPROVER_ROLES);
+        if ($clinicId !== null) {
+            $q->where(fn ($q) => $q->where('clinic_id', $clinicId)->orWhereNull('clinic_id'));
+        }
+        $list = $q->get()
             ->filter(fn ($s) => $s->user)
             ->map(fn ($s) => ['id' => $s->id, 'name' => $s->user->name, 'role' => $s->role, 'role_label' => Role::LABELS[$s->role] ?? ucfirst((string) $s->role)])
             ->sortBy(fn ($a) => [$a['role'] === Role::DIRECTOR ? 0 : 1, $a['name']])
@@ -286,6 +300,21 @@ final class DocumentBuilder
         };
         if ($sourceLabel) {
             $lines[] = $sourceLabel;
+        }
+
+        if (! empty($f['expiry_window']) && ! empty($f['expiry_from']) && ! empty($f['expiry_to'])) {
+            $windowLabel = match ($f['expiry_window']) {
+                'next_week' => 'Next week',
+                'next_month' => 'Next month',
+                '3_months' => '3 months',
+                '6_months' => '6 months',
+                '12_months' => '12 months',
+                'custom' => 'Custom range',
+                default => $f['expiry_window'],
+            };
+            $from = CarbonImmutable::parse($f['expiry_from'])->format('M j, Y');
+            $to = CarbonImmutable::parse($f['expiry_to'])->format('M j, Y');
+            $lines[] = "Expiring from {$from} to {$to} ({$windowLabel})";
         }
 
         return $lines;

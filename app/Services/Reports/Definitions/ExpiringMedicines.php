@@ -7,6 +7,7 @@ use App\Models\Scopes\ClinicScope;
 use App\Services\Reports\Definitions\Concerns\NoCompare;
 use App\Services\Reports\ReportDefinition;
 use App\Support\Reports\ReportRange;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 final class ExpiringMedicines implements ReportDefinition
@@ -41,12 +42,19 @@ final class ExpiringMedicines implements ReportDefinition
 
     public function rows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
     {
-        $monthsWindow = (int) ($filters['months_window'] ?? 3);
-
         $query = InventoryBatch::query()
             ->with(['item' => fn ($q) => $q->withoutGlobalScope(ClinicScope::class)])
-            ->where('expiry_date', '<=', now()->addMonths($monthsWindow))
             ->where('quantity_remaining', '>', 0);
+
+        // No lower bound: already-expired batches are always included,
+        // labeled 'expired' below. Only the forward (upper) bound comes from
+        // the resolved expiry window.
+        if (! empty($filters['expiry_to'])) {
+            // The column stores a full "Y-m-d H:i:s" value at midnight, so a
+            // bare "Y-m-d" bound would lexicographically exclude that exact
+            // day (it sorts after its own midnight timestamp).
+            $query->where('expiry_date', '<=', CarbonImmutable::parse($filters['expiry_to'])->endOfDay());
+        }
 
         if ($clinicId) {
             $query->whereHas('item', fn ($q) => $q->withoutGlobalScope(ClinicScope::class)->where('clinic_id', $clinicId));
