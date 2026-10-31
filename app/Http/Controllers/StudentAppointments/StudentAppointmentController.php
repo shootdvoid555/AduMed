@@ -190,6 +190,14 @@ class StudentAppointmentController extends Controller
 
         $old = $studentAppointment->status;
 
+        // A visit that is over (or was never going ahead) is history, not
+        // something to cancel; overwriting it would erase that record.
+        if (! in_array($old, StudentAppointment::CANCELLABLE_STATUSES, true)) {
+            return redirect()
+                ->route($this->patientType($patient).'.appointments.index')
+                ->with('status', 'This appointment can no longer be cancelled.');
+        }
+
         if ($old === 'pending') {
             $studentAppointment->delete();
             Audit::record(AuditLog::APPOINTMENT_CANCELLED, $studentAppointment, ['status' => [$old, 'cancelled'], 'by' => 'patient', 'deleted' => true]);

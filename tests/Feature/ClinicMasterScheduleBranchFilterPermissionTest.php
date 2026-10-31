@@ -154,7 +154,9 @@ it('ignores the branch query param on availability writes for a global-access st
     expect(ClinicAvailability::query()->count())->toBe(0);
 });
 
-it('lets a branch-scoped staff member with the permission write availability to another branch', function () {
+// The branch filter is view-only: writing another branch's availability
+// needs CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT (ScheduleBranchManagementTest).
+it('does not let the branch filter alone write availability to another branch', function () {
     $user = branchScopedStaffUser('SV');
     grantPermission($user, Permission::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER);
 
@@ -162,22 +164,24 @@ it('lets a branch-scoped staff member with the permission write availability to 
         'date' => now()->addDay()->toDateString(),
         'is_open' => true,
         'slots' => ['09:00'],
-    ])->assertOk();
+    ])->assertForbidden();
 
-    expect(ClinicAvailability::query()->where('clinic_branch', 'ST')->exists())->toBeTrue();
+    expect(ClinicAvailability::query()->where('clinic_branch', 'ST')->exists())->toBeFalse();
 });
 
-it('ignores the branch query param on availability writes for a branch-scoped staff member without the permission', function () {
+// Refused rather than silently redirected to the caller's own branch, so a
+// write meant for another branch can never land on (and reject bookings in)
+// the wrong one.
+it('refuses an availability write naming another branch for a branch-scoped staff member without the permission', function () {
     $user = branchScopedStaffUser('SV');
 
     $this->actingAs($user)->postJson('/clinic/availabilities?branch=ST', [
         'date' => now()->addDay()->toDateString(),
         'is_open' => true,
         'slots' => ['09:00'],
-    ])->assertOk();
+    ])->assertForbidden();
 
-    expect(ClinicAvailability::query()->where('clinic_branch', 'ST')->exists())->toBeFalse();
-    expect(ClinicAvailability::query()->where('clinic_branch', 'SV')->exists())->toBeTrue();
+    expect(ClinicAvailability::query()->count())->toBe(0);
 });
 
 it('ignores the branch query param on the schedule snapshot endpoint for a branch-scoped staff member without the permission', function () {
@@ -339,8 +343,15 @@ it('keeps a CS-scoped staff member locked to CS Clinic even when ST Clinic is re
         ->assertOk();
 
     // The write endpoint is the simplest way to prove the API layer also
-    // resolves to the staff member's own clinic name, not the requested one.
+    // resolves to the staff member's own clinic name: naming another branch is
+    // refused, and an unnamed write lands on CS Clinic.
     $this->actingAs($user)->postJson('/clinic/availabilities?branch=ST Clinic', [
+        'date' => now()->addDay()->toDateString(),
+        'is_open' => true,
+        'slots' => ['09:00'],
+    ])->assertForbidden();
+
+    $this->actingAs($user)->postJson('/clinic/availabilities', [
         'date' => now()->addDay()->toDateString(),
         'is_open' => true,
         'slots' => ['09:00'],

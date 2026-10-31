@@ -44,9 +44,21 @@ const props = defineProps<{
     };
     clinicBranch: string | null;
     canToggleBranch: boolean;
+    /** Server-derived: whether the branch in view may be changed, not just seen. */
+    canManageBranch: boolean;
+    staffBranch: string | null;
+    canManageOtherBranches: boolean;
     availableBranches: string[];
     trafficStatus: TrafficStatus | null;
 }>();
+
+/** Per-request counterpart of canManageBranch for the sidebar, which can list
+ *  several branches. Mirrors PermissionResolver::canManageBranch(); the
+ *  endpoints enforce it regardless. */
+const canManageRequestBranch = (branch: string | null): boolean =>
+    props.staffBranch === null ||
+    (branch !== null &&
+        (branch === props.staffBranch || props.canManageOtherBranches));
 
 /** The branch currently in view. Scoped staff are always pinned to their own; only
  *  global-access staff (canToggleBranch) can move this via selectBranch(). */
@@ -668,6 +680,7 @@ const handleSubmitCloseRemark = async () => {
                         :can-toggle-branch="props.canToggleBranch"
                         :available-branches="props.availableBranches"
                         :selected-branch="selectedBranch"
+                        :can-manage="props.canManageBranch"
                         @toggle-slot="toggleSlot"
                         @save-manage-selections="saveManageSelectionsHandler"
                         @cancel-manage="cancelManage"
@@ -682,6 +695,7 @@ const handleSubmitCloseRemark = async () => {
                     <PendingRequestsSidebar
                         :pending-requests="pendingRequestsLive"
                         :can-offer-slot="hasOfferableSlot"
+                        :can-manage="canManageRequestBranch"
                         @approve="handleSingleApprove"
                         @reject="handleReject"
                         @reschedule="handleReschedule"

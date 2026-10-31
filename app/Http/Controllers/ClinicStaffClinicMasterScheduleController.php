@@ -58,6 +58,13 @@ class ClinicStaffClinicMasterScheduleController extends Controller
             ],
             'clinicBranch' => $branch,
             'canToggleBranch' => $canToggleBranch,
+            // Whether the branch in view can be changed, plus what the sidebar
+            // needs to answer the same per request (it can list several
+            // branches). Mirrors PermissionResolver::canManageBranch(); the
+            // endpoints enforce it regardless.
+            'canManageBranch' => $this->permissions->canManageBranch($staff, $branch),
+            'staffBranch' => $ownBranch,
+            'canManageOtherBranches' => $this->permissions->has($staff, Permission::CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT),
             // Branch assignment (Staff Management) stores the clinic's full name
             // (e.g. "CS Clinic") in clinic_branch, not a short code — availableBranches
             // must speak the same vocabulary or a staff member's own branch never

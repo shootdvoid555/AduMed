@@ -59,6 +59,32 @@ class PermissionResolver
     }
 
     /**
+     * Whether the staff member may change the schedule (appointments and
+     * availability) of $branch. Global staff may change any branch, and
+     * only they may act on null (all branches / unassigned). Branch-scoped
+     * staff may change their own branch, or another specific branch with
+     * CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT. Viewing is a separate question
+     * (CLINIC_MASTER_SCHEDULE_BRANCH_FILTER).
+     */
+    public function canManageBranch(?ClinicStaff $staff, ?string $branch): bool
+    {
+        if (! $staff || $this->resolve($staff) === []) {
+            return false;
+        }
+
+        if ($staff->isGlobal()) {
+            return true;
+        }
+
+        if ($branch === null) {
+            return false;
+        }
+
+        return $branch === $staff->clinic_branch
+            || $this->has($staff, Permission::CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT);
+    }
+
+    /**
      * The route name a staff member should land on — after login, and via
      * the navbar logo — given their actual permissions. See
      * Permission::LANDING_ROUTES for the priority order.
