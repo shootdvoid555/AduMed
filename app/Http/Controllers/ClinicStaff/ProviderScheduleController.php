@@ -11,9 +11,6 @@ use Inertia\Inertia;
 
 class ProviderScheduleController extends Controller
 {
-    private const PHYSICIAN_TYPES = ['General'];
-    private const DENTIST_TYPES   = ['Cleaning', 'Pasta'];
-
     public function index(Request $request, string $specialty)
     {
         $this->validateSpecialty($specialty);
@@ -112,6 +109,6 @@ class ProviderScheduleController extends Controller
 
     private function typesForSpecialty(string $specialty): array
     {
-        return $specialty === 'physician' ? self::PHYSICIAN_TYPES : self::DENTIST_TYPES;
+        return StudentAppointment::typesForSpecialty($specialty);
     }
 }

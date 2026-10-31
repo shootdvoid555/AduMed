@@ -203,6 +203,42 @@ class StudentAppointment extends Model
     public const DENTAL_SERVICE_TYPES = ['Cleaning', 'Pasta'];
 
     /**
+     * Appointment types a physician sees and handles.
+     */
+    public const PHYSICIAN_SERVICE_TYPES = ['General'];
+
+    /**
+     * Moves the provider status endpoint may make, keyed by current status.
+     * Anything slot-releasing is absent on purpose: bringing a cancelled,
+     * rejected or rescheduled row back would reclaim a slot without the
+     * booking checks. 'missed' is terminal: the scheduler sets it 30 minutes
+     * after the slot, and a late patient is recorded as a walk-in instead.
+     */
+    public const STATUS_TRANSITIONS = [
+        'approved' => ['completed', 'missed'],
+    ];
+
+    /**
+     * Statuses a patient may still cancel from.
+     */
+    public const CANCELLABLE_STATUSES = ['pending', 'approved', 'rescheduled'];
+
+    /**
+     * Appointment types handled by a provider specialty ('physician' or 'dentist').
+     *
+     * @return list<string>
+     */
+    public static function typesForSpecialty(string $specialty): array
+    {
+        return $specialty === 'physician' ? self::PHYSICIAN_SERVICE_TYPES : self::DENTAL_SERVICE_TYPES;
+    }
+
+    public static function canTransition(string $from, string $to): bool
+    {
+        return in_array($to, self::STATUS_TRANSITIONS[$from] ?? [], true);
+    }
+
+    /**
      * Appointments whose date falls in the range. The table has three date columns
      * (scheduled_at, appointment_date, created_at). Cancelled rows may have no slot
      * time, so fall back in that order. Use the same order in reportDate().

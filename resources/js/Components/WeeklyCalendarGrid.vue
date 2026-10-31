@@ -14,6 +14,8 @@ const props = defineProps<{
     canToggleBranch?: boolean;
     availableBranches?: string[];
     selectedBranch?: string;
+    // False when the branch in view is visible but not manageable.
+    canManage?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -57,8 +59,11 @@ const isPastDate = (date: Date) => {
     return value < today;
 };
 
-const canOpenSlots = computed(() => !!props.selectedBranch);
-const SELECT_SATELLITE_HINT = 'Select a Clinic Satellite first';
+const canOpenSlots = computed(() => !!props.selectedBranch && props.canManage !== false);
+const VIEW_ONLY_HINT = 'View only: you can\'t manage this branch\'s availability.';
+const SELECT_SATELLITE_HINT = computed(() =>
+    props.canManage === false ? VIEW_ONLY_HINT : 'Select a Clinic Satellite first',
+);
 
 /** A closed, future cell that can't be opened because no satellite is selected. */
 const isOpenBlocked = (dateKey: string, time: string, day: Date) =>
@@ -107,7 +112,8 @@ const getSlotClasses = (dateKey: string, time: string, day: Date) => {
             >
                 {{ branch }}
             </button>
-            <span v-if="!canOpenSlots" class="text-xs text-slate-400">Select a satellite to open slots.</span>
+            <span v-if="canManage === false" class="text-xs text-slate-400">{{ VIEW_ONLY_HINT }}</span>
+            <span v-else-if="!canOpenSlots" class="text-xs text-slate-400">Select a satellite to open slots.</span>
         </div>
 
         <div class="mt-3 overflow-x-auto overflow-y-hidden rounded-lg border border-slate-200 bg-white">

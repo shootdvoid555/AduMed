@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ClinicStaff;
 use App\Http\Controllers\Controller;
 use App\Jobs\NotifySlotClosureCancellationsJob;
 use App\Models\AuditLog;
+use App\Models\Clinic;
 use App\Models\ClinicAvailability;
 use App\Models\StudentAppointment;
 use App\Notifications\AppointmentStatusChangedNotification;
@@ -68,6 +69,38 @@ class ClinicMasterScheduleApiController extends Controller
         return $ownBranch;
     }
 
+    /**
+     * The branch an availability write should change. resolveBranchContext()
+     * answers what staff may *see*; this answers what they may *change*.
+     *
+     * Global staff keep exactly their view branch, including null (all
+     * branches). Branch-scoped staff always get a concrete branch: their own
+     * unless they name another, which needs the cross-branch management
+     * permission (403 without it) and an active clinic (422 otherwise).
+     * A missing or empty branch falls back to their own, never to null.
+     */
+    private function resolveWriteBranch(Request $request): ?string
+    {
+        $staff = $request->user()?->clinicStaff;
+
+        abort_unless($staff, 403);
+
+        if ($staff->isGlobal()) {
+            return $this->resolveBranchContext($request);
+        }
+
+        $requested = $request->query('branch') ?: $request->input('clinic_branch') ?: null;
+
+        if ($requested === null || $requested === $staff->clinic_branch) {
+            return $staff->clinic_branch;
+        }
+
+        abort_unless(is_string($requested) && $this->permissions->canManageBranch($staff, $requested), 403, 'You can only manage your own branch\'s schedule.');
+        abort_unless(Clinic::query()->where('is_active', true)->where('name', $requested)->exists(), 422, 'Unknown clinic branch.');
+
+        return $requested;
+    }
+
     public function updateStatus(Request $request, StudentAppointment $studentAppointment)
     {
         Gate::forUser($request->user())->authorize('manage', $studentAppointment);
@@ -76,13 +109,25 @@ class ClinicMasterScheduleApiController extends Controller
             'status' => ['required', 'string', 'in:approved,completed,missed'],
         ]);
 
-        if ($validated['status'] === 'completed') {
-            $studentAppointment->markCompleted($request->user()?->clinicStaff);
-        } else {
-            $old = $studentAppointment->status;
-            $studentAppointment->update(['status' => $validated['status']]);
-            Audit::record(AuditLog::APPOINTMENT_STATUS_CHANGED, $studentAppointment, ['status' => [$old, $validated['status']]]);
-        }
+        // Check and write under a row lock so two providers acting on the same
+        // appointment can't both pass the transition check.
+        $studentAppointment = DB::transaction(function () use ($request, $studentAppointment, $validated) {
+            $locked = StudentAppointment::query()->lockForUpdate()->findOrFail($studentAppointment->id);
+            $old = $locked->status;
+
+            if (! StudentAppointment::canTransition($old, $validated['status'])) {
+                abort(409, "Appointment cannot move from {$old} to {$validated['status']}.");
+            }
+
+            if ($validated['status'] === 'completed') {
+                $locked->markCompleted($request->user()?->clinicStaff);
+            } else {
+                $locked->update(['status' => $validated['status']]);
+                Audit::record(AuditLog::APPOINTMENT_STATUS_CHANGED, $locked, ['status' => [$old, $validated['status']]]);
+            }
+
+            return $locked;
+        });
 
         return response()->json(['ok' => true, 'status' => $studentAppointment->status]);
     }
@@ -414,7 +459,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $date = Carbon::parse($data['date'])->toDateString();
         $isOpen = (bool) $data['is_open'];
-        $branch = $this->resolveBranchContext($request);
+        $branch = $this->resolveWriteBranch($request);
 
         if ($isOpen && $branch === null) {
             return response()->json([
@@ -461,7 +506,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $remark = $data['remark'] ?? null;
         $closureNote = $remark ?? 'Appointment slot was closed by clinic staff.';
-        $branch = $this->resolveBranchContext($request);
+        $branch = $this->resolveWriteBranch($request);
 
         if ($branch === null && collect($data['updates'])->contains(fn ($row) => (bool) $row['is_open'])) {
             return response()->json([
@@ -550,6 +595,12 @@ class ClinicMasterScheduleApiController extends Controller
         if (! Schema::hasTable('clinic_availabilities')) {
             return response()->json(['ok' => false, 'message' => 'Availability calendar table is not migrated yet.'], 503);
         }
+
+        abort_unless(
+            $this->permissions->canManageBranch($request->user()?->clinicStaff, $clinicAvailability->clinic_branch),
+            403,
+            'You can only manage your own branch\'s schedule.',
+        );
 
         $clinicAvailability->delete();
 

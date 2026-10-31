@@ -19,12 +19,25 @@ final class Permission
     public const CLINIC_MASTER_SCHEDULE = 'clinic_master_schedule';
 
     /**
-     * Lets global-access staff (clinic_branch = null) switch the Master
-     * Schedule view between clinic branches. Meaningless without
-     * CLINIC_MASTER_SCHEDULE itself, and irrelevant to branch-scoped staff,
-     * who are always locked to their own branch regardless of this permission.
+     * Lets staff switch the Master Schedule view between clinic branches —
+     * global-access staff by default, branch-scoped staff via a per-staff
+     * override. Meaningless without CLINIC_MASTER_SCHEDULE itself.
+     *
+     * Visibility only: it never grants changes outside the staff member's
+     * branch. See CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT for that.
      */
     public const CLINIC_MASTER_SCHEDULE_BRANCH_FILTER = 'clinic_master_schedule_branch_filter';
+
+    /**
+     * Lets a branch-scoped staff member manage another branch's schedule:
+     * approve, reject, reschedule or set the status of its appointments, and
+     * open, close or delete its availability. Only a specific branch, never
+     * an all-branches write; those stay with global staff (clinic_branch =
+     * null), who need no key. No role gets it by default — grant it per staff
+     * member. It never lifts the route permissions or specialty limits.
+     * See PermissionResolver::canManageBranch().
+     */
+    public const CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT = 'clinic_cross_branch_schedule_management';
 
     /** Base/view tier for the Master Schedule's clinic traffic status card. */
     public const CLINIC_TRAFFIC_STATUS = 'clinic_traffic_status';
@@ -70,6 +83,7 @@ final class Permission
         self::REGISTER_PATIENT,
         self::CLINIC_MASTER_SCHEDULE,
         self::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER,
+        self::CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT,
         self::CLINIC_TRAFFIC_STATUS,
         self::CLINIC_TRAFFIC_STATUS_MANAGE,
         self::PHYSICIAN_SCHEDULE,
@@ -122,6 +136,7 @@ final class Permission
         self::REGISTER_PATIENT => 'Register Patient',
         self::CLINIC_MASTER_SCHEDULE => 'Master Schedule',
         self::CLINIC_MASTER_SCHEDULE_BRANCH_FILTER => 'Master Schedule — Branch Filter',
+        self::CLINIC_CROSS_BRANCH_SCHEDULE_MANAGEMENT => 'Master Schedule — Cross-Branch Management',
         self::CLINIC_TRAFFIC_STATUS => 'Clinic Traffic Status',
         self::CLINIC_TRAFFIC_STATUS_MANAGE => 'Clinic Traffic Status — Manage',
         self::PHYSICIAN_SCHEDULE => 'Physician Schedule',
