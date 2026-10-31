@@ -286,3 +286,75 @@ it('returns 404 for an unknown document id on every download route', function ()
         ->get(route('employee.ape.compliance.document.download', 999999))
         ->assertNotFound();
 });
+
+// --- framing: the preview modal loads these downloads in a same-origin iframe ----
+
+function dlAssertFraming(Illuminate\Testing\TestResponse $response, string $xFrameOptions, string $frameAncestors): void
+{
+    expect($response->headers->all('X-Frame-Options'))->toBe([$xFrameOptions])
+        ->and($response->headers->all('Content-Security-Policy-Report-Only'))->toHaveCount(1)
+        ->and($response->headers->has('Content-Security-Policy'))->toBeFalse();
+
+    preg_match_all('/frame-ancestors [^;]+/', (string) $response->headers->get('Content-Security-Policy-Report-Only'), $matches);
+    expect($matches[0])->toBe(["frame-ancestors {$frameAncestors}"]);
+}
+
+it('allows same-origin framing on every APE download route', function () {
+    $student = dlStudent(202600960);
+    $employee = dlEmployee(2026009600);
+    $studentDoc = dlDocumentFor($student);
+
+    dlAssertFraming(
+        test()->actingAs(dlStaff(Role::DIRECTOR))->get(route('ape.compliance.documents.download', $studentDoc))->assertOk(),
+        'SAMEORIGIN', "'self'",
+    );
+    Auth::forgetGuards();
+
+    dlAssertFraming(
+        test()->actingAs($student, 'student')->get(route('student.ape.compliance.document.download', $studentDoc))->assertOk(),
+        'SAMEORIGIN', "'self'",
+    );
+    Auth::forgetGuards();
+
+    dlAssertFraming(
+        test()->actingAs($employee, 'employee')->get(route('employee.ape.compliance.document.download', dlDocumentFor($employee)))->assertOk(),
+        'SAMEORIGIN', "'self'",
+    );
+});
+
+it('keeps denying framing on the APE pages that host the preview', function () {
+    dlAssertFraming(
+        test()->actingAs(dlStaff(Role::DIRECTOR))->get(route('ape.compliance.index'))->assertOk(),
+        'DENY', "'none'",
+    );
+});
+
+it('still refuses another patient’s document on a frameable route', function () {
+    $mine = dlStudent(202600961);
+    $other = dlStudent(202600962);
+
+    test()->actingAs($mine, 'student')
+        ->get(route('student.ape.compliance.document.download', dlDocumentFor($other)))
+        ->assertForbidden();
+});
+
+it('keeps the APE framing exception under the enforced production CSP', function () {
+    app()->detectEnvironment(fn () => 'production');
+    $student = dlStudent(202600963);
+    $document = dlDocumentFor($student);
+
+    $download = test()->withHeaders(['X-Forwarded-Proto' => 'https'])->actingAs($student, 'student')
+        ->get(route('student.ape.compliance.document.download', $document))
+        ->assertOk()
+        ->assertHeaderMissing('Content-Security-Policy-Report-Only');
+
+    expect($download->headers->all('X-Frame-Options'))->toBe(['SAMEORIGIN'])
+        ->and($download->headers->all('Content-Security-Policy'))->toHaveCount(1)
+        ->and((string) $download->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'self'");
+
+    $page = test()->withHeaders(['X-Forwarded-Proto' => 'https'])->actingAs($student, 'student')
+        ->get(route('student.appointments.index'));
+
+    expect($page->headers->all('X-Frame-Options'))->toBe(['DENY'])
+        ->and((string) $page->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'none'");
+});

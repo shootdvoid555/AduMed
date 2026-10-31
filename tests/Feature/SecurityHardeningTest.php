@@ -10,6 +10,65 @@ it('sets the baseline security headers on every response', function () {
         ->assertHeader('Content-Security-Policy-Report-Only');
 });
 
+it('stays report-only and adds the frame-src and object-src directives', function () {
+    $response = $this->get(route('login'))->assertHeaderMissing('Content-Security-Policy');
+    $policy = (string) $response->headers->get('Content-Security-Policy-Report-Only');
+
+    expect($policy)->toContain("frame-src 'self' blob:")
+        ->toContain("object-src 'none'")
+        ->toContain("style-src 'self' 'unsafe-inline' https://fonts.bunny.net");
+});
+
+it('denies all framing on ordinary pages, with one consistent header of each kind', function () {
+    $response = $this->get(route('login'));
+
+    expect($response->headers->all('X-Frame-Options'))->toBe(['DENY'])
+        ->and($response->headers->all('Content-Security-Policy-Report-Only'))->toHaveCount(1);
+
+    preg_match_all('/frame-ancestors [^;]+/', (string) $response->headers->get('Content-Security-Policy-Report-Only'), $matches);
+    expect($matches[0])->toBe(["frame-ancestors 'none'"]);
+});
+
+it('enforces the CSP in production, with no report-only copy and no dev-only sources', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    $response = $this->withHeaders(['X-Forwarded-Proto' => 'https'])->get(route('login'))
+        ->assertOk()
+        ->assertHeaderMissing('Content-Security-Policy-Report-Only');
+
+    expect($response->headers->all('Content-Security-Policy'))->toHaveCount(1)
+        ->and($response->headers->all('X-Frame-Options'))->toBe(['DENY']);
+
+    $policy = (string) $response->headers->get('Content-Security-Policy');
+    expect($policy)->toContain("frame-src 'self' blob:")
+        ->toContain("object-src 'none'")
+        ->toContain("frame-ancestors 'none'")
+        ->not->toContain('unsafe-eval')
+        ->not->toContain('ws:');
+
+    // Every inline script still carries the nonce the enforced header allows.
+    preg_match("/script-src [^;]*'nonce-([^']+)'/", $policy, $nonce);
+    preg_match_all('#<script\b(?![^>]*\bsrc\s*=)([^>]*)>#', $response->getContent(), $scripts);
+    expect($nonce[1] ?? '')->not->toBe('')
+        ->and($scripts[1])->not->toBeEmpty();
+    foreach ($scripts[1] as $attributes) {
+        expect($attributes)->toContain('nonce="'.$nonce[1].'"');
+    }
+});
+
+it('keeps the CSP report-only in local, never enforcing', function () {
+    app()->detectEnvironment(fn () => 'local');
+
+    $response = $this->get(route('login'))
+        ->assertOk()
+        ->assertHeaderMissing('Content-Security-Policy');
+
+    expect($response->headers->all('Content-Security-Policy-Report-Only'))->toHaveCount(1)
+        ->and((string) $response->headers->get('Content-Security-Policy-Report-Only'))
+        ->toContain("frame-src 'self' blob:")
+        ->toContain("object-src 'none'");
+});
+
 /**
  * The script-src nonce from the report-only CSP header, plus every inline
  * <script> (no src attribute) in the body with the nonce it carries, if any.

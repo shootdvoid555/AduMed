@@ -18,11 +18,20 @@ use Symfony\Component\HttpFoundation\Response;
  * style-src keeps 'unsafe-inline': Vue's :style/:class bindings compile to
  * inline style attributes, which is a real requirement, not a workaround.
  *
- * Shipped as Report-Only: the nonce wiring is only verified against the test
- * suite, not a real browser, so this does not yet enforce the policy.
+ * Enforced in production only. Local and testing stay Report-Only: local runs
+ * the Vite dev server (127.0.0.1:5173), which this policy does not allow.
+ *
+ * Framing is denied everywhere except the APE document downloads, which the
+ * preview modal (ApeFilePreviewModal.vue) loads in a same-origin iframe.
  */
 class AddSecurityHeaders
 {
+    private const SAME_ORIGIN_FRAMEABLE_ROUTES = [
+        'ape.compliance.documents.download',
+        'student.ape.compliance.document.download',
+        'employee.ape.compliance.document.download',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
         $nonce = Str::random(32);
@@ -36,10 +45,16 @@ class AddSecurityHeaders
 
         $response = $next($request);
 
+        // Checked after $next: the route is only resolved once routing has run.
+        $sameOriginFraming = $request->routeIs(...self::SAME_ORIGIN_FRAMEABLE_ROUTES);
+
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('X-Frame-Options', 'DENY');
+        $response->headers->set('X-Frame-Options', $sameOriginFraming ? 'SAMEORIGIN' : 'DENY');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $response->headers->set('Content-Security-Policy-Report-Only', $this->contentSecurityPolicy($nonce));
+        $cspHeader = app()->environment('production')
+            ? 'Content-Security-Policy'
+            : 'Content-Security-Policy-Report-Only';
+        $response->headers->set($cspHeader, $this->contentSecurityPolicy($nonce, $sameOriginFraming));
 
         if (app()->environment('production')) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -48,7 +63,7 @@ class AddSecurityHeaders
         return $response;
     }
 
-    private function contentSecurityPolicy(string $nonce): string
+    private function contentSecurityPolicy(string $nonce, bool $sameOriginFraming): string
     {
         $scriptSrc = "'self' 'nonce-{$nonce}'";
         $connectSrc = "'self'";
@@ -70,7 +85,11 @@ class AddSecurityHeaders
             "img-src 'self' data: {$supabaseStorage}",
             "media-src 'self' {$supabaseStorage}",
             "connect-src {$connectSrc}",
-            "frame-ancestors 'none'",
+            // blob: is for report printing (ExportMenu.vue loads the fetched
+            // PDF into a hidden iframe through an object URL).
+            "frame-src 'self' blob:",
+            "object-src 'none'",
+            $sameOriginFraming ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",
         ];
