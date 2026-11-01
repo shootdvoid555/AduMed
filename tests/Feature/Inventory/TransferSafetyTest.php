@@ -1,25 +1,38 @@
 <?php
 
 use App\Models\Clinic;
+use App\Models\InventoryCatalog;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransfer;
 use App\Models\Scopes\ClinicScope;
+use App\Services\InventoryStockService;
 use App\Support\Rbac\Role;
 
-it('fails safely when the receiving branch has no matching item row, without touching stock or the transfer', function () {
+function transferSafetySource(string $itemCode, string $name): InventoryItem
+{
+    $catalog = InventoryCatalog::create([
+        'name' => $name, 'category' => 'Medicine', 'unit' => 'box',
+        'match_key' => InventoryCatalog::matchKey($name, 'Medicine', 'box'),
+    ]);
     $st = Clinic::where('name', 'ST Clinic')->first();
-    $sv = Clinic::where('name', 'SV Clinic')->first();
 
-    $source = InventoryItem::create([
-        'item_code' => 'SAFE-RECV-1',
-        'name' => 'Safety Test Item',
+    return InventoryItem::create([
+        'item_code' => $itemCode,
+        'catalog_id' => $catalog->id,
+        'name' => $name,
         'category' => 'Medicine',
+        'unit' => 'box',
         'clinic_branch' => 'ST Clinic',
         'clinic_id' => $st->id,
         'quantity' => 0,
         'beginning_balance' => 0,
         'critical_threshold' => 1,
     ]);
+}
+
+it('recovers by catalog_id, not a bare 404, when a transfer\'s already-set destination item has since been removed', function () {
+    $sv = Clinic::where('name', 'SV Clinic')->first();
+    $source = transferSafetySource('SAFE-RECV-1', 'Safety Test Item');
 
     $director = staffUser(Role::DIRECTOR);
 
@@ -30,47 +43,52 @@ it('fails safely when the receiving branch has no matching item row, without tou
         'quantity' => 10,
     ])->assertRedirect();
 
-    $this->actingAs($director)->post(route('inventory.distribute.store'), [
-        'inventory_item_id' => $source->id,
+    // Simulates a transfer whose destination_item_id was already resolved
+    // (e.g. a legacy pre-catalog transfer, or a prior partial run) before
+    // that destination row was later removed.
+    $destination = InventoryItem::create([
+        'item_code' => 'SAFE-RECV-DEST', 'catalog_id' => $source->catalog_id, 'name' => $source->name,
+        'category' => $source->category, 'unit' => $source->unit,
+        'clinic_branch' => 'SV Clinic', 'clinic_id' => $sv->id,
+        'quantity' => 0, 'beginning_balance' => 0, 'critical_threshold' => 1,
+    ]);
+
+    $breakdown = app(InventoryStockService::class)->distribute($source, 4);
+    $transfer = InventoryTransfer::create([
+        'source_item_id' => $source->id,
+        'destination_item_id' => $destination->id,
+        'source_clinic_id' => $source->clinic_id,
         'destination_clinic_id' => $sv->id,
-        'occurred_on' => now()->toDateString(),
         'quantity' => 4,
-    ])->assertRedirect();
+        'batch_breakdown' => $breakdown,
+        'authorized_by' => 'Test',
+        'occurred_on' => now()->toDateString(),
+        'status' => InventoryTransfer::PENDING,
+    ]);
 
-    $transfer = InventoryTransfer::where('source_item_id', $source->id)->firstOrFail();
-
-    // Simulate the destination item having been removed after the transfer
-    // was created (the exact scenario Task 4 describes).
-    InventoryItem::withoutGlobalScope(ClinicScope::class)
-        ->whereKey($transfer->destination_item_id)
-        ->delete();
+    InventoryItem::withoutGlobalScope(ClinicScope::class)->whereKey($destination->id)->delete();
 
     $svNurse = staffUser(Role::NURSE);
     $svNurse->clinicStaff->update(['clinic_branch' => 'SV Clinic']);
 
     $response = $this->actingAs($svNurse)->patch(route('inventory.transfers.confirm', $transfer));
 
-    $response->assertSessionHasErrors('transfer');
     expect($response->status())->not->toBe(503);
     expect($response->status())->not->toBe(404);
+    $response->assertRedirect();
 
-    expect($transfer->refresh()->status)->toBe(InventoryTransfer::PENDING);
+    // A stale destination_item_id falls back to the catalog-based lookup
+    // rather than hard-failing: a new branch row is created from the
+    // catalog instead of a dangling 404.
+    $transfer->refresh();
+    expect($transfer->status)->toBe(InventoryTransfer::RECEIVED);
+    expect($transfer->destination_item_id)->not->toBe($destination->id);
+    expect(InventoryItem::find($transfer->destination_item_id)->catalog_id)->toBe($source->catalog_id);
 });
 
 it('rejects confirming a transfer that was already received', function () {
-    $st = Clinic::where('name', 'ST Clinic')->first();
     $sv = Clinic::where('name', 'SV Clinic')->first();
-
-    $source = InventoryItem::create([
-        'item_code' => 'SAFE-DOUBLE-1',
-        'name' => 'Double Confirm Item',
-        'category' => 'Medicine',
-        'clinic_branch' => 'ST Clinic',
-        'clinic_id' => $st->id,
-        'quantity' => 0,
-        'beginning_balance' => 0,
-        'critical_threshold' => 1,
-    ]);
+    $source = transferSafetySource('SAFE-DOUBLE-1', 'Double Confirm Item');
 
     $director = staffUser(Role::DIRECTOR);
 
@@ -106,19 +124,8 @@ it('rejects confirming a transfer that was already received', function () {
 });
 
 it('records distributed_by and received_by from the session user, not a spoofed value', function () {
-    $st = Clinic::where('name', 'ST Clinic')->first();
     $sv = Clinic::where('name', 'SV Clinic')->first();
-
-    $source = InventoryItem::create([
-        'item_code' => 'SAFE-BYWHO-1',
-        'name' => 'By Who Item',
-        'category' => 'Medicine',
-        'clinic_branch' => 'ST Clinic',
-        'clinic_id' => $st->id,
-        'quantity' => 0,
-        'beginning_balance' => 0,
-        'critical_threshold' => 1,
-    ]);
+    $source = transferSafetySource('SAFE-BYWHO-1', 'By Who Item');
 
     $director = staffUser(Role::DIRECTOR);
 

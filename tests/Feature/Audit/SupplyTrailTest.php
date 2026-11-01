@@ -2,6 +2,7 @@
 
 use App\Models\AuditLog;
 use App\Models\Clinic;
+use App\Models\InventoryCatalog;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransfer;
 use App\Models\Student;
@@ -11,8 +12,14 @@ it('tracks a stock in, a transfer sent and received, and a dispense, each with a
     $stClinic = Clinic::where('name', 'ST Clinic')->first();
     $svClinic = Clinic::where('name', 'SV Clinic')->first();
 
+    $catalog = InventoryCatalog::create([
+        'name' => 'Paracetamol', 'category' => 'medicine', 'unit' => null,
+        'match_key' => InventoryCatalog::matchKey('Paracetamol', 'medicine', null),
+    ]);
+
     $item = InventoryItem::create([
         'item_code' => 'SUPPLY-TRAIL-1',
+        'catalog_id' => $catalog->id,
         'name' => 'Paracetamol',
         'category' => 'medicine',
         'clinic_branch' => 'ST Clinic',
@@ -56,13 +63,15 @@ it('tracks a stock in, a transfer sent and received, and a dispense, each with a
     $transferId = $sent->changes['transfer_id'];
 
     $transfer = InventoryTransfer::findOrFail($transferId);
-    $destinationItemId = $transfer->destination_item_id;
 
-    // 3. Transfer received, at the destination branch.
+    // 3. Transfer received, at the destination branch (the destination item
+    // is created here, not at distribution time).
     $svNurse = staffUser(Role::NURSE);
     $svNurse->clinicStaff->update(['clinic_branch' => 'SV Clinic']);
 
     $this->actingAs($svNurse)->patch(route('inventory.transfers.confirm', $transfer))->assertRedirect();
+
+    $destinationItemId = $transfer->refresh()->destination_item_id;
 
     $received = AuditLog::where('action', AuditLog::INVENTORY_TRANSFER_RECEIVED)->where('subject_id', (string) $destinationItemId)->first();
     expect($received)->not->toBeNull();

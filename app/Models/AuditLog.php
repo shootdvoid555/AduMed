@@ -67,6 +67,10 @@ class AuditLog extends Model
 
     public const INVENTORY_CLINIC_BACKFILL = 'inventory.clinic_backfill';
 
+    public const INVENTORY_CATALOG_BACKFILL = 'inventory.catalog_backfill';
+
+    public const INVENTORY_CATALOG_UPDATED = 'inventory.catalog_updated';
+
     public const STAFF_CREATED = 'staff.created';
 
     public const STAFF_UPDATED = 'staff.updated';

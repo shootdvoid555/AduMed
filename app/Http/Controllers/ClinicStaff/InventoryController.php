@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ClinicStaff\ImportCsvFileRequest;
 use App\Models\AuditLog;
 use App\Models\Clinic;
+use App\Models\InventoryCatalog;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
 use App\Models\InventoryTransfer;
@@ -135,13 +136,9 @@ class InventoryController extends Controller
 
     public function itemsIndex(): Response
     {
-        $catalog = InventoryItem::withoutGlobalScope(ClinicScope::class)
-            ->select('item_code', 'name', 'category', 'unit')
-            ->whereNotNull('item_code')
-            ->orderBy('item_code')
-            ->get()
-            ->unique(fn (InventoryItem $item) => $item->item_code.'|'.$item->name)
-            ->values();
+        $catalog = InventoryCatalog::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'category', 'unit', 'description']);
 
         return Inertia::render('ClinicStaff/Inventory/ItemsRecord', [
             'items' => $this->serializedItems(),
@@ -157,19 +154,52 @@ class InventoryController extends Controller
         $target = $this->resolveTargetClinic($request);
         $validated = $this->validateItem($request, $target);
 
-        $item = InventoryItem::create([
-            ...collect($validated)->except('clinic_id')->all(),
-            'clinic_branch' => $target['clinic_branch'],
-            'quantity' => 0,
-        ]);
+        $item = DB::transaction(function () use ($request, $validated, $target) {
+            $catalog = $this->resolveCatalogForCreate($request, $validated);
+
+            return InventoryItem::create([
+                ...collect($validated)->except(['clinic_id', 'name', 'category', 'unit', 'description'])->all(),
+                'catalog_id' => $catalog->id,
+                'name' => $catalog->name,
+                'category' => $catalog->category,
+                'unit' => $catalog->unit ?? 'tablet',
+                'description' => $catalog->description,
+                'clinic_branch' => $target['clinic_branch'],
+                'quantity' => 0,
+            ]);
+        });
 
         Audit::record(AuditLog::INVENTORY_ITEM_CREATED, $item, [
             'name' => $item->name,
             'category' => $item->category,
             'clinic_id' => $item->clinic_id,
+            'catalog_id' => $item->catalog_id,
         ]);
 
         return back()->with('success', 'Item added to the masterlist.');
+    }
+
+    /**
+     * Picking an existing catalog product (catalog_id posted) just reuses it.
+     * Otherwise a brand new catalog row is created from the posted
+     * product-level fields, in the same transaction as the item row, so the
+     * two are never created half-done.
+     */
+    private function resolveCatalogForCreate(Request $request, array $validated): InventoryCatalog
+    {
+        $catalogId = $request->input('catalog_id');
+
+        if ($catalogId) {
+            return InventoryCatalog::findOrFail($catalogId);
+        }
+
+        return InventoryCatalog::create([
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'unit' => $validated['unit'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'match_key' => InventoryCatalog::matchKey($validated['name'], $validated['category'], $validated['unit'] ?? null),
+        ]);
     }
 
     public function itemsUpdate(Request $request, InventoryItem $item): RedirectResponse
@@ -178,11 +208,28 @@ class InventoryController extends Controller
         $validated = $this->validateItem($request, $target, $item->id);
 
         $oldBeginningBalance = $item->beginning_balance;
+        $isGlobalStaff = $this->currentClinicId() === null;
 
-        $item->update([
-            ...collect($validated)->except('clinic_id')->all(),
-            'clinic_branch' => $target['clinic_branch'],
-        ]);
+        DB::transaction(function () use ($validated, $target, $item, $isGlobalStaff) {
+            $item->update([
+                ...collect($validated)->except(['clinic_id', 'name', 'category', 'unit', 'description'])->all(),
+                'clinic_branch' => $target['clinic_branch'],
+            ]);
+
+            if (! $isGlobalStaff || $item->catalog_id === null) {
+                // Branch staff never change product-level fields (ignored,
+                // not merely hidden, so a crafted request can't bypass the
+                // UI); an item with no catalog yet keeps the Stage 1
+                // behavior of editing its own name/category/unit directly.
+                if ($item->catalog_id === null) {
+                    $item->update(array_intersect_key($validated, array_flip(['name', 'category', 'unit', 'description'])));
+                }
+
+                return;
+            }
+
+            $this->applyProductEdit($item->catalog, $validated);
+        });
 
         if ((int) $oldBeginningBalance !== (int) $item->beginning_balance) {
             Audit::record(AuditLog::INVENTORY_ADJUSTED, $item, [
@@ -191,6 +238,50 @@ class InventoryController extends Controller
         }
 
         return back()->with('success', 'Item updated.');
+    }
+
+    /**
+     * Director/super admin only (enforced by the caller): if the posted
+     * product-level fields actually differ from the catalog row, update the
+     * catalog and copy the new values onto every item sharing that
+     * catalog_id, so branches never drift apart. One audit row either way
+     * the fields changed.
+     */
+    private function applyProductEdit(InventoryCatalog $catalog, array $validated): void
+    {
+        $changed = [];
+        foreach (['name', 'category', 'unit', 'description'] as $field) {
+            $new = $validated[$field] ?? null;
+            if ($new !== $catalog->{$field}) {
+                $changed[$field] = [$catalog->{$field}, $new];
+            }
+        }
+
+        if ($changed === []) {
+            return;
+        }
+
+        $catalog->update([
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'unit' => $validated['unit'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'match_key' => InventoryCatalog::matchKey($validated['name'], $validated['category'], $validated['unit'] ?? null),
+        ]);
+
+        $rowsUpdated = InventoryItem::withoutGlobalScope(ClinicScope::class)
+            ->where('catalog_id', $catalog->id)
+            ->update([
+                'name' => $catalog->name,
+                'category' => $catalog->category,
+                'unit' => $catalog->unit ?? 'tablet',
+                'description' => $catalog->description,
+            ]);
+
+        Audit::record(AuditLog::INVENTORY_CATALOG_UPDATED, $catalog, [
+            'changed' => $changed,
+            'rows_updated' => $rowsUpdated,
+        ]);
     }
 
     public function itemsDestroy(InventoryItem $item): RedirectResponse
@@ -424,10 +515,15 @@ class InventoryController extends Controller
 
         $source = InventoryItem::findOrFail($validated['inventory_item_id']);
         $destinationId = (int) $validated['destination_clinic_id'];
-        $destinationName = Clinic::whereKey($destinationId)->value('name');
 
         if ($source->clinic_id === $destinationId) {
             return back()->withErrors(['destination_clinic_id' => "Choose a different clinic than the item's own branch."]);
+        }
+
+        if ($source->catalog_id === null) {
+            return back()->withErrors([
+                'inventory_item_id' => 'This item is not in the product catalog yet. Ask an administrator to add it, then try again.',
+            ]);
         }
 
         // "Distributed by" is never trusted from the client: it is always the
@@ -435,28 +531,19 @@ class InventoryController extends Controller
         $distributorStaff = auth()->user()?->clinicStaff;
         $distributorName = auth()->user()?->name ?? 'Staff';
 
-        DB::transaction(function () use ($validated, $source, $destinationId, $destinationName, $distributorStaff, $distributorName) {
+        DB::transaction(function () use ($validated, $source, $destinationId, $distributorStaff, $distributorName) {
             $before = $source->quantity;
             $breakdown = $this->stock->distribute($source, $validated['quantity']);
             $after = $source->refresh()->quantity;
 
-            $destination = InventoryItem::withoutGlobalScope(ClinicScope::class)
-                ->firstOrCreate(
-                    ['item_code' => $source->item_code, 'clinic_id' => $destinationId],
-                    [
-                        'clinic_branch' => $destinationName,
-                        'name' => $source->name,
-                        'category' => $source->category,
-                        'unit' => $source->unit,
-                        'critical_threshold' => $source->critical_threshold,
-                        'beginning_balance' => 0,
-                        'quantity' => 0,
-                    ],
-                );
+            $destinationName = Clinic::whereKey($destinationId)->value('name');
 
+            // The destination branch's item row is found or created when the
+            // transfer is received, not here (see confirmTransfer()) — that
+            // is the actual fix for a branch having no matching row yet.
             $transfer = InventoryTransfer::create([
                 'source_item_id' => $source->id,
-                'destination_item_id' => $destination->id,
+                'destination_item_id' => null,
                 'source_clinic_id' => $source->clinic_id,
                 'destination_clinic_id' => $destinationId,
                 'quantity' => $validated['quantity'],
@@ -501,17 +588,17 @@ class InventoryController extends Controller
             return back()->withErrors(['transfer' => 'This transfer was already confirmed.']);
         }
 
-        // The destination item is looked up (scope bypassed, since the
-        // confirming staff's own-branch scope would otherwise hide it for no
-        // reason) before anything is locked, so a missing row fails safely
-        // without touching stock or the transfer's status.
-        $destinationExists = InventoryItem::withoutGlobalScope(ClinicScope::class)
-            ->whereKey($transfer->destination_item_id)
-            ->exists();
+        // Fails safe before anything is locked or touched: a source item
+        // with no catalog_id has nothing to match the destination branch's
+        // row against (should not happen once the catalog back-fill has
+        // run).
+        $sourceCatalogId = InventoryItem::withoutGlobalScope(ClinicScope::class)
+            ->whereKey($transfer->source_item_id)
+            ->value('catalog_id');
 
-        if (! $destinationExists) {
+        if ($sourceCatalogId === null) {
             return back()->withErrors([
-                'transfer' => 'This item is not registered at the receiving branch yet. Ask an administrator to add it, then receive again.',
+                'transfer' => 'This item is not in the product catalog yet. Ask an administrator to add it, then receive again.',
             ]);
         }
 
@@ -519,7 +606,7 @@ class InventoryController extends Controller
         $receiverName = auth()->user()?->name ?? 'Staff';
 
         try {
-            DB::transaction(function () use ($transfer, $receiverStaff, $receiverName) {
+            DB::transaction(function () use ($transfer, $receiverStaff, $receiverName, $sourceCatalogId) {
                 $transfer = InventoryTransfer::lockForUpdate()->findOrFail($transfer->id);
 
                 if ($transfer->status !== InventoryTransfer::PENDING) {
@@ -527,8 +614,7 @@ class InventoryController extends Controller
                     throw new \RuntimeException('already_confirmed');
                 }
 
-                $destination = InventoryItem::withoutGlobalScope(ClinicScope::class)
-                    ->findOrFail($transfer->destination_item_id);
+                $destination = $this->findOrCreateDestinationItem($transfer, $sourceCatalogId);
 
                 $before = $destination->quantity;
 
@@ -556,6 +642,7 @@ class InventoryController extends Controller
 
                 $transfer->update([
                     'status' => InventoryTransfer::RECEIVED,
+                    'destination_item_id' => $destination->id,
                     'received_by' => $receiverName,
                     'received_by_id' => $receiverStaff?->id,
                     'received_at' => now(),
@@ -581,6 +668,66 @@ class InventoryController extends Controller
         }
 
         return back()->with('success', 'Transfer confirmed. Stock added to this branch.');
+    }
+
+    /**
+     * Must run inside the transfer's locked transaction. A transfer created
+     * before this flow shipped (its destination_item_id already set) is
+     * reused as-is. Otherwise the receiving branch's row for this catalog
+     * product is found (locked) or created from the catalog with zero
+     * starting stock, so the branch is never shown as "out of stock" before
+     * its first batch actually lands.
+     */
+    private function findOrCreateDestinationItem(InventoryTransfer $transfer, int $catalogId): InventoryItem
+    {
+        if ($transfer->destination_item_id !== null) {
+            $pinned = InventoryItem::withoutGlobalScope(ClinicScope::class)
+                ->lockForUpdate()
+                ->find($transfer->destination_item_id);
+
+            // Falls through to the catalog-based lookup below instead of a
+            // bare 404 if that row has since been removed.
+            if ($pinned !== null) {
+                return $pinned;
+            }
+        }
+
+        $existing = InventoryItem::withoutGlobalScope(ClinicScope::class)
+            ->where('catalog_id', $catalogId)
+            ->where('clinic_id', $transfer->destination_clinic_id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $catalog = InventoryCatalog::findOrFail($catalogId);
+        $destinationClinic = Clinic::findOrFail($transfer->destination_clinic_id);
+        $sourceItem = InventoryItem::withoutGlobalScope(ClinicScope::class)->find($transfer->source_item_id);
+
+        $destination = InventoryItem::create([
+            'catalog_id' => $catalog->id,
+            'name' => $catalog->name,
+            'category' => $catalog->category,
+            'unit' => $catalog->unit ?? 'tablet',
+            'description' => $catalog->description,
+            'clinic_id' => $destinationClinic->id,
+            'clinic_branch' => $destinationClinic->name,
+            'critical_threshold' => $sourceItem?->critical_threshold ?? 0,
+            'beginning_balance' => 0,
+            'quantity' => 0,
+        ]);
+
+        Audit::record(AuditLog::INVENTORY_ITEM_CREATED, $destination, [
+            'name' => $destination->name,
+            'category' => $destination->category,
+            'clinic_id' => $destination->clinic_id,
+            'catalog_id' => $destination->catalog_id,
+            'created_by_transfer_id' => $transfer->id,
+        ]);
+
+        return $destination;
     }
 
     private function itemCodeRule(?int $clinicId, ?int $ignoreId = null): Unique
@@ -620,6 +767,7 @@ class InventoryController extends Controller
             'category' => 'required|string|max:50',
             'name' => 'required|string|max:255',
             'unit' => 'nullable|string|max:50',
+            'description' => 'nullable|string|max:255',
             'beginning_balance' => 'required|integer|min:0',
             'critical_threshold' => 'required|integer|min:0',
         ];
@@ -645,11 +793,13 @@ class InventoryController extends Controller
                 return [
                     'id' => $item->id,
                     'item_code' => $item->item_code,
+                    'catalog_id' => $item->catalog_id,
                     'name' => $item->name,
                     'category' => $item->category,
                     'clinic_id' => $item->clinic_id,
                     'clinic_branch' => $item->clinic?->name,
                     'unit' => $item->unit,
+                    'description' => $item->description,
                     'beginning_balance' => $item->beginning_balance,
                     'quantity' => $item->quantity,
                     'critical_threshold' => $item->critical_threshold,

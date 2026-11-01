@@ -14,6 +14,7 @@ class InventoryItem extends Model
 
     protected $fillable = [
         'item_code',
+        'catalog_id',
         'name',
         'category',
         'clinic_branch',
@@ -46,6 +47,11 @@ class InventoryItem extends Model
     public function clinic(): BelongsTo
     {
         return $this->belongsTo(Clinic::class);
+    }
+
+    public function catalog(): BelongsTo
+    {
+        return $this->belongsTo(InventoryCatalog::class, 'catalog_id');
     }
 
     protected static function booted(): void
