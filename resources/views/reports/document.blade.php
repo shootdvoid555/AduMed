@@ -55,15 +55,6 @@
 </header>
 
 <footer>
-    <script type="text/php">
-        if (isset($pdf)) {
-            $font = $fontMetrics->getFont('Inter');
-            $text = 'Page {PAGE_NUM} of {PAGE_COUNT}';
-            $size = 8;
-            $w = $fontMetrics->getTextWidth($text, $font, $size);
-            $pdf->page_text(($pdf->get_width() - $w) / 2, $pdf->get_height() - 30, $text, $font, $size);
-        }
-    </script>
 </footer>
 
 @foreach($doc->sections as $section)
