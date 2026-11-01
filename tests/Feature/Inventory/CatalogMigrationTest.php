@@ -6,6 +6,20 @@ use App\Models\InventoryItem;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * The Stage 2 catalog migrations (2026_11_02_*), as absolute paths.
+ *
+ * @param  list<string>|null  $only  filename suffixes to keep
+ * @return list<string>
+ */
+function catalogMigrations(?array $only = null): array
+{
+    return collect(glob(database_path('migrations/2026_11_02_*.php')))
+        ->filter(fn (string $path) => $only === null || collect($only)->contains(fn ($suffix) => str_contains($path, $suffix)))
+        ->values()
+        ->all();
+}
+
 it('rolls back the Stage 2 migrations without losing any existing inventory_items data', function () {
     $st = Clinic::where('name', 'ST Clinic')->first();
 
@@ -15,7 +29,9 @@ it('rolls back the Stage 2 migrations without losing any existing inventory_item
         'quantity' => 0, 'beginning_balance' => 0, 'critical_threshold' => 1,
     ]);
 
-    Artisan::call('migrate:rollback', ['--step' => 4]);
+    // By path, not --step: a later, unrelated migration must not shift what
+    // gets rolled back here.
+    Artisan::call('migrate:rollback', ['--path' => catalogMigrations(), '--realpath' => true]);
 
     expect(Schema::hasTable('inventory_catalog'))->toBeFalse();
     expect(Schema::hasColumn('inventory_items', 'catalog_id'))->toBeFalse();
@@ -34,7 +50,7 @@ it('skips the partial unique index when duplicate (catalog_id, clinic_id) pairs 
     // Roll back just the guarded index migration so the duplicate pair below
     // can be inserted at all (this simulates data that already had
     // duplicates before the index migration first ran).
-    Artisan::call('migrate:rollback', ['--step' => 1]);
+    Artisan::call('migrate:rollback', ['--path' => catalogMigrations(['000003_guard_unique_catalog_clinic_on_inventory_items']), '--realpath' => true]);
 
     $catalog = InventoryCatalog::create([
         'name' => 'Dup Test', 'category' => 'Medicine', 'unit' => 'box',

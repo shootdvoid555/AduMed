@@ -91,6 +91,8 @@ class AuditLog extends Model
 
     public const APE_CLEARED = 'ape.cleared';
 
+    public const APE_DOCUMENT_DELETED = 'ape.document_deleted';
+
     public const REPORT_EXPORTED = 'report.exported';
 
     public const DRILL_EXPORTED = 'drill_through.exported';

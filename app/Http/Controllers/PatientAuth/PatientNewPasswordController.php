@@ -56,7 +56,11 @@ class PatientNewPasswordController extends Controller
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
         ]);
 
-        $patient->update(['password' => Hash::make($validated['password'])]);
+        // The patient's own password now, so any staff-set one is replaced.
+        $patient->update([
+            'password' => Hash::make($validated['password']),
+            'password_change_required' => false,
+        ]);
 
         // Drop the verified state and move to a fresh session id, retiring the
         // old one, so the session that redeemed the code can't reset again.

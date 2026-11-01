@@ -13,6 +13,8 @@ function createStaffAs(string $actorRole, string $role, string $email = 'new-nur
             'email' => $email,
             'employee_id' => 'ONB-'.md5($email),
             'role' => $role,
+            // Global creators must choose a branch; null is All Branches.
+            'clinic_branch' => null,
         ])
         ->assertRedirect(route('staff.management.index'))
         ->assertSessionHasNoErrors();

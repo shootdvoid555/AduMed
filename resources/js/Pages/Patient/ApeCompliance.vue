@@ -196,6 +196,15 @@ const previewUrl = computed(() =>
                             :progress="uploadProgress[test.id]"
                             :feedback="feedbackByTest[test.id] ?? null"
                             :can-review="false"
+                            :can-replace="!cleared"
+                            :can-delete="!cleared && !test.document?.reviewed_at"
+                            :locked-reason="
+                                cleared
+                                    ? 'Your APE is cleared, so these documents can no longer be changed. Contact the clinic if something needs correcting.'
+                                    : test.document?.reviewed_at
+                                      ? 'The clinic has reviewed this document, so it can no longer be deleted. You can still replace it.'
+                                      : null
+                            "
                             @upload="(file) => onUpload(test, file)"
                             @cancel-upload="cancelUpload(test.id)"
                             @delete="onDelete(test)"

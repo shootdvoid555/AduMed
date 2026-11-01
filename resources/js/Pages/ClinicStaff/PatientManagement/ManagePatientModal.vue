@@ -37,6 +37,9 @@ const props = defineProps<{
     patient: ManagedPatient | null;
     colleges: College[];
     departments: Department[];
+    // patient_account_admin: password, activation link, email and status.
+    // The server enforces it; this only hides controls that would 403.
+    canAdministerAccounts: boolean;
 }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -186,6 +189,7 @@ const resetPassword = (): void => {
                     <select
                         id="manage_status"
                         v-model="form.is_active"
+                        :disabled="!canAdministerAccounts"
                         class="mt-1 block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
                         <option :value="true">Active</option>
@@ -275,6 +279,7 @@ const resetPassword = (): void => {
                         id="manage_email"
                         type="email"
                         v-model="form.email"
+                        :disabled="!canAdministerAccounts"
                         class="mt-1 block w-full"
                     />
                     <InputError class="mt-1" :message="form.errors.email" />
@@ -346,7 +351,7 @@ const resetPassword = (): void => {
             </form>
 
             <form
-                v-if="patient.pending_activation"
+                v-if="canAdministerAccounts && patient.pending_activation"
                 @submit.prevent="sendActivationLink"
                 class="mt-8 space-y-4 border-t border-slate-100 pt-6"
             >
@@ -375,7 +380,7 @@ const resetPassword = (): void => {
             </form>
 
             <form
-                v-else
+                v-else-if="canAdministerAccounts"
                 @submit.prevent="startResetPassword"
                 class="mt-8 space-y-4 border-t border-slate-100 pt-6"
             >
@@ -384,9 +389,10 @@ const resetPassword = (): void => {
                         Change password
                     </h3>
                     <p class="mt-1 text-xs text-slate-500">
-                        Sets a new password immediately, without email
-                        verification. Use this when the patient cannot complete
-                        the normal password reset.
+                        Sets a temporary password immediately, without email
+                        verification. The patient must choose their own password
+                        the next time they sign in. Use this when the patient
+                        cannot complete the normal password reset.
                     </p>
                 </div>
 

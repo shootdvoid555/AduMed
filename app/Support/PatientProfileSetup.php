@@ -106,6 +106,7 @@ class PatientProfileSetup
                 'email' => Str::lower($validated['email']),
                 'password' => Hash::make($validated['password']),
                 'must_change_password' => false,
+                'password_change_required' => false,
             ]);
 
             PrivacyPolicy::record($patient, $ip);

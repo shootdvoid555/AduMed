@@ -35,6 +35,8 @@ it('does not let a director create a super admin or another director', function 
             'email' => 'new-admin@example.test',
             'employee_id' => 'NEW-1',
             'role' => $role,
+            // Global creators must choose a branch; null is All Branches.
+            'clinic_branch' => null,
         ])
         ->assertForbidden();
 
@@ -48,6 +50,8 @@ it('still lets a director create an ordinary staff member', function () {
             'email' => 'new-nurse@example.test',
             'employee_id' => 'NEW-2',
             'role' => Role::NURSE,
+            // Global creators must choose a branch; null is All Branches.
+            'clinic_branch' => null,
         ])
         ->assertRedirect(route('staff.management.index'));
 

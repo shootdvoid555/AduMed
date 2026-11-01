@@ -307,7 +307,7 @@ it('404s for an unknown patient type or id', function () {
         ->assertNotFound();
 });
 
-it('lets staff set a patient password directly without any email', function () {
+it('lets staff set a temporary patient password directly, without email verification', function () {
     Notification::fake();
     $student = pmStudent(202300001, ['must_change_password' => false]);
 
@@ -322,8 +322,13 @@ it('lets staff set a patient password directly without any email', function () {
     $student->refresh();
     expect(Hash::check('N3w-Str0ng-Pass!', $student->password))->toBeTrue()
         ->and($student->password)->not->toBe('N3w-Str0ng-Pass!')
+        // Staff-chosen, so the patient must replace it at next sign-in.
+        ->and($student->password_change_required)->toBeTrue()
+        // Activation state is separate and untouched.
         ->and($student->must_change_password)->toBeFalse();
-    Notification::assertNothingSent();
+    // Only the security notice to the address on file, never a reset code or the password.
+    Notification::assertSentTo($student, \App\Notifications\PatientAccountSecurityNotification::class);
+    Notification::assertCount(1);
 });
 
 it('enforces password requirements on the direct change', function (array $payload) {

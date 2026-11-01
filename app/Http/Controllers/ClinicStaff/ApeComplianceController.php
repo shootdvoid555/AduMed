@@ -10,14 +10,15 @@ use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Services\Ape\ApeDocumentStorage;
-use App\Services\Audit\Audit;
 use App\Services\Ape\ApeDocumentUploader;
 use App\Services\Ape\ApeRecordProvisioner;
+use App\Services\Audit\Audit;
 use App\Support\AcademicYear;
 use App\Support\Rbac\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -309,19 +310,39 @@ class ApeComplianceController extends Controller
 
     public function setReviewed(Request $request, ApeRequiredTest $apeRequiredTest): JsonResponse
     {
-        $document = $apeRequiredTest->document;
+        // Same lock order as patient replacement and deletion and staff
+        // clearance: parent record, then document, both re-read inside one
+        // transaction. A replacement or deletion in flight either commits
+        // first (and is seen here: the reset review, or no document) or waits
+        // until this review commits.
+        $document = DB::transaction(function () use ($request, $apeRequiredTest): ?ApeDocument {
+            ApeRecord::query()->lockForUpdate()->findOrFail($apeRequiredTest->ape_record_id);
+
+            // Looked up by this required test, so it can only be the document
+            // that currently belongs to this test (and so to that record).
+            $document = ApeDocument::query()
+                ->where('ape_required_test_id', $apeRequiredTest->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $document) {
+                return null;
+            }
+
+            $validated = $request->validate([
+                'reviewed' => ['required', 'boolean'],
+            ]);
+
+            $document->update($validated['reviewed']
+                ? ['reviewed_at' => now(), 'reviewed_by' => auth()->user()?->clinicStaff?->id]
+                : ['reviewed_at' => null, 'reviewed_by' => null]);
+
+            return $document;
+        });
 
         if (! $document) {
             return response()->json(['message' => 'No document has been uploaded for this test yet.'], 422);
         }
-
-        $validated = $request->validate([
-            'reviewed' => ['required', 'boolean'],
-        ]);
-
-        $document->update($validated['reviewed']
-            ? ['reviewed_at' => now(), 'reviewed_by' => auth()->user()?->clinicStaff?->id]
-            : ['reviewed_at' => null, 'reviewed_by' => null]);
 
         return response()->json(['reviewed_at' => $document->reviewed_at?->toIso8601String()]);
     }
@@ -339,23 +360,36 @@ class ApeComplianceController extends Controller
 
     public function clear(ApeRecord $apeRecord): JsonResponse
     {
-        $apeRecord->load('requiredTests.document');
+        // Lock the record before reading review state, the same row lock
+        // patient replacement and deletion take, so clearance never decides
+        // on documents a patient is replacing or deleting at that moment.
+        // Rules and responses are unchanged.
+        $cleared = DB::transaction(function () use ($apeRecord): ?ApeRecord {
+            $record = ApeRecord::query()->lockForUpdate()->findOrFail($apeRecord->id);
+            $record->load('requiredTests.document');
 
-        if (! $apeRecord->canBeCleared()) {
+            if (! $record->canBeCleared()) {
+                return null;
+            }
+
+            $old = $record->status;
+
+            $record->update([
+                'status' => ApeRecord::STATUS_CLEARED,
+                'cleared_at' => now(),
+                'cleared_by' => auth()->user()?->clinicStaff?->id,
+            ]);
+
+            Audit::record(AuditLog::APE_CLEARED, $record, ['status' => [$old, ApeRecord::STATUS_CLEARED]]);
+
+            return $record;
+        });
+
+        if ($cleared === null) {
             return response()->json(['message' => 'Every required test must be uploaded and reviewed before clearance.'], 422);
         }
 
-        $old = $apeRecord->status;
-
-        $apeRecord->update([
-            'status' => ApeRecord::STATUS_CLEARED,
-            'cleared_at' => now(),
-            'cleared_by' => auth()->user()?->clinicStaff?->id,
-        ]);
-
-        Audit::record(AuditLog::APE_CLEARED, $apeRecord, ['status' => [$old, ApeRecord::STATUS_CLEARED]]);
-
-        return response()->json(['status' => $apeRecord->status, 'cleared_at' => $apeRecord->cleared_at->toIso8601String()]);
+        return response()->json(['status' => $cleared->status, 'cleared_at' => $cleared->cleared_at->toIso8601String()]);
     }
 
     public function downloadDocument(ApeDocument $apeDocument)
