@@ -12,14 +12,14 @@ final class ReportDocument
      * @param  list<string>  $filterLines  e.g. ["Category: Medicines"]
      * @param  array{name: string, role: string}|null  $approvedBy
      * @param  list<array{title: string, columns: array, rows: array, note?: string, position?: 'before'|'after', sheet?: bool}>  $sections
-     *         Extra tables alongside the main one (e.g. the APE summary table, or Provider
-     *         Utilization's by-staff table). 'position' places the table before or after the
-     *         main table in the PDF (default 'after'); 'sheet' puts it on its own sheet in Excel.
+     *                                                                                                                                       Extra tables alongside the main one (e.g. the APE summary table, or Provider
+     *                                                                                                                                       Utilization's by-staff table). 'position' places the table before or after the
+     *                                                                                                                                       main table in the PDF (default 'after'); 'sheet' puts it on its own sheet in Excel.
      */
     public function __construct(
         public readonly string $title,
         public readonly string $schoolYearLine,   // "S.Y. 2026-2027, 1st Semester" or ''
-        public readonly string $rangeLine,        // "Sep 4, 2026 to Dec 12, 2026  |  All Satellites"
+        public readonly string $rangeLine,        // "Sep 4, 2026 to Dec 12, 2026  |  All Branches"
         public readonly ?string $compareLine,     // "Compared with Sep 4, 2025 to Dec 12, 2025" or null
         public readonly array $filterLines,
         public readonly array $columns,

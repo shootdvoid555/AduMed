@@ -67,7 +67,7 @@ final class ReportScope
     /** The dropdown options selectable() will actually honor, built server-side. */
     public static function selectableOptions(): array
     {
-        $options = [['id' => null, 'name' => 'All Satellites (university-wide)']];
+        $options = [['id' => null, 'name' => 'All Branches']];
         $staff = auth()->user()?->clinicStaff;
         $isGlobal = ! $staff || $staff->role === Role::SUPER_ADMIN || $staff->isGlobal();
 
@@ -88,8 +88,10 @@ final class ReportScope
 
     /**
      * The dropdown options clinicLock() will actually honor: a branch user
-     * sees only their own branch (no "All Satellites"), global staff see
-     * "All Satellites" plus every active clinic.
+     * sees only their own branch, global staff see every active clinic.
+     * No synthetic "all branches" entry here: ReportFilterBar.vue already
+     * renders its own hardcoded "All Branches" option for locked reports,
+     * so adding one here would show two.
      */
     public static function lockedOptions(): array
     {
@@ -97,12 +99,7 @@ final class ReportScope
         $isGlobal = ! $staff || $staff->role === Role::SUPER_ADMIN || $staff->isGlobal();
 
         if ($isGlobal) {
-            $options = [['id' => null, 'name' => 'All Satellites (university-wide)']];
-            foreach (Clinic::where('is_active', true)->orderBy('name')->get(['id', 'name']) as $clinic) {
-                $options[] = ['id' => $clinic->id, 'name' => $clinic->name];
-            }
-
-            return $options;
+            return Clinic::where('is_active', true)->orderBy('name')->get(['id', 'name'])->toArray();
         }
 
         if ($staff->clinic_id && $clinic = Clinic::find($staff->clinic_id)) {
@@ -112,13 +109,13 @@ final class ReportScope
         return [];
     }
 
-    /** "All Satellites" or the clinic's name, for report headers and (later) exports. */
+    /** "All Branches" or the clinic's name, for report headers and exports. */
     public static function label(?int $clinicId): string
     {
         if ($clinicId === null) {
-            return 'All Satellites';
+            return 'All Branches';
         }
 
-        return Clinic::find($clinicId)?->name ?? 'All Satellites';
+        return Clinic::find($clinicId)?->name ?? 'All Branches';
     }
 }

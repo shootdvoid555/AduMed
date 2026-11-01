@@ -50,8 +50,21 @@ class Clinic extends Model
         return static::where('name', $name)->value('id');
     }
 
+    /**
+     * The branch nurses may receive fresh stock into and whose nurses may
+     * act on its own-branch supply rules. Configurable via the
+     * main_clinic_id system setting (System Settings, super admin only);
+     * falls back to "ST Clinic" by name until that setting is set, so
+     * nothing changes for anyone until an owner explicitly configures it.
+     */
     public static function mainBranchId(): ?int
     {
+        $configured = Setting::get('main_clinic_id');
+
+        if ($configured !== null) {
+            return (int) $configured;
+        }
+
         return static::where('name', 'ST Clinic')->value('id');
     }
 

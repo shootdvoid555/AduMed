@@ -12,6 +12,8 @@ const tones: Record<string, StatusTone> = {
     pending: 'warning',
     incomplete: 'warning',
     not_started: 'neutral',
+    // Inventory transfers
+    received: 'success',
     // Appointments
     approved: 'success',
     completed: 'success',

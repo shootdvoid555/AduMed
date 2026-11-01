@@ -7,6 +7,7 @@ use App\Models\StudentAppointment;
 use App\Services\Analytics\AnalyticsAuditLogger;
 use App\Services\Analytics\AnalyticsFilters;
 use App\Services\Analytics\AnalyticsQueryService;
+use App\Services\Rbac\PermissionResolver;
 use App\Services\Reports\DocumentBuilder;
 use App\Services\Reports\PageSetup;
 use App\Services\Reports\PdfExporter;
@@ -169,7 +170,7 @@ class AnalyticsDrillThroughController extends Controller
     private function branchLabel(array $branchKeys): string
     {
         if ($branchKeys === []) {
-            return 'All Satellites';
+            return 'All Branches';
         }
 
         return DB::table(AnalyticsTables::table(AnalyticsTables::DIM_BRANCH))
@@ -244,7 +245,7 @@ class AnalyticsDrillThroughController extends Controller
     /** @param  array<int, string>  $keys */
     private function hasAnyPermission(Request $request, array $keys): bool
     {
-        $permissions = app(\App\Services\Rbac\PermissionResolver::class)->resolve($request->user()->clinicStaff);
+        $permissions = app(PermissionResolver::class)->resolve($request->user()->clinicStaff);
 
         return count(array_intersect($keys, $permissions)) > 0;
     }

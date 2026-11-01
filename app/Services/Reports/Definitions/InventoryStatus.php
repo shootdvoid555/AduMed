@@ -32,7 +32,7 @@ final class InventoryStatus implements ReportDefinition
 
     /**
      * The Branch column only appears when rows can span more than one
-     * clinic ("All Satellites", $filters['clinic_id'] === null) — a single
+     * clinic ("All Branches", $filters['clinic_id'] === null). A single
      * selected clinic already names itself in the report subtitle.
      */
     public function columns(array $filters = []): array

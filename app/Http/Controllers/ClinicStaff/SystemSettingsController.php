@@ -5,11 +5,11 @@ namespace App\Http\Controllers\ClinicStaff;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicTerm;
+use App\Models\AuditLog;
 use App\Models\BodyRegion;
 use App\Models\Clinic;
 use App\Models\College;
 use App\Models\Department;
-use App\Models\AuditLog;
 use App\Models\Setting;
 use App\Services\Audit\Audit;
 use App\Services\Rbac\PermissionResolver;
@@ -33,6 +33,8 @@ class SystemSettingsController extends Controller
             'academicTerms' => AcademicTerm::with('periods')
                 ->orderByDesc('start_date')
                 ->get(),
+            'mainClinicId' => $canManageClinics ? (Setting::get('main_clinic_id') !== null ? (int) Setting::get('main_clinic_id') : null) : null,
+            'canManageClinics' => $canManageClinics,
             'clinics' => $canManageClinics
                 ? Clinic::query()->orderBy('name')->get(['id', 'name', 'is_active', 'accepts_appointments', 'services'])
                 : null,
@@ -47,10 +49,11 @@ class SystemSettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request, PermissionResolver $resolver): RedirectResponse
     {
         $data = $request->validate([
             'outbreak_attack_rate_threshold' => ['required', 'numeric', 'min:0', 'max:100'],
+            'main_clinic_id' => ['nullable', 'integer', 'exists:clinics,id'],
         ]);
 
         $old = (float) Setting::get('outbreak_attack_rate_threshold', 5.0);
@@ -60,6 +63,29 @@ class SystemSettingsController extends Controller
             'key' => 'outbreak_attack_rate_threshold',
             'value' => [$old, $data['outbreak_attack_rate_threshold']],
         ]);
+
+        // Only the same super-admin-only gate as the Clinic Branches section
+        // may change the main branch; a director's request simply has no
+        // effect on this field, not an error.
+        $canManageClinics = $resolver->has($request->user()?->clinicStaff, Permission::CLINIC_MANAGEMENT);
+
+        if ($canManageClinics && $request->has('main_clinic_id')) {
+            $oldMainClinicId = Setting::get('main_clinic_id');
+            $newMainClinicId = $data['main_clinic_id'];
+
+            if ((string) $oldMainClinicId !== (string) $newMainClinicId) {
+                if ($newMainClinicId === null) {
+                    Setting::forget('main_clinic_id');
+                } else {
+                    Setting::set('main_clinic_id', $newMainClinicId);
+                }
+
+                Audit::record(AuditLog::SETTINGS_CHANGED, null, [
+                    'key' => 'main_clinic_id',
+                    'value' => [$oldMainClinicId, $newMainClinicId],
+                ]);
+            }
+        }
 
         return redirect()->route('system.settings.edit');
     }

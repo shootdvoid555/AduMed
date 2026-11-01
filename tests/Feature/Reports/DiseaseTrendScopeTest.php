@@ -63,7 +63,7 @@ it('defaults a branch nurse to university-wide counts when no clinic_id is reque
         'end_date' => '2026-04-10',
     ]))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('scopeLabel', 'All Satellites')->where('rows.0.total', 2));
+        ->assertInertia(fn (Assert $page) => $page->where('scopeLabel', 'All Branches')->where('rows.0.total', 2));
 });
 
 it('lets a branch nurse switch to their own branch only, and ignores a request for another branch', function () {

@@ -14,10 +14,26 @@ import {
 // a search box, "Select all" and "Clear" that act on the visible items, and
 // full keyboard support: arrow keys move, space toggles, escape closes.
 
+export type MultiOptionMeta = {
+    code?: string;
+    branchLabel?: string;
+    stockLabel?: string;
+    stockTone?:
+        | 'success'
+        | 'warning'
+        | 'danger'
+        | 'info'
+        | 'neutral'
+        | 'orange';
+    disabled?: boolean;
+};
+
 export type MultiOption = {
     value: string | number;
     label: string;
     group?: string;
+    /** Set to render the richer row (code, name, branch tag, right-aligned stock tag) used by item pickers. */
+    meta?: MultiOptionMeta;
 };
 
 const props = withDefaults(
@@ -28,8 +44,12 @@ const props = withDefaults(
         disabled?: boolean;
         /** Search box: 'auto' shows it when there are more than 6 options. */
         search?: 'auto' | 'always' | 'never';
+        /** 'single' hides Select all/Clear, picks one value and closes, no checkbox. */
+        mode?: 'multiple' | 'single';
+        /** Explicit id for the trigger button, so an external <label for> can target it directly. */
+        fieldId?: string;
     }>(),
-    { search: 'auto' },
+    { search: 'auto', mode: 'multiple' },
 );
 
 const emit = defineEmits<{
@@ -80,7 +100,7 @@ const isSelected = (value: string | number) => props.modelValue.includes(value);
 
 const summary = computed(() => {
     const count = props.modelValue.length;
-    if (count === 0) return 'All';
+    if (count === 0) return props.mode === 'single' ? 'None selected' : 'All';
     if (count === 1)
         return (
             props.options.find((o) => o.value === props.modelValue[0])?.label ??
@@ -89,7 +109,18 @@ const summary = computed(() => {
     return `${count} selected`;
 });
 
+const isDisabled = (value: string | number) =>
+    props.options.find((o) => o.value === value)?.meta?.disabled ?? false;
+
 const toggle = (value: string | number) => {
+    if (isDisabled(value)) return;
+
+    if (props.mode === 'single') {
+        emit('update:modelValue', [value]);
+        close();
+        return;
+    }
+
     emit(
         'update:modelValue',
         isSelected(value)
@@ -209,7 +240,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
         <button
             ref="trigger"
             type="button"
-            :id="`${id}-button`"
+            :id="fieldId ?? `${id}-button`"
             class="flex w-full min-w-[9rem] items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="disabled"
             aria-haspopup="listbox"
@@ -231,7 +262,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
         <div
             v-if="open"
             :id="`${id}-panel`"
-            class="absolute left-0 z-30 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white shadow-lg"
+            class="absolute left-0 z-30 mt-1 w-max min-w-full max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white shadow-lg"
             @keydown="onKeydown"
         >
             <div class="border-b border-slate-100 p-2">
@@ -252,6 +283,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
                     autocomplete="off"
                 />
                 <div
+                    v-if="mode === 'multiple'"
                     class="flex items-center justify-between"
                     :class="showSearch ? 'mt-2' : ''"
                 >
@@ -278,7 +310,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
                 :id="`${id}-list`"
                 ref="list"
                 role="listbox"
-                aria-multiselectable="true"
+                :aria-multiselectable="mode === 'multiple'"
                 :aria-label="label"
                 :tabindex="showSearch ? -1 : 0"
                 :aria-activedescendant="
@@ -306,23 +338,72 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
                         :id="optionId(row.index)"
                         role="option"
                         :aria-selected="isSelected(row.option.value)"
-                        class="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-xs text-slate-700"
-                        :class="
+                        :aria-disabled="row.option.meta?.disabled || undefined"
+                        :aria-label="
+                            row.option.meta
+                                ? `${row.option.label}, ${row.option.meta.branchLabel ?? ''}, ${row.option.meta.stockLabel ?? ''}${row.option.meta.disabled ? ', out of stock' : ''}`
+                                : undefined
+                        "
+                        class="flex items-center gap-2 px-3 py-1.5 text-xs text-slate-700"
+                        :class="[
                             active === row.index
                                 ? 'bg-slate-100'
-                                : 'hover:bg-slate-50'
-                        "
+                                : 'hover:bg-slate-50',
+                            row.option.meta?.disabled
+                                ? 'cursor-not-allowed opacity-50'
+                                : 'cursor-pointer',
+                        ]"
                         @click="toggle(row.option.value)"
                         @mousemove="active = row.index"
                     >
-                        <input
-                            type="checkbox"
-                            tabindex="-1"
-                            aria-hidden="true"
-                            class="pointer-events-none rounded border-slate-300 text-brand-700"
-                            :checked="isSelected(row.option.value)"
-                        />
-                        <span class="truncate">{{ row.option.label }}</span>
+                        <template v-if="row.option.meta">
+                            <span
+                                v-if="row.option.meta.code"
+                                class="shrink-0 font-mono text-[11px] text-slate-400"
+                                >[{{ row.option.meta.code }}]</span
+                            >
+                            <span
+                                class="min-w-0 flex-1 truncate"
+                                :title="row.option.label"
+                                >{{ row.option.label }}</span
+                            >
+                            <span
+                                v-if="row.option.meta.branchLabel"
+                                class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                                >{{ row.option.meta.branchLabel }}</span
+                            >
+                            <span
+                                v-if="row.option.meta.stockLabel"
+                                class="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                :class="{
+                                    'bg-emerald-100 text-emerald-800':
+                                        row.option.meta.stockTone === 'success',
+                                    'bg-amber-100 text-amber-800':
+                                        row.option.meta.stockTone === 'warning',
+                                    'bg-red-100 text-red-800':
+                                        row.option.meta.stockTone === 'danger',
+                                    'bg-slate-100 text-slate-600':
+                                        !row.option.meta.stockTone ||
+                                        row.option.meta.stockTone === 'neutral',
+                                }"
+                                >{{
+                                    row.option.meta.disabled
+                                        ? 'Out of stock'
+                                        : row.option.meta.stockLabel
+                                }}</span
+                            >
+                        </template>
+                        <template v-else>
+                            <input
+                                v-if="mode === 'multiple'"
+                                type="checkbox"
+                                tabindex="-1"
+                                aria-hidden="true"
+                                class="pointer-events-none rounded border-slate-300 text-brand-700"
+                                :checked="isSelected(row.option.value)"
+                            />
+                            <span class="truncate">{{ row.option.label }}</span>
+                        </template>
                     </li>
                 </template>
                 <li

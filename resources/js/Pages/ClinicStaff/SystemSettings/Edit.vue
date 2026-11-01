@@ -7,7 +7,7 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import type { BodyRegion } from '@/types/clinical';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ClinicBranchesSection from './ClinicBranchesSection.vue';
 import OutbreakSymptomEligibilitySection from './OutbreakSymptomEligibilitySection.vue';
 import PopulationMasterlistSection from './PopulationMasterlistSection.vue';
@@ -35,6 +35,8 @@ interface AcademicTerm {
 const props = defineProps<{
     outbreakAttackRateThreshold: number;
     academicTerms: AcademicTerm[];
+    mainClinicId: number | null;
+    canManageClinics: boolean;
     clinics:
         | {
               id: number;
@@ -75,19 +77,36 @@ const props = defineProps<{
 
 const form = useForm({
     outbreak_attack_rate_threshold: props.outbreakAttackRateThreshold,
+    main_clinic_id: props.mainClinicId,
 });
 
 const confirmingThreshold = ref(false);
+const thresholdChanged = computed(
+    () =>
+        form.outbreak_attack_rate_threshold !==
+        props.outbreakAttackRateThreshold,
+);
+const mainClinicChanged = computed(
+    () => form.main_clinic_id !== props.mainClinicId,
+);
 
 const startSubmit = (): void => {
-    if (
-        form.outbreak_attack_rate_threshold ===
-        props.outbreakAttackRateThreshold
-    ) {
+    if (!thresholdChanged.value && !mainClinicChanged.value) {
         return;
     }
     confirmingThreshold.value = true;
 };
+
+const confirmTitle = computed(() =>
+    thresholdChanged.value
+        ? 'Change the outbreak attack rate threshold?'
+        : 'Change the main branch?',
+);
+const confirmMessage = computed(() =>
+    thresholdChanged.value
+        ? 'This changes which colleges and offices are flagged as an active outbreak dashboard-wide, immediately.'
+        : 'This changes which branch may receive fresh stock from suppliers, immediately.',
+);
 
 const submit = (): void => {
     form.patch(route('system.settings.update'), {
@@ -158,6 +177,33 @@ const setActiveTerm = (term: AcademicTerm): void => {
                     </p>
                     <InputError
                         :message="form.errors.outbreak_attack_rate_threshold"
+                        class="mt-1"
+                    />
+                </div>
+
+                <div v-if="canManageClinics">
+                    <InputLabel for="main-clinic" value="Main Branch" />
+                    <select
+                        id="main-clinic"
+                        v-model="form.main_clinic_id"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    >
+                        <option :value="null">ST Clinic (default)</option>
+                        <option
+                            v-for="clinic in clinics ?? []"
+                            :key="clinic.id"
+                            :value="clinic.id"
+                        >
+                            {{ clinic.name }}
+                        </option>
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Nurses at the main branch may receive fresh stock from
+                        suppliers; nurses at other branches cannot. Leave this
+                        on the default to keep today's behavior (ST Clinic).
+                    </p>
+                    <InputError
+                        :message="form.errors.main_clinic_id"
                         class="mt-1"
                     />
                 </div>
@@ -361,20 +407,31 @@ const setActiveTerm = (term: AcademicTerm): void => {
 
     <ConfirmDialog
         :show="confirmingThreshold"
-        title="Change the outbreak attack rate threshold?"
-        message="This changes which colleges and offices are flagged as an active outbreak dashboard-wide, immediately."
+        :title="confirmTitle"
+        :message="confirmMessage"
         icon="exclamation-triangle"
         tone="warning"
-        confirm-label="Save threshold"
+        confirm-label="Save settings"
         :processing="form.processing"
         processing-label="Saving…"
         @confirm="submit"
         @cancel="confirmingThreshold = false"
     >
-        <p>
-            Old value: <strong>{{ outbreakAttackRateThreshold }}%</strong> → New
-            value:
+        <p v-if="thresholdChanged">
+            Threshold: <strong>{{ outbreakAttackRateThreshold }}%</strong> to
             <strong>{{ form.outbreak_attack_rate_threshold }}%</strong>
+        </p>
+        <p v-if="mainClinicChanged">
+            Main branch:
+            <strong>{{
+                clinics?.find((c) => c.id === mainClinicId)?.name ??
+                'ST Clinic (default)'
+            }}</strong>
+            to
+            <strong>{{
+                clinics?.find((c) => c.id === form.main_clinic_id)?.name ??
+                'ST Clinic (default)'
+            }}</strong>
         </p>
     </ConfirmDialog>
 </template>
