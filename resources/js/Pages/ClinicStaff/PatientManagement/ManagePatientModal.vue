@@ -402,6 +402,9 @@ const resetPassword = (): void => {
                         class="mt-1 block w-full"
                         autocomplete="new-password"
                     />
+                    <p class="mt-1 text-xs text-slate-600">
+                        8 to 72 characters (fewer with accented letters or emoji). Avoid passwords exposed in data breaches.
+                    </p>
                     <InputError
                         class="mt-2"
                         :message="passwordForm.errors.password"

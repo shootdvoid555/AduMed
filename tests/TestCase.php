@@ -6,10 +6,29 @@ use App\Models\Employee;
 use App\Models\Student;
 use App\Support\PrivacyPolicy;
 use Illuminate\Contracts\Auth\Authenticatable as UserContract;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * The password policy checks Pwned Passwords over HTTP. No test should
+     * reach the real API, so every password counts as not compromised unless
+     * a test swaps the verifier back in (see PasswordPolicyTest).
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->app->instance(UncompromisedVerifier::class, new class implements UncompromisedVerifier
+        {
+            public function verify($data)
+            {
+                return true;
+            }
+        });
+    }
+
     /**
      * actingAs() stands for "this user has just signed in", but unlike a real
      * login it keeps the previous user's session data. AuthenticateSession

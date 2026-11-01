@@ -6,14 +6,19 @@ use App\Events\OutbreakThresholdExceededEvent;
 use App\Listeners\NotifyClinicAdminsOfOutbreak;
 use App\Models\StudentAppointment;
 use App\Observers\StudentAppointmentAnalyticsObserver;
+use App\Support\Auth\PasswordPolicy;
+use App\Support\Auth\PwnedPasswordsVerifier;
 use App\Support\QueueDrain\QueueDrainLauncher;
 use GuzzleHttp\Client as GuzzleClient;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Events\Dispatcher;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 use Resend\Client as ResendClient;
 use Resend\Transporters\HttpTransporter;
 use Resend\ValueObjects\ApiKey;
@@ -30,6 +35,13 @@ class AppServiceProvider extends ServiceProvider
         // Singleton: it remembers whether this process already has a drain
         // launch pending.
         $this->app->singleton(QueueDrainLauncher::class);
+
+        // extend(), not singleton(): the validation provider is deferred and
+        // would replace a binding made here when it loads.
+        $this->app->extend(UncompromisedVerifier::class, fn ($verifier, $app) => new PwnedPasswordsVerifier(
+            $app->make(HttpFactory::class),
+            PwnedPasswordsVerifier::TIMEOUT_SECONDS,
+        ));
     }
 
     /**
@@ -38,6 +50,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(Dispatcher $events): void
     {
         Vite::prefetch(concurrency: 3);
+
+        Password::defaults(fn () => PasswordPolicy::rule());
 
         $events->listen(OutbreakThresholdExceededEvent::class, NotifyClinicAdminsOfOutbreak::class);
 
