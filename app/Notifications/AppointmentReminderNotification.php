@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Notifications\Concerns\ClinicMailStyling;
+use App\Notifications\Concerns\EscapesMarkdown;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,7 +14,7 @@ use Illuminate\Support\Carbon;
 
 class AppointmentReminderNotification extends Notification implements ShouldQueue
 {
-    use ClinicMailStyling, Queueable;
+    use ClinicMailStyling, EscapesMarkdown, Queueable;
 
     /**
      * Queued notifications are dispatched as their own jobs, independently of
@@ -53,7 +54,7 @@ class AppointmentReminderNotification extends Notification implements ShouldQueu
 
         $message = (new MailMessage)
             ->subject('Reminder: your clinic appointment on '.$when->format('F j'))
-            ->greeting('Hello '.($notifiable->first_name ?? $notifiable->name ?? 'there').',')
+            ->greeting($this->markdownLine('Hello %s,', $notifiable->first_name ?? $notifiable->name ?? 'there'))
             ->line('This is a reminder of your upcoming appointment at the Adamson University clinic.')
             ->line('**Date:** '.$when->format('l, F j, Y'))
             ->line('**Time:** '.$when->format('g:i A'))
@@ -61,7 +62,7 @@ class AppointmentReminderNotification extends Notification implements ShouldQueu
             ->line('**Type:** '.($this->appointment->appointment_type ?? 'General'));
 
         if (filled($this->appointment->reason)) {
-            $message->line('**Reason:** '.$this->appointment->reason);
+            $message->line($this->markdownLine('**Reason:** %s', $this->appointment->reason));
         }
 
         $message

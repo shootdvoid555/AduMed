@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Notifications\Concerns\ClinicMailStyling;
+use App\Notifications\Concerns\EscapesMarkdown;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\URL;
  */
 class PatientAccountCreatedNotification extends Notification implements ShouldQueue
 {
-    use ClinicMailStyling, Queueable;
+    use ClinicMailStyling, EscapesMarkdown, Queueable;
 
     public int $tries = 3;
 
@@ -52,7 +53,7 @@ class PatientAccountCreatedNotification extends Notification implements ShouldQu
     {
         $message = (new MailMessage)
             ->subject('Activate your Adamson University clinic account')
-            ->greeting('Hello Klasmeyt '.($notifiable->first_name ?? $notifiable->name ?? 'there').',')
+            ->greeting($this->markdownLine('Hello Klasmeyt %s,', $notifiable->first_name ?? $notifiable->name ?? 'there'))
             ->line('The Adamson University clinic has created a patient portal account for you. Use the link below to set your own password and finish activating it.')
             ->action('Activate my account', $this->activationUrl($notifiable))
             ->line('This link expires in '.self::LINK_LIFETIME_DAYS.' days and works only once. If it has expired, contact the clinic for help getting into your account.')

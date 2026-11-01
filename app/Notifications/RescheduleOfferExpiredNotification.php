@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Notifications\Concerns\ClinicMailStyling;
+use App\Notifications\Concerns\EscapesMarkdown;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -20,7 +21,7 @@ use Illuminate\Support\Carbon;
  */
 class RescheduleOfferExpiredNotification extends Notification implements ShouldQueue
 {
-    use ClinicMailStyling, Queueable;
+    use ClinicMailStyling, EscapesMarkdown, Queueable;
 
     public int $tries = 3;
 
@@ -50,7 +51,7 @@ class RescheduleOfferExpiredNotification extends Notification implements ShouldQ
     {
         $message = (new MailMessage)
             ->subject('Your reschedule offer has expired')
-            ->greeting('Hello Klasmeyt '.($notifiable->first_name ?? $notifiable->name ?? 'there').',');
+            ->greeting($this->markdownLine('Hello Klasmeyt %s,', $notifiable->first_name ?? $notifiable->name ?? 'there'));
 
         if ($this->proposed !== null) {
             $message->line('The slot the clinic offered you — '.$this->proposed->format('l, F j, Y').' at '.$this->proposed->format('g:i A').' — was not accepted in time, so it has been released for other patients.');

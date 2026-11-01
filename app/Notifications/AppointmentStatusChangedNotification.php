@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Student;
 use App\Models\StudentAppointment;
 use App\Notifications\Concerns\ClinicMailStyling;
+use App\Notifications\Concerns\EscapesMarkdown;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,7 +22,7 @@ use Illuminate\Support\Carbon;
  */
 class AppointmentStatusChangedNotification extends Notification implements ShouldQueue
 {
-    use ClinicMailStyling, Queueable;
+    use ClinicMailStyling, EscapesMarkdown, Queueable;
 
     public int $tries = 3;
 
@@ -54,7 +55,7 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
 
         $message = (new MailMessage)
             ->subject($this->subject())
-            ->greeting('Hello '.($notifiable->first_name ?? $notifiable->name ?? 'there').',');
+            ->greeting($this->markdownLine('Hello %s,', $notifiable->first_name ?? $notifiable->name ?? 'there'));
 
         $message = match ($this->status) {
             'approved' => $message
@@ -74,7 +75,7 @@ class AppointmentStatusChangedNotification extends Notification implements Shoul
         };
 
         if (filled($this->remark)) {
-            $message->line('**Note from the clinic:** '.$this->remark);
+            $message->line($this->markdownLine('**Note from the clinic:** %s', $this->remark));
         }
 
         $message
