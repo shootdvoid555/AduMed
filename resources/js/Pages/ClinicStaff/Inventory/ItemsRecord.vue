@@ -25,11 +25,13 @@ type NearestBatch = {
 type Item = {
     id: number;
     item_code: string | null;
+    catalog_id: number | null;
     clinic_id: number | null;
     clinic_branch: string | null;
     name: string;
     category: string;
     unit: string | null;
+    description: string | null;
     beginning_balance: number;
     quantity: number;
     critical_threshold: number;
@@ -51,16 +53,17 @@ type Batch = {
     received_on: string | null;
 };
 
-type CatalogItem = {
-    item_code: string;
+type CatalogProduct = {
+    id: number;
     name: string;
     category: string;
     unit: string | null;
+    description: string | null;
 };
 
 const props = defineProps<{
     items: Item[];
-    catalog: CatalogItem[];
+    catalog: CatalogProduct[];
     branches: BranchOption[];
     clinicOptions: { id: number; name: string }[];
 }>();
@@ -69,19 +72,23 @@ const isGlobal = computed(
     () => (page.props.auth.staff?.clinic_branch ?? null) === null,
 );
 
-const catalogPick = ref<string>('');
+function pickCatalogProduct(catalogId: number | null) {
+    addForm.catalog_id = catalogId;
 
-function pickCatalogItem(value: string) {
-    const [code, ...nameParts] = value.split('|');
-    const name = nameParts.join('|');
-    const match = props.catalog.find(
-        (entry) => entry.item_code === code && entry.name === name,
-    );
+    if (catalogId === null) {
+        addForm.name = '';
+        addForm.category = 'Medicine';
+        addForm.unit = '';
+        addForm.description = '';
+        return;
+    }
+
+    const match = props.catalog.find((entry) => entry.id === catalogId);
     if (!match) return;
-    addForm.item_code = match.item_code;
     addForm.name = match.name;
     addForm.category = match.category;
     addForm.unit = match.unit ?? '';
+    addForm.description = match.description ?? '';
 }
 
 const categories = [
@@ -141,11 +148,17 @@ const groupedItems = computed<ItemGroup[]>(() => {
     const groups = new Map<string, ItemGroup>();
 
     for (const item of filteredItems.value) {
-        const key = [
-            item.name.trim().toLowerCase(),
-            item.category.trim().toLowerCase(),
-            (item.unit ?? '').trim().toLowerCase(),
-        ].join('|');
+        // Catalogued items group by catalog_id (the real product identity);
+        // an item without one yet (pre-back-fill) falls back to the Stage 1
+        // name/category/unit match.
+        const key =
+            item.catalog_id !== null
+                ? `catalog:${item.catalog_id}`
+                : [
+                      item.name.trim().toLowerCase(),
+                      item.category.trim().toLowerCase(),
+                      (item.unit ?? '').trim().toLowerCase(),
+                  ].join('|');
 
         const existing = groups.get(key);
         if (existing) {
@@ -212,10 +225,12 @@ const importResult = computed(
 );
 
 const addForm = useForm({
+    catalog_id: null as number | null,
     item_code: '',
     category: 'Medicine',
     name: '',
     unit: '',
+    description: '',
     clinic_id: null as number | null,
     beginning_balance: 0,
     critical_threshold: 0,
@@ -226,14 +241,21 @@ const editForm = useForm({
     category: '',
     name: '',
     unit: '',
+    description: '',
     clinic_id: null as number | null,
     beginning_balance: 0,
     critical_threshold: 0,
 });
 
+// Director/super admin may edit product-level fields on a catalogued item
+// (it cascades to every branch sharing that product); anyone may still edit
+// an item that has no catalog_id yet (pre-back-fill, nothing to cascade to).
+const canEditProductFields = computed(
+    () => isGlobal.value || editingItem.value?.catalog_id == null,
+);
+
 function openAdd() {
     addForm.reset();
-    catalogPick.value = '';
     showAddModal.value = true;
 }
 
@@ -252,6 +274,7 @@ function openEdit(item: Item) {
     editForm.category = item.category;
     editForm.name = item.name;
     editForm.unit = item.unit ?? '';
+    editForm.description = item.description ?? '';
     editForm.clinic_id = item.clinic_id;
     editForm.beginning_balance = item.beginning_balance;
     editForm.critical_threshold = item.critical_threshold;
@@ -675,24 +698,29 @@ async function openView(item: Item) {
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <InputLabel
-                        for="add-existing-item"
-                        value="Use an existing item (same code at other branches)"
+                        for="add-catalog-product"
+                        value="Product (from the catalog)"
                     />
                     <select
-                        id="add-existing-item"
-                        v-model="catalogPick"
+                        id="add-catalog-product"
+                        v-model="addForm.catalog_id"
                         class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                        @change="pickCatalogItem(catalogPick)"
+                        @change="pickCatalogProduct(addForm.catalog_id)"
                     >
-                        <option value="">New item</option>
+                        <option :value="null">New product</option>
                         <option
                             v-for="entry in catalog"
-                            :key="entry.item_code + entry.name"
-                            :value="entry.item_code + '|' + entry.name"
+                            :key="entry.id"
+                            :value="entry.id"
                         >
-                            [{{ entry.item_code }}] {{ entry.name }}
+                            {{ entry.name }} ({{ entry.category }})
                         </option>
                     </select>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Picking an existing product only asks for this
+                        branch's stock details below. Choosing "New product"
+                        adds it to the catalog for every branch to reuse.
+                    </p>
                 </div>
                 <div>
                     <InputLabel for="add-item-code" value="Item Code *" />
@@ -711,7 +739,8 @@ async function openView(item: Item) {
                     <select
                         id="add-category"
                         v-model="addForm.category"
-                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        :disabled="addForm.catalog_id !== null"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600 disabled:bg-slate-50 disabled:text-slate-500"
                     >
                         <option>Medicine</option>
                         <option>Dental Supply</option>
@@ -730,7 +759,8 @@ async function openView(item: Item) {
                 <TextInput
                     id="add-item-name"
                     v-model="addForm.name"
-                    class="mt-1 block w-full"
+                    :disabled="addForm.catalog_id !== null"
+                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
                 />
                 <InputError class="mt-1" :message="addForm.errors.name" />
             </div>
@@ -739,7 +769,17 @@ async function openView(item: Item) {
                 <TextInput
                     id="add-unit"
                     v-model="addForm.unit"
-                    class="mt-1 block w-full"
+                    :disabled="addForm.catalog_id !== null"
+                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
+                />
+            </div>
+            <div>
+                <InputLabel for="add-description" value="Description" />
+                <TextInput
+                    id="add-description"
+                    v-model="addForm.description"
+                    :disabled="addForm.catalog_id !== null"
+                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
                 />
             </div>
             <div v-if="isGlobal">
@@ -834,7 +874,8 @@ async function openView(item: Item) {
                     <select
                         id="edit-category"
                         v-model="editForm.category"
-                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        :disabled="!canEditProductFields"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600 disabled:bg-slate-50 disabled:text-slate-500"
                     >
                         <option>Medicine</option>
                         <option>Dental Supply</option>
@@ -853,7 +894,8 @@ async function openView(item: Item) {
                 <TextInput
                     id="edit-item-name"
                     v-model="editForm.name"
-                    class="mt-1 block w-full"
+                    :disabled="!canEditProductFields"
+                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
                 />
                 <InputError class="mt-1" :message="editForm.errors.name" />
             </div>
@@ -862,9 +904,26 @@ async function openView(item: Item) {
                 <TextInput
                     id="edit-unit"
                     v-model="editForm.unit"
-                    class="mt-1 block w-full"
+                    :disabled="!canEditProductFields"
+                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
                 />
             </div>
+            <div>
+                <InputLabel for="edit-description" value="Description" />
+                <TextInput
+                    id="edit-description"
+                    v-model="editForm.description"
+                    :disabled="!canEditProductFields"
+                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
+                />
+            </div>
+            <p
+                v-if="!canEditProductFields"
+                class="text-xs text-slate-500"
+            >
+                Product details are shared with every branch carrying this
+                item. Only a director or super admin can change them.
+            </p>
             <div v-if="isGlobal">
                 <InputLabel for="edit-clinic" value="Branch *" />
                 <select

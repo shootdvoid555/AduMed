@@ -1,0 +1,154 @@
+<?php
+
+use App\Models\AuditLog;
+use App\Models\Clinic;
+use App\Models\InventoryCatalog;
+use App\Models\InventoryItem;
+use App\Support\Rbac\Role;
+
+function catalogProduct(string $name = 'Paracetamol 500mg', string $category = 'Medicine', ?string $unit = 'box'): InventoryCatalog
+{
+    return InventoryCatalog::create([
+        'name' => $name,
+        'category' => $category,
+        'unit' => $unit,
+        'match_key' => InventoryCatalog::matchKey($name, $category, $unit),
+    ]);
+}
+
+it('creates an item from an existing catalog product, using the catalog values', function () {
+    $product = catalogProduct();
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    $this->actingAs($director)->post(route('inventory.items.store'), [
+        'catalog_id' => $product->id,
+        'clinic_id' => $st->id,
+        'item_code' => 'NEW-FROM-CATALOG',
+        'category' => 'Something Else', // ignored: the catalog is authoritative
+        'name' => 'Should Be Ignored',
+        'unit' => 'ignored',
+        'beginning_balance' => 0,
+        'critical_threshold' => 2,
+    ])->assertRedirect();
+
+    $item = InventoryItem::where('item_code', 'NEW-FROM-CATALOG')->first();
+    expect($item)->not->toBeNull();
+    expect($item->catalog_id)->toBe($product->id);
+    expect($item->name)->toBe($product->name);
+    expect($item->category)->toBe($product->category);
+});
+
+it('creates a new catalog product and item together when no catalog_id is posted', function () {
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    $this->actingAs($director)->post(route('inventory.items.store'), [
+        'clinic_id' => $st->id,
+        'item_code' => 'NEW-PRODUCT-1',
+        'category' => 'Medicine',
+        'name' => 'Brand New Product',
+        'unit' => 'box',
+        'beginning_balance' => 0,
+        'critical_threshold' => 2,
+    ])->assertRedirect();
+
+    $catalog = InventoryCatalog::where('name', 'Brand New Product')->first();
+    expect($catalog)->not->toBeNull();
+
+    $item = InventoryItem::where('item_code', 'NEW-PRODUCT-1')->first();
+    expect($item->catalog_id)->toBe($catalog->id);
+});
+
+it('lets a director rename a catalog product and cascades it to every branch sharing it', function () {
+    $product = catalogProduct('Old Name');
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $sv = Clinic::where('name', 'SV Clinic')->first();
+
+    $stItem = InventoryItem::create([
+        'item_code' => 'CASCADE-ST', 'catalog_id' => $product->id, 'name' => 'Old Name',
+        'category' => 'Medicine', 'unit' => 'box', 'clinic_branch' => 'ST Clinic', 'clinic_id' => $st->id,
+        'quantity' => 0, 'beginning_balance' => 0, 'critical_threshold' => 1,
+    ]);
+    $svItem = InventoryItem::create([
+        'item_code' => 'CASCADE-SV', 'catalog_id' => $product->id, 'name' => 'Old Name',
+        'category' => 'Medicine', 'unit' => 'box', 'clinic_branch' => 'SV Clinic', 'clinic_id' => $sv->id,
+        'quantity' => 0, 'beginning_balance' => 0, 'critical_threshold' => 1,
+    ]);
+
+    $director = staffUser(Role::DIRECTOR);
+
+    $this->actingAs($director)->patch(route('inventory.items.update', $stItem), [
+        'clinic_id' => $st->id,
+        'item_code' => $stItem->item_code,
+        'category' => 'Medicine',
+        'name' => 'New Name',
+        'unit' => 'box',
+        'beginning_balance' => 0,
+        'critical_threshold' => 1,
+    ])->assertRedirect();
+
+    expect($stItem->refresh()->name)->toBe('New Name');
+    expect($svItem->refresh()->name)->toBe('New Name');
+    expect($product->refresh()->name)->toBe('New Name');
+
+    $audit = AuditLog::where('action', AuditLog::INVENTORY_CATALOG_UPDATED)->first();
+    expect($audit)->not->toBeNull();
+    expect($audit->changes['rows_updated'])->toBe(2);
+});
+
+it('ignores a branch nurse attempt to rename a catalogued product', function () {
+    $product = catalogProduct('Protected Name');
+    $st = Clinic::where('name', 'ST Clinic')->first();
+
+    $item = InventoryItem::create([
+        'item_code' => 'NURSE-EDIT-1', 'catalog_id' => $product->id, 'name' => 'Protected Name',
+        'category' => 'Medicine', 'unit' => 'box', 'clinic_branch' => 'ST Clinic', 'clinic_id' => $st->id,
+        'quantity' => 0, 'beginning_balance' => 0, 'critical_threshold' => 1,
+    ]);
+
+    $nurse = staffUser(Role::NURSE);
+    $nurse->clinicStaff->update(['clinic_branch' => 'ST Clinic']);
+
+    $this->actingAs($nurse)->patch(route('inventory.items.update', $item), [
+        'item_code' => 'NURSE-EDIT-1-RENAMED',
+        'category' => 'Equipment',
+        'name' => 'Hacked Name',
+        'unit' => 'pcs',
+        'beginning_balance' => 0,
+        'critical_threshold' => 5,
+    ])->assertRedirect();
+
+    expect($item->refresh()->name)->toBe('Protected Name');
+    expect($item->category)->toBe('Medicine');
+    expect($item->unit)->toBe('box');
+    // Branch-level fields the nurse is allowed to change still go through.
+    expect($item->item_code)->toBe('NURSE-EDIT-1-RENAMED');
+    expect($item->critical_threshold)->toBe(5);
+
+    expect(InventoryCatalog::find($product->id)->name)->toBe('Protected Name');
+});
+
+it('lets anyone edit product fields on an item that has no catalog_id yet', function () {
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $item = InventoryItem::create([
+        'item_code' => 'NO-CATALOG-1', 'name' => 'Legacy Item',
+        'category' => 'Medicine', 'unit' => 'box', 'clinic_branch' => 'ST Clinic', 'clinic_id' => $st->id,
+        'quantity' => 0, 'beginning_balance' => 0, 'critical_threshold' => 1,
+    ]);
+
+    $nurse = staffUser(Role::NURSE);
+    $nurse->clinicStaff->update(['clinic_branch' => 'ST Clinic']);
+
+    $this->actingAs($nurse)->patch(route('inventory.items.update', $item), [
+        'item_code' => 'NO-CATALOG-1',
+        'category' => 'Equipment',
+        'name' => 'Renamed Legacy Item',
+        'unit' => 'pcs',
+        'beginning_balance' => 0,
+        'critical_threshold' => 1,
+    ])->assertRedirect();
+
+    expect($item->refresh()->name)->toBe('Renamed Legacy Item');
+    expect($item->category)->toBe('Equipment');
+});
