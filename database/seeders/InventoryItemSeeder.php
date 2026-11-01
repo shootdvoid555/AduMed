@@ -186,10 +186,12 @@ class InventoryItemSeeder extends Seeder
             }
         }
 
+        $mainBranchId = $clinicIds['ST Clinic'];
+
         $globalItems = [
             [
-                'clinic_id' => null,
-                'clinic_branch' => null,
+                'clinic_id' => $mainBranchId,
+                'clinic_branch' => 'ST Clinic',
                 'name' => 'First Aid Kit (Standard)',
                 'category' => 'supply',
                 'unit' => 'pcs',
@@ -203,8 +205,8 @@ class InventoryItemSeeder extends Seeder
                 'updated_at' => now(),
             ],
             [
-                'clinic_id' => null,
-                'clinic_branch' => null,
+                'clinic_id' => $mainBranchId,
+                'clinic_branch' => 'ST Clinic',
                 'name' => 'Emergency Oxygen Tank',
                 'category' => 'supply',
                 'unit' => 'pcs',

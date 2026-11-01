@@ -102,6 +102,7 @@ class ReportController extends Controller
             'clinics' => ReportScope::lockedOptions(),
             'categories' => InventoryItem::distinct()->pluck('category'),
             'filters' => $filters,
+            'columns' => ReportRegistry::find('inventory-status')->columns($filters),
             'rows' => ReportRegistry::find('inventory-status')->rows($filters, null, $clinicId),
             'approvers' => DocumentBuilder::approvers($clinicId),
             'preview' => $this->documentBuilder->meta($filters, null, null, $clinicId, null, true),
@@ -142,6 +143,7 @@ class ReportController extends Controller
         return Inertia::render('ClinicStaff/Reports/ExpiringMedicinesReport', [
             'clinics' => ReportScope::lockedOptions(),
             'filters' => $filters,
+            'columns' => ReportRegistry::find('expiring-medicines')->columns($filters),
             'rows' => ReportRegistry::find('expiring-medicines')->rows($filters, null, $clinicId),
             'approvers' => DocumentBuilder::approvers($clinicId),
             'preview' => $this->documentBuilder->meta($filters, null, null, $clinicId, null, true),

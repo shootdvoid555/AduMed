@@ -3,6 +3,7 @@
 use App\Models\AuditLog;
 use App\Models\Clinic;
 use App\Models\InventoryItem;
+use App\Models\InventoryTransfer;
 use App\Models\Student;
 use App\Support\Rbac\Role;
 
@@ -37,11 +38,12 @@ it('tracks a stock in, a transfer sent and received, and a dispense, each with a
     expect($stockIn->changes['balance'])->toBe([0, 10]);
     expect($stockIn->changes['quantity'])->toBe(10);
 
-    // 2. Transfer sent.
+    // 2. Transfer sent. "Distributed by" is never trusted from the client;
+    // it always comes from the authenticated staff member.
     $this->actingAs($director)->post(route('inventory.distribute.store'), [
         'inventory_item_id' => $item->id,
         'destination_clinic_id' => $svClinic->id,
-        'authorized_by' => 'Jane Nurse',
+        'authorized_by' => 'Someone Else', // ignored by the server
         'occurred_on' => now()->toDateString(),
         'quantity' => 4,
     ])->assertRedirect();
@@ -49,11 +51,11 @@ it('tracks a stock in, a transfer sent and received, and a dispense, each with a
     $sent = AuditLog::where('action', AuditLog::INVENTORY_TRANSFER_SENT)->where('subject_id', (string) $item->id)->first();
     expect($sent)->not->toBeNull();
     expect($sent->changes['balance'])->toBe([10, 6]);
-    expect($sent->changes['authorized_by']['name'])->toBe('Jane Nurse');
-    expect($sent->changes['authorized_by']['user_id'])->toBe($director->id);
+    expect($sent->changes['distributed_by']['name'])->toBe($director->name);
+    expect($sent->changes['distributed_by']['user_id'])->toBe($director->id);
     $transferId = $sent->changes['transfer_id'];
 
-    $transfer = \App\Models\InventoryTransfer::findOrFail($transferId);
+    $transfer = InventoryTransfer::findOrFail($transferId);
     $destinationItemId = $transfer->destination_item_id;
 
     // 3. Transfer received, at the destination branch.

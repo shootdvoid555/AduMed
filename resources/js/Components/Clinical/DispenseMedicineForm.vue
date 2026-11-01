@@ -180,6 +180,11 @@ const itemsSummary = computed(() =>
                                     <span class="ml-2 text-xs text-slate-500">{{
                                         item.unit
                                     }}</span>
+                                    <span
+                                        v-if="item.clinic_branch"
+                                        class="ml-2 text-xs text-slate-400"
+                                        >({{ item.clinic_branch }})</span
+                                    >
                                 </div>
                                 <span
                                     :class="[

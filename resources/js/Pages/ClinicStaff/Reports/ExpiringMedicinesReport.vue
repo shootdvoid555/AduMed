@@ -11,11 +11,18 @@ defineOptions({ layout: ClinicStaffLayout });
 
 interface ExpiringMedicineRow {
     item_name: string;
+    branch?: string;
     batch_number: string;
     current_stock: number;
     expiry_date: string;
     status: string;
-    [key: string]: string | number;
+    [key: string]: string | number | undefined;
+}
+
+interface ReportColumn {
+    key: string;
+    label: string;
+    align?: 'left' | 'right' | 'center';
 }
 
 interface ReportPreview {
@@ -37,6 +44,7 @@ interface Approver {
 const props = defineProps<{
     clinics: { id: number; name: string }[];
     filters: { clinic_id?: number | null; expiry_window?: string; expiry_from?: string; expiry_to?: string };
+    columns: ReportColumn[];
     rows: ExpiringMedicineRow[];
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
@@ -66,14 +74,6 @@ const exportParams = computed(() => ({
     expiry_to: selectedWindow.value === 'custom' ? customTo.value : undefined,
 }));
 
-const columns = [
-    { key: 'item_name', label: 'Item Name' },
-    { key: 'batch_number', label: 'Batch Number' },
-    { key: 'current_stock', label: 'Current Stock', align: 'right' as const },
-    { key: 'expiry_date', label: 'Expiry Date' },
-    { key: 'status', label: 'Status', align: 'center' as const },
-];
-
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(
         route('reports.expiring-medicines'),
@@ -86,7 +86,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'preview', 'errors'],
+            only: ['rows', 'filters', 'columns', 'preview', 'errors'],
         },
     );
 }
@@ -143,7 +143,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             </ReportFilterBar>
 
             <ReportCanvas title="Expiring Medicines List (Batches)" v-bind="preview">
-                <DataTable :columns="columns" :rows="rows" />
+                <DataTable :columns="props.columns" :rows="rows" />
             </ReportCanvas>
         </div>
     </div>

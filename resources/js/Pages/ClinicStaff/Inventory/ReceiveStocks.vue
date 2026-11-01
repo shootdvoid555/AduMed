@@ -15,6 +15,7 @@ defineOptions({ layout: ClinicStaffLayout });
 type Item = {
     id: number;
     item_code: string | null;
+    clinic_branch: string | null;
     name: string;
     unit: string | null;
     quantity: number;
@@ -161,7 +162,8 @@ function submit() {
                                     :key="item.id"
                                     :value="item.id"
                                 >
-                                    [{{ item.item_code }}] {{ item.name }} ·
+                                    [{{ item.item_code }}] {{ item.name }}
+                                    ({{ item.clinic_branch ?? 'Shared' }}) ·
                                     {{ item.quantity }} {{ item.unit }} on hand
                                 </option>
                             </select>

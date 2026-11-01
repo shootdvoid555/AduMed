@@ -25,6 +25,7 @@ type NearestBatch = {
 type Item = {
     id: number;
     item_code: string | null;
+    clinic_id: number | null;
     clinic_branch: string | null;
     name: string;
     category: string;
@@ -37,6 +38,8 @@ type Item = {
     batch_count: number;
     nearest_batch: NearestBatch | null;
 };
+
+type BranchOption = { id: number | null; name: string };
 
 type Batch = {
     id: number;
@@ -55,7 +58,12 @@ type CatalogItem = {
     unit: string | null;
 };
 
-const props = defineProps<{ items: Item[]; catalog: CatalogItem[] }>();
+const props = defineProps<{
+    items: Item[];
+    catalog: CatalogItem[];
+    branches: BranchOption[];
+    clinicOptions: { id: number; name: string }[];
+}>();
 
 const isGlobal = computed(
     () => (page.props.auth.staff?.clinic_branch ?? null) === null,
@@ -84,11 +92,13 @@ const categories = [
     'Equipment',
     'PPE',
 ];
-const statuses = ['All', 'In Stock', 'Critical', 'Out of Stock'];
+const statuses = ['All', 'In Stock or Low Stock', 'Critical', 'Out of Stock'];
 
 const search = ref('');
 const categoryFilter = ref('All');
 const statusFilter = ref('All');
+const branchFilter = ref<number | null | 'All'>('All');
+const viewMode = ref<'branch' | 'item'>('branch');
 
 const filteredItems = computed(() => {
     return props.items.filter((item) => {
@@ -105,15 +115,66 @@ const filteredItems = computed(() => {
 
         const matchesStatus =
             statusFilter.value === 'All' ||
-            (statusFilter.value === 'In Stock' &&
+            (statusFilter.value === 'In Stock or Low Stock' &&
                 (item.status === 'in_stock' || item.status === 'low_stock')) ||
             (statusFilter.value === 'Critical' && item.status === 'critical') ||
             (statusFilter.value === 'Out of Stock' &&
                 item.status === 'out_of_stock');
 
-        return matchesSearch && matchesCategory && matchesStatus;
+        const matchesBranch =
+            branchFilter.value === 'All' || item.clinic_id === branchFilter.value;
+
+        return matchesSearch && matchesCategory && matchesStatus && matchesBranch;
     });
 });
+
+type ItemGroup = {
+    key: string;
+    name: string;
+    category: string;
+    unit: string | null;
+    total: number;
+    rows: Item[];
+};
+
+const groupedItems = computed<ItemGroup[]>(() => {
+    const groups = new Map<string, ItemGroup>();
+
+    for (const item of filteredItems.value) {
+        const key = [
+            item.name.trim().toLowerCase(),
+            item.category.trim().toLowerCase(),
+            (item.unit ?? '').trim().toLowerCase(),
+        ].join('|');
+
+        const existing = groups.get(key);
+        if (existing) {
+            existing.total += item.quantity;
+            existing.rows.push(item);
+        } else {
+            groups.set(key, {
+                key,
+                name: item.name,
+                category: item.category,
+                unit: item.unit,
+                total: item.quantity,
+                rows: [item],
+            });
+        }
+    }
+
+    return [...groups.values()];
+});
+
+const expandedGroups = ref<Set<string>>(new Set());
+
+function toggleGroup(key: string) {
+    if (expandedGroups.value.has(key)) {
+        expandedGroups.value.delete(key);
+    } else {
+        expandedGroups.value.add(key);
+    }
+}
 
 function statusLabel(status: string) {
     return (
@@ -155,6 +216,7 @@ const addForm = useForm({
     category: 'Medicine',
     name: '',
     unit: '',
+    clinic_id: null as number | null,
     beginning_balance: 0,
     critical_threshold: 0,
 });
@@ -164,6 +226,7 @@ const editForm = useForm({
     category: '',
     name: '',
     unit: '',
+    clinic_id: null as number | null,
     beginning_balance: 0,
     critical_threshold: 0,
 });
@@ -189,6 +252,7 @@ function openEdit(item: Item) {
     editForm.category = item.category;
     editForm.name = item.name;
     editForm.unit = item.unit ?? '';
+    editForm.clinic_id = item.clinic_id;
     editForm.beginning_balance = item.beginning_balance;
     editForm.critical_threshold = item.critical_threshold;
     showEditModal.value = true;
@@ -324,6 +388,20 @@ async function openView(item: Item) {
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <select
+                        v-if="isGlobal"
+                        v-model="branchFilter"
+                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                    >
+                        <option value="All">All Branches</option>
+                        <option
+                            v-for="b in branches.filter((b) => b.id !== null)"
+                            :key="b.name"
+                            :value="b.id"
+                        >
+                            {{ b.name }}
+                        </option>
+                    </select>
+                    <select
                         v-model="categoryFilter"
                         class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     >
@@ -339,10 +417,97 @@ async function openView(item: Item) {
                             {{ s }}
                         </option>
                     </select>
+                    <div
+                        v-if="isGlobal"
+                        class="flex overflow-hidden rounded-lg border border-slate-200 text-sm"
+                    >
+                        <button
+                            type="button"
+                            class="px-3 py-1.5 font-medium"
+                            :class="
+                                viewMode === 'branch'
+                                    ? 'bg-brand-700 text-white'
+                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                            "
+                            @click="viewMode = 'branch'"
+                        >
+                            By branch
+                        </button>
+                        <button
+                            type="button"
+                            class="px-3 py-1.5 font-medium"
+                            :class="
+                                viewMode === 'item'
+                                    ? 'bg-brand-700 text-white'
+                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                            "
+                            @click="viewMode = 'item'"
+                        >
+                            By item
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <div v-if="isGlobal && viewMode === 'item'" class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr
+                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
+                        >
+                            <th class="py-2 pr-4">Item Name</th>
+                            <th class="py-2 pr-4">Category</th>
+                            <th class="py-2 pr-4">Total Across Branches</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template v-for="group in groupedItems" :key="group.key">
+                            <tr
+                                class="cursor-pointer border-b border-slate-50 hover:bg-slate-50"
+                                @click="toggleGroup(group.key)"
+                            >
+                                <td class="py-3 pr-4">
+                                    <p class="font-medium text-slate-800">
+                                        {{ group.name }}
+                                    </p>
+                                    <p class="text-xs text-slate-400">
+                                        {{ group.unit }}
+                                    </p>
+                                </td>
+                                <td class="py-3 pr-4">
+                                    <span
+                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                                        >{{ group.category }}</span
+                                    >
+                                </td>
+                                <td class="py-3 pr-4 font-semibold text-slate-800">
+                                    {{ group.total }} total
+                                </td>
+                            </tr>
+                            <tr v-if="expandedGroups.has(group.key)">
+                                <td colspan="3" class="bg-slate-50 px-4 py-3">
+                                    <ul class="flex flex-wrap gap-2 text-xs text-slate-600">
+                                        <li
+                                            v-for="row in group.rows"
+                                            :key="row.id"
+                                            class="rounded-full bg-white px-2.5 py-1 shadow-sm"
+                                        >
+                                            {{ row.clinic_branch ?? 'Shared' }}: {{ row.quantity }}
+                                        </li>
+                                    </ul>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr v-if="!groupedItems.length">
+                            <td colspan="3" class="py-6 text-center text-sm text-slate-500">
+                                No items match your filters.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div v-else class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead>
                         <tr
@@ -350,8 +515,8 @@ async function openView(item: Item) {
                         >
                             <th class="py-2 pr-4">Item Code</th>
                             <th class="py-2 pr-4">Item Name</th>
-                            <th v-if="isGlobal" class="py-2 pr-4">Branch</th>
                             <th class="py-2 pr-4">Category</th>
+                            <th v-if="isGlobal" class="py-2 pr-4">Branch</th>
                             <th class="py-2 pr-4">Beginning Balance</th>
                             <th class="py-2 pr-4">Current Balance</th>
                             <th class="py-2 pr-4">Status</th>
@@ -363,7 +528,10 @@ async function openView(item: Item) {
                         <template v-for="item in filteredItems" :key="item.id">
                             <tr
                                 class="cursor-pointer border-b border-slate-50 hover:bg-slate-50"
+                                tabindex="0"
                                 @click="openView(item)"
+                                @keydown.enter="openView(item)"
+                                @keydown.space.prevent="openView(item)"
                             >
                                 <td
                                     class="py-3 pr-4 font-mono text-xs text-slate-600"
@@ -458,6 +626,7 @@ async function openView(item: Item) {
                                         <button
                                             type="button"
                                             class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
+                                            :aria-label="`Edit ${item.name}`"
                                             @click.stop="openEdit(item)"
                                         >
                                             <AppIcon
@@ -468,6 +637,7 @@ async function openView(item: Item) {
                                         <button
                                             type="button"
                                             class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                                            :aria-label="`Delete ${item.name}`"
                                             @click.stop="startDestroyItem(item)"
                                         >
                                             <AppIcon
@@ -481,7 +651,7 @@ async function openView(item: Item) {
                         </template>
                         <tr v-if="!filteredItems.length">
                             <td
-                                colspan="8"
+                                :colspan="isGlobal ? 9 : 8"
                                 class="py-6 text-center text-sm text-slate-500"
                             >
                                 No items match your filters.
@@ -571,6 +741,20 @@ async function openView(item: Item) {
                     v-model="addForm.unit"
                     class="mt-1 block w-full"
                 />
+            </div>
+            <div v-if="isGlobal">
+                <InputLabel for="add-clinic" value="Branch *" />
+                <select
+                    id="add-clinic"
+                    v-model="addForm.clinic_id"
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                >
+                    <option :value="null" disabled>Choose a branch</option>
+                    <option v-for="c in clinicOptions" :key="c.id" :value="c.id">
+                        {{ c.name }}
+                    </option>
+                </select>
+                <InputError class="mt-1" :message="addForm.errors.clinic_id" />
             </div>
             <p class="text-xs text-slate-500">
                 Stock quantity and expiry are tracked per batch — add initial
@@ -680,6 +864,20 @@ async function openView(item: Item) {
                     v-model="editForm.unit"
                     class="mt-1 block w-full"
                 />
+            </div>
+            <div v-if="isGlobal">
+                <InputLabel for="edit-clinic" value="Branch *" />
+                <select
+                    id="edit-clinic"
+                    v-model="editForm.clinic_id"
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                >
+                    <option :value="null" disabled>Choose a branch</option>
+                    <option v-for="c in clinicOptions" :key="c.id" :value="c.id">
+                        {{ c.name }}
+                    </option>
+                </select>
+                <InputError class="mt-1" :message="editForm.errors.clinic_id" />
             </div>
             <p class="text-xs text-slate-500">
                 Current Balance ({{ editingItem?.quantity }}) and Expiry Date

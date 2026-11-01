@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class InventoryTransfer extends Model
 {
     public const PENDING = 'pending';
+
     public const RECEIVED = 'received';
 
     protected $fillable = [
@@ -18,9 +19,12 @@ class InventoryTransfer extends Model
         'quantity',
         'batch_breakdown',
         'authorized_by',
+        'distributed_by_id',
+        'distributed_by_name',
         'occurred_on',
         'status',
         'received_by',
+        'received_by_id',
         'received_at',
     ];
 

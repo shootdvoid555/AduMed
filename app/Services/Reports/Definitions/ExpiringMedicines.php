@@ -29,10 +29,23 @@ final class ExpiringMedicines implements ReportDefinition
         return false;
     }
 
-    public function columns(): array
+    /**
+     * The Branch column only appears when rows can span more than one
+     * clinic ("All Satellites", $filters['clinic_id'] === null) — a single
+     * selected clinic already names itself in the report subtitle.
+     */
+    public function columns(array $filters = []): array
     {
-        return [
+        $columns = [
             ['key' => 'item_name', 'label' => 'Item Name'],
+        ];
+
+        if (($filters['clinic_id'] ?? null) === null) {
+            $columns[] = ['key' => 'branch', 'label' => 'Branch'];
+        }
+
+        return [
+            ...$columns,
             ['key' => 'batch_number', 'label' => 'Batch Number'],
             ['key' => 'current_stock', 'label' => 'Current Stock', 'align' => 'right'],
             ['key' => 'expiry_date', 'label' => 'Expiry Date'],
@@ -43,7 +56,7 @@ final class ExpiringMedicines implements ReportDefinition
     public function rows(array $filters, ?ReportRange $range, ?int $clinicId): Collection
     {
         $query = InventoryBatch::query()
-            ->with(['item' => fn ($q) => $q->withoutGlobalScope(ClinicScope::class)])
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope(ClinicScope::class)->with('clinic')])
             ->where('quantity_remaining', '>', 0);
 
         // No lower bound: already-expired batches are always included,
@@ -62,6 +75,7 @@ final class ExpiringMedicines implements ReportDefinition
 
         return $query->orderBy('expiry_date')->get()->map(fn (InventoryBatch $batch) => [
             'item_name' => $batch->item->name,
+            'branch' => $batch->item->clinic?->name ?? 'Shared',
             'batch_number' => $batch->batch_number ?? 'N/A',
             'current_stock' => $batch->quantity_remaining,
             'expiry_date' => $batch->expiry_date->toDateString(),

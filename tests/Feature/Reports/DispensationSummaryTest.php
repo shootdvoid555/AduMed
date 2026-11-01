@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Clinic;
 use App\Models\DispensingRecord;
 use App\Models\InventoryItem;
 use App\Support\Rbac\Role;
@@ -7,7 +8,12 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('tolerates an undecryptable dispensing record and still counts the rest', function () {
-    $item = InventoryItem::create(['name' => 'Paracetamol', 'category' => 'medicine']);
+    $item = InventoryItem::create([
+        'name' => 'Paracetamol',
+        'category' => 'medicine',
+        'clinic_branch' => 'ST Clinic',
+        'clinic_id' => Clinic::where('name', 'ST Clinic')->value('id'),
+    ]);
 
     DispensingRecord::create([
         'dispensed_by' => 'Nurse Joy',
