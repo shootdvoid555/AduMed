@@ -5,13 +5,13 @@ namespace App\Support;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
-use App\Support\EmailHash;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 /**
  * The first-login step for a patient the clinic registered on their behalf.
@@ -34,7 +34,7 @@ class PatientProfileSetup
     {
         return [
             ...self::profileRules($patient),
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'verified' => ['accepted'],
             'privacy_consent' => ['accepted'],
         ];

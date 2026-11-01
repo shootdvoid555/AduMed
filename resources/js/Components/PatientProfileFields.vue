@@ -78,6 +78,7 @@ defineProps<{
         <div class="mt-4">
             <InputLabel for="password">New password <span class="text-red-600">*</span></InputLabel>
             <TextInput id="password" type="password" class="mt-1 block w-full" v-model="form.password" required autocomplete="new-password" />
+            <p class="mt-1 text-xs text-slate-600">8 to 72 characters (fewer with accented letters or emoji). Avoid passwords exposed in data breaches.</p>
             <InputError class="mt-2" :message="form.errors.password" />
         </div>
 
