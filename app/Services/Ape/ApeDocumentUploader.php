@@ -5,6 +5,7 @@ namespace App\Services\Ape;
 use App\Models\ApeDocument;
 use App\Models\ApeRequiredTest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -66,8 +67,15 @@ class ApeDocumentUploader
 
         // 4. Only now drop the previous file. If that fails the new document is already
         // live, so the worst case is an orphaned old file, which is logged by id.
-        if ($previous !== null && $previous->file_path !== $path && ! $disk->delete($previous->file_path)) {
-            Log::warning('APE: replaced document file could not be deleted from storage.', ['ape_document_id' => $document->id]);
+        // After commit when the caller holds a transaction (patient replacement),
+        // so a rollback can never leave the row pointing at a deleted file;
+        // with no transaction open this runs immediately, exactly as before.
+        if ($previous !== null && $previous->file_path !== $path) {
+            DB::afterCommit(function () use ($disk, $previous, $document) {
+                if (! $disk->delete($previous->file_path)) {
+                    Log::warning('APE: replaced document file could not be deleted from storage.', ['ape_document_id' => $document->id]);
+                }
+            });
         }
 
         return $document;

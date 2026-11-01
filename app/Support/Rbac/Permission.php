@@ -64,6 +64,15 @@ final class Permission
 
     public const PATIENT_MANAGEMENT = 'patient_management';
 
+    /**
+     * Control over a patient's portal account: setting their password,
+     * sending an activation link, and changing their email (the recovery
+     * address) or active status. Separate from PATIENT_MANAGEMENT, which
+     * clinical roles hold to see and correct patient details, because these
+     * actions are enough to sign in as the patient.
+     */
+    public const PATIENT_ACCOUNT_ADMIN = 'patient_account_admin';
+
     public const SYSTEM_SETTINGS = 'system_settings';
 
     public const APE_COMPLIANCE = 'ape_compliance';
@@ -91,6 +100,7 @@ final class Permission
         self::ODONTOGRAM,
         self::STAFF_MANAGEMENT,
         self::PATIENT_MANAGEMENT,
+        self::PATIENT_ACCOUNT_ADMIN,
         self::SYSTEM_SETTINGS,
         self::CLINIC_MANAGEMENT,
         self::APE_COMPLIANCE,
@@ -144,6 +154,7 @@ final class Permission
         self::ODONTOGRAM => 'Odontogram',
         self::STAFF_MANAGEMENT => 'Staff Management',
         self::PATIENT_MANAGEMENT => 'Patient Management',
+        self::PATIENT_ACCOUNT_ADMIN => 'Patient Management — Account Administration',
         self::SYSTEM_SETTINGS => 'System Settings',
         self::CLINIC_MANAGEMENT => 'Clinic Branches',
         self::APE_COMPLIANCE => 'APE Compliance',

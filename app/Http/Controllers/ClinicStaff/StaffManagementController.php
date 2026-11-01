@@ -16,6 +16,7 @@ use App\Support\Rbac\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -29,7 +30,19 @@ class StaffManagementController extends Controller
 {
     public function index(): Response
     {
+        $actor = auth()->user()?->clinicStaff;
+
         $staff = ClinicStaff::query()
+            // Visibility matches canManageTarget(): branch-scoped staff see
+            // only accounts assigned to their own branch (not other branches,
+            // not All Branches), filtered here so the rest never reach the
+            // browser. Super Admins and global staff see everyone.
+            ->when(
+                ! $this->actorIsSuperAdmin() && ! $actor?->isGlobal(),
+                fn ($query) => $actor === null
+                    ? $query->whereRaw('1 = 0')
+                    : $query->where('clinic_branch', $actor->clinic_branch),
+            )
             ->with('user:id,name,email', 'permissionOverrides')
             ->orderBy('employee_id')
             ->get()
@@ -46,6 +59,8 @@ class StaffManagementController extends Controller
                         $override->permission_key => $override->granted,
                     ]),
                 'canResetPassword' => $this->canResetPasswordOf($staff),
+                // Branch scope only; role rules are still judged per change.
+                'canManage' => $this->canManageTarget($staff),
             ]);
 
         return Inertia::render('ClinicStaff/StaffManagement/Index', [
@@ -61,9 +76,15 @@ class StaffManagementController extends Controller
 
     public function create(): Response
     {
+        $actor = auth()->user()?->clinicStaff;
+
         return Inertia::render('ClinicStaff/StaffManagement/Create', [
             'roles' => Role::ALL,
             'roleLabels' => Role::LABELS,
+            'branches' => Clinic::query()->where('is_active', true)->orderBy('name')->pluck('name'),
+            // A branch-scoped creator can only create staff in their own
+            // branch (see assignableBranch()), so the form shows it fixed.
+            'lockedBranch' => $this->actorIsSuperAdmin() || $actor?->isGlobal() ? null : $actor?->clinic_branch,
         ]);
     }
 
@@ -78,9 +99,18 @@ class StaffManagementController extends Controller
             }],
             'employee_id' => ['required', 'string', 'max:255', Rule::unique('clinic_staff', 'employee_id')],
             'role' => ['required', Rule::in(Role::ALL)],
+            // null is All Branches. Only a Super Admin may leave it out (and
+            // get All Branches, as before); anyone else must choose, so a
+            // global account is never created by omission. A branch-scoped
+            // creator may leave it out and gets their own branch.
+            'clinic_branch' => ! $this->actorIsSuperAdmin() && auth()->user()?->clinicStaff?->isGlobal()
+                ? ['present', ...array_slice($this->clinicBranchRules(), 1)]
+                : $this->clinicBranchRules(),
         ]);
 
         abort_unless($this->actorIsSuperAdmin() || $this->sensitiveAccess($data['role'], [], true) === [], 403);
+
+        $branch = $this->assignableBranch($data);
 
         $user = User::create([
             'name' => $data['name'],
@@ -95,6 +125,7 @@ class StaffManagementController extends Controller
             'user_id' => $user->id,
             'employee_id' => $data['employee_id'],
             'role' => $data['role'],
+            'clinic_branch' => $branch,
             'is_active' => true,
         ]);
 
@@ -120,6 +151,8 @@ class StaffManagementController extends Controller
         DB::transaction(function () use ($clinicStaff, $data) {
             $target = $this->lockForChange($clinicStaff);
 
+            abort_unless($this->canManageTarget($target), 403);
+
             $roleAfter = $data['role'] ?? $target->role;
             // `boolean` validation passes 0/"0"/false through as-is, so cast.
             $activeAfter = array_key_exists('is_active', $data) ? (bool) $data['is_active'] : (bool) $target->is_active;
@@ -129,7 +162,7 @@ class StaffManagementController extends Controller
                 $roleAfter,
                 $activeAfter,
                 $this->currentOverrides($target),
-                array_key_exists('clinic_branch', $data) && $data['clinic_branch'] !== $target->clinic_branch,
+                array_key_exists('clinic_branch', $data) ? $data['clinic_branch'] : $target->clinic_branch,
             );
             $this->ensureAnotherActiveSuperAdminRemains($target, $roleAfter, $activeAfter, $this->currentOverrides($target));
 
@@ -182,6 +215,9 @@ class StaffManagementController extends Controller
 
         DB::transaction(function () use ($data, $clinicStaff) {
             $target = $this->lockForChange($clinicStaff);
+
+            abort_unless($this->canManageTarget($target), 403);
+
             $roleAfter = $data['role'] ?? $target->role;
             $overridesBefore = $this->currentOverrides($target);
 
@@ -207,7 +243,7 @@ class StaffManagementController extends Controller
                 $roleAfter,
                 (bool) $target->is_active,
                 $overridesAfter,
-                array_key_exists('clinic_branch', $data) && $data['clinic_branch'] !== $target->clinic_branch,
+                array_key_exists('clinic_branch', $data) ? $data['clinic_branch'] : $target->clinic_branch,
             );
             $this->ensureAnotherActiveSuperAdminRemains($target, $roleAfter, (bool) $target->is_active, $overridesAfter);
 
@@ -318,8 +354,8 @@ class StaffManagementController extends Controller
         return ClinicStaff::query()->lockForUpdate()->findOrFail($clinicStaff->id);
     }
 
-    /** @return \Illuminate\Support\Collection<int, int> */
-    private function lockActiveSuperAdmins(): \Illuminate\Support\Collection
+    /** @return Collection<int, int> */
+    private function lockActiveSuperAdmins(): Collection
     {
         return ClinicStaff::query()
             ->where('role', Role::SUPER_ADMIN)
@@ -344,8 +380,9 @@ class StaffManagementController extends Controller
         ?string $roleAfter,
         bool $activeAfter,
         array $overridesAfter,
-        bool $branchChanged,
+        ?string $branchAfter,
     ): void {
+        $branchChanged = $branchAfter !== $target->clinic_branch;
         $overridesBefore = $this->currentOverrides($target);
         ksort($overridesBefore);
         ksort($overridesAfter);
@@ -371,10 +408,11 @@ class StaffManagementController extends Controller
         // A Super Admin account is managed by Super Admins only.
         abort_if($target->role === Role::SUPER_ADMIN, 403);
 
-        // Nor may one Director change another's role, status, or overrides —
-        // revoking everything by override would be deactivation by another name.
+        // Nor may one Director change another's role, status, overrides, or
+        // branch — revoking everything by override would be deactivation by
+        // another name, and moving them is a change to their access too.
         abort_if(
-            $target->role === Role::DIRECTOR && ($roleChanged || $activeChanged || $overridesChanged),
+            $target->role === Role::DIRECTOR && ($roleChanged || $activeChanged || $overridesChanged || $branchChanged),
             403,
         );
 
@@ -388,6 +426,101 @@ class StaffManagementController extends Controller
                     !== $this->sensitiveAccess($roleAfter, $overridesAfter, $activeAfter),
             403,
         );
+
+        $this->authorizeDelegation($overridesBefore, $overridesAfter);
+
+        if ($branchChanged) {
+            abort_unless($this->canAssignBranch($branchAfter), 403);
+        }
+    }
+
+    /**
+     * A non-Super-Admin may only add an explicit grant of a permission they
+     * hold themselves; otherwise a staff_management holder could build a
+     * second account with more access than their own and sign in as it
+     * (they can set its password).
+     *
+     * Only newly added grants are judged. Role defaults are not: a role is a
+     * fixed bundle, and which roles may be assigned is already limited by the
+     * sensitive-access rule above (e.g. a Nurse's default `dispensing`, which
+     * Directors lack, must not stop a Director creating or reactivating a
+     * Nurse). Revoking, resetting an override to the role default, and
+     * re-saving grants that already exist are never refused.
+     *
+     * @param  array<string, bool>  $overridesBefore
+     * @param  array<string, bool>  $overridesAfter
+     */
+    private function authorizeDelegation(array $overridesBefore, array $overridesAfter): void
+    {
+        if ($this->actorIsSuperAdmin()) {
+            return;
+        }
+
+        $newGrants = array_keys(array_filter(
+            $overridesAfter,
+            fn (bool $granted, string $key) => $granted && ($overridesBefore[$key] ?? null) !== true,
+            ARRAY_FILTER_USE_BOTH,
+        ));
+
+        $held = app(PermissionResolver::class)->resolve(auth()->user()?->clinicStaff);
+
+        abort_unless(array_diff($newGrants, $held) === [], 403);
+    }
+
+    /**
+     * Whose account the actor may change at all. Super Admins and global
+     * (All Branches) staff may manage anyone, subject to the role rules in
+     * authorizeStaffChange(). Branch-scoped staff may manage only accounts
+     * assigned to their own branch — not another branch's, and not a global
+     * account — or they could reset its password and sign in as it.
+     * Judged on the actor's assigned branch, not their role name.
+     */
+    private function canManageTarget(ClinicStaff $target): bool
+    {
+        $actor = auth()->user()?->clinicStaff;
+
+        if ($this->actorIsSuperAdmin() || ($actor !== null && $actor->isGlobal())) {
+            return true;
+        }
+
+        return $actor !== null
+            && $target->clinic_branch !== null
+            && $target->clinic_branch === $actor->clinic_branch;
+    }
+
+    /**
+     * Branch scope is access as well: a branch-scoped actor may only place
+     * staff in their own branch, never another branch or All Branches
+     * (null), which lifts ClinicScope. Super Admins and global staff may
+     * assign any branch, as before.
+     */
+    private function canAssignBranch(?string $branch): bool
+    {
+        $actor = auth()->user()?->clinicStaff;
+
+        return $this->actorIsSuperAdmin()
+            || ($actor !== null && $actor->isGlobal())
+            || ($branch !== null && $branch === $actor?->clinic_branch);
+    }
+
+    /**
+     * The branch a new account is created in. Omitted means All Branches only
+     * for a Super Admin (validation makes global non-Super-Admins choose);
+     * a branch-scoped creator gets their own branch.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assignableBranch(array $data): ?string
+    {
+        $actor = auth()->user()?->clinicStaff;
+
+        if (! array_key_exists('clinic_branch', $data)) {
+            return $this->actorIsSuperAdmin() || $actor?->isGlobal() ? null : $actor?->clinic_branch;
+        }
+
+        abort_unless($this->canAssignBranch($data['clinic_branch']), 403);
+
+        return $data['clinic_branch'];
     }
 
     /**
@@ -480,6 +613,12 @@ class StaffManagementController extends Controller
 
     private function canResetPasswordOf(ClinicStaff $target): bool
     {
+        // Setting a password is signing in as that account, so it is the
+        // branch boundary that matters most.
+        if (! $this->canManageTarget($target)) {
+            return false;
+        }
+
         $actorRole = auth()->user()?->clinicStaff?->role;
 
         if ($actorRole === Role::SUPER_ADMIN) {

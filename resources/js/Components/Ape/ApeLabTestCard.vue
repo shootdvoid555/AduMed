@@ -28,6 +28,12 @@ const props = defineProps<{
     feedback?: CardFeedback | null;
     canReview: boolean;
     defaultOpen?: boolean;
+    // Both default to allowed (the staff page). The patient page turns them
+    // off to mirror the server's rules; the server still enforces them.
+    canDelete?: boolean;
+    canReplace?: boolean;
+    // Shown when an action above is unavailable.
+    lockedReason?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -365,6 +371,7 @@ watch(
                             <AppIcon name="eye" class="h-4 w-4" />
                         </button>
                         <button
+                            v-if="canReplace !== false"
                             type="button"
                             class="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
                             title="Replace"
@@ -373,6 +380,7 @@ watch(
                             <AppIcon name="refresh" class="h-4 w-4" />
                         </button>
                         <button
+                            v-if="canDelete !== false"
                             type="button"
                             class="rounded-md p-1.5 text-slate-500 hover:bg-red-100 hover:text-red-600"
                             title="Delete"
@@ -382,6 +390,13 @@ watch(
                         </button>
                     </div>
                 </div>
+
+                <p
+                    v-if="lockedReason && (canDelete === false || canReplace === false)"
+                    class="text-xs text-slate-500"
+                >
+                    {{ lockedReason }}
+                </p>
 
                 <label
                     v-if="canReview"

@@ -35,6 +35,7 @@ const props = defineProps<{
         sort: string;
     };
     departments: Department[];
+    canAdministerAccounts: boolean;
     filterOptions: {
         colleges: College[];
         departments: string[];
@@ -236,5 +237,5 @@ const selectClass =
         </div>
     </div>
 
-    <ManagePatientModal :show="managing !== null" :patient="managing" :colleges="filterOptions.colleges" :departments="departments" @close="managingKey = null" />
+    <ManagePatientModal :show="managing !== null" :patient="managing" :colleges="filterOptions.colleges" :departments="departments" :can-administer-accounts="canAdministerAccounts" @close="managingKey = null" />
 </template>

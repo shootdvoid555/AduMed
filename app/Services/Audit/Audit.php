@@ -40,14 +40,22 @@ final class Audit
     /** Dirty fields of a model, safe to log. Call after save(): $model->getChanges(). */
     public static function diff(Model $model): array
     {
+        // After save() the model's "original" already holds the new values;
+        // getPrevious() keeps the raw stored values from before that save.
+        // Loading them into a scratch copy puts them through the same casts
+        // as the current values (booleans, dates, JSON), not raw DB forms.
+        $before = $model->newInstance()->setRawAttributes($model->getPrevious());
+
         $out = [];
         foreach (array_keys($model->getChanges()) as $field) {
             if ($field === 'updated_at') {
                 continue;
             }
+            // Sensitive fields are never read, so their stored (possibly
+            // encrypted) values are never decrypted here.
             $out[$field] = in_array($field, self::SENSITIVE, true)
                 ? 'changed'
-                : [$model->getOriginal($field), $model->getAttribute($field)];
+                : [$before->getAttribute($field), $model->getAttribute($field)];
         }
 
         return $out;

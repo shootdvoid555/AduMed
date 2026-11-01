@@ -13,19 +13,34 @@ defineOptions({ layout: ClinicStaffLayout });
 const props = defineProps<{
     roles: string[];
     roleLabels: Record<string, string>;
+    branches: string[];
+    // Set for a branch-scoped creator: new staff always go to this branch.
+    lockedBranch: string | null;
 }>();
+
+// '' = not chosen yet; null = All Branches. Nothing is preselected, so an
+// All Branches account is always a deliberate choice.
+const ALL_BRANCHES = null;
 
 const form = useForm({
     name: '',
     email: '',
     employee_id: '',
     role: '',
+    clinic_branch: (props.lockedBranch ?? '') as string | null,
 });
 
 const { success, error } = useToast();
 
 const submit = (): void => {
-    form.post(route('staff.management.store'), {
+    form.transform((data) => {
+        // Not chosen: leave it out and let the server decide or refuse.
+        if (data.clinic_branch === '') {
+            const { clinic_branch: _omitted, ...rest } = data;
+            return rest;
+        }
+        return data;
+    }).post(route('staff.management.store'), {
         onSuccess: () => success('Staff member created successfully.'),
         onError: () => error('Failed to create staff member. Please try again.'),
     });
@@ -75,6 +90,25 @@ const submit = (): void => {
                         </option>
                     </select>
                     <InputError :message="form.errors.role" class="mt-1" />
+                </div>
+
+                <div>
+                    <InputLabel for="clinic_branch" value="Assigned branch" />
+                    <select
+                        v-if="!props.lockedBranch"
+                        id="clinic_branch"
+                        v-model="form.clinic_branch"
+                        class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        required
+                    >
+                        <option value="" disabled>Select a branch</option>
+                        <option :value="ALL_BRANCHES">All Branches (Global)</option>
+                        <option v-for="branch in props.branches" :key="branch" :value="branch">
+                            {{ branch }}
+                        </option>
+                    </select>
+                    <p v-else id="clinic_branch" class="mt-1 text-sm text-slate-700">{{ props.lockedBranch }}</p>
+                    <InputError :message="form.errors.clinic_branch" class="mt-1" />
                 </div>
 
                 <PrimaryButton :disabled="form.processing">Create staff account</PrimaryButton>

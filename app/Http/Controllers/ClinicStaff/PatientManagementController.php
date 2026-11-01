@@ -8,24 +8,31 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Notifications\PatientAccountSecurityNotification;
 use App\Services\Audit\Audit;
+use App\Services\Rbac\PermissionResolver;
 use App\Support\ActivationInvite;
 use App\Support\CollegeField;
 use App\Support\EmailHash;
+use App\Support\MailDeliveryFailure;
 use App\Support\PatientProfileSetup;
+use App\Support\Rbac\Permission;
 use App\Support\StudentRoleFields;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class PatientManagementController extends Controller
 {
@@ -145,6 +152,7 @@ class PatientManagementController extends Controller
 
         return Inertia::render('ClinicStaff/PatientManagement/Index', [
             'patients' => $page,
+            'canAdministerAccounts' => app(PermissionResolver::class)->has($request->user()?->clinicStaff, Permission::PATIENT_ACCOUNT_ADMIN),
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'type' => $filters['type'] ?? '',
@@ -200,6 +208,17 @@ class PatientManagementController extends Controller
 
         $data = $request->validate($rules);
 
+        // email is encrypted with a fresh IV on every write, so whether it
+        // really changed is judged by email_hash, which is deterministic.
+        $emailChanged = EmailHash::hash(Str::lower($data['email'])) !== $patient->email_hash;
+        $activeChanged = (bool) $data['is_active'] !== ($patient->is_active !== false);
+
+        if ($emailChanged || $activeChanged) {
+            $this->authorizeAccountAdmin($request);
+        }
+
+        $previousEmail = $emailChanged ? PatientProfileSetup::safeField($patient, 'email') : null;
+
         $patient->update([
             ...($patient instanceof Student
                 ? [
@@ -218,7 +237,26 @@ class PatientManagementController extends Controller
             'is_active' => $data['is_active'],
         ]);
 
-        Audit::record(AuditLog::PATIENT_UPDATED, $patient, Audit::diff($patient));
+        // The keyed hash is a lookup index, not audit information.
+        $diff = Arr::except(Audit::diff($patient), ['email_hash']);
+
+        // EmailCast re-encrypts on every assignment, so `email` is always
+        // among the changes; only report it when the address itself changed.
+        if (! $patient->wasChanged('email_hash')) {
+            unset($diff['email']);
+        }
+
+        Audit::record(AuditLog::PATIENT_UPDATED, $patient, $diff);
+
+        // To the old address only: the point is to reach the patient if
+        // someone else moved their recovery email away from them.
+        if ($emailChanged && filled($previousEmail)) {
+            $this->sendSecurityNotice(
+                Notification::route('mail', $previousEmail),
+                $patient,
+                PatientAccountSecurityNotification::EMAIL_CHANGED,
+            );
+        }
 
         return redirect()->back();
     }
@@ -234,6 +272,8 @@ class PatientManagementController extends Controller
      */
     public function resetPassword(Request $request, string $type, string $id): RedirectResponse
     {
+        $this->authorizeAccountAdmin($request);
+
         $patient = $this->resolvePatient($type, $id);
 
         if ($patient->must_change_password) {
@@ -246,9 +286,22 @@ class PatientManagementController extends Controller
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
-        $patient->forceFill(['password' => Hash::make($data['password'])])->save();
+        // A password someone else chose is only good for signing in once:
+        // password_change_required sends the patient through profile setup
+        // (EnsureProfileIsComplete, both patient guards) to set their own
+        // before any other portal page. Not must_change_password: that flag
+        // is what makes an activation link single-use, so setting it here
+        // would make an already-used link valid again.
+        $patient->forceFill([
+            'password' => Hash::make($data['password']),
+            'password_change_required' => true,
+        ])->save();
 
         Audit::record(AuditLog::PATIENT_PASSWORD_RESET, $patient);
+
+        if (filled(PatientProfileSetup::safeField($patient, 'email'))) {
+            $this->sendSecurityNotice($patient, $patient, PatientAccountSecurityNotification::PASSWORD_RESET);
+        }
 
         return redirect()->back()->with('status', 'password-reset');
     }
@@ -262,6 +315,8 @@ class PatientManagementController extends Controller
      */
     public function sendActivationLink(Request $request, string $type, string $id): RedirectResponse
     {
+        $this->authorizeAccountAdmin($request);
+
         $patient = $this->resolvePatient($type, $id);
 
         if (! $patient->must_change_password) {
@@ -292,6 +347,33 @@ class PatientManagementController extends Controller
         ]);
 
         return redirect()->back()->with('status', 'activation-link-sent');
+    }
+
+    /**
+     * Setting a password, sending an activation link, or changing the email
+     * or active status is enough to take over or lock out a patient's
+     * account, so it needs more than the patient_management route gate.
+     */
+    private function authorizeAccountAdmin(Request $request): void
+    {
+        abort_unless(
+            app(PermissionResolver::class)->has($request->user()?->clinicStaff, Permission::PATIENT_ACCOUNT_ADMIN),
+            403,
+        );
+    }
+
+    /**
+     * Sent during the request, like the activation invite. A failure is
+     * logged (sanitized) and otherwise ignored: the account change has
+     * already been saved, and the notice is informational.
+     */
+    private function sendSecurityNotice(object $notifiable, Student|Employee $patient, string $change): void
+    {
+        try {
+            $notifiable->notifyNow(new PatientAccountSecurityNotification($change, $patient->first_name));
+        } catch (Throwable $e) {
+            MailDeliveryFailure::log('account-security-notice', $patient, $e);
+        }
     }
 
     private function resolvePatient(string $type, string $id): Student|Employee

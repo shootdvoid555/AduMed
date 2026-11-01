@@ -21,6 +21,8 @@ interface StaffMember {
     clinic_branch: string | null;
     overrides: Record<string, boolean>;
     canResetPassword: boolean;
+    // Within the viewer's branch scope; the server enforces it regardless.
+    canManage: boolean;
 }
 
 const props = defineProps<{
@@ -161,6 +163,7 @@ const toggleActive = (): void => {
                             <td class="px-4 py-3">
                                 <button
                                     type="button"
+                                    :disabled="!member.canManage"
                                     @click="startToggleActive(member)"
                                     :class="[
                                         'rounded-full px-2.5 py-1 text-xs font-medium',
@@ -175,7 +178,9 @@ const toggleActive = (): void => {
                                 </button>
                             </td>
                             <td class="px-4 py-3">
-                                <SecondaryButton @click="managingId = member.id"
+                                <SecondaryButton
+                                    v-if="member.canManage"
+                                    @click="managingId = member.id"
                                     >Manage</SecondaryButton
                                 >
                             </td>
