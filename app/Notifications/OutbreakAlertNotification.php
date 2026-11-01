@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Notifications\Concerns\ClinicMailStyling;
+use App\Notifications\Concerns\EscapesMarkdown;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,7 +11,7 @@ use Illuminate\Notifications\Notification;
 
 class OutbreakAlertNotification extends Notification implements ShouldQueue
 {
-    use ClinicMailStyling, Queueable;
+    use ClinicMailStyling, EscapesMarkdown, Queueable;
 
     public int $tries = 3;
 
@@ -56,14 +57,22 @@ class OutbreakAlertNotification extends Notification implements ShouldQueue
             ->line('**Areas newly over threshold:**');
 
         foreach ($this->outbreakAreas as $area) {
-            $message->line(sprintf(
-                '- %s%s — %s%% attack rate (%d case(s) in a population of %d)',
-                $area['college'],
-                filled($area['department'] ?? null) ? ' / '.$area['department'] : '',
-                $area['attack_rate'],
-                $area['new_cases'],
-                $area['population_at_risk'],
-            ));
+            $message->line(filled($area['department'] ?? null)
+                ? $this->markdownLine(
+                    '- %s / %s — %s%% attack rate (%d case(s) in a population of %d)',
+                    $area['college'],
+                    $area['department'],
+                    $area['attack_rate'],
+                    $area['new_cases'],
+                    $area['population_at_risk'],
+                )
+                : $this->markdownLine(
+                    '- %s — %s%% attack rate (%d case(s) in a population of %d)',
+                    $area['college'],
+                    $area['attack_rate'],
+                    $area['new_cases'],
+                    $area['population_at_risk'],
+                ));
         }
 
         $message
