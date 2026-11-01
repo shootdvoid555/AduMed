@@ -17,4 +17,9 @@ class Setting extends Model
     {
         static::query()->updateOrCreate(['key' => $key], ['value' => (string) $value]);
     }
+
+    public static function forget(string $key): void
+    {
+        static::query()->where('key', $key)->delete();
+    }
 }

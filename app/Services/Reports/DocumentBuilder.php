@@ -222,7 +222,7 @@ final class DocumentBuilder
         return new ReportDocument(
             title: $title,
             schoolYearLine: $this->schoolYearLine($range),
-            rangeLine: trim($range->label().'  |  '.($branchLabel ?? 'All Satellites')),
+            rangeLine: trim($range->label().'  |  '.($branchLabel ?? 'All Branches')),
             compareLine: null,
             filterLines: $filterLines,
             columns: $columns,
@@ -276,11 +276,11 @@ final class DocumentBuilder
             : 'S.Y. '.AcademicYear::forDate($r->start);
     }
 
-    // Owner decision: when no single branch is selected the label is "All Satellites" on every report
+    // Owner decision: when no single branch is selected the label is "All Branches" on every report
     // (including the 'selectable' scope reports: disease-trend, outbreak-monitoring).
     private function branchLabel(?int $clinicId): string
     {
-        return $clinicId ? (Clinic::whereKey($clinicId)->value('name') ?? 'Selected branch') : 'All Satellites';
+        return $clinicId ? (Clinic::whereKey($clinicId)->value('name') ?? 'Selected branch') : 'All Branches';
     }
 
     private function filterLines(array $f): array

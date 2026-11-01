@@ -467,7 +467,7 @@ class InventoryController extends Controller
         return $clinicId === null || $clinicId === Clinic::mainBranchId();
     }
 
-    private function distributionTransfers(?int $clinicId)
+    private function distributionTransfersQuery(?int $clinicId)
     {
         $mainOrGlobal = $this->isMainOrGlobal($clinicId);
 
@@ -476,30 +476,69 @@ class InventoryController extends Controller
             ->when($mainOrGlobal && $clinicId !== null, fn ($query) => $query->where('source_clinic_id', $clinicId))
             ->when(! $mainOrGlobal, fn ($query) => $query->where('destination_clinic_id', $clinicId))
             ->with(['sourceItem:id,name,unit', 'sourceClinic:id,name', 'destinationClinic:id,name'])
-            ->orderBy('occurred_on')
+            ->orderBy('occurred_on');
+    }
+
+    private function serializeTransfer(InventoryTransfer $transfer): array
+    {
+        return [
+            'id' => $transfer->id,
+            'item_name' => $transfer->sourceItem?->name ?? 'Unknown item',
+            'unit' => $transfer->sourceItem?->unit,
+            'quantity' => $transfer->quantity,
+            'source_branch' => $transfer->sourceClinic?->name,
+            'destination_branch' => $transfer->destinationClinic?->name,
+            'distributed_by' => $transfer->distributed_by_name ?? $transfer->authorized_by,
+            'status' => $transfer->status,
+            'occurred_on' => $transfer->occurred_on?->toDateString(),
+        ];
+    }
+
+    private function distributionTransfers(?int $clinicId, int $limit = 2)
+    {
+        return $this->distributionTransfersQuery($clinicId)
+            ->limit($limit)
             ->get()
-            ->map(fn (InventoryTransfer $transfer) => [
-                'id' => $transfer->id,
-                'item_name' => $transfer->sourceItem?->name ?? 'Unknown item',
-                'unit' => $transfer->sourceItem?->unit,
-                'quantity' => $transfer->quantity,
-                'source_branch' => $transfer->sourceClinic?->name,
-                'destination_branch' => $transfer->destinationClinic?->name,
-                'distributed_by' => $transfer->distributed_by_name ?? $transfer->authorized_by,
-                'occurred_on' => $transfer->occurred_on?->toDateString(),
-            ])
+            ->map(fn (InventoryTransfer $transfer) => $this->serializeTransfer($transfer))
             ->values();
     }
 
-    public function distributeIndex(): Response
+    private function paginatedTransfers(?int $clinicId, int $page): array
+    {
+        $paginator = $this->distributionTransfersQuery($clinicId)->paginate(30, ['*'], 'page', $page);
+
+        return [
+            'data' => $paginator->getCollection()->map(fn (InventoryTransfer $transfer) => $this->serializeTransfer($transfer))->values(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'current_page' => $paginator->currentPage(),
+        ];
+    }
+
+    public function distributeIndex(Request $request): Response|JsonResponse
     {
         $clinicId = $this->currentClinicId();
 
+        if ($request->wantsJson()) {
+            $list = $request->query('list');
+            $page = max(1, (int) $request->query('page', 1));
+
+            return response()->json(match ($list) {
+                'pending' => $this->paginatedTransfers($clinicId, $page),
+                'history' => $this->paginatedTransactionHistory('distribute', $clinicId, $page),
+                default => abort(400, 'Unknown list.'),
+            });
+        }
+
         return Inertia::render('ClinicStaff/Inventory/DistributeStocks', [
             'items' => $this->serializedItems(),
-            'history' => $this->transactionHistory('distribute'),
+            'history' => $this->transactionHistory('distribute', 5),
+            'historyTotal' => $this->transactionHistoryQuery('distribute', $clinicId)->count(),
             'clinics' => Clinic::where('is_active', true)->orderBy('id')->get(['id', 'name']),
             'transfers' => $this->distributionTransfers($clinicId),
+            'transfersTotal' => $this->distributionTransfersQuery($clinicId)->count(),
             'transferMode' => $this->isMainOrGlobal($clinicId) ? 'outgoing' : 'incoming',
         ]);
     }
@@ -816,28 +855,52 @@ class InventoryController extends Controller
             ->values();
     }
 
-    private function transactionHistory(string $type)
+    private function transactionHistoryQuery(string $type, ?int $clinicId)
     {
-        $clinicId = $this->currentClinicId();
-
         return InventoryTransaction::with('item')
             ->where('type', $type)
             ->when($clinicId !== null, fn ($query) => $query->where('clinic_id', $clinicId))
             ->orderByDesc('occurred_on')
-            ->orderByDesc('id')
-            ->limit(10)
+            ->orderByDesc('id');
+    }
+
+    private function serializeTransaction(InventoryTransaction $transaction): array
+    {
+        return [
+            'id' => $transaction->id,
+            'item_name' => $transaction->item->name ?? 'Unknown item',
+            'quantity' => $transaction->quantity,
+            'batch_number' => $transaction->batch_number,
+            'expiry_date' => $transaction->expiry_date?->toDateString(),
+            'supplier_name' => $transaction->supplier_name,
+            'destination_clinic' => $transaction->destination_clinic,
+            'authorized_by' => $transaction->authorized_by,
+            'occurred_on' => $transaction->occurred_on?->toDateString(),
+        ];
+    }
+
+    private function transactionHistory(string $type, int $limit = 10)
+    {
+        $clinicId = $this->currentClinicId();
+
+        return $this->transactionHistoryQuery($type, $clinicId)
+            ->limit($limit)
             ->get()
-            ->map(fn (InventoryTransaction $transaction) => [
-                'id' => $transaction->id,
-                'item_name' => $transaction->item->name ?? 'Unknown item',
-                'quantity' => $transaction->quantity,
-                'batch_number' => $transaction->batch_number,
-                'expiry_date' => $transaction->expiry_date?->toDateString(),
-                'supplier_name' => $transaction->supplier_name,
-                'destination_clinic' => $transaction->destination_clinic,
-                'authorized_by' => $transaction->authorized_by,
-                'occurred_on' => $transaction->occurred_on?->toDateString(),
-            ])
+            ->map(fn (InventoryTransaction $transaction) => $this->serializeTransaction($transaction))
             ->values();
+    }
+
+    private function paginatedTransactionHistory(string $type, ?int $clinicId, int $page): array
+    {
+        $paginator = $this->transactionHistoryQuery($type, $clinicId)->paginate(30, ['*'], 'page', $page);
+
+        return [
+            'data' => $paginator->getCollection()->map(fn (InventoryTransaction $transaction) => $this->serializeTransaction($transaction))->values(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'current_page' => $paginator->currentPage(),
+        ];
     }
 }

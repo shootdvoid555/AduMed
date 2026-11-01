@@ -4,13 +4,14 @@ use App\Services\Reports\PageSetup;
 use App\Services\Reports\ReportDocument;
 use App\Services\Reports\XlsxExporter;
 use Carbon\CarbonImmutable;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 function colorTestDocument(): ReportDocument
 {
     return new ReportDocument(
         title: 'Color Test Report',
         schoolYearLine: 'S.Y. 2026-2027, 1st Semester',
-        rangeLine: 'Aug 1, 2026 to Aug 1, 2026  |  All Satellites',
+        rangeLine: 'Aug 1, 2026 to Aug 1, 2026  |  All Branches',
         compareLine: null,
         filterLines: [],
         columns: [
@@ -43,11 +44,11 @@ it('uses the v4 blue tints in the pdf html source, with no old grays left', func
 });
 
 it('uses the v4 fills in the exported xlsx, and keeps the sheet protected', function () {
-    $xlsx = (new XlsxExporter)->render(colorTestDocument(), new PageSetup());
+    $xlsx = (new XlsxExporter)->render(colorTestDocument(), new PageSetup);
 
     $path = tempnam(sys_get_temp_dir(), 'xlsx');
     $xlsx->save($path);
-    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+    $sheet = IOFactory::load($path)->getActiveSheet();
     unlink($path);
 
     $headerFill = $sheet->getCell('A6')->getStyle()->getFill()->getStartColor()->getRGB();

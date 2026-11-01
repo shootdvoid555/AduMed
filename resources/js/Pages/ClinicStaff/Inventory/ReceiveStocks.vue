@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import FilterMultiSelect, {
+    type MultiOption,
+} from '@/Components/Analytics/FilterMultiSelect.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import InputError from '@/Components/InputError.vue';
@@ -7,6 +10,7 @@ import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
+import { statusTone } from '@/statusTones';
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -20,6 +24,7 @@ type Item = {
     unit: string | null;
     quantity: number;
     critical_threshold: number;
+    status: 'in_stock' | 'low_stock' | 'critical' | 'out_of_stock';
 };
 
 type HistoryRow = {
@@ -47,6 +52,26 @@ const selectedItem = computed(
     () =>
         props.items.find((item) => item.id === form.inventory_item_id) ?? null,
 );
+
+const itemOptions = computed<MultiOption[]>(() =>
+    props.items.map((item) => ({
+        value: item.id,
+        label: item.name,
+        meta: {
+            code: item.item_code ?? undefined,
+            branchLabel: item.clinic_branch ?? 'Shared',
+            stockLabel: `${item.quantity} ${item.unit ?? ''}`.trim(),
+            stockTone: statusTone(item.status),
+        },
+    })),
+);
+
+const pickedItemIds = computed<(string | number)[]>({
+    get: () => (form.inventory_item_id === '' ? [] : [form.inventory_item_id]),
+    set: (values) => {
+        form.inventory_item_id = (values[0] as number) ?? '';
+    },
+});
 
 const newBalance = computed(() => {
     if (!selectedItem.value || !form.quantity) return null;
@@ -149,24 +174,14 @@ function submit() {
                                 for="receive-item"
                                 value="Select Item *"
                             />
-                            <select
-                                id="receive-item"
-                                v-model="form.inventory_item_id"
-                                class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                            >
-                                <option value="" disabled>
-                                    Choose an item
-                                </option>
-                                <option
-                                    v-for="item in items"
-                                    :key="item.id"
-                                    :value="item.id"
-                                >
-                                    [{{ item.item_code }}] {{ item.name }}
-                                    ({{ item.clinic_branch ?? 'Shared' }}) ·
-                                    {{ item.quantity }} {{ item.unit }} on hand
-                                </option>
-                            </select>
+                            <FilterMultiSelect
+                                field-id="receive-item"
+                                label="Item"
+                                mode="single"
+                                :options="itemOptions"
+                                v-model="pickedItemIds"
+                                class="mt-1"
+                            />
                             <InputError
                                 class="mt-1"
                                 :message="form.errors.inventory_item_id"

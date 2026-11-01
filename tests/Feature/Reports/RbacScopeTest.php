@@ -63,7 +63,7 @@ it('offers only the branch user\'s own clinic, no All Satellites, in the clinics
             ->where('clinics.0.name', 'RBAC-Own Clinic'));
 });
 
-it('offers All Satellites plus every clinic to a global user', function () {
+it('offers every active clinic to a global user, with no synthetic "all branches" entry of its own', function () {
     Clinic::firstOrCreate(['name' => 'RBAC-Global1 Clinic']);
     Clinic::firstOrCreate(['name' => 'RBAC-Global2 Clinic']);
     $director = staffUser(Role::DIRECTOR);
@@ -71,7 +71,14 @@ it('offers All Satellites plus every clinic to a global user', function () {
     $this->actingAs($director)->get(route('reports.outbreak-monitoring'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('clinics.0.name', 'All Satellites (university-wide)'));
+            ->where('clinics', function ($clinics) {
+                $names = collect($clinics)->pluck('name');
+
+                return $names->contains('RBAC-Global1 Clinic')
+                    && $names->contains('RBAC-Global2 Clinic')
+                    && ! $names->contains(null)
+                    && $names->every(fn ($name) => ! str_contains((string) $name, 'All Satellites') && $name !== 'All Branches');
+            }));
 });
 
 it('only shows a branch user their own branch\'s data, on screen, pdf, excel and print', function () {
