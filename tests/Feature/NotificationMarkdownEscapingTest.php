@@ -7,6 +7,7 @@ use App\Notifications\AppointmentReminderNotification;
 use App\Notifications\AppointmentStatusChangedNotification;
 use App\Notifications\OutbreakAlertNotification;
 use App\Notifications\PatientAccountCreatedNotification;
+use App\Notifications\PatientPasswordResetCodeNotification;
 use App\Notifications\RescheduleOfferExpiredNotification;
 use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -136,6 +137,51 @@ it('renders a markdown first name literally in the expired offer email', functio
     expectLiteral(mailFragment(renderedMail($message), GREETING), 'Hello Klasmeyt '.collapsed($payload).',');
     expectTextLine(renderedText($message), '# Hello Klasmeyt '.collapsed($payload).',');
 })->with('markdown payloads');
+
+it('renders a markdown first name literally in the password reset email', function (string $payload) {
+    $message = (new PatientPasswordResetCodeNotification('AB12CD'))->toMail(markdownTestStudent($payload));
+
+    expectLiteral(mailFragment(renderedMail($message), GREETING), 'Hello Klasmeyt '.collapsed($payload).',');
+    expectTextLine(renderedText($message), '# Hello Klasmeyt '.collapsed($payload).',');
+})->with('markdown payloads');
+
+it('shows names exactly as typed in the password reset email', function (string $name) {
+    $message = (new PatientPasswordResetCodeNotification('AB12CD'))->toMail(markdownTestStudent($name));
+
+    expectLiteral(mailFragment(renderedMail($message), GREETING), "Hello Klasmeyt {$name},");
+
+    $text = renderedText($message);
+    expectTextLine($text, "# Hello Klasmeyt {$name},");
+    // No escape left behind, unless the name itself was typed with one.
+    expect(substr_count($text, '&#'))->toBe(substr_count($name, '&#'));
+})->with([
+    'Maria',
+    'John_Doe',
+    "O'Brien",
+    'José Dela Cruz Jr.',
+    '[Click here](https://evil.example)',
+    '**Official** _notice_ ~old~',
+    '<b>Bold</b> & <img src=x>',
+    '&amp; &#60;tag&#62;',
+]);
+
+it('keeps the bold reset code and the greeting fallbacks in the password reset email', function () {
+    $message = (new PatientPasswordResetCodeNotification('AB12CD'))->toMail(markdownTestStudent('Maria'));
+
+    expect(renderedMail($message))->toContain('<p><strong>AB12CD</strong></p>')
+        ->not->toContain('<a href="https://evil');
+    expectTextLine(renderedText($message), '**AB12CD**');
+
+    $byName = new User(['name' => 'Fallback_Name']);
+    expectLiteral(
+        mailFragment(renderedMail((new PatientPasswordResetCodeNotification('AB12CD'))->toMail($byName)), GREETING),
+        'Hello Klasmeyt Fallback_Name,',
+    );
+    expectLiteral(
+        mailFragment(renderedMail((new PatientPasswordResetCodeNotification('AB12CD'))->toMail(new User)), GREETING),
+        'Hello Klasmeyt there,',
+    );
+});
 
 it('renders markdown college and department names literally in the outbreak alert', function (string $payload) {
     $message = (new OutbreakAlertNotification(
