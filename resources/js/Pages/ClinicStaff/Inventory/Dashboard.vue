@@ -287,7 +287,7 @@ function statusLabel(status: string) {
                                 <th class="pb-2 pr-4">
                                     Supplier / Destination
                                 </th>
-                                <th class="pb-2">Batch / Auth.</th>
+                                <th class="pb-2">Batch / Distributed by</th>
                             </tr>
                         </thead>
                         <tbody>

@@ -16,8 +16,14 @@ interface HistoryRow {
 
 const props = defineProps<{
     item: { id: number; name: string; category: string; quantity: number };
+    clinics: Record<string, string>;
     rows: HistoryRow[];
 }>();
+
+function clinicName(id: unknown): string {
+    if (id === null || id === undefined) return 'Shared stock';
+    return props.clinics[String(id)] ?? `Clinic ${id}`;
+}
 
 const movementLabels: Record<string, string> = {
     'inventory.stock_in': 'Received',
@@ -41,7 +47,7 @@ function quantityOf(changes: Record<string, unknown> | null): string {
 function fromTo(changes: Record<string, unknown> | null): string {
     if (!changes) return '';
     if ('from_clinic_id' in changes || 'to_clinic_id' in changes) {
-        return `Clinic ${changes.from_clinic_id ?? '?'} to Clinic ${changes.to_clinic_id ?? '?'}`;
+        return `${clinicName(changes.from_clinic_id)} to ${clinicName(changes.to_clinic_id)}`;
     }
     if ('supplier' in changes) {
         return String(changes.supplier ?? '');

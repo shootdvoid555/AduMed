@@ -30,10 +30,23 @@ final class InventoryStatus implements ReportDefinition
         return false;
     }
 
-    public function columns(): array
+    /**
+     * The Branch column only appears when rows can span more than one
+     * clinic ("All Satellites", $filters['clinic_id'] === null) — a single
+     * selected clinic already names itself in the report subtitle.
+     */
+    public function columns(array $filters = []): array
     {
-        return [
+        $columns = [
             ['key' => 'item_name', 'label' => 'Item Name'],
+        ];
+
+        if (($filters['clinic_id'] ?? null) === null) {
+            $columns[] = ['key' => 'branch', 'label' => 'Branch'];
+        }
+
+        return [
+            ...$columns,
             ['key' => 'category', 'label' => 'Category'],
             ['key' => 'critical_threshold', 'label' => 'Critical Threshold', 'align' => 'right'],
             ['key' => 'quantity', 'label' => 'Current Quantity', 'align' => 'right'],
@@ -45,7 +58,7 @@ final class InventoryStatus implements ReportDefinition
         $staff = auth()->user()?->clinicStaff;
         $isAdmin = ! $staff || $staff->role === Role::SUPER_ADMIN || $staff->isGlobal();
 
-        $query = InventoryItem::query();
+        $query = InventoryItem::query()->with('clinic');
 
         // For admin users only, apply explicit clinic filter. Regular staff rely on ClinicScope.
         if ($isAdmin && $clinicId) {
@@ -62,6 +75,7 @@ final class InventoryStatus implements ReportDefinition
 
         return $items->map(fn (InventoryItem $item) => [
             'item_name' => $item->name,
+            'branch' => $item->clinic?->name ?? 'Shared',
             'category' => $item->category,
             'critical_threshold' => $item->critical_threshold,
             'quantity' => $item->quantity,

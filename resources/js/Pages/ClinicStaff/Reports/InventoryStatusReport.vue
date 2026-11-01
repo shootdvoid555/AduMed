@@ -11,10 +11,17 @@ defineOptions({ layout: ClinicStaffLayout });
 
 interface InventoryRow {
     item_name: string;
+    branch?: string;
     category: string;
     critical_threshold: number;
     quantity: number;
-    [key: string]: string | number;
+    [key: string]: string | number | undefined;
+}
+
+interface ReportColumn {
+    key: string;
+    label: string;
+    align?: 'left' | 'right' | 'center';
 }
 
 interface ReportPreview {
@@ -37,6 +44,7 @@ const props = defineProps<{
     clinics: { id: number; name: string }[];
     categories: string[];
     filters: { clinic_id?: number | null; category?: string; stock_status?: string };
+    columns: ReportColumn[];
     rows: InventoryRow[];
     preview: ReportPreview;
     approvers: { list: Approver[]; default_id: number | null };
@@ -53,13 +61,6 @@ const exportParams = computed(() => ({
     stock_status: selectedStockStatus.value === 'all' ? undefined : selectedStockStatus.value,
 }));
 
-const columns = [
-    { key: 'item_name', label: 'Item Name' },
-    { key: 'category', label: 'Category' },
-    { key: 'critical_threshold', label: 'Critical Threshold', align: 'right' as const },
-    { key: 'quantity', label: 'Current Quantity', align: 'right' as const },
-];
-
 function runReport(payload: { start_date: string; end_date: string; clinic_id: number | null }): void {
     router.get(
         route('reports.inventory-status'),
@@ -71,7 +72,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
         {
             preserveState: true,
             preserveScroll: true,
-            only: ['rows', 'filters', 'preview'],
+            only: ['rows', 'filters', 'columns', 'preview'],
         },
     );
 }
@@ -124,7 +125,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
             </ReportFilterBar>
 
             <ReportCanvas title="Inventory Status Report" v-bind="preview">
-                <DataTable :columns="columns" :rows="rows" />
+                <DataTable :columns="props.columns" :rows="rows" />
             </ReportCanvas>
         </div>
     </div>

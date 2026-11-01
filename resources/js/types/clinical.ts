@@ -101,6 +101,7 @@ export interface InventoryItem {
     category: string;
     unit: string;
     quantity: number;
+    clinic_branch?: string | null;
 }
 
 export interface DispensedItem {

@@ -5,9 +5,8 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -36,7 +35,7 @@ type PendingTransfer = {
     quantity: number;
     source_branch: string | null;
     destination_branch: string | null;
-    authorized_by: string | null;
+    distributed_by: string | null;
     occurred_on: string | null;
 };
 
@@ -57,12 +56,13 @@ const props = defineProps<{
     transferMode: 'incoming' | 'outgoing';
 }>();
 
+const distributedByName = computed(() => usePage().props.auth.user?.name ?? 'Staff');
+
 const form = useForm({
     inventory_item_id: '' as number | '',
     destination_clinic_id: '' as number | '',
     occurred_on: new Date().toISOString().slice(0, 10),
     quantity: '' as number | '',
-    authorized_by: '',
 });
 
 const selectedItem = computed(
@@ -146,7 +146,7 @@ function startSubmit() {
 function submit() {
     form.post(route('inventory.distribute.store'), {
         onSuccess: () => {
-            form.reset('quantity', 'destination_clinic_id', 'authorized_by');
+            form.reset('quantity', 'destination_clinic_id');
             confirmingDistribute.value = false;
         },
     });
@@ -381,19 +381,19 @@ function confirmTransfer() {
                             </div>
                             <div>
                                 <InputLabel
-                                    for="distribute-authorized-by"
-                                    value="Authorized By *"
+                                    for="distribute-distributed-by"
+                                    value="Distributed by"
                                 />
-                                <TextInput
-                                    id="distribute-authorized-by"
-                                    v-model="form.authorized_by"
-                                    class="mt-1 block w-full"
-                                    placeholder="e.g. Dr. Reyes"
+                                <input
+                                    id="distribute-distributed-by"
+                                    :value="distributedByName"
+                                    type="text"
+                                    readonly
+                                    class="mt-1 block w-full rounded-md border-slate-200 bg-slate-50 text-slate-600 shadow-sm"
                                 />
-                                <InputError
-                                    class="mt-1"
-                                    :message="form.errors.authorized_by"
-                                />
+                                <p class="mt-1 text-xs text-slate-400">
+                                    Set automatically from your account.
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -440,7 +440,7 @@ function confirmTransfer() {
                             >
                         </div>
                         <p class="mt-1 text-xs text-slate-400">
-                            Auth: {{ row.authorized_by }} ·
+                            Distributed by {{ row.authorized_by }} ·
                             {{ row.occurred_on }}
                         </p>
                     </div>
@@ -528,7 +528,7 @@ function confirmTransfer() {
                                 }}
                                 → {{ transfer.destination_branch }}</span
                             >
-                            <span>{{ transfer.authorized_by }}</span>
+                            <span>Distributed by {{ transfer.distributed_by }}</span>
                             <span>{{ transfer.occurred_on }}</span>
                         </div>
                     </div>

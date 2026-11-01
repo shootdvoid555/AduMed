@@ -29,6 +29,7 @@ class ReportExportController extends Controller
         }
         $range = ReportRange::fromInput($filters['start_date'] ?? null, $filters['end_date'] ?? null);
         $clinicId = ReportScope::resolve($def, $filters['clinic_id'] ?? null);   // same rule as the page
+        $filters['clinic_id'] = $clinicId;
         $compareRange = ReportController::resolveCompareRange($filters, $range);   // same rule and 422s as the page
 
         $setup = PageSetup::fromRequest($request);
