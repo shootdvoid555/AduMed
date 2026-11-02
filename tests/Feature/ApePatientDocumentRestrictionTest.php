@@ -8,7 +8,8 @@
  *   pending, reviewed          blocked   allowed (resets the review)
  *   cleared                    blocked   blocked
  *
- * Any academic year. Staff-side actions are unchanged. A successful patient
+ * Any academic year. Staff-side deletion has its own rules
+ * (ApeStaffDocumentDeletionTest). A successful patient
  * deletion is audit-logged. All fixtures are synthetic on a faked disk.
  */
 
@@ -251,7 +252,9 @@ it('shows a patient deletion on the existing audit log page', function () {
 
 // --- Staff side unchanged ------------------------------------------------------
 
-it('leaves staff free to delete or replace documents on cleared and reviewed records, unaudited as before', function () {
+// Staff replacement is unchanged; staff deletion follows its own rules (see
+// ApeStaffDocumentDeletionTest), so a reviewed document is refused there too.
+it('leaves staff free to replace documents on cleared records, but not to delete reviewed ones', function () {
     $staff = staffUser(Role::DIRECTOR);
     $cleared = apdDocument(apdPatient('employee'), ApeRecord::STATUS_CLEARED, true);
     $reviewed = apdDocument(apdPatient('employee', 1), reviewed: true);
@@ -263,9 +266,9 @@ it('leaves staff free to delete or replace documents on cleared and reviewed rec
     expect($cleared->fresh()->original_filename)->toBe('staff.pdf')
         ->and($cleared->fresh()->requiredTest->record->status)->toBe(ApeRecord::STATUS_CLEARED);
 
-    $this->actingAs($staff)->deleteJson(route('ape.compliance.documents.destroy', $reviewed))->assertOk();
-    expect(ApeDocument::find($reviewed->id))->toBeNull()
-        ->and(apdDeletionEvents())->toBeEmpty();
+    $this->actingAs($staff)->deleteJson(route('ape.compliance.documents.destroy', $reviewed))->assertStatus(422);
+    apdAssertUntouched($reviewed);
+    expect(apdDeletionEvents())->toBeEmpty();
 });
 
 // --- Decision made on locked, freshly read rows --------------------------------

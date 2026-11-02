@@ -103,6 +103,21 @@ class ApeDocumentStorage
         }
     }
 
+    /**
+     * Deletes the document's file, failing the request when storage reports it
+     * could not. The disks run with throw=false, so a failed delete only
+     * returns false; callers run this inside the transaction that deletes the
+     * row, so aborting rolls the row back and it keeps pointing at the file.
+     */
+    public function deleteOrFail(ApeDocument $document): void
+    {
+        if (! Storage::disk($this->disk())->delete($document->file_path)) {
+            Log::error('APE document could not be deleted from storage.', ['ape_document_id' => $document->id]);
+
+            abort(500, 'This document could not be deleted. Please try again.');
+        }
+    }
+
     /** The document's bytes, or null when the file is missing. */
     public function get(ApeDocument $document): ?string
     {

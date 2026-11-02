@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\PatientAuth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Student;
+use App\Services\Audit\Audit;
+use App\Support\Auth\AuthLogPseudonym;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -60,6 +63,15 @@ class PatientNewPasswordController extends Controller
         $patient->update([
             'password' => Hash::make($validated['password']),
             'password_change_required' => false,
+        ]);
+
+        // Same convention as other patient events: no patient number, only a
+        // keyed pseudonym that the authentication logs also use.
+        Audit::record(AuditLog::AUTH_PASSWORD_CHANGED, null, [
+            'by' => 'self',
+            'flow' => 'patient_forgot',
+            'patient_type' => $patient instanceof Employee ? 'employee' : 'student',
+            'account' => AuthLogPseudonym::account($patient instanceof Employee ? 'employee' : 'student', (string) $patient->getKey()),
         ]);
 
         // Drop the verified state and move to a fresh session id, retiring the

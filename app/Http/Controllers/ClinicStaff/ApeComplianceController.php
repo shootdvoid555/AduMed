@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -399,8 +398,39 @@ class ApeComplianceController extends Controller
 
     public function deleteDocument(ApeDocument $apeDocument): JsonResponse
     {
-        Storage::disk(config('ape.documents_disk'))->delete($apeDocument->file_path);
-        $apeDocument->delete();
+        // Same lock order as clearance, review and patient deletion: parent
+        // record, then document, both re-read inside one transaction. A
+        // clearance or review in flight either commits first (and refuses
+        // this) or waits until this delete commits. The row is deleted before
+        // the file so a storage failure rolls the row back with the file
+        // intact. Reviewed evidence is never deleted directly; staff un-mark
+        // the review first, which is a deliberate step.
+        $deleted = DB::transaction(function () use ($apeDocument): ApeDocument {
+            $record = ApeRecord::query()->lockForUpdate()->findOrFail($apeDocument->requiredTest->ape_record_id);
+            $document = ApeDocument::query()->lockForUpdate()->findOrFail($apeDocument->id);
+
+            if ($record->status === ApeRecord::STATUS_CLEARED) {
+                throw ValidationException::withMessages([
+                    'document' => 'This Annual Physical Exam has already been cleared, so its documents can no longer be deleted.',
+                ]);
+            }
+
+            if ($document->isReviewed()) {
+                throw ValidationException::withMessages([
+                    'document' => 'This document has already been reviewed. Un-mark the review first if it needs to be removed.',
+                ]);
+            }
+
+            $document->delete();
+            $this->documentStorage->deleteOrFail($document);
+
+            return $document;
+        });
+
+        Audit::record(AuditLog::APE_DOCUMENT_DELETED, $deleted, [
+            'by' => 'clinic_staff',
+            'ape_record_id' => $deleted->requiredTest->ape_record_id,
+        ]);
 
         return response()->json(['message' => 'Document deleted.']);
     }
