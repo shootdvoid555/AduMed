@@ -35,6 +35,8 @@ database/*.sqlite*
 .phpunit.cache
 .phpunit.result.cache
 auth.json
+# npm settings; the Dockerfile passes --ignore-scripts to npm ci directly.
+.npmrc
 
 # Development-only: test suites, k6 load tests and their results, design notes.
 # Nothing in the build or runtime reads them (Tests\ is autoload-dev, and
