@@ -12,21 +12,21 @@
         "@inertiajs/vue3": "^2.0.0",
         "@rushstack/eslint-patch": "^1.8.0",
         "@tailwindcss/forms": "^0.5.3",
-        "@tailwindcss/vite": "^4.0.0",
-        "@vitejs/plugin-vue": "^6.0.0",
+        "@tailwindcss/vite": "^4.3.3",
+        "@vitejs/plugin-vue": "^6.0.10",
         "@vue/eslint-config-prettier": "^9.0.0",
         "@vue/eslint-config-typescript": "^13.0.0",
         "@vue/test-utils": "^2.5.1",
-        "autoprefixer": "^10.4.12",
+        "autoprefixer": "^10.6.2",
         "concurrently": "^10.0.6",
         "eslint": "^8.57.0",
         "eslint-plugin-vue": "^9.23.0",
         "jsdom": "^29.1.1",
-        "laravel-vite-plugin": "^3.0.0",
-        "postcss": "^8.4.31",
-        "prettier": "^3.3.0",
+        "laravel-vite-plugin": "^3.2.0",
+        "postcss": "^8.5.32",
+        "prettier": "^3.9.10",
         "prettier-plugin-organize-imports": "^4.0.0",
-        "prettier-plugin-tailwindcss": "^0.6.5",
+        "prettier-plugin-tailwindcss": "^0.8.1",
         "tailwindcss": "^3.2.1",
         "typescript": "^5.6.3",
         "vite": "^8.0.0",
@@ -36,6 +36,6 @@
     },
     "dependencies": {
         "apexcharts": "^5.11.0",
-        "vue3-apexcharts": "^1.11.1"
+        "vue3-apexcharts": "^1.11.3"
     }
 }
