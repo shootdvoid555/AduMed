@@ -15,7 +15,7 @@
         "@tailwindcss/vite": "^4.3.3",
         "@vitejs/plugin-vue": "^6.0.10",
         "@vue/eslint-config-prettier": "^9.0.0",
-        "@vue/eslint-config-typescript": "^13.0.0",
+        "@vue/eslint-config-typescript": "^14.9.0",
         "@vue/test-utils": "^2.5.1",
         "autoprefixer": "^10.6.2",
         "concurrently": "^10.0.6",
