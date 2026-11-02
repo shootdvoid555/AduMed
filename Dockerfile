@@ -22,8 +22,11 @@ FROM node:24-slim AS assets
 
 WORKDIR /app
 
+# --ignore-scripts mirrors .npmrc, which .dockerignore keeps out of the build
+# context (and so out of the runtime image's `COPY . .`). Without it, npm ci
+# would run every dependency's install scripts during the image build.
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
@@ -40,8 +43,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpng-dev \
     libjpeg-dev \
     libfreetype6-dev \
-    unzip \
-    git \
     tini \
     # pcntl lets queue:work enforce job timeouts and stop cleanly on SIGTERM;
     # without it a hung provider call blocks the worker indefinitely. It only
@@ -51,6 +52,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo_pgsql pcntl zip gd \
     && rm -rf /var/lib/apt/lists/*
+
+# The base image ships no php.ini, so PHP's built-in defaults apply:
+# display_errors on, which can print an early fatal error into the response.
+# Use the production template; the conf.d files below still override it.
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 WORKDIR /var/www/html
 
@@ -67,6 +73,7 @@ RUN chown root:root . && chmod 755 . \
     && chmod -R u=rwX,go=rX storage bootstrap/cache
 
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+COPY docker/php/security.ini /usr/local/etc/php/conf.d/security.ini
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
