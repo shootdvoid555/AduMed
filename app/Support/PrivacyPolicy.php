@@ -11,7 +11,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 
 final class PrivacyPolicy
 {
-    /** Must equal privacyPolicyVersion in the TypeScript policy file. */
+    /** Must equal privacyConsentVersion in the TypeScript policy file. */
     public const VERSION = '1.0';
 
     public static function hasConsented(Authenticatable $patient): bool

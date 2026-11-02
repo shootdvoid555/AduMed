@@ -5,8 +5,20 @@ export type PrivacyPolicySection = {
     bullets?: string[];
 };
 
-export const privacyPolicyEffectiveDate = '27 October 2026';
-export const privacyPolicyVersion = '1.0';
+export const privacyPolicyEffectiveDate = '2 November 2026';
+export const privacyPolicyVersion = '1.1';
+
+/**
+ * The policy version patients consent against. Bump it only when a change
+ * needs fresh consent: patients are blocked until they accept it again.
+ *
+ * Version history (policy -> consent):
+ * - 1.0 -> 1.0: original privacy and consent disclosures.
+ * - 1.1 -> 1.0: clarified the existing cookie, browser storage and
+ *   third-party request disclosures; no new processing purposes or
+ *   consent requirements.
+ */
+export const privacyConsentVersion = '1.0';
 
 /**
  * Sourced from ACMS_Data_Privacy_Policy.pdf. The data retention section is
@@ -209,7 +221,20 @@ export const privacyPolicySections: PrivacyPolicySection[] = [
         id: 'cookies',
         heading: '13. Cookies and Similar Technologies',
         paragraphs: [
-            'ACMS uses only the session and security cookies needed to keep you signed in and to protect your account. It does not use advertising or third-party tracking cookies.',
+            'ACMS uses only the cookies needed to keep you signed in and to protect your account. It does not use advertising, analytics, or tracking cookies.',
+        ],
+        bullets: [
+            'Session cookie: keeps your visit secure and, once you sign in, keeps you signed in. It expires after 120 minutes without activity, and signing out ends your signed-in session.',
+            'Security cookie (XSRF-TOKEN): helps confirm that forms you submit actually came from you, protecting your account from forged requests.',
+            'Display preferences (clinic personnel only): your browser remembers which sidebar sections you collapsed, your preferred report paper size and orientation, and when you last opened each report. These stay on your device, contain no personal or health information, and are not sent to the system.',
+            'Web fonts: pages load their font from Bunny Fonts (fonts.bunny.net), which receives your IP address and basic browser details in order to deliver the font. According to Bunny, it sets no cookies and does not store this information.',
+        ],
+    },
+    {
+        id: 'cookies-note',
+        heading: '',
+        paragraphs: [
+            'You can view or delete cookies and stored site data through your browser settings. Blocking the session and security cookies will prevent you from signing in to ACMS. Clearing cookies signs you out. Clearing other stored site data resets your saved display preferences. If you use a shared computer, always sign out when you finish.',
         ],
     },
     // {
