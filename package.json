@@ -36,6 +36,7 @@
     },
     "dependencies": {
         "apexcharts": "^5.11.0",
+        "axios": "^1.21.0",
         "vue3-apexcharts": "^1.11.3"
     }
 }
