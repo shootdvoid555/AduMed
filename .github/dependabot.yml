@@ -14,6 +14,17 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    # Majors that need a migration, not a version bump: TypeScript 7 drops the
+    # JS compiler API vue-tsc runs on, and Tailwind 4 replaces the PostCSS
+    # plugin and JS config this project uses. Only major versions are ignored,
+    # so minor/patch and security fixes within TypeScript 5 and Tailwind 3
+    # still arrive; a fix that only exists in a new major would need a manual
+    # upgrade. Remove an entry once its migration is done.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: composer
     directory: /
