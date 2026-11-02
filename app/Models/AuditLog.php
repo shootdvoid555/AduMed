@@ -98,4 +98,10 @@ class AuditLog extends Model
     public const DRILL_EXPORTED = 'drill_through.exported';
 
     public const PRIVACY_CONSENT_ACCEPTED = 'privacy.consent_accepted';
+
+    public const AUTH_LOGIN = 'auth.login';
+
+    public const AUTH_LOGOUT = 'auth.logout';
+
+    public const AUTH_PASSWORD_CHANGED = 'auth.password_changed';
 }

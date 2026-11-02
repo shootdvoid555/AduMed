@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Patient;
 use App\Http\Controllers\Concerns\ResolvesPatient;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Patient\UpdatePatientContactRequest;
+use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Student;
 use App\Services\PatientPasswordReset\PatientPasswordResetCodeService;
+use App\Services\Audit\Audit;
 use App\Services\PatientPasswordReset\ResetCodeDeliveryFailed;
+use App\Support\Auth\AuthLogPseudonym;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -138,6 +141,15 @@ class PatientAccountController extends Controller
         $patient->update([
             'password' => Hash::make($validated['password']),
             'password_change_required' => false,
+        ]);
+
+        // Same convention as other patient events: no patient number, only a
+        // keyed pseudonym that the authentication logs also use.
+        Audit::record(AuditLog::AUTH_PASSWORD_CHANGED, null, [
+            'by' => 'self',
+            'flow' => 'patient_account',
+            'patient_type' => $patient instanceof Employee ? 'employee' : 'student',
+            'account' => AuthLogPseudonym::account($patient instanceof Employee ? 'employee' : 'student', (string) $patient->getKey()),
         ]);
 
         $request->session()->forget('patient_password_reset');

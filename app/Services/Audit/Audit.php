@@ -3,6 +3,7 @@
 namespace App\Services\Audit;
 
 use App\Models\AuditLog;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
@@ -16,11 +17,12 @@ final class Audit
 
     /**
      * @param  array<string, mixed>  $changes  field => value, or field => [old, new]. Sensitive fields are reduced to "changed".
+     * @param  User|null  $actor  who acted, when auth()->user() can't be relied on yet (a Login event fires before the guard holds the user)
      */
-    public static function record(string $action, ?Model $subject = null, array $changes = [], ?int $clinicId = null): void
+    public static function record(string $action, ?Model $subject = null, array $changes = [], ?int $clinicId = null, ?User $actor = null): void
     {
         try {
-            $user = auth()->user();
+            $user = $actor ?? auth()->user();
 
             AuditLog::create([
                 'user_id' => $user?->id,
