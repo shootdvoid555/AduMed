@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Support\Auth\LoginIpThrottle;
 use App\Support\EmailHash;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -60,6 +61,7 @@ class LoginRequest extends FormRequest
 
         if (! Auth::attemptWhen($credentials, $isActiveStaff)) {
             RateLimiter::hit($this->throttleKey());
+            LoginIpThrottle::hit(LoginIpThrottle::STAFF, (string) $this->ip());
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
@@ -76,13 +78,22 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $ip = (string) $this->ip();
+        $accountLimited = RateLimiter::tooManyAttempts($this->throttleKey(), 5);
+        $ipLimited = LoginIpThrottle::tooManyAttempts(LoginIpThrottle::STAFF, $ip);
+
+        if (! $accountLimited && ! $ipLimited) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        // The longer wait of whichever limits are active, so retrying when
+        // told to is never refused by the other one.
+        $seconds = max(
+            $accountLimited ? RateLimiter::availableIn($this->throttleKey()) : 0,
+            $ipLimited ? LoginIpThrottle::availableIn(LoginIpThrottle::STAFF, $ip) : 0,
+        );
 
         throw ValidationException::withMessages([
             'email' => trans('auth.throttle', [

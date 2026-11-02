@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\PatientAuth;
 
+use App\Support\Auth\LoginIpThrottle;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -60,6 +61,7 @@ class PatientLoginRequest extends FormRequest
 
         if (! Auth::guard($guard)->attemptWhen([$credentialKey => $this->input('id_number'), 'password' => $this->input('password')], $isActive)) {
             RateLimiter::hit($this->throttleKey());
+            LoginIpThrottle::hit(LoginIpThrottle::PATIENT, (string) $this->ip());
 
             throw ValidationException::withMessages([
                 'id_number' => trans('auth.failed'),
@@ -76,13 +78,22 @@ class PatientLoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $ip = (string) $this->ip();
+        $accountLimited = RateLimiter::tooManyAttempts($this->throttleKey(), 5);
+        $ipLimited = LoginIpThrottle::tooManyAttempts(LoginIpThrottle::PATIENT, $ip);
+
+        if (! $accountLimited && ! $ipLimited) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        // The longer wait of whichever limits are active, so retrying when
+        // told to is never refused by the other one.
+        $seconds = max(
+            $accountLimited ? RateLimiter::availableIn($this->throttleKey()) : 0,
+            $ipLimited ? LoginIpThrottle::availableIn(LoginIpThrottle::PATIENT, $ip) : 0,
+        );
 
         throw ValidationException::withMessages([
             'id_number' => trans('auth.throttle', [
