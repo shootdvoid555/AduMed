@@ -18,7 +18,7 @@ RUN composer install --no-dev --no-scripts --optimize-autoloader \
 ########################################
 # Stage 2: build frontend assets
 ########################################
-FROM node:24-slim AS assets
+FROM node:26-slim AS assets
 
 WORKDIR /app
 
