@@ -14,8 +14,8 @@ describe('privacyPolicyContent', () => {
     });
 
     it('has a real effective date and version', () => {
-        expect(privacyPolicyEffectiveDate).toBe('27 October 2026');
-        expect(privacyPolicyVersion).toBe('1.0');
+        expect(privacyPolicyEffectiveDate).toBe('2 November 2026');
+        expect(privacyPolicyVersion).toBe('1.1');
     });
 
     it('numbers the visible headings sequentially', () => {
