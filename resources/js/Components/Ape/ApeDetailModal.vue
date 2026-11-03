@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import ApeFilePreviewModal from '@/Components/Ape/ApeFilePreviewModal.vue';
+import ApeFileViewer, {
+    type ViewerItem,
+} from '@/Components/Ape/ApeFileViewer.vue';
 import ApeLabTestCard from '@/Components/Ape/ApeLabTestCard.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
@@ -133,21 +135,33 @@ const statusLabel = (status: string) =>
         not_started: 'Not Started',
     })[status] ?? status;
 
-const previewTest = ref<RequiredTest | null>(null);
+// The viewer walks every test that has a document, so "Next" moves between
+// the patient's files.
+const testsWithDocument = computed(() =>
+    props.requiredTests.filter((test) => test.document !== null),
+);
+
+const previewItems = computed<ViewerItem[]>(() =>
+    testsWithDocument.value.map((test) => ({
+        url: route('ape.compliance.documents.download', {
+            apeDocument: test.document!.id,
+        }),
+        filename: test.document!.original_filename,
+        mimeType: test.document!.mime_type,
+        fileSize: test.document!.file_size,
+    })),
+);
+
+const previewIndex = ref(0);
 const showPreview = ref(false);
 
 const openPreview = (test: RequiredTest) => {
-    previewTest.value = test;
+    previewIndex.value = Math.max(
+        0,
+        testsWithDocument.value.findIndex((t) => t.id === test.id),
+    );
     showPreview.value = true;
 };
-
-const previewUrl = computed(() =>
-    previewTest.value?.document
-        ? route('ape.compliance.documents.download', {
-              apeDocument: previewTest.value.document.id,
-          })
-        : null,
-);
 </script>
 
 <template>
@@ -344,11 +358,10 @@ const previewUrl = computed(() =>
         </div>
     </Modal>
 
-    <ApeFilePreviewModal
+    <ApeFileViewer
         :show="showPreview"
-        :file-url="previewUrl"
-        :filename="previewTest?.document?.original_filename ?? null"
-        :mime-type="previewTest?.document?.mime_type ?? null"
+        :items="previewItems"
+        :index="previewIndex"
         @close="showPreview = false"
     />
 

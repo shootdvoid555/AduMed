@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
-import ApeFilePreviewModal from '@/Components/Ape/ApeFilePreviewModal.vue';
+import ApeFileViewer, {
+    type ViewerItem,
+} from '@/Components/Ape/ApeFileViewer.vue';
 import ApeLabTestCard from '@/Components/Ape/ApeLabTestCard.vue';
 import { useApeCompliance } from '@/composables/useApeCompliance';
 import {
@@ -115,21 +117,31 @@ const onDelete = async (test: RequiredTest) => {
     }
 };
 
-const previewTest = ref<RequiredTest | null>(null);
+const testsWithDocument = computed(() =>
+    requiredTests.value.filter((test) => test.document !== null),
+);
+
+const previewItems = computed<ViewerItem[]>(() =>
+    testsWithDocument.value.map((test) => ({
+        url: route(`${props.patientType}.ape.compliance.document.download`, {
+            apeDocument: test.document!.id,
+        }),
+        filename: test.document!.original_filename,
+        mimeType: test.document!.mime_type,
+        fileSize: test.document!.file_size,
+    })),
+);
+
+const previewIndex = ref(0);
 const showPreview = ref(false);
 
 const openPreview = (test: RequiredTest) => {
-    previewTest.value = test;
+    previewIndex.value = Math.max(
+        0,
+        testsWithDocument.value.findIndex((t) => t.id === test.id),
+    );
     showPreview.value = true;
 };
-
-const previewUrl = computed(() =>
-    previewTest.value?.document
-        ? route(`${props.patientType}.ape.compliance.document.download`, {
-              apeDocument: previewTest.value.document.id,
-          })
-        : null,
-);
 </script>
 
 <template>
@@ -248,11 +260,10 @@ const previewUrl = computed(() =>
         </div>
     </ClinicPortalLayout>
 
-    <ApeFilePreviewModal
+    <ApeFileViewer
         :show="showPreview"
-        :file-url="previewUrl"
-        :filename="previewTest?.document?.original_filename ?? null"
-        :mime-type="previewTest?.document?.mime_type ?? null"
+        :items="previewItems"
+        :index="previewIndex"
         @close="showPreview = false"
     />
 </template>
