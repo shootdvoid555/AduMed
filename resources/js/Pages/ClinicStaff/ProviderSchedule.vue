@@ -90,6 +90,8 @@ const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
 ];
 
 const statusSaving = ref<number | null>(null);
+// Id of the appointment whose last status update failed; shown inline.
+const statusError = ref<number | null>(null);
 
 function statusClass(status: AppointmentStatus): string {
     if (status === 'completed')
@@ -132,6 +134,7 @@ async function confirmStatusChange(): Promise<void> {
             .querySelector('meta[name="csrf-token"]')
             ?.getAttribute('content') ?? '';
 
+    statusError.value = null;
     statusSaving.value = appointment.id;
     try {
         const res = await fetch(
@@ -154,6 +157,7 @@ async function confirmStatusChange(): Promise<void> {
         appointment.status = next;
     } catch {
         // Left unchanged; the select still reflects the original status.
+        statusError.value = appointment.id;
     } finally {
         statusSaving.value = null;
         pendingStatusChange.value = null;
@@ -420,6 +424,13 @@ async function confirmStatusChange(): Promise<void> {
                                     </option>
                                 </select>
                             </div>
+                            <p
+                                v-if="statusError === appointmentAtSlot(slot)!.id"
+                                role="alert"
+                                class="mt-2 text-xs font-semibold text-rose-800"
+                            >
+                                We couldn't update the status. Nothing was changed. Please try again.
+                            </p>
                         </div>
 
                         <!-- Empty slot -->
