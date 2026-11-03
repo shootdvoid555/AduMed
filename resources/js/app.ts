@@ -1,4 +1,6 @@
 import '../css/app.css';
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/atkinson-hyperlegible-next';
 import './bootstrap.ts';
 
 import { createInertiaApp } from '@inertiajs/vue3';
