@@ -72,6 +72,14 @@ function goToSlide(index: number) {
     activateSlide(index);
 }
 
+function prevSlide() {
+    goToSlide((activeIndex.value - 1 + props.slides.length) % props.slides.length);
+}
+
+function nextSlide() {
+    goToSlide((activeIndex.value + 1) % props.slides.length);
+}
+
 function toggleUserPause() {
     userPaused.value = !userPaused.value;
     if (userPaused.value) {
@@ -97,6 +105,8 @@ function handleVisibility() {
         scheduleCurrent();
     }
 }
+
+defineExpose({ activeIndex, userPaused, goToSlide, toggleUserPause });
 
 onMounted(() => {
     document.addEventListener('visibilitychange', handleVisibility);
@@ -154,45 +164,30 @@ onBeforeUnmount(() => {
             class="absolute inset-0 bg-gradient-to-t from-ink via-ink/75 to-ink/35"
         />
 
-        <!-- Controls sit above the hero content (z-30) at the top, clear of the quick-link cards that overlap the bottom edge -->
-        <div class="absolute inset-x-0 top-2 z-30 flex justify-center">
-            <div class="flex items-center rounded-full bg-ink/60 px-1">
-                <button
-                    v-for="(slide, index) in slides"
-                    :key="index"
-                    type="button"
-                    class="inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-brand-sky"
-                    :aria-label="`Go to slide ${index + 1} of ${slides.length}`"
-                    :aria-current="activeIndex === index ? 'true' : undefined"
-                    @click="goToSlide(index)"
-                >
-                    <span
-                        class="block h-2.5 w-2.5 rounded-full transition"
-                        :class="
-                            activeIndex === index
-                                ? 'bg-white'
-                                : 'bg-white/50 hover:bg-white/70'
-                        "
-                    />
-                </button>
-                <button
-                    type="button"
-                    class="inline-flex h-11 w-11 items-center justify-center rounded-full text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-brand-sky"
-                    :aria-label="
-                        userPaused ? 'Play carousel' : 'Pause carousel'
-                    "
-                    @click="toggleUserPause"
-                >
-                    <span
-                        class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/20 transition hover:bg-white/30"
-                    >
-                        <AppIcon
-                            :name="userPaused ? 'play' : 'pause'"
-                            class="h-3.5 w-3.5"
-                        />
-                    </span>
-                </button>
-            </div>
-        </div>
+        <!-- Prev/next arrows: hidden on phones so they never cover hero text. Dots/pause live in HeroCarouselControls. -->
+        <button
+            type="button"
+            class="absolute left-3 top-1/2 z-30 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-sky sm:left-4 sm:inline-flex"
+            aria-label="Previous slide"
+            @click="prevSlide"
+        >
+            <span
+                class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink/40 transition hover:bg-ink/60"
+            >
+                <AppIcon name="chevron-left" class="h-5 w-5" />
+            </span>
+        </button>
+        <button
+            type="button"
+            class="absolute right-3 top-1/2 z-30 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-sky sm:right-4 sm:inline-flex"
+            aria-label="Next slide"
+            @click="nextSlide"
+        >
+            <span
+                class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink/40 transition hover:bg-ink/60"
+            >
+                <AppIcon name="chevron-right" class="h-5 w-5" />
+            </span>
+        </button>
     </div>
 </template>

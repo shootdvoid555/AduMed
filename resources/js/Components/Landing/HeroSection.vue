@@ -2,14 +2,18 @@
 import AppIcon from '@/Components/AppIcon.vue';
 import HeroCarousel from '@/Components/Landing/HeroCarousel.vue';
 import { landing } from '@/content/landing';
+import HeroCarouselControls from '@/Components/Landing/HeroCarouselControls.vue';
 import { Link } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 const { hero } = landing;
+const carousel = ref<InstanceType<typeof HeroCarousel> | null>(null);
 </script>
 
 <template>
     <section class="relative bg-ink text-white">
         <HeroCarousel
+            ref="carousel"
             :slides="hero.slides"
             :image-duration-ms="hero.imageDurationMs"
             :transition-ms="hero.transitionMs"
@@ -51,6 +55,16 @@ const { hero } = landing;
                     {{ hero.secondaryCta.label }}
                 </Link>
             </div>
+        </div>
+
+        <div class="relative z-30 -mt-8 flex justify-center pb-4 sm:-mt-12">
+            <HeroCarouselControls
+                :count="hero.slides.length"
+                :active-index="carousel?.activeIndex ?? 0"
+                :paused="carousel?.userPaused ?? false"
+                @select="carousel?.goToSlide($event)"
+                @toggle-pause="carousel?.toggleUserPause()"
+            />
         </div>
 
         <div class="relative z-20 mx-auto -mb-10 max-w-6xl px-4 sm:px-6">
