@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
-import ApeFilePreviewModal from '@/Components/Ape/ApeFilePreviewModal.vue';
+import ApeFileViewer, {
+    type ViewerItem,
+} from '@/Components/Ape/ApeFileViewer.vue';
 import ApeLabTestCard from '@/Components/Ape/ApeLabTestCard.vue';
 import { useApeCompliance } from '@/composables/useApeCompliance';
 import {
@@ -115,21 +117,31 @@ const onDelete = async (test: RequiredTest) => {
     }
 };
 
-const previewTest = ref<RequiredTest | null>(null);
+const testsWithDocument = computed(() =>
+    requiredTests.value.filter((test) => test.document !== null),
+);
+
+const previewItems = computed<ViewerItem[]>(() =>
+    testsWithDocument.value.map((test) => ({
+        url: route(`${props.patientType}.ape.compliance.document.download`, {
+            apeDocument: test.document!.id,
+        }),
+        filename: test.document!.original_filename,
+        mimeType: test.document!.mime_type,
+        fileSize: test.document!.file_size,
+    })),
+);
+
+const previewIndex = ref(0);
 const showPreview = ref(false);
 
 const openPreview = (test: RequiredTest) => {
-    previewTest.value = test;
+    previewIndex.value = Math.max(
+        0,
+        testsWithDocument.value.findIndex((t) => t.id === test.id),
+    );
     showPreview.value = true;
 };
-
-const previewUrl = computed(() =>
-    previewTest.value?.document
-        ? route(`${props.patientType}.ape.compliance.document.download`, {
-              apeDocument: previewTest.value.document.id,
-          })
-        : null,
-);
 </script>
 
 <template>
@@ -151,7 +163,7 @@ const previewUrl = computed(() =>
         <PortalPageTitle icon="check-circle" title="APE Compliance" />
         <div class="min-w-0 flex-1">
 
-            <p class="px-4 pt-4 text-sm font-medium text-slate-600 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">Annual Physical Exam &mdash; AY {{ record.academic_year }}</p>
+            <p class="px-4 pt-4 text-sm font-medium text-slate-600 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">Annual Physical Exam &mdash; Academic Year {{ record.academic_year }}</p>
 
             <div class="p-4 sm:p-6 lg:p-8">
                 <section
@@ -183,6 +195,7 @@ const previewUrl = computed(() =>
 
                     <p
                         v-if="error"
+                        role="alert"
                         class="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
                     >
                         {{ error }}
@@ -218,7 +231,8 @@ const previewUrl = computed(() =>
                 >
                     <button
                         type="button"
-                        class="text-sm font-semibold text-slate-700"
+                        class="min-h-11 text-sm font-semibold text-slate-700"
+                        :aria-expanded="showPastRecords"
                         @click="showPastRecords = !showPastRecords"
                     >
                         View Past Records ({{ pastRecords.length }})
@@ -248,11 +262,10 @@ const previewUrl = computed(() =>
         </div>
     </ClinicPortalLayout>
 
-    <ApeFilePreviewModal
+    <ApeFileViewer
         :show="showPreview"
-        :file-url="previewUrl"
-        :filename="previewTest?.document?.original_filename ?? null"
-        :mime-type="previewTest?.document?.mime_type ?? null"
+        :items="previewItems"
+        :index="previewIndex"
         @close="showPreview = false"
     />
 </template>

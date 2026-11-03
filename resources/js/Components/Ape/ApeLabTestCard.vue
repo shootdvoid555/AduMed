@@ -181,7 +181,8 @@ watch(
     >
         <button
             type="button"
-            class="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
+            class="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-3 text-left"
+            :aria-expanded="open"
             @click="open = !open"
         >
             <div class="flex items-center gap-3">
@@ -212,10 +213,10 @@ watch(
                         >
                         <template v-else-if="test.document">
                             {{ test.document.original_filename }}
-                            <span v-if="isReviewed" class="text-emerald-600"
+                            <span v-if="isReviewed" class="text-emerald-800"
                                 >&middot; Reviewed</span
                             >
-                            <span v-else-if="canReview" class="text-amber-600"
+                            <span v-else-if="canReview" class="text-amber-800"
                                 >&middot; Awaiting review</span
                             >
                         </template>
@@ -233,7 +234,7 @@ watch(
         <div v-if="open" class="border-t border-slate-200 px-3 pb-3 pt-3">
             <p
                 v-if="feedback"
-                role="status"
+                :role="feedback.type === 'error' ? 'alert' : 'status'"
                 class="mb-3 flex items-start gap-2 rounded-md px-3 py-2 text-xs font-medium"
                 :class="
                     feedback.type === 'success'
@@ -269,19 +270,24 @@ watch(
                     class="mx-auto h-8 w-8 text-slate-400"
                 />
                 <p class="mt-2 text-sm font-semibold text-slate-700">
-                    Choose a file or drag &amp; drop it here
+                    <span class="sm:hidden">Choose a file or take a photo</span>
+                    <span class="hidden sm:inline"
+                        >Choose a file or drag &amp; drop it here</span
+                    >
                 </p>
                 <p class="mt-1 text-xs text-slate-500">
                     JPEG, PNG, and PDF formats, up to 10MB
                 </p>
+                <!-- The input is visually hidden (not display:none) so keyboard
+                     users can reach it; the label shows the focus ring. -->
                 <label
-                    class="mt-3 inline-block cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    class="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-600 focus-within:ring-offset-2"
                 >
                     Browse File
                     <input
                         ref="fileInput"
                         type="file"
-                        class="hidden"
+                        class="sr-only"
                         :accept="acceptedFormats"
                         @change="onFileChange"
                     />
@@ -289,7 +295,7 @@ watch(
                 <button
                     v-if="replacing"
                     type="button"
-                    class="mt-3 block w-full text-xs font-semibold text-slate-500 hover:underline"
+                    class="mt-3 block min-h-11 w-full text-sm font-semibold text-slate-600 hover:underline"
                     @click="replacing = false"
                 >
                     Cancel replace
@@ -315,8 +321,9 @@ watch(
                         </p>
                         <button
                             type="button"
-                            class="shrink-0 text-slate-400 hover:text-red-600"
+                            class="-my-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200 hover:text-red-700"
                             title="Cancel upload"
+                            :aria-label="`Cancel upload of ${test.label}`"
                             @click="emit('cancel-upload')"
                         >
                             <AppIcon name="x-mark" class="h-4 w-4" />
@@ -347,13 +354,13 @@ watch(
             <!-- State: uploaded -->
             <div v-else-if="showUploaded" class="space-y-3">
                 <div
-                    class="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3"
                 >
                     <AppIcon
                         name="document"
                         class="h-6 w-6 shrink-0 text-emerald-600"
                     />
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 basis-32">
                         <p class="truncate text-sm font-medium text-slate-800">
                             {{ test.document!.original_filename }}
                         </p>
@@ -361,29 +368,32 @@ watch(
                             {{ formatBytes(test.document!.file_size) }}
                         </p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-1">
+                    <div class="ml-auto flex shrink-0 items-center gap-1">
                         <button
                             type="button"
-                            class="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200 hover:text-slate-800"
                             title="View"
+                            :aria-label="`View ${test.label} document`"
                             @click="emit('view')"
                         >
-                            <AppIcon name="eye" class="h-4 w-4" />
+                            <AppIcon name="eye" class="h-5 w-5" />
                         </button>
                         <button
                             v-if="canReplace !== false"
                             type="button"
-                            class="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200 hover:text-slate-800"
                             title="Replace"
+                            :aria-label="`Replace ${test.label} document`"
                             @click="replacing = true"
                         >
-                            <AppIcon name="refresh" class="h-4 w-4" />
+                            <AppIcon name="refresh" class="h-5 w-5" />
                         </button>
                         <button
                             v-if="canDelete !== false"
                             type="button"
-                            class="rounded-md p-1.5 text-slate-500 hover:bg-red-100 hover:text-red-600"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-600 hover:bg-red-100 hover:text-red-700"
                             title="Delete"
+                            :aria-label="`Delete ${test.label} document`"
                             @click="pendingAction = { kind: 'delete' }"
                         >
                             <AppIcon name="trash" class="h-4 w-4" />
@@ -400,7 +410,7 @@ watch(
 
                 <label
                     v-if="canReview"
-                    class="flex items-center gap-2 text-sm text-slate-700"
+                    class="flex min-h-11 items-center gap-2 text-sm text-slate-700"
                 >
                     <Checkbox
                         :checked="isReviewed"
@@ -416,7 +426,7 @@ watch(
                 <p
                     v-else
                     class="flex items-center gap-1.5 text-xs font-medium"
-                    :class="isReviewed ? 'text-emerald-600' : 'text-amber-600'"
+                    :class="isReviewed ? 'text-emerald-800' : 'text-amber-800'"
                 >
                     <AppIcon
                         :name="isReviewed ? 'check' : 'hourglass'"

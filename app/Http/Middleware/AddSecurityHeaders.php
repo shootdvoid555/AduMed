@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  * the Vite dev server (127.0.0.1:5173), which this policy does not allow.
  *
  * Framing is denied everywhere except the APE document downloads, which the
- * preview modal (ApeFilePreviewModal.vue) loads in a same-origin iframe.
+ * file viewer (ApeFileViewer.vue) loads in a same-origin iframe.
  */
 class AddSecurityHeaders
 {

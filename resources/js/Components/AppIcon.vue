@@ -45,7 +45,13 @@ export type IconName =
     | 'arrow-right'
     | 'save'
     | 'key'
-    | 'power';
+    | 'power'
+    | 'zoom-in'
+    | 'zoom-out'
+    | 'rotate-left'
+    | 'rotate-right'
+    | 'download'
+    | 'external-link';
 
 defineProps<{
     name: IconName;
@@ -230,5 +236,29 @@ defineProps<{
             <path d="M12 4v7" />
             <path d="M7 6.5a7 7 0 1 0 10 0" />
         </template>
+        <template v-else-if="name === 'zoom-in'">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m20 20-4.35-4.35M10.5 7.5v6M7.5 10.5h6" />
+        </template>
+        <template v-else-if="name === 'zoom-out'">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m20 20-4.35-4.35M7.5 10.5h6" />
+        </template>
+        <path
+            v-else-if="name === 'rotate-left'"
+            d="M4 5v4.5h4.5M4.6 9.5A8 8 0 1 1 4 12"
+        />
+        <path
+            v-else-if="name === 'rotate-right'"
+            d="M20 5v4.5h-4.5M19.4 9.5A8 8 0 1 0 20 12"
+        />
+        <path
+            v-else-if="name === 'download'"
+            d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"
+        />
+        <path
+            v-else-if="name === 'external-link'"
+            d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"
+        />
     </svg>
 </template>
