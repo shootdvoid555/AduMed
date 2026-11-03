@@ -31,7 +31,7 @@ const failed = ref(false);
         v-else
         role="img"
         :aria-label="alt"
-        class="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-100 to-sky-100 text-center text-xs text-brand-700"
+        class="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-tint to-brand-sky/30 text-center text-xs text-brand"
     >
         <span class="px-4">{{ alt }}</span>
     </div>

@@ -24,7 +24,7 @@ watch(isInView, (inView) => {
 <template>
     <section
         ref="sectionRef"
-        class="relative isolate min-h-[560px] overflow-hidden bg-brand-900 md:min-h-[520px]"
+        class="relative isolate min-h-[560px] overflow-hidden bg-brand-dark md:min-h-[520px]"
     >
         <div class="absolute inset-0">
             <video
@@ -49,47 +49,31 @@ watch(isInView, (inView) => {
             />
         </div>
 
-        <!-- Desktop: solid light blue on the left, fading to transparent on the right -->
+        <!-- Desktop: solid panel behind the text on the left, fading out toward the video -->
         <div
-            class="absolute inset-0 hidden md:block"
-            style="
-                background: linear-gradient(
-                    to right,
-                    rgba(219, 234, 254, 0.97) 0%,
-                    rgba(96, 165, 250, 0.55) 42%,
-                    rgba(96, 165, 250, 0) 72%
-                );
-            "
+            class="absolute inset-0 hidden bg-gradient-to-r from-brand-tint from-45% via-brand-tint/85 via-60% to-transparent to-90% md:block"
         />
-        <!-- Mobile: solid at the top where the text sits, fading to transparent toward the bottom -->
+        <!-- Mobile: near-solid panel so text never sits on moving video -->
         <div
-            class="absolute inset-0 md:hidden"
-            style="
-                background: linear-gradient(
-                    to bottom,
-                    rgba(219, 234, 254, 0.97) 0%,
-                    rgba(96, 165, 250, 0.6) 52%,
-                    rgba(96, 165, 250, 0) 76%
-                );
-            "
+            class="absolute inset-0 bg-gradient-to-b from-brand-tint via-brand-tint/95 to-brand-tint/80 md:hidden"
         />
 
         <div
             class="relative mx-auto flex h-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16"
         >
             <div
-                class="flex max-w-[480px] flex-col justify-center text-left sm:text-justify"
+                class="flex max-w-[480px] flex-col justify-center text-left"
             >
                 <div class="flex items-center gap-3">
                     <span
-                        class="text-sm font-semibold uppercase tracking-wide text-brand-800"
+                        class="text-sm font-semibold uppercase tracking-wide text-brand-dark"
                     >
                         {{ about.label }}
                     </span>
                     <a
                         href="#contact"
                         aria-label="Go to clinic locations and contact"
-                        class="hidden h-8 w-8 items-center justify-center rounded-full border border-brand-700/40 text-brand-800 transition hover:bg-brand-700/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:inline-flex"
+                        class="hidden h-11 w-11 items-center justify-center rounded-full border border-brand/40 text-brand-dark transition hover:bg-brand/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:inline-flex"
                     >
                         <AppIcon name="arrow-right" class="h-4 w-4" />
                     </a>
@@ -108,7 +92,7 @@ watch(isInView, (inView) => {
                         />
                     </div>
                     <h2
-                        class="text-2xl font-light leading-tight text-brand-900 sm:text-4xl"
+                        class="text-2xl font-light leading-tight text-ink sm:text-4xl"
                     >
                         <span
                             v-for="line in about.titleLines"
@@ -123,7 +107,7 @@ watch(isInView, (inView) => {
                 <p
                     v-for="(paragraph, index) in about.body"
                     :key="index"
-                    class="mt-6 text-sm leading-7 text-brand-900"
+                    class="mt-6 text-base leading-7 text-ink"
                 >
                     {{ paragraph }}
                 </p>

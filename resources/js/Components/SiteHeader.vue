@@ -27,20 +27,20 @@ const mobileMenuOpen = ref(false);
 
 <template>
     <header
-        class="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm"
+        class="sticky top-0 z-50 border-b border-slate-200 bg-white"
     >
         <div
             class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6"
         >
-            <Link href="/" class="flex items-center gap-3">
+            <Link href="/" class="flex min-h-11 items-center gap-3">
                 <ApplicationLogo class="h-10 w-10" />
                 <span class="text-left">
                     <span
-                        class="block text-base font-semibold leading-tight text-slate-900"
+                        class="block text-base font-semibold leading-tight text-ink"
                         >AdU CMS</span
                     >
                     <span
-                        class="block text-[0.65rem] uppercase tracking-[0.15em] text-slate-500"
+                        class="block text-xs uppercase tracking-[0.15em] text-slate"
                     >
                         Clinic Management System
                     </span>
@@ -52,11 +52,11 @@ const mobileMenuOpen = ref(false);
                     v-for="item in navItems"
                     :key="item.label"
                     :href="item.href"
-                    class="rounded-md px-3 py-2 text-sm font-medium transition"
+                    class="inline-flex min-h-11 items-center rounded-md px-3 py-2 text-base font-medium transition"
                     :class="
                         item.active
-                            ? 'bg-brand-50 text-brand-700'
-                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            ? 'bg-brand-tint text-brand'
+                            : 'text-slate hover:bg-slate-100 hover:text-ink'
                     "
                     :aria-current="item.active ? 'page' : undefined"
                 >
@@ -66,7 +66,7 @@ const mobileMenuOpen = ref(false);
 
             <button
                 type="button"
-                class="inline-flex items-center justify-center rounded-md p-2 text-slate-600 hover:bg-slate-100 sm:hidden"
+                class="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate hover:bg-slate-100 sm:hidden"
                 aria-controls="site-header-mobile-nav"
                 :aria-expanded="mobileMenuOpen"
                 aria-label="Toggle navigation menu"
@@ -89,11 +89,11 @@ const mobileMenuOpen = ref(false);
                 v-for="item in navItems"
                 :key="item.label"
                 :href="item.href"
-                class="block rounded-md px-3 py-2 text-sm font-medium transition"
+                class="flex min-h-11 items-center rounded-md px-3 py-2 text-base font-medium transition"
                 :class="
                     item.active
-                        ? 'bg-brand-50 text-brand-700'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-brand-tint text-brand'
+                        : 'text-slate hover:bg-slate-100 hover:text-ink'
                 "
                 :aria-current="item.active ? 'page' : undefined"
                 @click="mobileMenuOpen = false"
