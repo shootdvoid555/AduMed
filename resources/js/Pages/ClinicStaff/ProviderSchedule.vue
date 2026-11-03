@@ -317,9 +317,7 @@ async function confirmStatusChange(): Promise<void> {
                         <!-- Appointment card -->
                         <div
                             v-if="appointmentAtSlot(slot)"
-                            role="button"
-                            tabindex="0"
-                            class="w-full rounded-lg border px-4 py-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                            class="w-full rounded-lg border px-4 py-3 text-left transition"
                             :class="
                                 appointmentAtSlot(slot)!.status === 'approved'
                                     ? 'cursor-pointer border-brand-sky bg-brand-tint hover:border-brand hover:bg-brand-sky/30'
@@ -330,14 +328,39 @@ async function confirmStatusChange(): Promise<void> {
                                     'approved' &&
                                 goToConsultation(appointmentAtSlot(slot)!)
                             "
-                            @keydown.enter="
-                                appointmentAtSlot(slot)!.status ===
-                                    'approved' &&
-                                goToConsultation(appointmentAtSlot(slot)!)
-                            "
                         >
                             <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
+                                <div
+                                    class="min-w-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                                    :role="
+                                        appointmentAtSlot(slot)!.status ===
+                                        'approved'
+                                            ? 'button'
+                                            : undefined
+                                    "
+                                    :tabindex="
+                                        appointmentAtSlot(slot)!.status ===
+                                        'approved'
+                                            ? 0
+                                            : undefined
+                                    "
+                                    :aria-label="
+                                        appointmentAtSlot(slot)!.status ===
+                                        'approved'
+                                            ? `Open consultation for ${appointmentAtSlot(slot)!.full_name}, ${formatSlotTime(slot)}`
+                                            : undefined
+                                    "
+                                    @keydown.enter.prevent="
+                                        appointmentAtSlot(slot)!.status ===
+                                            'approved' &&
+                                        goToConsultation(appointmentAtSlot(slot)!)
+                                    "
+                                    @keydown.space.prevent="
+                                        appointmentAtSlot(slot)!.status ===
+                                            'approved' &&
+                                        goToConsultation(appointmentAtSlot(slot)!)
+                                    "
+                                >
                                     <p
                                         class="truncate text-sm font-semibold text-slate-900"
                                     >
@@ -414,7 +437,11 @@ async function confirmStatusChange(): Promise<void> {
                     class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"
                 >
                     <span class="text-xs text-slate-500">Slots booked</span>
-                    <div class="flex items-center gap-1.5">
+                    <div
+                        class="flex items-center gap-1.5"
+                        role="img"
+                        :aria-label="`${bookedCount} of ${slotTimes.length} slots booked`"
+                    >
                         <span
                             v-for="slot in slotTimes"
                             :key="slot"

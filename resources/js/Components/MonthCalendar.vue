@@ -62,6 +62,14 @@ function hasAppointments(date: Date): boolean {
     return (props.appointmentsByDate[formatDateKey(date)] ?? 0) > 0;
 }
 
+function dayAriaLabel(date: Date): string {
+    const label = date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    const count = props.appointmentsByDate[formatDateKey(date)] ?? 0;
+    if (!isCurrentMonth(date)) return `${label}, outside this month`;
+    if (count === 0) return `${label}, no appointments`;
+    return `${label}, ${count} approved ${count === 1 ? 'appointment' : 'appointments'}`;
+}
+
 function selectDate(date: Date): void {
     if (!isCurrentMonth(date)) return;
     emit('update:modelValue', formatDateKey(date));
@@ -82,10 +90,11 @@ function changeMonth(delta: number): void {
             <button
                 type="button"
                 :disabled="isLoading"
-                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40"
+                aria-label="Previous month"
                 @click="changeMonth(-1)"
             >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
             </button>
@@ -95,10 +104,11 @@ function changeMonth(delta: number): void {
             <button
                 type="button"
                 :disabled="isLoading"
-                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40"
+                aria-label="Next month"
                 @click="changeMonth(1)"
             >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
             </button>
@@ -139,17 +149,20 @@ function changeMonth(delta: number): void {
                 v-for="day in calendarDays"
                 :key="day.toISOString()"
                 type="button"
-                class="relative flex min-h-[4.5rem] flex-col items-center justify-start border-b border-r border-slate-200 p-1 pt-2 text-sm transition"
+                class="relative flex min-h-[4.5rem] flex-col items-center justify-start border-b border-r border-slate-200 p-1 pt-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
                 :class="[
                     isSelected(day)
-                        ? 'bg-brand text-white'
+                        ? 'bg-brand text-white focus-visible:ring-white'
                         : isToday(day)
-                        ? 'bg-white'
+                        ? 'bg-white focus-visible:ring-brand'
                         : isCurrentMonth(day)
-                        ? 'bg-white hover:bg-slate-50'
+                        ? 'bg-white hover:bg-slate-50 focus-visible:ring-brand'
                         : 'bg-slate-50 text-slate-500',
                 ]"
                 :disabled="!isCurrentMonth(day)"
+                :aria-label="dayAriaLabel(day)"
+                :aria-pressed="isSelected(day)"
+                :aria-current="isToday(day) ? 'date' : undefined"
                 @click="selectDate(day)"
             >
                 <!-- Date number -->
@@ -192,11 +205,11 @@ function changeMonth(delta: number): void {
         <div class="mt-3 flex items-center gap-4 px-1">
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">Legend</span>
             <div class="flex items-center gap-1.5">
-                <span class="h-1.5 w-4 rounded-full bg-brand" />
+                <span aria-hidden="true" class="h-1.5 w-4 rounded-full bg-brand" />
                 <span class="text-xs text-slate-600">Approved</span>
             </div>
             <div class="flex items-center gap-1.5">
-                <span class="h-1.5 w-4 rounded-full bg-slate-200" />
+                <span aria-hidden="true" class="h-1.5 w-4 rounded-full bg-slate-200" />
                 <span class="text-xs text-slate-600">No Appointment</span>
             </div>
         </div>
