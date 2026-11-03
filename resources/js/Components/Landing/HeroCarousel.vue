@@ -151,39 +151,46 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-            class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-950/35"
+            class="absolute inset-0 bg-gradient-to-t from-ink via-ink/75 to-ink/35"
         />
 
-        <div
-            class="absolute inset-x-0 bottom-6 flex flex-col items-center gap-3"
-        >
-            <div class="flex items-center gap-2">
+        <!-- Controls sit above the hero content (z-30) at the top, clear of the quick-link cards that overlap the bottom edge -->
+        <div class="absolute inset-x-0 top-2 z-30 flex justify-center">
+            <div class="flex items-center rounded-full bg-ink/60 px-1">
                 <button
                     v-for="(slide, index) in slides"
                     :key="index"
                     type="button"
-                    class="h-2.5 w-2.5 rounded-full transition"
-                    :class="
-                        activeIndex === index
-                            ? 'bg-white'
-                            : 'bg-white/40 hover:bg-white/60'
-                    "
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-brand-sky"
                     :aria-label="`Go to slide ${index + 1} of ${slides.length}`"
                     :aria-current="activeIndex === index ? 'true' : undefined"
                     @click="goToSlide(index)"
-                />
+                >
+                    <span
+                        class="block h-2.5 w-2.5 rounded-full transition"
+                        :class="
+                            activeIndex === index
+                                ? 'bg-white'
+                                : 'bg-white/50 hover:bg-white/70'
+                        "
+                    />
+                </button>
                 <button
                     type="button"
-                    class="ml-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-white transition hover:bg-white/30"
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-full text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-brand-sky"
                     :aria-label="
                         userPaused ? 'Play carousel' : 'Pause carousel'
                     "
                     @click="toggleUserPause"
                 >
-                    <AppIcon
-                        :name="userPaused ? 'play' : 'pause'"
-                        class="h-3.5 w-3.5"
-                    />
+                    <span
+                        class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/20 transition hover:bg-white/30"
+                    >
+                        <AppIcon
+                            :name="userPaused ? 'play' : 'pause'"
+                            class="h-3.5 w-3.5"
+                        />
+                    </span>
                 </button>
             </div>
         </div>

@@ -7,7 +7,7 @@ import { landing } from '@/content/landing';
     <section class="bg-white py-16 sm:py-20">
         <div class="mx-auto max-w-6xl px-4 sm:px-6">
             <h2
-                class="text-center text-2xl font-bold text-slate-900 sm:text-3xl"
+                class="text-center text-2xl font-bold text-ink sm:text-3xl"
             >
                 Who It Is For
             </h2>
@@ -19,17 +19,17 @@ import { landing } from '@/content/landing';
                     class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
                 >
                     <div
-                        class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-brand-50"
+                        class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-brand-tint"
                     >
                         <AppIcon
                             :name="audience.icon"
-                            class="h-6 w-6 text-brand-700"
+                            class="h-6 w-6 text-brand"
                         />
                     </div>
-                    <h3 class="mt-4 text-lg font-semibold text-slate-900">
+                    <h3 class="mt-4 text-lg font-semibold text-ink">
                         {{ audience.title }}
                     </h3>
-                    <p class="mt-2 text-sm leading-6 text-slate-600">
+                    <p class="mt-2 text-base leading-7 text-slate">
                         {{ audience.text }}
                     </p>
                 </div>
