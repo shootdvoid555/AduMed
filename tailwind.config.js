@@ -1,4 +1,5 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
+import colors from 'tailwindcss/colors';
 import forms from '@tailwindcss/forms';
 
 /** @type {import('tailwindcss').Config} */
@@ -14,12 +15,14 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                sans: ['"Atkinson Hyperlegible Next Variable"', ...defaultTheme.fontFamily.sans],
+                serif: ['"Newsreader Variable"', ...defaultTheme.fontFamily.serif],
             },
             fontSize: {
                 xs: ['0.8125rem', { lineHeight: '1.125rem' }],
             },
             colors: {
+                ink: '#12263F',
                 brand: {
                     50: '#eef0fa',
                     100: '#d7dcf2',
@@ -32,7 +35,18 @@ export default {
                     800: '#00006b',
                     900: '#00004d',
                     950: '#00002e',
+                    DEFAULT: '#0B5C8E',
+                    dark: '#083F63',
+                    tint: '#E6F1F8',
+                    sky: '#7CC4E8',
                 },
+                gold: '#F2A93B',
+                surface: '#F5F8FB',
+                slate: {
+                    ...colors.slate,
+                    DEFAULT: '#475569',
+                },
+                field: '#7A8CA3',
             },
         },
     },

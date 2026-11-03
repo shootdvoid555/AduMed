@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+    h1,
+    h2 {
+        @apply font-serif;
+    }
+}
+
 /* Non-essential motion is removed for users who ask for less of it. The loading
    spinner is kept: it signals progress rather than decorating. */
 @media (prefers-reduced-motion: reduce) {
