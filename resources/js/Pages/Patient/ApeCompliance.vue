@@ -163,7 +163,7 @@ const openPreview = (test: RequiredTest) => {
         <PortalPageTitle icon="check-circle" title="APE Compliance" />
         <div class="min-w-0 flex-1">
 
-            <p class="px-4 pt-4 text-sm font-medium text-slate-600 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">Annual Physical Exam &mdash; AY {{ record.academic_year }}</p>
+            <p class="px-4 pt-4 text-sm font-medium text-slate-600 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">Annual Physical Exam &mdash; Academic Year {{ record.academic_year }}</p>
 
             <div class="p-4 sm:p-6 lg:p-8">
                 <section
@@ -195,6 +195,7 @@ const openPreview = (test: RequiredTest) => {
 
                     <p
                         v-if="error"
+                        role="alert"
                         class="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
                     >
                         {{ error }}
@@ -230,7 +231,8 @@ const openPreview = (test: RequiredTest) => {
                 >
                     <button
                         type="button"
-                        class="text-sm font-semibold text-slate-700"
+                        class="min-h-11 text-sm font-semibold text-slate-700"
+                        :aria-expanded="showPastRecords"
                         @click="showPastRecords = !showPastRecords"
                     >
                         View Past Records ({{ pastRecords.length }})

@@ -132,9 +132,9 @@ const statCards = computed<
         glyph: 'check-circle',
     },
     {
-        label: 'Pending / Incomplete',
+        label: 'Pending Clearance',
         value: props.stats.pending,
-        note: 'Missing one or more documents',
+        note: 'Not cleared yet, including those not started',
         cardBg: 'bg-amber-50',
         cardBorder: 'border-amber-300',
         iconColor: 'text-amber-700',
@@ -216,7 +216,11 @@ const patchRowFromDetail = () => {
     };
 };
 
+// Kept so "Try again" can reopen the same record after a failed load.
+let lastOpenedRow: PatientRow | null = null;
+
 const openRow = async (row: PatientRow) => {
+    lastOpenedRow = row;
     showModal.value = true;
     detail.value = null;
     const data = await getJson<DetailPayload>(
@@ -355,20 +359,24 @@ const onClear = async () => {
             </p>
 
             <div
+                role="group"
+                aria-label="Population"
                 class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-sm font-semibold"
             >
                 <button
                     type="button"
-                    class="px-4 py-2"
+                    class="min-h-11 px-4 py-2"
                     :class="activeTab === 'employee' ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                    :aria-pressed="activeTab === 'employee'"
                     @click="setTab('employee')"
                 >
                     Employee APE
                 </button>
                 <button
                     type="button"
-                    class="px-4 py-2"
+                    class="min-h-11 px-4 py-2"
                     :class="activeTab === 'student' ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                    :aria-pressed="activeTab === 'student'"
                     @click="setTab('student')"
                 >
                     Student Assistant APE
@@ -416,16 +424,22 @@ const onClear = async () => {
                     v-model="search"
                     type="text"
                     placeholder="Search by Name, ID, or Department"
-                    class="w-full max-w-md"
+                    aria-label="Search by name, ID, or department"
+                    class="min-h-11 w-full max-w-md"
                     @input="onSearchInput"
                 />
-                <div class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                <div
+                    role="group"
+                    aria-label="Filter by status"
+                    class="flex w-fit overflow-hidden rounded-lg border border-slate-300 bg-white text-sm font-semibold"
+                >
                     <button
                         v-for="option in statusOptions"
                         :key="option.value"
                         type="button"
-                        class="px-3 py-2"
+                        class="min-h-11 px-3 py-2"
                         :class="statusFilter === option.value ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                        :aria-pressed="statusFilter === option.value"
                         @click="setStatus(option.value)"
                     >
                         {{ option.label }}
@@ -475,7 +489,17 @@ const onClear = async () => {
                                 {{ row.id }}
                             </td>
                             <td class="px-4 py-3 font-medium text-slate-900">
-                                {{ row.name }}
+                                <!-- The whole row opens the record for mouse users;
+                                     this button gives keyboard and screen reader users
+                                     the same action. -->
+                                <button
+                                    type="button"
+                                    class="rounded text-left font-medium text-slate-900 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+                                    aria-haspopup="dialog"
+                                    @click.stop="openRow(row)"
+                                >
+                                    {{ row.name }}
+                                </button>
                             </td>
                             <td class="px-4 py-3 text-slate-600">
                                 {{ row.department ?? '—' }}
@@ -519,6 +543,7 @@ const onClear = async () => {
         :feedback-by-test="feedbackByTest"
         :error="error"
         @close="closeModal"
+        @retry="lastOpenedRow && openRow(lastOpenedRow)"
         @upload="onUpload"
         @cancel-upload="onCancelUpload"
         @delete="onDelete"

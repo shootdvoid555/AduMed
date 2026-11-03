@@ -70,6 +70,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     close: [];
+    retry: [];
     upload: [requiredTestId: number, file: File];
     'cancel-upload': [requiredTestId: number];
     delete: [documentId: number];
@@ -205,7 +206,8 @@ const openPreview = (test: RequiredTest) => {
                 </div>
                 <button
                     type="button"
-                    class="text-slate-400 hover:text-slate-600"
+                    class="-mr-2 -mt-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                    aria-label="Close"
                     @click="emit('close')"
                 >
                     <AppIcon name="x-mark" class="h-5 w-5" />
@@ -257,7 +259,8 @@ const openPreview = (test: RequiredTest) => {
                 >
                     <select
                         v-model="selectedTestType"
-                        class="rounded-md border-slate-300 text-sm"
+                        aria-label="Add a required test"
+                        class="min-h-11 rounded-md border-slate-300 text-sm"
                     >
                         <option value="">Add a required test&hellip;</option>
                         <option
@@ -269,6 +272,7 @@ const openPreview = (test: RequiredTest) => {
                         </option>
                     </select>
                     <SecondaryButton
+                        class="min-h-11"
                         :disabled="!selectedTestType || isSubmitting"
                         @click="startAddTest"
                         >Add Test</SecondaryButton
@@ -290,6 +294,7 @@ const openPreview = (test: RequiredTest) => {
                     />
                     <div class="mt-1 flex justify-end">
                         <SecondaryButton
+                            class="min-h-11"
                             :disabled="!remarksChanged || isSubmitting"
                             @click="startUpdateRemarks"
                         >
@@ -301,7 +306,8 @@ const openPreview = (test: RequiredTest) => {
                 <div class="mt-5 border-t border-slate-200 pt-4">
                     <button
                         type="button"
-                        class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 hover:text-slate-700"
+                        class="min-h-11 text-xs font-semibold uppercase tracking-[0.14em] text-slate-600 hover:text-slate-800"
+                        :aria-expanded="showPastRecords"
                         @click="showPastRecords = !showPastRecords"
                     >
                         Section 2 — View Past Records ({{ pastRecords.length }})
@@ -332,14 +338,31 @@ const openPreview = (test: RequiredTest) => {
             <div
                 class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-4"
             >
-                <p class="text-xs text-slate-500">
-                    AY {{ record.academic_year }} &middot; APE Compliance Record
-                </p>
-                <div class="flex items-center gap-2">
-                    <SecondaryButton @click="emit('close')"
-                        >Cancel</SecondaryButton
+                <div class="min-w-0 pr-3">
+                    <p class="text-xs text-slate-500">
+                        Academic Year {{ record.academic_year }} &middot; APE
+                        Compliance Record
+                    </p>
+                    <p
+                        v-if="!record.can_be_cleared && record.status !== 'cleared'"
+                        :id="`${uid}-clear-reason`"
+                        class="mt-0.5 text-xs text-slate-600"
+                    >
+                        To clear this record, every required test needs a
+                        reviewed document.
+                    </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    <SecondaryButton class="min-h-11" @click="emit('close')"
+                        >Close</SecondaryButton
                     >
                     <PrimaryButton
+                        class="min-h-11"
+                        :aria-describedby="
+                            !record.can_be_cleared && record.status !== 'cleared'
+                                ? `${uid}-clear-reason`
+                                : undefined
+                        "
                         :disabled="
                             !record.can_be_cleared ||
                             isSubmitting ||
@@ -354,6 +377,39 @@ const openPreview = (test: RequiredTest) => {
                         }}
                     </PrimaryButton>
                 </div>
+            </div>
+        </div>
+
+        <!-- Record still loading, or the request failed: never an empty box. -->
+        <div v-else-if="show" class="px-6 py-8">
+            <div v-if="error" role="alert" class="text-center">
+                <AppIcon
+                    name="exclamation-triangle"
+                    class="mx-auto h-8 w-8 text-amber-700"
+                />
+                <p class="mt-3 text-base font-semibold text-slate-900">
+                    This record could not be loaded.
+                </p>
+                <p class="mt-1 text-sm text-slate-600">{{ error }}</p>
+                <div class="mt-4 flex items-center justify-center gap-2">
+                    <SecondaryButton class="min-h-11" @click="emit('close')"
+                        >Close</SecondaryButton
+                    >
+                    <PrimaryButton class="min-h-11" @click="emit('retry')"
+                        >Try again</PrimaryButton
+                    >
+                </div>
+            </div>
+            <div
+                v-else
+                role="status"
+                class="flex items-center justify-center gap-3 text-sm text-slate-600"
+            >
+                <AppIcon
+                    name="activity"
+                    class="h-5 w-5 animate-spin motion-reduce:animate-none"
+                />
+                Loading record&hellip;
             </div>
         </div>
     </Modal>
