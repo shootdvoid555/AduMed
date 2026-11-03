@@ -62,6 +62,14 @@ function hasAppointments(date: Date): boolean {
     return (props.appointmentsByDate[formatDateKey(date)] ?? 0) > 0;
 }
 
+function dayAriaLabel(date: Date): string {
+    const label = date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    const count = props.appointmentsByDate[formatDateKey(date)] ?? 0;
+    if (!isCurrentMonth(date)) return `${label}, outside this month`;
+    if (count === 0) return `${label}, no appointments`;
+    return `${label}, ${count} approved ${count === 1 ? 'appointment' : 'appointments'}`;
+}
+
 function selectDate(date: Date): void {
     if (!isCurrentMonth(date)) return;
     emit('update:modelValue', formatDateKey(date));
@@ -81,11 +89,11 @@ function changeMonth(delta: number): void {
         <div class="mb-3 flex items-center justify-between">
             <button
                 type="button"
-                :disabled="isLoading"
-                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40"
+                aria-label="Previous month"
                 @click="changeMonth(-1)"
             >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
             </button>
@@ -94,11 +102,11 @@ function changeMonth(delta: number): void {
 
             <button
                 type="button"
-                :disabled="isLoading"
-                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40"
+                aria-label="Next month"
                 @click="changeMonth(1)"
             >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
             </button>
@@ -109,7 +117,7 @@ function changeMonth(delta: number): void {
             <span
                 v-for="label in DAY_LABELS"
                 :key="label"
-                class="text-center text-xs font-semibold uppercase tracking-wide text-slate-400"
+                class="text-center text-xs font-semibold uppercase tracking-wide text-slate-600"
             >
                 {{ label }}
             </span>
@@ -118,38 +126,27 @@ function changeMonth(delta: number): void {
         <!-- Calendar grid -->
         <div
             class="relative grid grid-cols-7 overflow-hidden rounded-lg border border-slate-200"
-            :class="isLoading ? 'pointer-events-none opacity-60' : ''"
+            :aria-busy="isLoading ? 'true' : 'false'"
         >
-            <!-- Loading overlay -->
-            <div
-                v-if="isLoading"
-                class="absolute inset-0 z-10 flex items-center justify-center bg-white/70"
-            >
-                <svg class="h-5 w-5 animate-spin text-brand-700" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                    <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                </svg>
-            </div>
 
             <button
                 v-for="day in calendarDays"
                 :key="day.toISOString()"
                 type="button"
-                class="relative flex min-h-[4.5rem] flex-col items-center justify-start border-b border-r border-slate-200 p-1 pt-2 text-sm transition"
+                class="relative flex min-h-[4.5rem] flex-col items-center justify-start border-b border-r border-slate-200 p-1 pt-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
                 :class="[
                     isSelected(day)
-                        ? 'bg-brand-700 text-white'
+                        ? 'bg-brand text-white focus-visible:ring-white'
                         : isToday(day)
-                        ? 'bg-white'
+                        ? 'bg-white focus-visible:ring-brand'
                         : isCurrentMonth(day)
-                        ? 'bg-white hover:bg-slate-50'
-                        : 'bg-slate-50 text-slate-300',
+                        ? 'bg-white hover:bg-slate-50 focus-visible:ring-brand'
+                        : 'bg-slate-50 text-slate-500',
                 ]"
                 :disabled="!isCurrentMonth(day)"
+                :aria-label="dayAriaLabel(day)"
+                :aria-pressed="isSelected(day)"
+                :aria-current="isToday(day) ? 'date' : undefined"
                 @click="selectDate(day)"
             >
                 <!-- Date number -->
@@ -159,10 +156,10 @@ function changeMonth(delta: number): void {
                         isSelected(day)
                             ? 'bg-white/20 text-white ring-1 ring-white/50'
                             : isToday(day) && !isSelected(day)
-                            ? 'ring-2 ring-brand-600 text-brand-700'
+                            ? 'ring-2 ring-brand text-brand-dark'
                             : isCurrentMonth(day)
                             ? 'text-slate-700'
-                            : 'text-slate-300',
+                            : 'text-slate-500',
                     ]"
                 >
                     {{ day.getDate() }}
@@ -175,7 +172,7 @@ function changeMonth(delta: number): void {
                             v-for="i in Math.min(appointmentsByDate[formatDateKey(day)] ?? 0, 4)"
                             :key="i"
                             class="h-1 w-4 rounded-full"
-                            :class="isSelected(day) ? 'bg-white/70' : 'bg-blue-500'"
+                            :class="isSelected(day) ? 'bg-white/70' : 'bg-brand'"
                         />
                     </template>
                     <template v-else-if="isCurrentMonth(day)">
@@ -190,15 +187,25 @@ function changeMonth(delta: number): void {
 
         <!-- Legend -->
         <div class="mt-3 flex items-center gap-4 px-1">
-            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Legend</span>
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">Legend</span>
             <div class="flex items-center gap-1.5">
-                <span class="h-1.5 w-4 rounded-full bg-blue-500" />
+                <span aria-hidden="true" class="h-1.5 w-4 rounded-full bg-brand" />
                 <span class="text-xs text-slate-600">Approved</span>
             </div>
             <div class="flex items-center gap-1.5">
-                <span class="h-1.5 w-4 rounded-full bg-slate-200" />
+                <span aria-hidden="true" class="h-1.5 w-4 rounded-full bg-slate-200" />
                 <span class="text-xs text-slate-600">No Appointment</span>
             </div>
+            <!-- Non-blocking refresh indicator: the calendar stays usable while it updates. -->
+            <span role="status" aria-live="polite" class="ml-auto flex min-h-[1.125rem] items-center gap-1.5 text-xs text-slate-600">
+                <template v-if="isLoading">
+                    <svg aria-hidden="true" class="h-3.5 w-3.5 text-brand motion-safe:animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Updating…
+                </template>
+            </span>
         </div>
     </div>
 </template>

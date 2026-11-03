@@ -90,12 +90,14 @@ const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
 ];
 
 const statusSaving = ref<number | null>(null);
+// Id of the appointment whose last status update failed; shown inline.
+const statusError = ref<number | null>(null);
 
 function statusClass(status: AppointmentStatus): string {
     if (status === 'completed')
         return 'border-emerald-300 bg-emerald-100 text-emerald-800';
     if (status === 'missed') return 'border-rose-300 bg-rose-100 text-rose-800';
-    return 'border-brand-700 bg-brand-700 text-white';
+    return 'border-brand bg-brand text-white';
 }
 
 const statusOptionLabel = (status: AppointmentStatus): string =>
@@ -132,6 +134,7 @@ async function confirmStatusChange(): Promise<void> {
             .querySelector('meta[name="csrf-token"]')
             ?.getAttribute('content') ?? '';
 
+    statusError.value = null;
     statusSaving.value = appointment.id;
     try {
         const res = await fetch(
@@ -154,6 +157,7 @@ async function confirmStatusChange(): Promise<void> {
         appointment.status = next;
     } catch {
         // Left unchanged; the select still reflects the original status.
+        statusError.value = appointment.id;
     } finally {
         statusSaving.value = null;
         pendingStatusChange.value = null;
@@ -172,13 +176,13 @@ async function confirmStatusChange(): Promise<void> {
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-4">
                     <div
-                        class="flex h-14 w-14 items-center justify-center rounded-lg bg-brand-700 text-white shadow"
+                        class="flex h-14 w-14 items-center justify-center rounded-lg bg-brand text-white shadow"
                     >
                         <AppIcon :name="specialtyIcon" class="h-7 w-7" />
                     </div>
                     <div>
                         <h1
-                            class="text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+                            class="text-xl font-black tracking-tight text-ink sm:text-[28px]"
                         >
                             {{ specialtyLabel }}
                         </h1>
@@ -186,7 +190,7 @@ async function confirmStatusChange(): Promise<void> {
                             v-if="props.clinicBranch"
                             class="mt-1 text-xs font-semibold text-slate-500"
                         >
-                            Viewing: {{ props.clinicBranch }} Clinic
+                            Viewing: {{ props.clinicBranch }}
                         </p>
                     </div>
                 </div>
@@ -200,7 +204,7 @@ async function confirmStatusChange(): Promise<void> {
                             {{ summary.thisMonth }}
                         </p>
                         <p
-                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400"
+                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-600"
                         >
                             This Month
                         </p>
@@ -208,11 +212,11 @@ async function confirmStatusChange(): Promise<void> {
                     <div
                         class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center shadow-sm"
                     >
-                        <p class="text-2xl font-bold text-brand-700">
+                        <p class="text-2xl font-bold text-brand">
                             {{ summary.today }}
                         </p>
                         <p
-                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400"
+                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-600"
                         >
                             Today
                         </p>
@@ -220,11 +224,11 @@ async function confirmStatusChange(): Promise<void> {
                     <div
                         class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-center shadow-sm"
                     >
-                        <p class="text-2xl font-bold text-amber-600">
+                        <p class="text-2xl font-bold text-amber-700">
                             {{ summary.pending }}
                         </p>
                         <p
-                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-amber-500"
+                            class="mt-0.5 text-xs font-semibold uppercase tracking-wider text-amber-700"
                         >
                             Pending
                         </p>
@@ -257,7 +261,7 @@ async function confirmStatusChange(): Promise<void> {
                 <!-- Panel header -->
                 <div class="mb-5 flex items-center gap-2">
                     <svg
-                        class="h-4 w-4 text-slate-400"
+                        class="h-4 w-4 text-slate-600"
                         fill="none"
                         stroke="currentColor"
                         stroke-width="2"
@@ -295,7 +299,7 @@ async function confirmStatusChange(): Promise<void> {
                         />
                     </svg>
                     <span
-                        class="text-xs font-semibold uppercase tracking-widest text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-widest text-slate-600"
                         >Day Schedule</span
                     >
                 </div>
@@ -317,12 +321,10 @@ async function confirmStatusChange(): Promise<void> {
                         <!-- Appointment card -->
                         <div
                             v-if="appointmentAtSlot(slot)"
-                            role="button"
-                            tabindex="0"
-                            class="w-full rounded-lg border px-4 py-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                            class="w-full rounded-lg border px-4 py-3 text-left transition"
                             :class="
                                 appointmentAtSlot(slot)!.status === 'approved'
-                                    ? 'cursor-pointer border-blue-200 bg-blue-50 hover:border-blue-300 hover:bg-blue-100'
+                                    ? 'cursor-pointer border-brand-sky bg-brand-tint hover:border-brand hover:bg-brand-sky/30'
                                     : 'border-slate-200 bg-slate-50'
                             "
                             @click="
@@ -330,14 +332,39 @@ async function confirmStatusChange(): Promise<void> {
                                     'approved' &&
                                 goToConsultation(appointmentAtSlot(slot)!)
                             "
-                            @keydown.enter="
-                                appointmentAtSlot(slot)!.status ===
-                                    'approved' &&
-                                goToConsultation(appointmentAtSlot(slot)!)
-                            "
                         >
                             <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
+                                <div
+                                    class="min-w-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                                    :role="
+                                        appointmentAtSlot(slot)!.status ===
+                                        'approved'
+                                            ? 'button'
+                                            : undefined
+                                    "
+                                    :tabindex="
+                                        appointmentAtSlot(slot)!.status ===
+                                        'approved'
+                                            ? 0
+                                            : undefined
+                                    "
+                                    :aria-label="
+                                        appointmentAtSlot(slot)!.status ===
+                                        'approved'
+                                            ? `Open consultation for ${appointmentAtSlot(slot)!.full_name}, ${formatSlotTime(slot)}`
+                                            : undefined
+                                    "
+                                    @keydown.enter.prevent="
+                                        appointmentAtSlot(slot)!.status ===
+                                            'approved' &&
+                                        goToConsultation(appointmentAtSlot(slot)!)
+                                    "
+                                    @keydown.space.prevent="
+                                        appointmentAtSlot(slot)!.status ===
+                                            'approved' &&
+                                        goToConsultation(appointmentAtSlot(slot)!)
+                                    "
+                                >
                                     <p
                                         class="truncate text-sm font-semibold text-slate-900"
                                     >
@@ -361,7 +388,7 @@ async function confirmStatusChange(): Promise<void> {
                                     </p>
                                     <p
                                         v-if="appointmentAtSlot(slot)!.reason"
-                                        class="mt-1 truncate text-xs italic text-slate-400"
+                                        class="mt-1 truncate text-xs italic text-slate-600"
                                     >
                                         {{ appointmentAtSlot(slot)!.reason }}
                                     </p>
@@ -372,7 +399,7 @@ async function confirmStatusChange(): Promise<void> {
                                         statusSaving ===
                                         appointmentAtSlot(slot)!.id
                                     "
-                                    class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                                    class="min-h-[44px] shrink-0 rounded-full border px-3 py-0.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                     :class="
                                         statusClass(
                                             appointmentAtSlot(slot)!.status,
@@ -397,14 +424,21 @@ async function confirmStatusChange(): Promise<void> {
                                     </option>
                                 </select>
                             </div>
+                            <p
+                                v-if="statusError === appointmentAtSlot(slot)!.id"
+                                role="alert"
+                                class="mt-2 text-xs font-semibold text-rose-800"
+                            >
+                                We couldn't update the status. Nothing was changed. Please try again.
+                            </p>
                         </div>
 
                         <!-- Empty slot -->
                         <div
                             v-else
-                            class="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-400"
+                            class="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-600"
                         >
-                            — No appointment —
+                            No appointment
                         </div>
                     </div>
                 </div>
@@ -414,14 +448,18 @@ async function confirmStatusChange(): Promise<void> {
                     class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"
                 >
                     <span class="text-xs text-slate-500">Slots booked</span>
-                    <div class="flex items-center gap-1.5">
+                    <div
+                        class="flex items-center gap-1.5"
+                        role="img"
+                        :aria-label="`${bookedCount} of ${slotTimes.length} slots booked`"
+                    >
                         <span
                             v-for="slot in slotTimes"
                             :key="slot"
                             class="h-2 w-8 rounded-full"
                             :class="
                                 appointmentAtSlot(slot)
-                                    ? 'bg-blue-500'
+                                    ? 'bg-brand'
                                     : 'bg-slate-200'
                             "
                             :title="
