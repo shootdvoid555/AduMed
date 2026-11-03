@@ -82,7 +82,7 @@ function changeMonth(delta: number): void {
             <button
                 type="button"
                 :disabled="isLoading"
-                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
                 @click="changeMonth(-1)"
             >
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -95,7 +95,7 @@ function changeMonth(delta: number): void {
             <button
                 type="button"
                 :disabled="isLoading"
-                class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
                 @click="changeMonth(1)"
             >
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -109,7 +109,7 @@ function changeMonth(delta: number): void {
             <span
                 v-for="label in DAY_LABELS"
                 :key="label"
-                class="text-center text-xs font-semibold uppercase tracking-wide text-slate-400"
+                class="text-center text-xs font-semibold uppercase tracking-wide text-slate-600"
             >
                 {{ label }}
             </span>
@@ -125,7 +125,7 @@ function changeMonth(delta: number): void {
                 v-if="isLoading"
                 class="absolute inset-0 z-10 flex items-center justify-center bg-white/70"
             >
-                <svg class="h-5 w-5 animate-spin text-brand-700" fill="none" viewBox="0 0 24 24">
+                <svg class="h-5 w-5 animate-spin text-brand" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                     <path
                         class="opacity-75"
@@ -142,12 +142,12 @@ function changeMonth(delta: number): void {
                 class="relative flex min-h-[4.5rem] flex-col items-center justify-start border-b border-r border-slate-200 p-1 pt-2 text-sm transition"
                 :class="[
                     isSelected(day)
-                        ? 'bg-brand-700 text-white'
+                        ? 'bg-brand text-white'
                         : isToday(day)
                         ? 'bg-white'
                         : isCurrentMonth(day)
                         ? 'bg-white hover:bg-slate-50'
-                        : 'bg-slate-50 text-slate-300',
+                        : 'bg-slate-50 text-slate-500',
                 ]"
                 :disabled="!isCurrentMonth(day)"
                 @click="selectDate(day)"
@@ -159,10 +159,10 @@ function changeMonth(delta: number): void {
                         isSelected(day)
                             ? 'bg-white/20 text-white ring-1 ring-white/50'
                             : isToday(day) && !isSelected(day)
-                            ? 'ring-2 ring-brand-600 text-brand-700'
+                            ? 'ring-2 ring-brand text-brand-dark'
                             : isCurrentMonth(day)
                             ? 'text-slate-700'
-                            : 'text-slate-300',
+                            : 'text-slate-500',
                     ]"
                 >
                     {{ day.getDate() }}
@@ -175,7 +175,7 @@ function changeMonth(delta: number): void {
                             v-for="i in Math.min(appointmentsByDate[formatDateKey(day)] ?? 0, 4)"
                             :key="i"
                             class="h-1 w-4 rounded-full"
-                            :class="isSelected(day) ? 'bg-white/70' : 'bg-blue-500'"
+                            :class="isSelected(day) ? 'bg-white/70' : 'bg-brand'"
                         />
                     </template>
                     <template v-else-if="isCurrentMonth(day)">
@@ -190,9 +190,9 @@ function changeMonth(delta: number): void {
 
         <!-- Legend -->
         <div class="mt-3 flex items-center gap-4 px-1">
-            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Legend</span>
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">Legend</span>
             <div class="flex items-center gap-1.5">
-                <span class="h-1.5 w-4 rounded-full bg-blue-500" />
+                <span class="h-1.5 w-4 rounded-full bg-brand" />
                 <span class="text-xs text-slate-600">Approved</span>
             </div>
             <div class="flex items-center gap-1.5">
