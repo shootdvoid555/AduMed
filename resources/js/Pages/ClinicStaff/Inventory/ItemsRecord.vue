@@ -4,9 +4,13 @@ import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
+import ItemRecordRow from '@/Components/Inventory/ItemRecordRow.vue';
+import StockLevelBar from '@/Components/Inventory/StockLevelBar.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
+import SideSheet from '@/Components/SideSheet.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
@@ -347,7 +351,7 @@ async function openView(item: Item) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+            class="truncate text-xl font-bold tracking-tight text-ink sm:text-[28px]"
         >
             Items Record
         </h1>
@@ -355,10 +359,10 @@ async function openView(item: Item) {
 
     <LayoutTeleport to="#layout-topbar-extra">
         <div class="flex items-center gap-2">
-            <PrimaryButton @click="showImportModal = true">
+            <SecondaryButton @click="showImportModal = true">
                 <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
                 Import CSV
-            </PrimaryButton>
+            </SecondaryButton>
             <PrimaryButton @click="openAdd">
                 <AppIcon name="box" class="mr-1.5 h-4 w-4" />
                 Add New Item
@@ -395,75 +399,110 @@ async function openView(item: Item) {
             </p>
 
             <div
-                class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+                class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between"
             >
-                <div class="relative w-full lg:max-w-sm">
-                    <AppIcon
-                        name="magnifying-glass"
-                        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                    />
-                    <input
-                        v-model="search"
-                        type="text"
-                        placeholder="Search by item name or code..."
-                        class="w-full rounded-lg border-slate-200 pl-9 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    />
+                <div class="w-full lg:max-w-sm">
+                    <label
+                        for="items-search"
+                        class="mb-1 block text-xs font-medium text-slate-700"
+                        >Search items</label
+                    >
+                    <div class="relative">
+                        <AppIcon
+                            name="magnifying-glass"
+                            class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600"
+                        />
+                        <input
+                            id="items-search"
+                            v-model="search"
+                            type="text"
+                            placeholder="Item name or code"
+                            class="h-11 w-full rounded-lg border-field pl-9 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        />
+                    </div>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                    <select
-                        v-if="isGlobal"
-                        v-model="branchFilter"
-                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    >
-                        <option value="All">All Branches</option>
-                        <option
-                            v-for="b in branches.filter((b) => b.id !== null)"
-                            :key="b.name"
-                            :value="b.id"
+                <div class="flex flex-wrap items-end gap-3">
+                    <div v-if="isGlobal">
+                        <label
+                            for="items-branch-filter"
+                            class="mb-1 block text-xs font-medium text-slate-700"
+                            >Branch</label
                         >
-                            {{ b.name }}
-                        </option>
-                    </select>
-                    <select
-                        v-model="categoryFilter"
-                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    >
-                        <option v-for="c in categories" :key="c" :value="c">
-                            {{ c }}
-                        </option>
-                    </select>
-                    <select
-                        v-model="statusFilter"
-                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    >
-                        <option v-for="s in statuses" :key="s" :value="s">
-                            {{ s }}
-                        </option>
-                    </select>
+                        <select
+                            id="items-branch-filter"
+                            v-model="branchFilter"
+                            class="h-11 rounded-lg border-field text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option value="All">All Branches</option>
+                            <option
+                                v-for="b in branches.filter((b) => b.id !== null)"
+                                :key="b.name"
+                                :value="b.id"
+                            >
+                                {{ b.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label
+                            for="items-category-filter"
+                            class="mb-1 block text-xs font-medium text-slate-700"
+                            >Category</label
+                        >
+                        <select
+                            id="items-category-filter"
+                            v-model="categoryFilter"
+                            class="h-11 rounded-lg border-field text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option v-for="c in categories" :key="c" :value="c">
+                                {{ c }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label
+                            for="items-status-filter"
+                            class="mb-1 block text-xs font-medium text-slate-700"
+                            >Status</label
+                        >
+                        <select
+                            id="items-status-filter"
+                            v-model="statusFilter"
+                            class="h-11 rounded-lg border-field text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option v-for="s in statuses" :key="s" :value="s">
+                                {{ s }}
+                            </option>
+                        </select>
+                    </div>
                     <div
                         v-if="isGlobal"
-                        class="flex overflow-hidden rounded-lg border border-slate-200 text-sm"
+                        role="group"
+                        aria-label="Group items by"
+                        class="flex overflow-hidden rounded-lg border border-field text-sm"
                     >
                         <button
                             type="button"
-                            class="px-3 py-1.5 font-medium"
+                            class="min-h-11 px-4 font-medium"
                             :class="
                                 viewMode === 'branch'
                                     ? 'bg-brand-700 text-white'
-                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                                    : 'bg-white text-slate-700 hover:bg-slate-50'
                             "
+                            :aria-pressed="viewMode === 'branch'"
                             @click="viewMode = 'branch'"
                         >
                             By branch
                         </button>
                         <button
                             type="button"
-                            class="px-3 py-1.5 font-medium"
+                            class="min-h-11 px-4 font-medium"
                             :class="
                                 viewMode === 'item'
                                     ? 'bg-brand-700 text-white'
-                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                                    : 'bg-white text-slate-700 hover:bg-slate-50'
                             "
+                            :aria-pressed="viewMode === 'item'"
                             @click="viewMode = 'item'"
                         >
                             By item
@@ -476,7 +515,7 @@ async function openView(item: Item) {
                 <table class="w-full text-left text-sm">
                     <thead>
                         <tr
-                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
+                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-600"
                         >
                             <th class="py-2 pr-4">Item Name</th>
                             <th class="py-2 pr-4">Category</th>
@@ -493,7 +532,7 @@ async function openView(item: Item) {
                                     <p class="font-medium text-slate-800">
                                         {{ group.name }}
                                     </p>
-                                    <p class="text-xs text-slate-400">
+                                    <p class="text-xs text-slate-600">
                                         {{ group.unit }}
                                     </p>
                                 </td>
@@ -530,43 +569,60 @@ async function openView(item: Item) {
                 </table>
             </div>
 
-            <div v-else class="overflow-x-auto">
+            <template v-else>
+            <div class="hidden overflow-x-auto xl:block">
                 <table class="w-full text-left text-sm">
                     <thead>
                         <tr
-                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
+                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-600"
                         >
                             <th class="py-2 pr-4">Item Code</th>
-                            <th class="py-2 pr-4">Item Name</th>
+                            <th
+                                class="sticky left-0 z-10 bg-white py-2 pr-4"
+                            >
+                                Item Name
+                            </th>
                             <th class="py-2 pr-4">Category</th>
                             <th v-if="isGlobal" class="py-2 pr-4">Branch</th>
-                            <th class="py-2 pr-4">Beginning Balance</th>
+                            <th class="hidden py-2 pr-4 2xl:table-cell">
+                                Beginning Balance
+                            </th>
                             <th class="py-2 pr-4">Current Balance</th>
                             <th class="py-2 pr-4">Status</th>
                             <th class="py-2 pr-4">Expiry Date</th>
-                            <th class="py-2">Actions</th>
+                            <th
+                                class="sticky right-0 z-10 bg-white py-2 pl-2"
+                            >
+                                Actions
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         <template v-for="item in filteredItems" :key="item.id">
                             <tr
-                                class="cursor-pointer border-b border-slate-50 hover:bg-slate-50"
+                                class="group cursor-pointer border-b border-slate-100 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
                                 tabindex="0"
                                 @click="openView(item)"
-                                @keydown.enter="openView(item)"
-                                @keydown.space.prevent="openView(item)"
+                                @keydown.enter.self="openView(item)"
+                                @keydown.space.self.prevent="openView(item)"
                             >
                                 <td
                                     class="py-3 pr-4 font-mono text-xs text-slate-600"
                                 >
                                     {{ item.item_code }}
                                 </td>
-                                <td class="py-3 pr-4">
-                                    <p class="font-medium text-slate-800">
+                                <td
+                                    class="sticky left-0 z-10 bg-white py-3 pr-4 group-hover:bg-slate-50"
+                                >
+                                    <p class="font-medium text-slate-900">
                                         {{ item.name }}
                                     </p>
-                                    <p class="text-xs text-slate-400">
+                                    <p class="text-xs text-slate-600">
                                         {{ item.unit }}
+                                    </p>
+                                    <p class="text-xs text-slate-600 2xl:hidden">
+                                        Beginning balance:
+                                        {{ item.beginning_balance }}
                                     </p>
                                 </td>
                                 <td class="py-3 pr-4">
@@ -581,22 +637,18 @@ async function openView(item: Item) {
                                 >
                                     {{ item.clinic_branch ?? 'Shared' }}
                                 </td>
-                                <td class="py-3 pr-4 text-slate-600">
+                                <td
+                                    class="hidden py-3 pr-4 text-slate-700 2xl:table-cell"
+                                >
                                     {{ item.beginning_balance }}
                                 </td>
                                 <td class="py-3 pr-4">
-                                    <p
-                                        class="font-semibold"
-                                        :class="
-                                            item.status === 'in_stock'
-                                                ? 'text-slate-800'
-                                                : 'text-red-600'
-                                        "
-                                    >
+                                    <p class="font-semibold text-slate-900">
                                         {{ item.quantity }}
                                     </p>
                                     <div
-                                        class="mt-1 h-1.5 w-24 rounded-full bg-slate-100"
+                                        class="mt-1 h-1.5 w-24 rounded-full bg-slate-200"
+                                        aria-hidden="true"
                                     >
                                         <div
                                             class="h-1.5 rounded-full"
@@ -622,23 +674,26 @@ async function openView(item: Item) {
                                         }}</StatusBadge
                                     >
                                 </td>
-                                <td class="py-3 pr-4 text-slate-500">
+                                <td class="py-3 pr-4 text-slate-700">
                                     <span>{{
                                         item.nearest_batch?.expiry_date ?? 'N/A'
                                     }}</span>
                                     <span
                                         v-if="item.batch_count > 1"
-                                        class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
+                                        class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700"
                                     >
                                         +{{ item.batch_count - 1 }} more
                                     </span>
                                 </td>
-                                <td class="py-3">
+                                <td
+                                    class="sticky right-0 z-10 bg-white py-3 pl-2 group-hover:bg-slate-50"
+                                >
                                     <div class="flex items-center gap-1">
                                         <button
                                             type="button"
-                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
+                                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
                                             title="History"
+                                            :aria-label="`View history of ${item.name}`"
                                             @click.stop="router.visit(route('inventory.items.history', item.id))"
                                         >
                                             <AppIcon
@@ -648,7 +703,7 @@ async function openView(item: Item) {
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
+                                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
                                             :aria-label="`Edit ${item.name}`"
                                             @click.stop="openEdit(item)"
                                         >
@@ -659,7 +714,7 @@ async function openView(item: Item) {
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700"
                                             :aria-label="`Delete ${item.name}`"
                                             @click.stop="startDestroyItem(item)"
                                         >
@@ -684,7 +739,64 @@ async function openView(item: Item) {
                 </table>
             </div>
 
-            <p class="mt-4 text-xs text-slate-400">
+            <ul class="space-y-2 xl:hidden">
+                <ItemRecordRow
+                    v-for="item in filteredItems"
+                    :key="item.id"
+                    :name="item.name"
+                    :code="item.item_code"
+                    :category="item.category"
+                    :unit="item.unit"
+                    :branch="isGlobal ? (item.clinic_branch ?? 'Shared') : null"
+                    :status-label="statusLabel(item.status)"
+                    :status-tone="statusTone(item.status)"
+                    :quantity="item.quantity"
+                    :beginning-balance="item.beginning_balance"
+                    :percent="percentage(item)"
+                    :expiry="item.nearest_batch?.expiry_date ?? null"
+                    :extra-batches="item.batch_count - 1"
+                    @click="openView(item)"
+                    @keydown.enter.self="openView(item)"
+                    @keydown.space.self.prevent="openView(item)"
+                >
+                    <template #actions>
+                        <button
+                            type="button"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+                            title="History"
+                            :aria-label="`View history of ${item.name}`"
+                            @click.stop="router.visit(route('inventory.items.history', item.id))"
+                        >
+                            <AppIcon name="document" class="h-5 w-5" />
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+                            :aria-label="`Edit ${item.name}`"
+                            @click.stop="openEdit(item)"
+                        >
+                            <AppIcon name="pencil" class="h-5 w-5" />
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700"
+                            :aria-label="`Delete ${item.name}`"
+                            @click.stop="startDestroyItem(item)"
+                        >
+                            <AppIcon name="x-circle" class="h-5 w-5" />
+                        </button>
+                    </template>
+                </ItemRecordRow>
+                <li
+                    v-if="!filteredItems.length"
+                    class="py-6 text-center text-sm text-slate-600"
+                >
+                    No items match your filters.
+                </li>
+            </ul>
+            </template>
+
+            <p class="mt-4 text-xs text-slate-600">
                 Showing {{ filteredItems.length }} of {{ items.length }} items
             </p>
         </div>
@@ -986,172 +1098,202 @@ async function openView(item: Item) {
         </form>
     </Modal>
 
-    <Modal :show="showViewModal" max-width="lg" @close="showViewModal = false">
-        <div class="bg-brand-700 px-6 py-4 text-white">
-            <h2 class="text-lg font-semibold">Item Details</h2>
-        </div>
-        <div v-if="viewingItem" class="space-y-4 p-6">
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+    <SideSheet
+        :show="showViewModal"
+        aria-labelledby="item-sheet-title"
+        @close="showViewModal = false"
+    >
+        <div v-if="viewingItem" class="flex min-h-full flex-col">
+            <header
+                class="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4"
+            >
+                <div class="min-w-0">
+                    <h2
+                        id="item-sheet-title"
+                        class="text-xl font-semibold text-ink"
                     >
-                        Item Code
-                    </p>
-                    <p class="mt-1 font-mono text-sm text-slate-800">
-                        {{ viewingItem.item_code }}
-                    </p>
-                </div>
-                <div>
+                        {{ viewingItem.name }}
+                    </h2>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-700"
                     >
-                        Category
-                    </p>
-                    <p class="mt-1">
+                        <span class="font-mono">{{ viewingItem.item_code }}</span>
                         <span
-                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                             >{{ viewingItem.category }}</span
                         >
-                    </p>
-                </div>
-            </div>
-            <div>
-                <p
-                    class="text-xs font-semibold uppercase tracking-wide text-slate-400"
-                >
-                    Item Name
-                </p>
-                <p class="mt-1 text-sm font-medium text-slate-800">
-                    {{ viewingItem.name }}
-                </p>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
-                    >
-                        Unit
-                    </p>
-                    <p class="mt-1 text-sm text-slate-800">
-                        {{ viewingItem.unit ?? '—' }}
-                    </p>
-                </div>
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
-                    >
-                        Status
-                    </p>
-                    <p class="mt-1">
                         <StatusBadge :tone="statusTone(viewingItem.status)">{{
                             statusLabel(viewingItem.status)
                         }}</StatusBadge>
                     </p>
                 </div>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
-                    >
-                        Beginning Balance
-                    </p>
-                    <p class="mt-1 text-sm text-slate-800">
-                        {{ viewingItem.beginning_balance }}
-                    </p>
-                </div>
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
-                    >
-                        Current Balance
-                    </p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ viewingItem.quantity }}
-                    </p>
-                </div>
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
-                    >
-                        Critical Threshold
-                    </p>
-                    <p class="mt-1 text-sm text-slate-800">
-                        {{ viewingItem.critical_threshold }}
-                    </p>
-                </div>
-            </div>
-
-            <div class="border-t border-slate-100 pt-4">
-                <p
-                    class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400"
-                >
-                    Batches
-                </p>
-                <p
-                    v-if="loadingBatches && !batchesByItemId[viewingItem.id]"
-                    class="text-xs text-slate-500"
-                >
-                    Loading batches...
-                </p>
-                <table
-                    v-else-if="batchesByItemId[viewingItem.id]?.length"
-                    class="w-full text-left text-xs"
-                >
-                    <thead>
-                        <tr
-                            class="text-[10px] uppercase tracking-wide text-slate-400"
-                        >
-                            <th class="pb-1 pr-4">Batch #</th>
-                            <th class="pb-1 pr-4">Expiry Date</th>
-                            <th class="pb-1 pr-4">Qty Remaining</th>
-                            <th class="pb-1 pr-4">Qty Received</th>
-                            <th class="pb-1 pr-4">Supplier</th>
-                            <th class="pb-1">Received On</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="batch in batchesByItemId[viewingItem.id]"
-                            :key="batch.id"
-                            class="text-slate-600"
-                        >
-                            <td class="py-1 pr-4 font-mono">
-                                {{ batch.batch_number ?? '—' }}
-                            </td>
-                            <td class="py-1 pr-4">
-                                {{ batch.expiry_date ?? 'N/A' }}
-                            </td>
-                            <td class="py-1 pr-4 font-semibold">
-                                {{ batch.quantity_remaining }}
-                            </td>
-                            <td class="py-1 pr-4">
-                                {{ batch.quantity_received }}
-                            </td>
-                            <td class="py-1 pr-4">
-                                {{ batch.supplier_name ?? '—' }}
-                            </td>
-                            <td class="py-1">{{ batch.received_on }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p v-else class="text-xs text-slate-500">
-                    No active batches for this item.
-                </p>
-            </div>
-
-            <div class="flex justify-end pt-2">
                 <button
                     type="button"
-                    class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    autofocus
+                    aria-label="Close item details"
+                    class="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
                     @click="showViewModal = false"
                 >
-                    Close
+                    <AppIcon name="x-mark" class="h-6 w-6" />
                 </button>
+            </header>
+
+            <div class="flex-1 space-y-6 px-6 py-5">
+                <section>
+                    <p class="text-sm font-medium text-slate-700">
+                        Current balance
+                    </p>
+                    <p class="mt-1 flex items-baseline gap-2">
+                        <span
+                            class="text-4xl font-semibold tabular-nums text-ink"
+                            >{{ viewingItem.quantity }}</span
+                        >
+                        <span class="text-base text-slate-700">{{
+                            viewingItem.unit ?? 'units'
+                        }}</span>
+                    </p>
+                    <StockLevelBar
+                        class="mt-3"
+                        size="md"
+                        :percent="percentage(viewingItem)"
+                        :tone="statusTone(viewingItem.status)"
+                        label="Current stock as a share of beginning balance"
+                    />
+                    <p class="mt-2 text-sm text-slate-700">
+                        {{ percentage(viewingItem) }}% of beginning balance
+                        · Critical threshold
+                        {{ viewingItem.critical_threshold }}
+                    </p>
+                </section>
+
+                <dl class="grid grid-cols-3 gap-4 border-t border-slate-100 pt-5">
+                    <div>
+                        <dt class="text-xs font-medium text-slate-700">
+                            Beginning balance
+                        </dt>
+                        <dd class="mt-1 text-sm text-ink">
+                            {{ viewingItem.beginning_balance }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-slate-700">Unit</dt>
+                        <dd class="mt-1 text-sm text-ink">
+                            {{ viewingItem.unit ?? '—' }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-slate-700">Branch</dt>
+                        <dd class="mt-1 text-sm text-ink">
+                            {{ viewingItem.clinic_branch ?? 'Shared' }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <section class="border-t border-slate-100 pt-5">
+                    <h3 class="mb-2 text-sm font-semibold text-ink">Batches</h3>
+                    <p
+                        v-if="loadingBatches && !batchesByItemId[viewingItem.id]"
+                        class="text-sm text-slate-700"
+                    >
+                        Loading batches...
+                    </p>
+                    <div
+                        v-else-if="batchesByItemId[viewingItem.id]?.length"
+                        class="overflow-x-auto"
+                    >
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr
+                                    class="border-b border-slate-200 text-xs font-medium text-slate-700"
+                                >
+                                    <th class="py-2 pr-3">Expiry</th>
+                                    <th class="py-2 pr-3">Batch</th>
+                                    <th class="py-2 pr-3">Remaining</th>
+                                    <th class="py-2 pr-3">Received</th>
+                                    <th class="py-2 pr-3">Supplier</th>
+                                    <th class="py-2">Received on</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="batch in batchesByItemId[viewingItem.id]"
+                                    :key="batch.id"
+                                    class="border-b border-slate-100 align-top text-slate-800"
+                                >
+                                    <td class="py-2 pr-3">
+                                        <span class="whitespace-nowrap">{{
+                                            batch.expiry_date ?? 'No expiry'
+                                        }}</span>
+                                        <span
+                                            v-if="
+                                                batch.expiry_date &&
+                                                batch.expiry_date <
+                                                    new Date().toLocaleDateString(
+                                                        'en-CA',
+                                                    )
+                                            "
+                                            class="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800"
+                                            >Expired</span
+                                        >
+                                    </td>
+                                    <td class="py-2 pr-3 font-mono text-xs">
+                                        {{ batch.batch_number ?? '—' }}
+                                    </td>
+                                    <td class="py-2 pr-3 font-semibold">
+                                        <span
+                                            v-if="batch.quantity_remaining === 0"
+                                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700"
+                                            >0 left</span
+                                        >
+                                        <template v-else>{{
+                                            batch.quantity_remaining
+                                        }}</template>
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                        {{ batch.quantity_received }}
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                        {{ batch.supplier_name ?? '—' }}
+                                    </td>
+                                    <td class="py-2 whitespace-nowrap">
+                                        {{ batch.received_on }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p v-else class="text-sm text-slate-700">
+                        No active batches for this item.
+                    </p>
+                </section>
             </div>
+
+            <footer
+                class="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white px-6 py-3"
+            >
+                <SecondaryButton
+                    class="min-h-11"
+                    @click="router.visit(route('inventory.items.history', viewingItem.id))"
+                >
+                    <AppIcon name="document" class="mr-1.5 h-4 w-4" />
+                    History
+                </SecondaryButton>
+                <SecondaryButton class="min-h-11" @click="showViewModal = false">
+                    Close
+                </SecondaryButton>
+                <PrimaryButton
+                    class="min-h-11"
+                    @click="
+                        showViewModal = false;
+                        viewingItem && openEdit(viewingItem);
+                    "
+                >
+                    <AppIcon name="pencil" class="mr-1.5 h-4 w-4" />
+                    Edit
+                </PrimaryButton>
+            </footer>
         </div>
-    </Modal>
+    </SideSheet>
 
     <ConfirmDialog
         :show="confirmingDeleteItem !== null"

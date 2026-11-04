@@ -105,15 +105,16 @@ function submit() {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+            class="truncate text-xl font-bold tracking-tight text-ink sm:text-[28px]"
         >
             Receive Stocks
         </h1>
     </LayoutTeleport>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
-        <p class="mb-4 text-sm text-slate-500">
-            Record incoming supplies from external suppliers
+        <p class="mb-4 text-sm text-slate-600">
+            Record incoming supplies from external suppliers. Fields marked *
+            are required.
         </p>
 
         <div class="grid gap-4 lg:grid-cols-3">
@@ -123,7 +124,7 @@ function submit() {
             >
                 <div>
                     <h2
-                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-500"
+                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Supplier Information
                     </h2>
@@ -164,7 +165,7 @@ function submit() {
 
                 <div>
                     <h2
-                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-500"
+                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Item Details
                     </h2>
@@ -226,7 +227,7 @@ function submit() {
                                 />
                                 <p
                                     v-if="newBalance !== null"
-                                    class="mt-1 text-xs font-medium text-emerald-600"
+                                    class="mt-1 text-xs font-medium text-emerald-700"
                                 >
                                     New balance: {{ newBalance }}
                                     {{ selectedItem?.unit }}
@@ -243,6 +244,10 @@ function submit() {
                                     class="mt-1 block w-full"
                                     placeholder="e.g. B2024-0401"
                                 />
+                                <InputError
+                                    class="mt-1"
+                                    :message="form.errors.batch_number"
+                                />
                             </div>
                         </div>
 
@@ -256,6 +261,10 @@ function submit() {
                                 v-model="form.expiry_date"
                                 type="date"
                                 class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                            />
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.expiry_date"
                             />
                         </div>
                     </div>
@@ -278,7 +287,7 @@ function submit() {
                         Receipt History
                     </h2>
                     <span
-                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500"
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
                         >{{ history.length }} entries</span
                     >
                 </div>
@@ -293,16 +302,16 @@ function submit() {
                                 <p class="text-sm font-semibold text-slate-800">
                                     {{ row.item_name }}
                                 </p>
-                                <p class="text-xs text-slate-500">
+                                <p class="text-xs text-slate-600">
                                     {{ row.supplier_name }}
                                 </p>
                             </div>
-                            <span class="text-sm font-semibold text-emerald-600"
+                            <span class="text-sm font-semibold text-emerald-700"
                                 >+{{ row.quantity }}</span
                             >
                         </div>
                         <div
-                            class="mt-1 flex items-center gap-2 text-xs text-slate-400"
+                            class="mt-1 flex items-center gap-2 text-xs text-slate-600"
                         >
                             <span
                                 v-if="row.batch_number"
@@ -313,11 +322,11 @@ function submit() {
                                 >Exp: {{ row.expiry_date }}</span
                             >
                         </div>
-                        <p class="mt-1 text-xs text-slate-400">
+                        <p class="mt-1 text-xs text-slate-600">
                             {{ row.occurred_on }}
                         </p>
                     </div>
-                    <p v-if="!history.length" class="text-sm text-slate-500">
+                    <p v-if="!history.length" class="text-sm text-slate-600">
                         No receipts logged yet.
                     </p>
                 </div>
@@ -334,6 +343,7 @@ function submit() {
         confirm-label="Log received stock"
         :processing="form.processing"
         processing-label="Saving…"
+        :error="Object.values(form.errors).join(' ') || null"
         @confirm="submit"
         @cancel="confirmingReceive = false"
     >
