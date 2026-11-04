@@ -13,7 +13,8 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { statusTone } from '@/statusTones';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import PaginationBar from '@/Components/Inventory/PaginationBar.vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
 
@@ -64,6 +65,41 @@ const props = defineProps<{
     transfersTotal: number;
     transferMode: 'incoming' | 'outgoing';
 }>();
+
+// Distribution History pages through the same JSON endpoint the "View all"
+// dialog already uses (30 rows per server page). Page 1 starts from the
+// rows the page was loaded with (only the latest 5). Page 1 of the server
+// list is fetched once on mount, and only when there are more rows than the
+// page already holds, so "Page X of Y" always matches the rows shown.
+const historyRows = ref<HistoryRow[]>([...props.history]);
+const historyPage = ref(1);
+const historyPageCount = ref(Math.max(1, Math.ceil(props.historyTotal / 30)));
+const loadingHistory = ref(false);
+
+async function loadHistory(pageNumber: number) {
+    loadingHistory.value = true;
+    try {
+        const url = new URL(
+            route('inventory.distribute.index', { list: 'history' }),
+            window.location.origin,
+        );
+        url.searchParams.set('page', String(pageNumber));
+        const response = await fetch(url.toString(), {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+        const payload = await response.json();
+        historyRows.value = payload.data;
+        historyPage.value = payload.current_page;
+        historyPageCount.value = payload.last_page;
+    } finally {
+        loadingHistory.value = false;
+    }
+}
+
+onMounted(() => {
+    if (props.historyTotal > props.history.length) loadHistory(1);
+});
 
 const showPendingModal = ref(false);
 const showHistoryModal = ref(false);
@@ -553,15 +589,16 @@ function confirmTransfer() {
                     View all ({{ transfersTotal }})
                 </p>
             </button>
-            <button
-                type="button"
+            <section
                 id="distribution-history"
-                class="flex min-h-11 scroll-mt-24 flex-col justify-start rounded-lg border border-slate-200 bg-white p-5 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:col-span-3 lg:row-start-2"
-                :aria-label="`View all distribution history, ${historyTotal} records`"
-                @click="showHistoryModal = true"
+                class="flex scroll-mt-24 flex-col justify-start rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3 lg:row-start-2"
+                aria-labelledby="distribution-history-title"
             >
-                <div class="mb-3 flex items-center justify-between">
-                    <h2 class="text-sm font-semibold text-slate-900">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <h2
+                        id="distribution-history-title"
+                        class="text-sm font-semibold text-slate-900"
+                    >
                         Distribution History
                     </h2>
                     <span
@@ -571,7 +608,7 @@ function confirmTransfer() {
                 </div>
                 <div class="space-y-3">
                     <div
-                        v-for="row in history.slice(0, 5)"
+                        v-for="row in historyRows"
                         :key="row.id"
                         class="border-b border-slate-50 pb-3 last:border-0"
                     >
@@ -593,14 +630,26 @@ function confirmTransfer() {
                             {{ row.occurred_on }}
                         </p>
                     </div>
-                    <p v-if="!history.length" class="text-sm text-slate-600">
+                    <p v-if="!historyRows.length" class="text-sm text-slate-600">
                         No distributions logged yet.
                     </p>
                 </div>
-                <p class="mt-3 text-xs font-semibold text-brand-700">
+                <PaginationBar
+                    v-if="historyPageCount > 1"
+                    :page="historyPage"
+                    :page-count="historyPageCount"
+                    :busy="loadingHistory"
+                    @update:page="loadHistory"
+                />
+                <button
+                    type="button"
+                    class="mt-3 inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-700 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    :aria-label="`View all distribution history, ${historyTotal} records`"
+                    @click="showHistoryModal = true"
+                >
                     View all ({{ historyTotal }})
-                </p>
-            </button>
+                </button>
+            </section>
         </div>
     </div>
 
