@@ -878,7 +878,7 @@ Booking race: `store()` does **not** catch `QueryException`, unlike `acceptResch
   - Implemented in `ClinicMasterScheduleApiController::resolveBranchContext`.
 
 **B. UI components**
-- `ScheduleMetrics`: 4 cards (pending, upcoming, rejected today, approved).
+- Key figures: five `MetricCard`s (pending, upcoming, rejected, approved) plus `ClinicTrafficStatusCard`.
 - `ClinicTrafficStatusCard`: status dropdown and a view-other-branch control.
 - `WeeklyCalendarGrid`:
   - Mon–Fri × 4 slots.

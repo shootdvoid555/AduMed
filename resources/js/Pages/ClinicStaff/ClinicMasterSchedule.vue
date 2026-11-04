@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MetricCard from '@/Components/Analytics/MetricCard.vue';
+import type { MetricGlyphName } from '@/Components/Analytics/MetricGlyph.vue';
 import ClinicTrafficStatusCard, {
     type TrafficStatus,
 } from '@/Components/ClinicTrafficStatusCard.vue';
@@ -6,7 +8,6 @@ import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
 import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
-import ScheduleMetrics from '@/Components/ScheduleMetrics.vue';
 import WeeklyCalendarGrid from '@/Components/WeeklyCalendarGrid.vue';
 import { useClinicApi } from '@/composables/useClinicApi';
 import { useToast } from '@/composables/useToast';
@@ -60,9 +61,81 @@ const canManageRequestBranch = (branch: string | null): boolean =>
     (branch !== null &&
         (branch === props.staffBranch || props.canManageOtherBranches));
 
+/** The five key-figure cards. Colors and icons are the Master Schedule's own;
+ *  the period chip says which window each figure counts (see
+ *  ClinicScheduleSnapshot). */
+type KeyFigure = {
+    key: keyof ScheduleSummary;
+    label: string;
+    note: string;
+    period?: string;
+    cardBg: string;
+    cardBorder: string;
+    iconColor: string;
+    glyph: MetricGlyphName;
+    infoLabel: string;
+    info: string;
+};
+
+const KEY_FIGURES: KeyFigure[] = [
+    {
+        key: 'pendingRequests',
+        label: 'Pending Requests',
+        note: 'Online queue',
+        cardBg: 'bg-[#FFFBEB]',
+        cardBorder: 'border-[#FCD34D]',
+        iconColor: 'text-[#B45309]/[0.22]',
+        glyph: 'hourglass',
+        infoLabel: 'About pending requests',
+        info: 'Online requests from the patient portal that are still waiting for staff to approve, reschedule or reject, whatever their appointment date.',
+    },
+    {
+        key: 'upcomingAppointments',
+        label: 'Upcoming Appointments',
+        note: 'Soon',
+        period: 'This Week',
+        cardBg: 'bg-[#EEF0FA]',
+        cardBorder: 'border-[#8590D3]',
+        iconColor: 'text-[#000080]/[0.22]',
+        glyph: 'calendar',
+        infoLabel: 'About upcoming appointments',
+        info: 'Appointments from today through Friday of this week, Monday to Friday only, cancelled ones excluded. On a Saturday or Sunday it counts the coming Monday to Friday.',
+    },
+    {
+        key: 'rejectedRequests',
+        label: 'Rejected Requests',
+        note: 'Staff remarks',
+        period: 'This Month',
+        cardBg: 'bg-[#FEF2F2]',
+        cardBorder: 'border-[#FCA5A5]',
+        iconColor: 'text-[#B91C1C]/[0.22]',
+        glyph: 'no-symbol',
+        infoLabel: 'About rejected requests',
+        info: 'Requests rejected this calendar month. The count keeps growing through the month and starts again on the 1st.',
+    },
+    {
+        key: 'approvedRequests',
+        label: 'Approved Requests',
+        note: 'Confirmed',
+        period: 'This Month',
+        cardBg: 'bg-[#F0FDF4]',
+        cardBorder: 'border-[#86EFAC]',
+        iconColor: 'text-[#15803D]/[0.22]',
+        glyph: 'users',
+        infoLabel: 'About approved requests',
+        info: 'Approved appointments scheduled in this calendar month. The count keeps growing through the month and starts again on the 1st.',
+    },
+];
+
 /** The branch currently in view. Scoped staff are always pinned to their own; only
  *  global-access staff (canToggleBranch) can move this via selectBranch(). */
 const selectedBranch = ref<string>(props.clinicBranch ?? '');
+
+/** Where the key figures come from, shown in each card's info popover. */
+const figureSource = computed(
+    () =>
+        `Online appointment requests and the clinic schedule, ${selectedBranch.value || 'all branches'}, updated live`,
+);
 
 /** Live copy of Inertia props — updated via snapshot API (poll + after approve/reject). */
 const summaryLive = ref<ScheduleSummary>({ ...props.summary });
@@ -652,21 +725,39 @@ const handleSubmitCloseRemark = async () => {
     <div class="py-6">
         <div class="px-4 sm:px-6 lg:px-8">
             <!-- 01 SCHEDULE METRICS / OVERVIEW -->
-            <div class="flex flex-col gap-4 xl:flex-row xl:items-stretch">
-                <div class="xl:flex-1">
-                    <ScheduleMetrics :summary="summaryLive" />
-                </div>
-                <div class="xl:w-80 xl:flex-none">
-                    <ClinicTrafficStatusCard
-                        class="h-full"
-                        :traffic-status="trafficStatusLive"
-                        :available-branches="props.availableBranches"
-                        :can-toggle-branch="props.canToggleBranch"
-                        @changed="onTrafficStatusChanged"
-                        @view-branch="selectBranch"
-                    />
-                </div>
-            </div>
+            <!-- Five equal key-figure cards, same grid as the Outbreak dashboard.
+                 !min-h-[140px] overrides MetricCard's 121px so all five match
+                 the traffic card and stretch to the tallest in the row. -->
+            <section
+                aria-label="Key figures"
+                class="grid gap-3 md:grid-cols-2 xl:grid-cols-5"
+            >
+                <MetricCard
+                    v-for="figure in KEY_FIGURES"
+                    :key="figure.key"
+                    class="!min-h-[140px]"
+                    :label="figure.label"
+                    :value="summaryLive[figure.key]"
+                    :note="figure.note"
+                    :period="figure.period"
+                    :card-bg="figure.cardBg"
+                    :card-border="figure.cardBorder"
+                    :icon-color="figure.iconColor"
+                    icon-box="-right-[5px] -top-[18px] h-[87px] w-[87px]"
+                    :glyph="figure.glyph"
+                    ink-color="#565A7A"
+                    :source="figureSource"
+                    :info-label="figure.infoLabel"
+                    :info="figure.info"
+                />
+                <ClinicTrafficStatusCard
+                    :traffic-status="trafficStatusLive"
+                    :available-branches="props.availableBranches"
+                    :can-toggle-branch="props.canToggleBranch"
+                    @changed="onTrafficStatusChanged"
+                    @view-branch="selectBranch"
+                />
+            </section>
 
             <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
                 <!-- 02 MASTER SCHEDULE GRID -->

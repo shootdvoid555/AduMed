@@ -62,4 +62,37 @@ describe('MetricCard', () => {
         expect(w.get('article').classes()).not.toContain('transition');
         expect(w.find('[aria-hidden="true"]').exists()).toBe(true);
     });
+
+    it('renders exactly as before when period and inkColor are absent', () => {
+        // The Outbreak and Inventory dashboards pass neither, so their cards
+        // must not gain a chip, an inline style or extra header padding.
+        for (const extra of [{}, { info: 'Definition', source: 'Source', infoLabel: 'About' }]) {
+            const html = mount(MetricCard, { props: { ...base, ...extra } }).html();
+            expect(html).not.toContain('metric-period');
+            expect(html).not.toContain('style=');
+            expect(html).not.toContain('pr-[88px]');
+            expect(html).toContain('text-[#6e7191]');
+        }
+    });
+
+    it('shows the period pill, in the card border color, when period is given', () => {
+        const w = mount(MetricCard, { props: { ...base, period: 'This Week' } });
+        const chip = w.get('[data-testid="metric-period"]');
+        expect(chip.text()).toBe('This Week');
+        expect(chip.classes()).toContain('border-red-300');
+        expect(chip.classes()).toContain('bg-white');
+        expect(chip.classes()).toContain('text-[#334155]');
+    });
+
+    it('applies inkColor to label, value and note only', () => {
+        const w = mount(MetricCard, {
+            props: { ...base, inkColor: '#565A7A', period: 'Live' },
+        });
+        const styled = w.findAll('[style]');
+        expect(styled).toHaveLength(3);
+        for (const el of styled) {
+            expect(el.attributes('style')).toContain('color: rgb(86, 90, 122)');
+        }
+        expect(w.get('[data-testid="metric-period"]').attributes('style')).toBeUndefined();
+    });
 });
