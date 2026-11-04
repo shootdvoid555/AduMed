@@ -245,25 +245,26 @@ function confirmTransfer() {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+            class="truncate text-xl font-bold tracking-tight text-ink sm:text-[28px]"
         >
             Distribute Items
         </h1>
     </LayoutTeleport>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
-        <p class="mb-4 text-sm text-slate-500">
-            Cross-clinic supply transfer to branch clinics
+        <p class="mb-4 text-sm text-slate-600">
+            Cross-clinic supply transfer to branch clinics. Fields marked * are
+            required.
         </p>
 
         <div class="grid gap-4 lg:grid-cols-3">
             <form
-                class="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
+                class="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2 lg:col-start-1 lg:row-start-1"
                 @submit.prevent="startSubmit"
             >
                 <div>
                     <h2
-                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-500"
+                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Transfer Route
                     </h2>
@@ -315,7 +316,7 @@ function confirmTransfer() {
 
                 <div>
                     <h2
-                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-500"
+                        class="mb-3 border-b border-slate-100 pb-2 text-sm font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Item & Quantity
                     </h2>
@@ -377,15 +378,25 @@ function confirmTransfer() {
                                 />
                                 <p
                                     v-if="remainingAfter !== null"
-                                    class="mt-1 text-xs font-medium"
+                                    class="mt-1 flex items-start gap-1 text-xs font-medium"
                                     :class="
                                         remainingAfter < 0
-                                            ? 'text-red-600'
-                                            : 'text-slate-500'
+                                            ? 'text-red-700'
+                                            : 'text-slate-600'
                                     "
                                 >
-                                    Remaining after: {{ remainingAfter }}
-                                    {{ selectedItem?.unit }}
+                                    <AppIcon
+                                        v-if="remainingAfter < 0"
+                                        name="exclamation-triangle"
+                                        class="mt-px h-4 w-4 shrink-0"
+                                    />
+                                    <span v-if="remainingAfter < 0"
+                                        >Not enough stock.</span
+                                    >
+                                    <span
+                                        >Remaining after: {{ remainingAfter }}
+                                        {{ selectedItem?.unit }}</span
+                                    >
                                 </p>
 
                                 <div
@@ -428,7 +439,7 @@ function confirmTransfer() {
                                     readonly
                                     class="mt-1 block w-full rounded-md border-slate-200 bg-slate-50 text-slate-600 shadow-sm"
                                 />
-                                <p class="mt-1 text-xs text-slate-400">
+                                <p class="mt-1 text-xs text-slate-600">
                                     Set automatically from your account.
                                 </p>
                             </div>
@@ -447,7 +458,109 @@ function confirmTransfer() {
 
             <button
                 type="button"
-                class="rounded-lg border border-slate-200 bg-white p-5 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                class="w-full rounded-lg border border-dashed p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:col-span-3 lg:row-start-2"
+                :class="
+                    transfers.length
+                        ? 'border-amber-300 bg-amber-50'
+                        : 'border-slate-200 bg-white'
+                "
+                :aria-label="`View all ${transferMode === 'incoming' ? 'incoming transfers' : 'pending distributions'}, ${transfersTotal} records`"
+                @click="showPendingModal = true"
+            >
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <h2
+                        class="flex items-center gap-2 text-sm font-semibold text-slate-900"
+                    >
+                        <AppIcon
+                            :name="
+                                transferMode === 'incoming'
+                                    ? 'inbox-arrow-down'
+                                    : 'truck'
+                            "
+                            class="h-5 w-5 text-brand-700"
+                        />
+                        {{
+                            transferMode === 'incoming'
+                                ? 'Incoming Transfers'
+                                : 'Pending Distributions'
+                        }}
+                    </h2>
+                    <span
+                        class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                        :class="
+                            transfersTotal
+                                ? 'bg-amber-100 text-amber-900'
+                                : 'bg-slate-100 text-slate-700'
+                        "
+                        >{{ transfersTotal }} pending</span
+                    >
+                </div>
+
+                <div
+                    v-if="!transfers.length"
+                    class="flex flex-col items-center gap-2 py-6 text-center"
+                >
+                    <AppIcon
+                        :name="
+                            transferMode === 'incoming'
+                                ? 'inbox-arrow-down'
+                                : 'truck'
+                        "
+                        class="h-8 w-8 text-slate-300"
+                    />
+                    <p class="text-sm text-slate-600">
+                        {{
+                            transferMode === 'incoming'
+                                ? 'No incoming transfers right now.'
+                                : 'No distributions waiting for confirmation.'
+                        }}
+                    </p>
+                </div>
+
+                <ul v-else class="space-y-3">
+                    <li
+                        v-for="transfer in transfers.slice(0, 2)"
+                        :key="transfer.id"
+                        class="border-b border-slate-100 pb-3 last:border-0"
+                    >
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-semibold text-slate-900">
+                                {{ transfer.item_name }} ·
+                                {{ transfer.quantity }}
+                                {{ transfer.unit }}
+                            </h4>
+                            <StatusBadge :tone="statusTone('pending')">
+                                {{
+                                    transferMode === 'incoming'
+                                        ? 'Pending'
+                                        : 'Awaiting receipt'
+                                }}
+                            </StatusBadge>
+                        </div>
+                        <div
+                            class="mt-2 flex flex-wrap items-center gap-4 text-sm text-slate-600"
+                        >
+                            <span
+                                >{{
+                                    transfer.source_branch ?? 'Shared stock'
+                                }}
+                                → {{ transfer.destination_branch }}</span
+                            >
+                            <span
+                                >Distributed by
+                                {{ transfer.distributed_by }}</span
+                            >
+                            <span>{{ transfer.occurred_on }}</span>
+                        </div>
+                    </li>
+                </ul>
+                <p class="mt-3 text-xs font-semibold text-brand-700">
+                    View all ({{ transfersTotal }})
+                </p>
+            </button>
+            <button
+                type="button"
+                class="rounded-lg border border-slate-200 bg-white p-5 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:col-start-3 lg:row-start-1"
                 :aria-label="`View all distribution history, ${historyTotal} records`"
                 @click="showHistoryModal = true"
             >
@@ -456,7 +569,7 @@ function confirmTransfer() {
                         Distribution History
                     </h2>
                     <span
-                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500"
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
                         >{{ historyTotal }} entries</span
                     >
                 </div>
@@ -479,12 +592,12 @@ function confirmTransfer() {
                                 >-{{ row.quantity }}</span
                             >
                         </div>
-                        <p class="mt-1 text-xs text-slate-400">
+                        <p class="mt-1 text-xs text-slate-600">
                             Distributed by {{ row.authorized_by }} ·
                             {{ row.occurred_on }}
                         </p>
                     </div>
-                    <p v-if="!history.length" class="text-sm text-slate-500">
+                    <p v-if="!history.length" class="text-sm text-slate-600">
                         No distributions logged yet.
                     </p>
                 </div>
@@ -493,90 +606,6 @@ function confirmTransfer() {
                 </p>
             </button>
         </div>
-
-        <button
-            type="button"
-            class="mt-6 w-full rounded-lg border border-dashed p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-            :class="
-                transfers.length
-                    ? 'border-amber-300 bg-amber-50'
-                    : 'border-slate-200 bg-white'
-            "
-            :aria-label="`View all ${transferMode === 'incoming' ? 'incoming transfers' : 'pending distributions'}, ${transfersTotal} records`"
-            @click="showPendingModal = true"
-        >
-            <div class="mb-3 flex items-center justify-between">
-                <h2 class="text-sm font-semibold text-slate-900">
-                    {{
-                        transferMode === 'incoming'
-                            ? 'Incoming Transfers'
-                            : 'Pending Distributions'
-                    }}
-                </h2>
-                <span
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500"
-                    >{{ transfersTotal }} pending</span
-                >
-            </div>
-
-            <div
-                v-if="!transfers.length"
-                class="flex flex-col items-center gap-2 py-6 text-center"
-            >
-                <AppIcon
-                    :name="
-                        transferMode === 'incoming'
-                            ? 'inbox-arrow-down'
-                            : 'truck'
-                    "
-                    class="h-8 w-8 text-slate-300"
-                />
-                <p class="text-sm text-slate-500">
-                    {{
-                        transferMode === 'incoming'
-                            ? 'No incoming transfers right now.'
-                            : 'No distributions waiting for confirmation.'
-                    }}
-                </p>
-            </div>
-
-            <ul v-else class="space-y-3">
-                <li
-                    v-for="transfer in transfers.slice(0, 2)"
-                    :key="transfer.id"
-                    class="border-b border-slate-100 pb-3 last:border-0"
-                >
-                    <div class="flex items-center gap-2">
-                        <h4 class="font-semibold text-slate-900">
-                            {{ transfer.item_name }} · {{ transfer.quantity }}
-                            {{ transfer.unit }}
-                        </h4>
-                        <StatusBadge :tone="statusTone('pending')">
-                            {{
-                                transferMode === 'incoming'
-                                    ? 'Pending'
-                                    : 'Awaiting receipt'
-                            }}
-                        </StatusBadge>
-                    </div>
-                    <div
-                        class="mt-2 flex flex-wrap items-center gap-4 text-sm text-slate-600"
-                    >
-                        <span
-                            >{{ transfer.source_branch ?? 'Shared stock' }} →
-                            {{ transfer.destination_branch }}</span
-                        >
-                        <span
-                            >Distributed by {{ transfer.distributed_by }}</span
-                        >
-                        <span>{{ transfer.occurred_on }}</span>
-                    </div>
-                </li>
-            </ul>
-            <p class="mt-3 text-xs font-semibold text-brand-700">
-                View all ({{ transfersTotal }})
-            </p>
-        </button>
     </div>
 
     <SupplyListModal
@@ -657,7 +686,7 @@ function confirmTransfer() {
                     >-{{ row.quantity }}</span
                 >
             </div>
-            <p class="mt-1 text-xs text-slate-400">
+            <p class="mt-1 text-xs text-slate-600">
                 Distributed by {{ row.authorized_by }} ·
                 {{ row.occurred_on }}
             </p>
@@ -673,6 +702,7 @@ function confirmTransfer() {
         confirm-label="Distribute"
         :processing="form.processing"
         processing-label="Sending…"
+        :error="Object.values(form.errors).join(' ') || null"
         @confirm="submit"
         @cancel="confirmingDistribute = false"
     >
