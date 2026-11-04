@@ -148,6 +148,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $old = $studentAppointment->status;
         $studentAppointment->status = 'approved';
+        $studentAppointment->approved_by = $request->user()?->clinicStaff?->id;
         $studentAppointment->rejection_note = 'Your appointment has been approved by clinic staff.';
         $studentAppointment->save();
 
@@ -181,6 +182,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $old = $studentAppointment->status;
         $studentAppointment->status = 'rejected';
+        $studentAppointment->rejected_by = $request->user()?->clinicStaff?->id;
         $studentAppointment->rejection_note = $data['remark'] ?? null;
         $studentAppointment->save();
 
@@ -217,13 +219,14 @@ class ClinicMasterScheduleApiController extends Controller
 
         // Taken-check and write in one transaction: two operators working the
         // same pending queue could otherwise offer one slot to two patients.
-        DB::transaction(function () use ($studentAppointment, $proposed, $data) {
+        DB::transaction(function () use ($request, $studentAppointment, $proposed, $data) {
             if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->clinic_branch, $studentAppointment->id)) {
                 abort(422, 'That slot has just been taken. Pick another one.');
             }
 
             $old = $studentAppointment->status;
             $studentAppointment->status = 'rescheduled';
+            $studentAppointment->rescheduled_by = $request->user()?->clinicStaff?->id;
             $studentAppointment->proposed_scheduled_at = $proposed;
             // Never outlive the slot it is holding — an offer for Tuesday is
             // worthless on Wednesday, and the hold would strand the slot.

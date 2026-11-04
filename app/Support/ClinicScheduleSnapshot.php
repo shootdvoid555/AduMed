@@ -20,6 +20,8 @@ class ClinicScheduleSnapshot
         'clinic_branch',
         'status',
         'rejection_note',
+        'created_at',
+        'rejected_by',
     ];
 
     /**
@@ -30,7 +32,15 @@ class ClinicScheduleSnapshot
     public static function build(?string $branch = null): array
     {
         $today = Carbon::today();
-        $weekEnd = (clone $today)->addDays(7)->endOfDay();
+
+        // Upcoming covers the bookable days only (Monday to Friday): from today
+        // through this week's Friday. On a weekend it looks at the coming
+        // Monday to Friday, the same week the calendar shows.
+        $weekStart = $today->isWeekend() ? $today->copy()->next(Carbon::MONDAY) : $today->copy();
+        $weekEnd = $weekStart->copy()->startOfWeek(Carbon::MONDAY)->addDays(4)->endOfDay();
+
+        $monthStart = $today->copy()->startOfMonth();
+        $monthEnd = $today->copy()->endOfMonth();
 
         $mapAppointment = fn (StudentAppointment $appointment): array => [
             'id' => $appointment->id,
@@ -41,6 +51,12 @@ class ClinicScheduleSnapshot
             'clinic_branch' => $appointment->clinic_branch,
             'status' => $appointment->status,
             'rejection_note' => $appointment->rejection_note,
+            'created_at' => optional($appointment->created_at)?->toIso8601String(),
+            // Staff-only. This snapshot feeds the clinic staff master schedule
+            // and must never be reused for a patient-facing page.
+            'rejected_by_name' => $appointment->status === 'rejected'
+                ? $appointment->rejectedBy?->user?->name
+                : null,
         ];
 
         $scopeToBranch = fn ($query) => $query->when($branch !== null, fn ($q) => $q->where('clinic_branch', $branch));
@@ -57,11 +73,12 @@ class ClinicScheduleSnapshot
             ->values();
 
         $rejectedRequests = StudentAppointment::query()
+            ->with('rejectedBy.user')
             ->where('status', 'rejected')
-            // Rejected requests only stay visible for the day they were
-            // rejected on; older ones remain in the database for history and
-            // reporting but drop off this list once the date rolls over.
-            ->whereDate('updated_at', $today)
+            // Rejected requests stay visible for the calendar month they were
+            // rejected in; older ones remain in the database for history and
+            // reporting but drop off this list when the month rolls over.
+            ->whereBetween('updated_at', [$monthStart, $monthEnd->copy()->endOfDay()])
             ->tap($scopeToBranch)
             ->orderByDesc('updated_at')
             ->get(self::APPOINTMENT_FIELDS)
@@ -77,13 +94,14 @@ class ClinicScheduleSnapshot
             ->values();
 
         $upcomingAppointments = StudentAppointment::query()
-            ->whereBetween('scheduled_at', [$today, $weekEnd])
+            ->whereBetween('scheduled_at', [$today->copy()->max($weekStart), $weekEnd])
             ->where('status', '!=', 'cancelled')
             ->tap($scopeToBranch)
             ->count();
 
         $approvedRequests = StudentAppointment::query()
             ->where('status', 'approved')
+            ->whereBetween('scheduled_at', [$monthStart, $monthEnd->copy()->endOfDay()])
             ->tap($scopeToBranch)
             ->count();
 
