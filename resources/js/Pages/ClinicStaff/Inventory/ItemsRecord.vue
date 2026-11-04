@@ -7,6 +7,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
@@ -347,7 +348,7 @@ async function openView(item: Item) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black tracking-tight text-[#18181B] sm:text-[28px]"
+            class="truncate text-xl font-bold tracking-tight text-ink sm:text-[28px]"
         >
             Items Record
         </h1>
@@ -355,10 +356,10 @@ async function openView(item: Item) {
 
     <LayoutTeleport to="#layout-topbar-extra">
         <div class="flex items-center gap-2">
-            <PrimaryButton @click="showImportModal = true">
+            <SecondaryButton @click="showImportModal = true">
                 <AppIcon name="inbox-arrow-down" class="mr-1.5 h-4 w-4" />
                 Import CSV
-            </PrimaryButton>
+            </SecondaryButton>
             <PrimaryButton @click="openAdd">
                 <AppIcon name="box" class="mr-1.5 h-4 w-4" />
                 Add New Item
@@ -395,75 +396,110 @@ async function openView(item: Item) {
             </p>
 
             <div
-                class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+                class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between"
             >
-                <div class="relative w-full lg:max-w-sm">
-                    <AppIcon
-                        name="magnifying-glass"
-                        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                    />
-                    <input
-                        v-model="search"
-                        type="text"
-                        placeholder="Search by item name or code..."
-                        class="w-full rounded-lg border-slate-200 pl-9 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    />
+                <div class="w-full lg:max-w-sm">
+                    <label
+                        for="items-search"
+                        class="mb-1 block text-xs font-medium text-slate-700"
+                        >Search items</label
+                    >
+                    <div class="relative">
+                        <AppIcon
+                            name="magnifying-glass"
+                            class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600"
+                        />
+                        <input
+                            id="items-search"
+                            v-model="search"
+                            type="text"
+                            placeholder="Item name or code"
+                            class="h-11 w-full rounded-lg border-field pl-9 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        />
+                    </div>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                    <select
-                        v-if="isGlobal"
-                        v-model="branchFilter"
-                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    >
-                        <option value="All">All Branches</option>
-                        <option
-                            v-for="b in branches.filter((b) => b.id !== null)"
-                            :key="b.name"
-                            :value="b.id"
+                <div class="flex flex-wrap items-end gap-3">
+                    <div v-if="isGlobal">
+                        <label
+                            for="items-branch-filter"
+                            class="mb-1 block text-xs font-medium text-slate-700"
+                            >Branch</label
                         >
-                            {{ b.name }}
-                        </option>
-                    </select>
-                    <select
-                        v-model="categoryFilter"
-                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    >
-                        <option v-for="c in categories" :key="c" :value="c">
-                            {{ c }}
-                        </option>
-                    </select>
-                    <select
-                        v-model="statusFilter"
-                        class="rounded-lg border-slate-200 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
-                    >
-                        <option v-for="s in statuses" :key="s" :value="s">
-                            {{ s }}
-                        </option>
-                    </select>
+                        <select
+                            id="items-branch-filter"
+                            v-model="branchFilter"
+                            class="h-11 rounded-lg border-field text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option value="All">All Branches</option>
+                            <option
+                                v-for="b in branches.filter((b) => b.id !== null)"
+                                :key="b.name"
+                                :value="b.id"
+                            >
+                                {{ b.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label
+                            for="items-category-filter"
+                            class="mb-1 block text-xs font-medium text-slate-700"
+                            >Category</label
+                        >
+                        <select
+                            id="items-category-filter"
+                            v-model="categoryFilter"
+                            class="h-11 rounded-lg border-field text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option v-for="c in categories" :key="c" :value="c">
+                                {{ c }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label
+                            for="items-status-filter"
+                            class="mb-1 block text-xs font-medium text-slate-700"
+                            >Status</label
+                        >
+                        <select
+                            id="items-status-filter"
+                            v-model="statusFilter"
+                            class="h-11 rounded-lg border-field text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                        >
+                            <option v-for="s in statuses" :key="s" :value="s">
+                                {{ s }}
+                            </option>
+                        </select>
+                    </div>
                     <div
                         v-if="isGlobal"
-                        class="flex overflow-hidden rounded-lg border border-slate-200 text-sm"
+                        role="group"
+                        aria-label="Group items by"
+                        class="flex overflow-hidden rounded-lg border border-field text-sm"
                     >
                         <button
                             type="button"
-                            class="px-3 py-1.5 font-medium"
+                            class="min-h-11 px-4 font-medium"
                             :class="
                                 viewMode === 'branch'
                                     ? 'bg-brand-700 text-white'
-                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                                    : 'bg-white text-slate-700 hover:bg-slate-50'
                             "
+                            :aria-pressed="viewMode === 'branch'"
                             @click="viewMode = 'branch'"
                         >
                             By branch
                         </button>
                         <button
                             type="button"
-                            class="px-3 py-1.5 font-medium"
+                            class="min-h-11 px-4 font-medium"
                             :class="
                                 viewMode === 'item'
                                     ? 'bg-brand-700 text-white'
-                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                                    : 'bg-white text-slate-700 hover:bg-slate-50'
                             "
+                            :aria-pressed="viewMode === 'item'"
                             @click="viewMode = 'item'"
                         >
                             By item
@@ -476,7 +512,7 @@ async function openView(item: Item) {
                 <table class="w-full text-left text-sm">
                     <thead>
                         <tr
-                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
+                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-600"
                         >
                             <th class="py-2 pr-4">Item Name</th>
                             <th class="py-2 pr-4">Category</th>
@@ -493,7 +529,7 @@ async function openView(item: Item) {
                                     <p class="font-medium text-slate-800">
                                         {{ group.name }}
                                     </p>
-                                    <p class="text-xs text-slate-400">
+                                    <p class="text-xs text-slate-600">
                                         {{ group.unit }}
                                     </p>
                                 </td>
@@ -534,39 +570,55 @@ async function openView(item: Item) {
                 <table class="w-full text-left text-sm">
                     <thead>
                         <tr
-                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
+                            class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-600"
                         >
                             <th class="py-2 pr-4">Item Code</th>
-                            <th class="py-2 pr-4">Item Name</th>
+                            <th
+                                class="sticky left-0 z-10 bg-white py-2 pr-4"
+                            >
+                                Item Name
+                            </th>
                             <th class="py-2 pr-4">Category</th>
                             <th v-if="isGlobal" class="py-2 pr-4">Branch</th>
-                            <th class="py-2 pr-4">Beginning Balance</th>
+                            <th class="hidden py-2 pr-4 2xl:table-cell">
+                                Beginning Balance
+                            </th>
                             <th class="py-2 pr-4">Current Balance</th>
                             <th class="py-2 pr-4">Status</th>
                             <th class="py-2 pr-4">Expiry Date</th>
-                            <th class="py-2">Actions</th>
+                            <th
+                                class="sticky right-0 z-10 bg-white py-2 pl-2"
+                            >
+                                Actions
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         <template v-for="item in filteredItems" :key="item.id">
                             <tr
-                                class="cursor-pointer border-b border-slate-50 hover:bg-slate-50"
+                                class="group cursor-pointer border-b border-slate-100 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
                                 tabindex="0"
                                 @click="openView(item)"
-                                @keydown.enter="openView(item)"
-                                @keydown.space.prevent="openView(item)"
+                                @keydown.enter.self="openView(item)"
+                                @keydown.space.self.prevent="openView(item)"
                             >
                                 <td
                                     class="py-3 pr-4 font-mono text-xs text-slate-600"
                                 >
                                     {{ item.item_code }}
                                 </td>
-                                <td class="py-3 pr-4">
-                                    <p class="font-medium text-slate-800">
+                                <td
+                                    class="sticky left-0 z-10 bg-white py-3 pr-4 group-hover:bg-slate-50"
+                                >
+                                    <p class="font-medium text-slate-900">
                                         {{ item.name }}
                                     </p>
-                                    <p class="text-xs text-slate-400">
+                                    <p class="text-xs text-slate-600">
                                         {{ item.unit }}
+                                    </p>
+                                    <p class="text-xs text-slate-600 2xl:hidden">
+                                        Beginning balance:
+                                        {{ item.beginning_balance }}
                                     </p>
                                 </td>
                                 <td class="py-3 pr-4">
@@ -581,22 +633,18 @@ async function openView(item: Item) {
                                 >
                                     {{ item.clinic_branch ?? 'Shared' }}
                                 </td>
-                                <td class="py-3 pr-4 text-slate-600">
+                                <td
+                                    class="hidden py-3 pr-4 text-slate-700 2xl:table-cell"
+                                >
                                     {{ item.beginning_balance }}
                                 </td>
                                 <td class="py-3 pr-4">
-                                    <p
-                                        class="font-semibold"
-                                        :class="
-                                            item.status === 'in_stock'
-                                                ? 'text-slate-800'
-                                                : 'text-red-600'
-                                        "
-                                    >
+                                    <p class="font-semibold text-slate-900">
                                         {{ item.quantity }}
                                     </p>
                                     <div
-                                        class="mt-1 h-1.5 w-24 rounded-full bg-slate-100"
+                                        class="mt-1 h-1.5 w-24 rounded-full bg-slate-200"
+                                        aria-hidden="true"
                                     >
                                         <div
                                             class="h-1.5 rounded-full"
@@ -622,23 +670,26 @@ async function openView(item: Item) {
                                         }}</StatusBadge
                                     >
                                 </td>
-                                <td class="py-3 pr-4 text-slate-500">
+                                <td class="py-3 pr-4 text-slate-700">
                                     <span>{{
                                         item.nearest_batch?.expiry_date ?? 'N/A'
                                     }}</span>
                                     <span
                                         v-if="item.batch_count > 1"
-                                        class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
+                                        class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700"
                                     >
                                         +{{ item.batch_count - 1 }} more
                                     </span>
                                 </td>
-                                <td class="py-3">
+                                <td
+                                    class="sticky right-0 z-10 bg-white py-3 pl-2 group-hover:bg-slate-50"
+                                >
                                     <div class="flex items-center gap-1">
                                         <button
                                             type="button"
-                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
+                                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
                                             title="History"
+                                            :aria-label="`View history of ${item.name}`"
                                             @click.stop="router.visit(route('inventory.items.history', item.id))"
                                         >
                                             <AppIcon
@@ -648,7 +699,7 @@ async function openView(item: Item) {
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-brand-700"
+                                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
                                             :aria-label="`Edit ${item.name}`"
                                             @click.stop="openEdit(item)"
                                         >
@@ -659,7 +710,7 @@ async function openView(item: Item) {
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700"
                                             :aria-label="`Delete ${item.name}`"
                                             @click.stop="startDestroyItem(item)"
                                         >
@@ -684,7 +735,7 @@ async function openView(item: Item) {
                 </table>
             </div>
 
-            <p class="mt-4 text-xs text-slate-400">
+            <p class="mt-4 text-xs text-slate-600">
                 Showing {{ filteredItems.length }} of {{ items.length }} items
             </p>
         </div>
@@ -994,7 +1045,7 @@ async function openView(item: Item) {
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Item Code
                     </p>
@@ -1004,7 +1055,7 @@ async function openView(item: Item) {
                 </div>
                 <div>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Category
                     </p>
@@ -1018,7 +1069,7 @@ async function openView(item: Item) {
             </div>
             <div>
                 <p
-                    class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                 >
                     Item Name
                 </p>
@@ -1029,7 +1080,7 @@ async function openView(item: Item) {
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Unit
                     </p>
@@ -1039,7 +1090,7 @@ async function openView(item: Item) {
                 </div>
                 <div>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Status
                     </p>
@@ -1053,7 +1104,7 @@ async function openView(item: Item) {
             <div class="grid gap-4 sm:grid-cols-3">
                 <div>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Beginning Balance
                     </p>
@@ -1063,7 +1114,7 @@ async function openView(item: Item) {
                 </div>
                 <div>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Current Balance
                     </p>
@@ -1073,7 +1124,7 @@ async function openView(item: Item) {
                 </div>
                 <div>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
                     >
                         Critical Threshold
                     </p>
@@ -1085,7 +1136,7 @@ async function openView(item: Item) {
 
             <div class="border-t border-slate-100 pt-4">
                 <p
-                    class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600"
                 >
                     Batches
                 </p>
@@ -1101,7 +1152,7 @@ async function openView(item: Item) {
                 >
                     <thead>
                         <tr
-                            class="text-[10px] uppercase tracking-wide text-slate-400"
+                            class="text-xs uppercase tracking-wide text-slate-600"
                         >
                             <th class="pb-1 pr-4">Batch #</th>
                             <th class="pb-1 pr-4">Expiry Date</th>

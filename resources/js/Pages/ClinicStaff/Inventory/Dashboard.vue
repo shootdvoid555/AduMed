@@ -118,7 +118,7 @@ function statusLabel(status: string) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
+            class="truncate text-xl font-bold tracking-tight text-ink sm:text-[28px]"
         >
             Inventory Dashboard
         </h1>
@@ -132,29 +132,40 @@ function statusLabel(status: string) {
                     :key="card.label"
                     :class="[
                         'rounded-lg border p-4 shadow-sm',
-                        card.cardBg,
-                        card.cardBorder,
+                        card.glyph === 'exclamation-triangle' &&
+                        card.value === 0
+                            ? 'border-slate-300 bg-white'
+                            : [card.cardBg, card.cardBorder],
                     ]"
                 >
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <p
-                                class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                                class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-700"
                             >
-                                {{ card.label }}
+                                {{
+                                    card.glyph === 'exclamation-triangle'
+                                        ? 'Critical or Out of Stock'
+                                        : card.label
+                                }}
                             </p>
                             <p
                                 class="mt-2 text-4xl font-semibold tracking-tight text-slate-900"
                             >
                                 {{ card.value }}
                             </p>
-                            <p class="mt-3 text-xs text-slate-500">
+                            <p class="mt-3 text-xs text-slate-700">
                                 {{ card.note }}
                             </p>
                         </div>
                         <div
                             class="rounded-lg bg-white p-3 shadow-sm"
-                            :class="card.iconColor"
+                            :class="
+                                card.glyph === 'exclamation-triangle' &&
+                                card.value === 0
+                                    ? 'text-slate-600'
+                                    : card.iconColor
+                            "
                         >
                             <AppIcon :name="card.glyph" class="h-6 w-6" />
                         </div>
@@ -227,8 +238,10 @@ function statusLabel(status: string) {
                             View all →
                         </Link>
                     </div>
-                    <p class="mb-3 text-xs text-slate-500">
-                        Items below reorder threshold
+                    <p class="mb-3 text-xs text-slate-600">
+                        Items at critical level or out of stock. Each bar shows
+                        current stock as a share of the item's beginning
+                        balance.
                     </p>
                     <div class="space-y-3">
                         <div v-for="alert in criticalAlerts" :key="alert.id">
@@ -278,7 +291,7 @@ function statusLabel(status: string) {
                     <table class="w-full text-left text-sm">
                         <thead>
                             <tr
-                                class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
+                                class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-600"
                             >
                                 <th class="pb-2 pr-4">Date</th>
                                 <th class="pb-2 pr-4">Type</th>
@@ -324,8 +337,8 @@ function statusLabel(status: string) {
                                     class="py-2 pr-4"
                                     :class="
                                         tx.type === 'receive'
-                                            ? 'text-emerald-600'
-                                            : 'text-blue-600'
+                                            ? 'text-emerald-700'
+                                            : 'text-blue-700'
                                     "
                                 >
                                     {{ tx.type === 'receive' ? '+' : '-'
