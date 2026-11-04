@@ -17,6 +17,7 @@ use App\Support\Rbac\Permission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -553,7 +554,9 @@ class ClinicMasterScheduleApiController extends Controller
                     // rejections, so they are recorded as the rejecting account.
                     $affected->update([
                         'status' => 'rejected',
-                        'rejection_note' => $closureNote,
+                        // A bulk update skips the model's 'encrypted' cast, so
+                        // encrypt here: stored plain, the note could not be read back.
+                        'rejection_note' => Crypt::encryptString($closureNote),
                         'rejected_by' => $request->user()?->clinicStaff?->id,
                     ]);
                 }

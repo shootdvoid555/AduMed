@@ -308,6 +308,31 @@ it('records the closing staff account on appointments rejected by a slot closure
         ->and($untouched->rejected_by)->toBeNull();
 
     expect($closed->rejectedBy->user->name)->toBe($user->name);
+
+    // The note was written by a bulk update, so it must still read back
+    // through the model and the snapshot.
+    expect($closed->rejection_note)->toBe('Closed that morning.');
+
+    $row = snap()['rejectedRequests']->firstWhere('id', $closed->id);
+    expect($row['rejection_note'])->toBe('Closed that morning.')
+        ->and($row['rejected_by_name'])->toBe($user->name);
+});
+
+it('reads a legacy rejection note that was stored unencrypted instead of throwing', function () {
+    $legacy = snapAppointment('rejected', now()->addDays(2)->setTime(9, 0)->toDateTimeString());
+    $fine = snapAppointment('rejected', now()->addDays(2)->setTime(9, 0)->toDateTimeString(), [
+        'rejection_note' => 'Stored through the model.',
+    ]);
+
+    // What older slot closures left behind: plain text past the encrypted cast.
+    \Illuminate\Support\Facades\DB::table('student_appointments')
+        ->where('id', $legacy->id)
+        ->update(['rejection_note' => 'Old plain note.']);
+
+    $rows = snap()['rejectedRequests'];
+
+    expect($rows->firstWhere('id', $legacy->id)['rejection_note'])->toBe('Old plain note.')
+        ->and($rows->firstWhere('id', $fine->id)['rejection_note'])->toBe('Stored through the model.');
 });
 
 it('cannot approve or reject through updateStatus, so no actor needs recording there', function () {

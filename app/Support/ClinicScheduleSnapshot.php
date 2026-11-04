@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\StudentAppointment;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,6 +24,21 @@ class ClinicScheduleSnapshot
         'created_at',
         'rejected_by',
     ];
+
+    /**
+     * The rejection note, tolerating rows whose note was stored unencrypted
+     * (older slot-closure rejects were written past the model's cast). One
+     * unreadable row must not take the whole page down, so fall back to the
+     * stored text.
+     */
+    private static function readRejectionNote(StudentAppointment $appointment): ?string
+    {
+        try {
+            return $appointment->rejection_note;
+        } catch (DecryptException) {
+            return $appointment->getRawOriginal('rejection_note');
+        }
+    }
 
     /**
      * @param  string|null  $branch  Clinic branch to scope the snapshot to. Null (global-access
@@ -50,7 +66,7 @@ class ClinicScheduleSnapshot
             'appointment_type' => $appointment->appointment_type,
             'clinic_branch' => $appointment->clinic_branch,
             'status' => $appointment->status,
-            'rejection_note' => $appointment->rejection_note,
+            'rejection_note' => self::readRejectionNote($appointment),
             'created_at' => optional($appointment->created_at)?->toIso8601String(),
             // Staff-only. This snapshot feeds the clinic staff master schedule
             // and must never be reused for a patient-facing page.
