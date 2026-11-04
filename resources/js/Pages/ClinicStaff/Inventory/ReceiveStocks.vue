@@ -280,9 +280,10 @@ function submit() {
             </form>
 
             <aside
-                class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+                id="receipt-history"
+                class="flex scroll-mt-24 flex-col self-start rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:max-h-[calc(100vh-10rem)]"
             >
-                <div class="mb-3 flex items-center justify-between">
+                <div class="mb-3 flex shrink-0 items-center justify-between">
                     <h2 class="text-sm font-semibold text-slate-900">
                         Receipt History
                     </h2>
@@ -291,7 +292,7 @@ function submit() {
                         >{{ history.length }} entries</span
                     >
                 </div>
-                <div class="space-y-4">
+                <div class="min-h-0 flex-1 space-y-4 overflow-y-auto">
                     <div
                         v-for="row in history"
                         :key="row.id"

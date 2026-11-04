@@ -252,11 +252,6 @@ function confirmTransfer() {
     </LayoutTeleport>
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
-        <p class="mb-4 text-sm text-slate-600">
-            Cross-clinic supply transfer to branch clinics. Fields marked * are
-            required.
-        </p>
-
         <div class="grid gap-4 lg:grid-cols-3">
             <form
                 class="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2 lg:col-start-1 lg:row-start-1"
@@ -458,7 +453,7 @@ function confirmTransfer() {
 
             <button
                 type="button"
-                class="w-full rounded-lg border border-dashed p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:col-span-3 lg:row-start-2"
+                class="flex min-h-11 w-full flex-col justify-start rounded-lg border border-dashed p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:col-start-3 lg:row-start-1"
                 :class="
                     transfers.length
                         ? 'border-amber-300 bg-amber-50'
@@ -560,7 +555,8 @@ function confirmTransfer() {
             </button>
             <button
                 type="button"
-                class="rounded-lg border border-slate-200 bg-white p-5 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:col-start-3 lg:row-start-1"
+                id="distribution-history"
+                class="flex min-h-11 scroll-mt-24 flex-col justify-start rounded-lg border border-slate-200 bg-white p-5 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:col-span-3 lg:row-start-2"
                 :aria-label="`View all distribution history, ${historyTotal} records`"
                 @click="showHistoryModal = true"
             >
