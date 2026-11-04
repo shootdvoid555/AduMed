@@ -92,3 +92,23 @@ it('never includes another branch\'s pending transfers or history in the JSON re
     expect($response['total'])->toBe(0);
     expect($cs)->not->toBeNull();
 });
+
+it('reports how many items are low stock on the dashboard summary', function () {
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    // threshold 10: quantity 15 is low (<= 20), 5 is critical, 50 is in stock.
+    foreach (['15' => 15, '5' => 5, '50' => 50] as $code => $quantity) {
+        InventoryItem::create([
+            'item_code' => 'LOW-'.$code, 'name' => 'Low Test '.$code, 'category' => 'Medicine', 'unit' => 'box',
+            'clinic_branch' => 'ST Clinic', 'clinic_id' => $st->id,
+            'quantity' => $quantity, 'beginning_balance' => 100, 'critical_threshold' => 10,
+        ]);
+    }
+
+    $this->actingAs($director)->get(route('inventory.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('summary.lowStockItemsCount', 1)
+            ->where('summary.criticalItemsCount', 1));
+});

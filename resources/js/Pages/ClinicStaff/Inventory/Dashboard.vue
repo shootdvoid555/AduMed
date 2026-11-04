@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
-import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
+import MetricCard from '@/Components/Analytics/MetricCard.vue';
+import { type MetricGlyphName } from '@/Components/Analytics/MetricGlyph.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -14,6 +15,7 @@ type Summary = {
     healthyItemsCount: number;
     criticalItemsCount: number;
     criticalItemNames: string[];
+    lowStockItemsCount: number;
     receivedThisMonth: number;
     distributedThisMonth: number;
 };
@@ -46,54 +48,87 @@ const props = defineProps<{
     recentTransactions: Transaction[];
 }>();
 
+const canReceiveStock = computed(
+    () => usePage().props.auth.staff?.can_receive_stock ?? false,
+);
+
 const cards = computed<
     {
+        key: string;
         label: string;
         value: number;
         note: string;
         cardBg: string;
         cardBorder: string;
         iconColor: string;
-        glyph: IconName;
+        glyph: MetricGlyphName;
+        href?: string;
+        ariaLabel: string;
     }[]
 >(() => [
     {
+        key: 'total',
         label: 'Total Items In Stock',
         value: props.summary.totalItemsInStock,
         note: `${props.summary.healthyItemsCount} items healthy · ${props.summary.criticalItemsCount} alerts`,
         cardBg: 'bg-brand-50',
         cardBorder: 'border-brand-300',
-        iconColor: 'text-brand-700',
+        iconColor: 'text-brand-300',
         glyph: 'box',
+        href: route('inventory.items.index'),
+        ariaLabel: `View all ${props.summary.totalItemsInStock} items in stock`,
     },
     {
-        label: 'Critical Stocks / Low Supplies',
+        key: 'critical',
+        label: 'Critical or Out of Stock',
         value: props.summary.criticalItemsCount,
         note: props.summary.criticalItemNames.length
             ? `${props.summary.criticalItemNames.join(', ')} · Requires immediate reorder`
             : 'No critical items right now',
         cardBg: 'bg-red-50',
         cardBorder: 'border-red-300',
-        iconColor: 'text-red-700',
+        iconColor: 'text-red-300',
         glyph: 'exclamation-triangle',
+        href: route('inventory.items.index', { status: 'critical_or_out' }),
+        ariaLabel: `View ${props.summary.criticalItemsCount} critical or out-of-stock items`,
     },
     {
+        key: 'low',
+        label: 'Low Stock',
+        value: props.summary.lowStockItemsCount,
+        note: 'Items running low, plan a reorder',
+        cardBg: 'bg-amber-50',
+        cardBorder: 'border-amber-300',
+        iconColor: 'text-amber-300',
+        glyph: 'box',
+        href: route('inventory.items.index', { status: 'low_stock' }),
+        ariaLabel: `View ${props.summary.lowStockItemsCount} low-stock items`,
+    },
+    {
+        key: 'received',
         label: 'Received Stocks (This Month)',
         value: props.summary.receivedThisMonth,
         note: 'Units received from suppliers',
         cardBg: 'bg-emerald-50',
         cardBorder: 'border-emerald-300',
-        iconColor: 'text-emerald-700',
+        iconColor: 'text-emerald-300',
         glyph: 'inbox-arrow-down',
+        href: canReceiveStock.value
+            ? `${route('inventory.receive.index')}#receipt-history`
+            : undefined,
+        ariaLabel: `View receipt history, ${props.summary.receivedThisMonth} units received this month`,
     },
     {
+        key: 'distributed',
         label: 'Distributed Supplies (This Month)',
         value: props.summary.distributedThisMonth,
         note: 'Units sent to branch clinics',
         cardBg: 'bg-slate-50',
         cardBorder: 'border-slate-300',
-        iconColor: 'text-slate-700',
+        iconColor: 'text-slate-300',
         glyph: 'truck',
+        href: `${route('inventory.distribute.index')}#distribution-history`,
+        ariaLabel: `View distribution history, ${props.summary.distributedThisMonth} units distributed this month`,
     },
 ]);
 
@@ -126,40 +161,24 @@ function statusLabel(status: string) {
 
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <div class="flex flex-col gap-4">
-            <section class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <article
+            <section
+                class="grid gap-3 md:grid-cols-2 xl:grid-cols-5"
+                aria-label="Stock summary"
+            >
+                <MetricCard
                     v-for="card in cards"
-                    :key="card.label"
-                    :class="[
-                        'rounded-lg border p-4 shadow-sm',
-                        card.cardBg,
-                        card.cardBorder,
-                    ]"
-                >
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <p
-                                class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
-                            >
-                                {{ card.label }}
-                            </p>
-                            <p
-                                class="mt-2 text-4xl font-semibold tracking-tight text-slate-900"
-                            >
-                                {{ card.value }}
-                            </p>
-                            <p class="mt-3 text-xs text-slate-500">
-                                {{ card.note }}
-                            </p>
-                        </div>
-                        <div
-                            class="rounded-lg bg-white p-3 shadow-sm"
-                            :class="card.iconColor"
-                        >
-                            <AppIcon :name="card.glyph" class="h-6 w-6" />
-                        </div>
-                    </div>
-                </article>
+                    :key="card.key"
+                    :label="card.label"
+                    :value="card.value"
+                    :note="card.note"
+                    :card-bg="card.cardBg"
+                    :card-border="card.cardBorder"
+                    :icon-color="card.iconColor"
+                    icon-box="-right-[5px] -top-[18px] h-[87px] w-[87px]"
+                    :glyph="card.glyph"
+                    :href="card.href"
+                    :aria-label="card.ariaLabel"
+                />
             </section>
 
             <section class="grid gap-4 lg:grid-cols-2">
