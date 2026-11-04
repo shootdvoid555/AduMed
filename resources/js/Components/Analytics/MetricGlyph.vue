@@ -10,7 +10,10 @@ export type MetricGlyphName =
     | 'box'
     | 'truck'
     | 'inbox-arrow-down'
-    | 'exclamation-triangle';
+    | 'exclamation-triangle'
+    | 'hourglass'
+    | 'calendar'
+    | 'no-symbol';
 
 defineProps<{ name: MetricGlyphName }>();
 </script>
@@ -187,6 +190,50 @@ defineProps<{ name: MetricGlyphName }>();
             stroke-linejoin="round"
             stroke="currentColor"
         />
+    </svg>
+
+    <svg
+        v-else-if="name === 'hourglass'"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <path d="M6 3h12M6 21h12M7 3c0 4 4 6 5 8-1 2-5 4-5 8M17 3c0 4-4 6-5 8 1 2 5 4 5 8" />
+    </svg>
+
+    <svg
+        v-else-if="name === 'calendar'"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <rect x="3.5" y="5" width="17" height="16" rx="2" />
+        <path d="M3.5 9.5h17M8 3v3.5M16 3v3.5" />
+    </svg>
+
+    <svg
+        v-else-if="name === 'no-symbol'"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="m6.2 6.2 11.6 11.6" />
     </svg>
 
     <svg

@@ -17,6 +17,7 @@ use App\Support\Rbac\Permission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -148,6 +149,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $old = $studentAppointment->status;
         $studentAppointment->status = 'approved';
+        $studentAppointment->approved_by = $request->user()?->clinicStaff?->id;
         $studentAppointment->rejection_note = 'Your appointment has been approved by clinic staff.';
         $studentAppointment->save();
 
@@ -181,6 +183,7 @@ class ClinicMasterScheduleApiController extends Controller
 
         $old = $studentAppointment->status;
         $studentAppointment->status = 'rejected';
+        $studentAppointment->rejected_by = $request->user()?->clinicStaff?->id;
         $studentAppointment->rejection_note = $data['remark'] ?? null;
         $studentAppointment->save();
 
@@ -217,13 +220,14 @@ class ClinicMasterScheduleApiController extends Controller
 
         // Taken-check and write in one transaction: two operators working the
         // same pending queue could otherwise offer one slot to two patients.
-        DB::transaction(function () use ($studentAppointment, $proposed, $data) {
+        DB::transaction(function () use ($request, $studentAppointment, $proposed, $data) {
             if (StudentAppointment::slotIsTaken($proposed, $studentAppointment->clinic_branch, $studentAppointment->id)) {
                 abort(422, 'That slot has just been taken. Pick another one.');
             }
 
             $old = $studentAppointment->status;
             $studentAppointment->status = 'rescheduled';
+            $studentAppointment->rescheduled_by = $request->user()?->clinicStaff?->id;
             $studentAppointment->proposed_scheduled_at = $proposed;
             // Never outlive the slot it is holding — an offer for Tuesday is
             // worthless on Wednesday, and the hold would strand the slot.
@@ -546,7 +550,15 @@ class ClinicMasterScheduleApiController extends Controller
                     // of never loading the rows themselves.
                     $cancelledIds = array_merge($cancelledIds, (clone $affected)->pluck('id')->all());
 
-                    $affected->update(['status' => 'rejected', 'rejection_note' => $closureNote]);
+                    // The staff member who closed the slot caused these
+                    // rejections, so they are recorded as the rejecting account.
+                    $affected->update([
+                        'status' => 'rejected',
+                        // A bulk update skips the model's 'encrypted' cast, so
+                        // encrypt here: stored plain, the note could not be read back.
+                        'rejection_note' => Crypt::encryptString($closureNote),
+                        'rejected_by' => $request->user()?->clinicStaff?->id,
+                    ]);
                 }
 
                 $availability->is_open = $isOpen;
