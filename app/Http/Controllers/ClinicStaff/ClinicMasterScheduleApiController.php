@@ -549,7 +549,13 @@ class ClinicMasterScheduleApiController extends Controller
                     // of never loading the rows themselves.
                     $cancelledIds = array_merge($cancelledIds, (clone $affected)->pluck('id')->all());
 
-                    $affected->update(['status' => 'rejected', 'rejection_note' => $closureNote]);
+                    // The staff member who closed the slot caused these
+                    // rejections, so they are recorded as the rejecting account.
+                    $affected->update([
+                        'status' => 'rejected',
+                        'rejection_note' => $closureNote,
+                        'rejected_by' => $request->user()?->clinicStaff?->id,
+                    ]);
                 }
 
                 $availability->is_open = $isOpen;

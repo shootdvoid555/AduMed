@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 afterEach(fn () => Carbon::setTestNow());
 
-function snapAppointment(string $status, string $scheduledAt, array $extra = []): StudentAppointment
+function snapAppointment(string $status, string $scheduledAt, array $extra = [], bool $exact = false): StudentAppointment
 {
     static $n = 202609000;
     $n++;
@@ -31,7 +31,7 @@ function snapAppointment(string $status, string $scheduledAt, array $extra = [])
         'id_number' => (string) $n,
         // Active slots are unique on scheduled_at, so stagger by a few seconds
         // to let one test hold several appointments on the same nominal slot.
-        'scheduled_at' => Carbon::parse($scheduledAt)->addSeconds($n % 1000)->toDateTimeString(),
+        'scheduled_at' => Carbon::parse($scheduledAt)->addSeconds($exact ? 0 : $n % 1000)->toDateTimeString(),
         'appointment_type' => 'Cleaning',
         'clinic_branch' => 'ST Clinic',
         'status' => $status,
@@ -273,4 +273,55 @@ it('never sends the acted-by columns to patient pages', function () {
             expect($leaks)->toBe([], "{$url} leaked an acted-by key");
         });
     }
+});
+
+// ---- Slot closures and updateStatus -------------------------------------------
+
+it('records the closing staff account on appointments rejected by a slot closure', function () {
+    Queue::fake();
+
+    $user = staffUser();
+    $date = now()->addDays(5)->toDateString();
+
+    \App\Models\ClinicAvailability::query()->create([
+        'date' => $date,
+        'is_open' => true,
+        'clinic_branch' => 'ST Clinic',
+        'slots' => ['09:00' => true, '11:00' => true],
+    ]);
+    // SQLite stores the cast date with a time part; the controller looks up by Y-m-d.
+    \Illuminate\Support\Facades\DB::table('clinic_availabilities')
+        ->where('date', $date.' 00:00:00')
+        ->update(['date' => $date]);
+
+    $closed = snapAppointment('pending', $date.' 09:00:00', [], true);
+    $untouched = snapAppointment('pending', $date.' 11:00:00', [], true);
+
+    $this->actingAs($user)->postJson('/clinic/availabilities/bulk?branch='.urlencode('ST Clinic'), [
+        'updates' => [['date' => $date, 'is_open' => true, 'slots' => ['11:00']]],
+        'remark' => 'Closed that morning.',
+    ])->assertOk();
+
+    expect($closed->refresh()->status)->toBe('rejected')
+        ->and($closed->rejected_by)->toBe($user->clinicStaff->id)
+        ->and($untouched->refresh()->status)->toBe('pending')
+        ->and($untouched->rejected_by)->toBeNull();
+
+    expect($closed->rejectedBy->user->name)->toBe($user->name);
+});
+
+it('cannot approve or reject through updateStatus, so no actor needs recording there', function () {
+    $user = staffUser();
+    $pending = snapAppointment('pending', now()->addDays(2)->setTime(9, 0)->toDateTimeString());
+    $approved = snapAppointment('approved', now()->addDays(2)->setTime(9, 0)->toDateTimeString());
+
+    // pending -> approved is not an allowed transition on this endpoint.
+    $this->actingAs($user)->patchJson("/clinic/appointments/{$pending->id}/status", ['status' => 'approved'])->assertStatus(409);
+    // rejected is not an accepted value at all.
+    $this->actingAs($user)->patchJson("/clinic/appointments/{$pending->id}/status", ['status' => 'rejected'])->assertStatus(422);
+    $this->actingAs($user)->patchJson("/clinic/appointments/{$approved->id}/status", ['status' => 'approved'])->assertStatus(409);
+
+    expect($pending->refresh()->status)->toBe('pending')
+        ->and($pending->approved_by)->toBeNull()
+        ->and($pending->rejected_by)->toBeNull();
 });
