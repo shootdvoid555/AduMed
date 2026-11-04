@@ -4,10 +4,13 @@ import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
+import ItemRecordRow from '@/Components/Inventory/ItemRecordRow.vue';
+import StockLevelBar from '@/Components/Inventory/StockLevelBar.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
+import SideSheet from '@/Components/SideSheet.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
@@ -566,7 +569,8 @@ async function openView(item: Item) {
                 </table>
             </div>
 
-            <div v-else class="overflow-x-auto">
+            <template v-else>
+            <div class="hidden overflow-x-auto xl:block">
                 <table class="w-full text-left text-sm">
                     <thead>
                         <tr
@@ -734,6 +738,63 @@ async function openView(item: Item) {
                     </tbody>
                 </table>
             </div>
+
+            <ul class="space-y-2 xl:hidden">
+                <ItemRecordRow
+                    v-for="item in filteredItems"
+                    :key="item.id"
+                    :name="item.name"
+                    :code="item.item_code"
+                    :category="item.category"
+                    :unit="item.unit"
+                    :branch="isGlobal ? (item.clinic_branch ?? 'Shared') : null"
+                    :status-label="statusLabel(item.status)"
+                    :status-tone="statusTone(item.status)"
+                    :quantity="item.quantity"
+                    :beginning-balance="item.beginning_balance"
+                    :percent="percentage(item)"
+                    :expiry="item.nearest_batch?.expiry_date ?? null"
+                    :extra-batches="item.batch_count - 1"
+                    @click="openView(item)"
+                    @keydown.enter.self="openView(item)"
+                    @keydown.space.self.prevent="openView(item)"
+                >
+                    <template #actions>
+                        <button
+                            type="button"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+                            title="History"
+                            :aria-label="`View history of ${item.name}`"
+                            @click.stop="router.visit(route('inventory.items.history', item.id))"
+                        >
+                            <AppIcon name="document" class="h-5 w-5" />
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+                            :aria-label="`Edit ${item.name}`"
+                            @click.stop="openEdit(item)"
+                        >
+                            <AppIcon name="pencil" class="h-5 w-5" />
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700"
+                            :aria-label="`Delete ${item.name}`"
+                            @click.stop="startDestroyItem(item)"
+                        >
+                            <AppIcon name="x-circle" class="h-5 w-5" />
+                        </button>
+                    </template>
+                </ItemRecordRow>
+                <li
+                    v-if="!filteredItems.length"
+                    class="py-6 text-center text-sm text-slate-600"
+                >
+                    No items match your filters.
+                </li>
+            </ul>
+            </template>
 
             <p class="mt-4 text-xs text-slate-600">
                 Showing {{ filteredItems.length }} of {{ items.length }} items
@@ -1037,172 +1098,202 @@ async function openView(item: Item) {
         </form>
     </Modal>
 
-    <Modal :show="showViewModal" max-width="lg" @close="showViewModal = false">
-        <div class="bg-brand-700 px-6 py-4 text-white">
-            <h2 class="text-lg font-semibold">Item Details</h2>
-        </div>
-        <div v-if="viewingItem" class="space-y-4 p-6">
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+    <SideSheet
+        :show="showViewModal"
+        aria-labelledby="item-sheet-title"
+        @close="showViewModal = false"
+    >
+        <div v-if="viewingItem" class="flex min-h-full flex-col">
+            <header
+                class="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4"
+            >
+                <div class="min-w-0">
+                    <h2
+                        id="item-sheet-title"
+                        class="text-xl font-semibold text-ink"
                     >
-                        Item Code
-                    </p>
-                    <p class="mt-1 font-mono text-sm text-slate-800">
-                        {{ viewingItem.item_code }}
-                    </p>
-                </div>
-                <div>
+                        {{ viewingItem.name }}
+                    </h2>
                     <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+                        class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-700"
                     >
-                        Category
-                    </p>
-                    <p class="mt-1">
+                        <span class="font-mono">{{ viewingItem.item_code }}</span>
                         <span
-                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                             >{{ viewingItem.category }}</span
                         >
-                    </p>
-                </div>
-            </div>
-            <div>
-                <p
-                    class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-                >
-                    Item Name
-                </p>
-                <p class="mt-1 text-sm font-medium text-slate-800">
-                    {{ viewingItem.name }}
-                </p>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-                    >
-                        Unit
-                    </p>
-                    <p class="mt-1 text-sm text-slate-800">
-                        {{ viewingItem.unit ?? '—' }}
-                    </p>
-                </div>
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-                    >
-                        Status
-                    </p>
-                    <p class="mt-1">
                         <StatusBadge :tone="statusTone(viewingItem.status)">{{
                             statusLabel(viewingItem.status)
                         }}</StatusBadge>
                     </p>
                 </div>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-                    >
-                        Beginning Balance
-                    </p>
-                    <p class="mt-1 text-sm text-slate-800">
-                        {{ viewingItem.beginning_balance }}
-                    </p>
-                </div>
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-                    >
-                        Current Balance
-                    </p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ viewingItem.quantity }}
-                    </p>
-                </div>
-                <div>
-                    <p
-                        class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-                    >
-                        Critical Threshold
-                    </p>
-                    <p class="mt-1 text-sm text-slate-800">
-                        {{ viewingItem.critical_threshold }}
-                    </p>
-                </div>
-            </div>
-
-            <div class="border-t border-slate-100 pt-4">
-                <p
-                    class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600"
-                >
-                    Batches
-                </p>
-                <p
-                    v-if="loadingBatches && !batchesByItemId[viewingItem.id]"
-                    class="text-xs text-slate-500"
-                >
-                    Loading batches...
-                </p>
-                <table
-                    v-else-if="batchesByItemId[viewingItem.id]?.length"
-                    class="w-full text-left text-xs"
-                >
-                    <thead>
-                        <tr
-                            class="text-xs uppercase tracking-wide text-slate-600"
-                        >
-                            <th class="pb-1 pr-4">Batch #</th>
-                            <th class="pb-1 pr-4">Expiry Date</th>
-                            <th class="pb-1 pr-4">Qty Remaining</th>
-                            <th class="pb-1 pr-4">Qty Received</th>
-                            <th class="pb-1 pr-4">Supplier</th>
-                            <th class="pb-1">Received On</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="batch in batchesByItemId[viewingItem.id]"
-                            :key="batch.id"
-                            class="text-slate-600"
-                        >
-                            <td class="py-1 pr-4 font-mono">
-                                {{ batch.batch_number ?? '—' }}
-                            </td>
-                            <td class="py-1 pr-4">
-                                {{ batch.expiry_date ?? 'N/A' }}
-                            </td>
-                            <td class="py-1 pr-4 font-semibold">
-                                {{ batch.quantity_remaining }}
-                            </td>
-                            <td class="py-1 pr-4">
-                                {{ batch.quantity_received }}
-                            </td>
-                            <td class="py-1 pr-4">
-                                {{ batch.supplier_name ?? '—' }}
-                            </td>
-                            <td class="py-1">{{ batch.received_on }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p v-else class="text-xs text-slate-500">
-                    No active batches for this item.
-                </p>
-            </div>
-
-            <div class="flex justify-end pt-2">
                 <button
                     type="button"
-                    class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    autofocus
+                    aria-label="Close item details"
+                    class="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
                     @click="showViewModal = false"
                 >
-                    Close
+                    <AppIcon name="x-mark" class="h-6 w-6" />
                 </button>
+            </header>
+
+            <div class="flex-1 space-y-6 px-6 py-5">
+                <section>
+                    <p class="text-sm font-medium text-slate-700">
+                        Current balance
+                    </p>
+                    <p class="mt-1 flex items-baseline gap-2">
+                        <span
+                            class="text-4xl font-semibold tabular-nums text-ink"
+                            >{{ viewingItem.quantity }}</span
+                        >
+                        <span class="text-base text-slate-700">{{
+                            viewingItem.unit ?? 'units'
+                        }}</span>
+                    </p>
+                    <StockLevelBar
+                        class="mt-3"
+                        size="md"
+                        :percent="percentage(viewingItem)"
+                        :tone="statusTone(viewingItem.status)"
+                        label="Current stock as a share of beginning balance"
+                    />
+                    <p class="mt-2 text-sm text-slate-700">
+                        {{ percentage(viewingItem) }}% of beginning balance
+                        · Critical threshold
+                        {{ viewingItem.critical_threshold }}
+                    </p>
+                </section>
+
+                <dl class="grid grid-cols-3 gap-4 border-t border-slate-100 pt-5">
+                    <div>
+                        <dt class="text-xs font-medium text-slate-700">
+                            Beginning balance
+                        </dt>
+                        <dd class="mt-1 text-sm text-ink">
+                            {{ viewingItem.beginning_balance }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-slate-700">Unit</dt>
+                        <dd class="mt-1 text-sm text-ink">
+                            {{ viewingItem.unit ?? '—' }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-slate-700">Branch</dt>
+                        <dd class="mt-1 text-sm text-ink">
+                            {{ viewingItem.clinic_branch ?? 'Shared' }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <section class="border-t border-slate-100 pt-5">
+                    <h3 class="mb-2 text-sm font-semibold text-ink">Batches</h3>
+                    <p
+                        v-if="loadingBatches && !batchesByItemId[viewingItem.id]"
+                        class="text-sm text-slate-700"
+                    >
+                        Loading batches...
+                    </p>
+                    <div
+                        v-else-if="batchesByItemId[viewingItem.id]?.length"
+                        class="overflow-x-auto"
+                    >
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr
+                                    class="border-b border-slate-200 text-xs font-medium text-slate-700"
+                                >
+                                    <th class="py-2 pr-3">Expiry</th>
+                                    <th class="py-2 pr-3">Batch</th>
+                                    <th class="py-2 pr-3">Remaining</th>
+                                    <th class="py-2 pr-3">Received</th>
+                                    <th class="py-2 pr-3">Supplier</th>
+                                    <th class="py-2">Received on</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="batch in batchesByItemId[viewingItem.id]"
+                                    :key="batch.id"
+                                    class="border-b border-slate-100 align-top text-slate-800"
+                                >
+                                    <td class="py-2 pr-3">
+                                        <span class="whitespace-nowrap">{{
+                                            batch.expiry_date ?? 'No expiry'
+                                        }}</span>
+                                        <span
+                                            v-if="
+                                                batch.expiry_date &&
+                                                batch.expiry_date <
+                                                    new Date().toLocaleDateString(
+                                                        'en-CA',
+                                                    )
+                                            "
+                                            class="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800"
+                                            >Expired</span
+                                        >
+                                    </td>
+                                    <td class="py-2 pr-3 font-mono text-xs">
+                                        {{ batch.batch_number ?? '—' }}
+                                    </td>
+                                    <td class="py-2 pr-3 font-semibold">
+                                        <span
+                                            v-if="batch.quantity_remaining === 0"
+                                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700"
+                                            >0 left</span
+                                        >
+                                        <template v-else>{{
+                                            batch.quantity_remaining
+                                        }}</template>
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                        {{ batch.quantity_received }}
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                        {{ batch.supplier_name ?? '—' }}
+                                    </td>
+                                    <td class="py-2 whitespace-nowrap">
+                                        {{ batch.received_on }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p v-else class="text-sm text-slate-700">
+                        No active batches for this item.
+                    </p>
+                </section>
             </div>
+
+            <footer
+                class="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white px-6 py-3"
+            >
+                <SecondaryButton
+                    class="min-h-11"
+                    @click="router.visit(route('inventory.items.history', viewingItem.id))"
+                >
+                    <AppIcon name="document" class="mr-1.5 h-4 w-4" />
+                    History
+                </SecondaryButton>
+                <SecondaryButton class="min-h-11" @click="showViewModal = false">
+                    Close
+                </SecondaryButton>
+                <PrimaryButton
+                    class="min-h-11"
+                    @click="
+                        showViewModal = false;
+                        viewingItem && openEdit(viewingItem);
+                    "
+                >
+                    <AppIcon name="pencil" class="mr-1.5 h-4 w-4" />
+                    Edit
+                </PrimaryButton>
+            </footer>
         </div>
-    </Modal>
+    </SideSheet>
 
     <ConfirmDialog
         :show="confirmingDeleteItem !== null"
