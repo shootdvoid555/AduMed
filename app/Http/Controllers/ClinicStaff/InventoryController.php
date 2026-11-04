@@ -118,6 +118,9 @@ class InventoryController extends Controller
                 'healthyItemsCount' => $items->count() - $criticalItems->count(),
                 'criticalItemsCount' => $criticalItems->count(),
                 'criticalItemNames' => $criticalItems->pluck('name')->take(3)->all(),
+                'lowStockItemsCount' => $items->filter(
+                    fn (InventoryItem $item) => $item->statusLabel() === 'low_stock',
+                )->count(),
                 'receivedThisMonth' => $receivedThisMonth,
                 'distributedThisMonth' => $distributedThisMonth,
             ],

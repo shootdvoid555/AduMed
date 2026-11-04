@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import StatTile from '@/Components/Inventory/StatTile.vue';
-import StockLevelBar from '@/Components/Inventory/StockLevelBar.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
-import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
+import MetricCard from '@/Components/Analytics/MetricCard.vue';
+import { type MetricGlyphName } from '@/Components/Analytics/MetricGlyph.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -16,6 +15,7 @@ type Summary = {
     healthyItemsCount: number;
     criticalItemsCount: number;
     criticalItemNames: string[];
+    lowStockItemsCount: number;
     receivedThisMonth: number;
     distributedThisMonth: number;
 };
@@ -48,54 +48,87 @@ const props = defineProps<{
     recentTransactions: Transaction[];
 }>();
 
+const canReceiveStock = computed(
+    () => usePage().props.auth.staff?.can_receive_stock ?? false,
+);
+
 const cards = computed<
     {
+        key: string;
         label: string;
         value: number;
         note: string;
         cardBg: string;
         cardBorder: string;
         iconColor: string;
-        glyph: IconName;
+        glyph: MetricGlyphName;
+        href?: string;
+        ariaLabel: string;
     }[]
 >(() => [
     {
+        key: 'total',
         label: 'Total Items In Stock',
         value: props.summary.totalItemsInStock,
         note: `${props.summary.healthyItemsCount} items healthy · ${props.summary.criticalItemsCount} alerts`,
         cardBg: 'bg-brand-50',
         cardBorder: 'border-brand-300',
-        iconColor: 'text-brand-700',
+        iconColor: 'text-brand-300',
         glyph: 'box',
+        href: route('inventory.items.index'),
+        ariaLabel: `View all ${props.summary.totalItemsInStock} items in stock`,
     },
     {
-        label: 'Critical Stocks / Low Supplies',
+        key: 'critical',
+        label: 'Critical or Out of Stock',
         value: props.summary.criticalItemsCount,
         note: props.summary.criticalItemNames.length
             ? `${props.summary.criticalItemNames.join(', ')} · Requires immediate reorder`
             : 'No critical items right now',
         cardBg: 'bg-red-50',
         cardBorder: 'border-red-300',
-        iconColor: 'text-red-700',
+        iconColor: 'text-red-300',
         glyph: 'exclamation-triangle',
+        href: route('inventory.items.index', { status: 'critical_or_out' }),
+        ariaLabel: `View ${props.summary.criticalItemsCount} critical or out-of-stock items`,
     },
     {
+        key: 'low',
+        label: 'Low Stock',
+        value: props.summary.lowStockItemsCount,
+        note: 'Items running low, plan a reorder',
+        cardBg: 'bg-amber-50',
+        cardBorder: 'border-amber-300',
+        iconColor: 'text-amber-300',
+        glyph: 'box',
+        href: route('inventory.items.index', { status: 'low_stock' }),
+        ariaLabel: `View ${props.summary.lowStockItemsCount} low-stock items`,
+    },
+    {
+        key: 'received',
         label: 'Received Stocks (This Month)',
         value: props.summary.receivedThisMonth,
         note: 'Units received from suppliers',
         cardBg: 'bg-emerald-50',
         cardBorder: 'border-emerald-300',
-        iconColor: 'text-emerald-700',
+        iconColor: 'text-emerald-300',
         glyph: 'inbox-arrow-down',
+        href: canReceiveStock.value
+            ? `${route('inventory.receive.index')}#receipt-history`
+            : undefined,
+        ariaLabel: `View receipt history, ${props.summary.receivedThisMonth} units received this month`,
     },
     {
+        key: 'distributed',
         label: 'Distributed Supplies (This Month)',
         value: props.summary.distributedThisMonth,
         note: 'Units sent to branch clinics',
         cardBg: 'bg-slate-50',
         cardBorder: 'border-slate-300',
-        iconColor: 'text-slate-700',
+        iconColor: 'text-slate-300',
         glyph: 'truck',
+        href: `${route('inventory.distribute.index')}#distribution-history`,
+        ariaLabel: `View distribution history, ${props.summary.distributedThisMonth} units distributed this month`,
     },
 ]);
 
@@ -120,7 +153,7 @@ function statusLabel(status: string) {
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1
-            class="truncate text-xl font-bold tracking-tight text-ink sm:text-[28px]"
+            class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]"
         >
             Inventory Dashboard
         </h1>
@@ -129,101 +162,28 @@ function statusLabel(status: string) {
     <div class="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
         <div class="flex flex-col gap-4">
             <section
+                class="grid gap-3 md:grid-cols-2 xl:grid-cols-5"
                 aria-label="Stock summary"
-                class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 shadow-sm xl:grid-cols-4"
             >
-                <StatTile
+                <MetricCard
                     v-for="card in cards"
-                    :key="card.label"
-                    :label="
-                        card.glyph === 'exclamation-triangle'
-                            ? 'Critical or Out of Stock'
-                            : card.label
-                    "
+                    :key="card.key"
+                    :label="card.label"
                     :value="card.value"
                     :note="card.note"
+                    :card-bg="card.cardBg"
+                    :card-border="card.cardBorder"
+                    :icon-color="card.iconColor"
+                    icon-box="-right-[5px] -top-[18px] h-[87px] w-[87px]"
                     :glyph="card.glyph"
-                    :tone="
-                        card.glyph === 'exclamation-triangle' &&
-                        card.value > 0
-                            ? 'danger'
-                            : 'neutral'
-                    "
+                    :href="card.href"
+                    :aria-label="card.ariaLabel"
                 />
             </section>
 
-            <section class="grid gap-4 xl:grid-cols-5">
+            <section class="grid gap-4 lg:grid-cols-2">
                 <article
-                    class="rounded-lg border border-slate-300 bg-white p-5 shadow-sm xl:col-span-3"
-                >
-                    <div class="mb-1 flex items-center justify-between gap-3">
-                        <h2
-                            class="flex items-center gap-2 text-lg font-semibold text-ink"
-                        >
-                            Critical Stock Alerts
-                            <span
-                                class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800"
-                                >{{ criticalAlerts.length }}</span
-                            >
-                        </h2>
-                        <Link
-                            :href="route('inventory.items.index')"
-                            class="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:text-brand-800"
-                        >
-                            View all →
-                        </Link>
-                    </div>
-                    <p class="mb-4 text-xs text-slate-600">
-                        Items at critical level or out of stock. Each bar shows
-                        current stock as a share of the item's beginning
-                        balance.
-                    </p>
-                    <ul class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-                        <li v-for="alert in criticalAlerts" :key="alert.id">
-                            <div
-                                class="mb-1 flex items-center justify-between gap-2 text-sm"
-                            >
-                                <span class="font-medium text-slate-900">{{
-                                    alert.name
-                                }}</span>
-                                <StatusBadge
-                                    :tone="statusTone(alert.status)"
-                                    >{{ statusLabel(alert.status) }}</StatusBadge
-                                >
-                            </div>
-                            <p class="mb-1 text-sm text-slate-700">
-                                <span class="font-semibold text-slate-900">{{
-                                    alert.quantity
-                                }}</span>
-                                of {{ alert.beginning_balance }}
-                                {{ alert.unit }}
-                            </p>
-                            <StockLevelBar
-                                :percent="
-                                    alert.beginning_balance
-                                        ? Math.min(
-                                              100,
-                                              (alert.quantity /
-                                                  alert.beginning_balance) *
-                                                  100,
-                                          )
-                                        : 0
-                                "
-                                :tone="statusTone(alert.status)"
-                                label="Current stock as a share of beginning balance"
-                            />
-                        </li>
-                    </ul>
-                    <p
-                        v-if="!criticalAlerts.length"
-                        class="text-sm text-slate-600"
-                    >
-                        No critical alerts. Stock levels look healthy.
-                    </p>
-                </article>
-
-                <article
-                    class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2"
+                    class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
                 >
                     <div class="mb-4 flex items-center justify-between">
                         <div>
@@ -267,6 +227,59 @@ function statusLabel(status: string) {
                         No distributions recorded in the last 30 days.
                     </p>
                 </article>
+
+                <article
+                    class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+                >
+                    <div class="mb-4 flex items-center justify-between">
+                        <h2 class="text-base font-semibold text-slate-900">
+                            Critical Stock Alerts
+                            <span
+                                class="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700"
+                                >{{ criticalAlerts.length }}</span
+                            >
+                        </h2>
+                        <Link
+                            :href="route('inventory.items.index')"
+                            class="text-sm font-semibold text-brand-700 hover:text-brand-800"
+                        >
+                            View all →
+                        </Link>
+                    </div>
+                    <p class="mb-3 text-xs text-slate-500">
+                        Items below reorder threshold
+                    </p>
+                    <div class="space-y-3">
+                        <div v-for="alert in criticalAlerts" :key="alert.id">
+                            <div
+                                class="mb-1 flex items-center justify-between text-sm"
+                            >
+                                <span class="font-medium text-slate-700">{{
+                                    alert.name
+                                }}</span>
+                                <StatusBadge :tone="statusTone(alert.status)">{{ statusLabel(alert.status) }}</StatusBadge>
+                            </div>
+                            <p class="text-xs text-slate-500">
+                                {{ alert.quantity }} /
+                                {{ alert.beginning_balance }} {{ alert.unit }}
+                            </p>
+                            <div class="mt-1 h-1.5 rounded-full bg-slate-100">
+                                <div
+                                    class="h-1.5 rounded-full bg-red-500"
+                                    :style="{
+                                        width: `${alert.beginning_balance ? Math.min(100, (alert.quantity / alert.beginning_balance) * 100) : 0}%`,
+                                    }"
+                                />
+                            </div>
+                        </div>
+                        <p
+                            v-if="!criticalAlerts.length"
+                            class="text-sm text-slate-500"
+                        >
+                            No critical alerts. Stock levels look healthy.
+                        </p>
+                    </div>
+                </article>
             </section>
 
             <section
@@ -284,7 +297,7 @@ function statusLabel(status: string) {
                     <table class="w-full text-left text-sm">
                         <thead>
                             <tr
-                                class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-600"
+                                class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"
                             >
                                 <th class="pb-2 pr-4">Date</th>
                                 <th class="pb-2 pr-4">Type</th>
@@ -330,8 +343,8 @@ function statusLabel(status: string) {
                                     class="py-2 pr-4"
                                     :class="
                                         tx.type === 'receive'
-                                            ? 'text-emerald-700'
-                                            : 'text-blue-700'
+                                            ? 'text-emerald-600'
+                                            : 'text-blue-600'
                                     "
                                 >
                                     {{ tx.type === 'receive' ? '+' : '-'

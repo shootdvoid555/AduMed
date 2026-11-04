@@ -16,6 +16,7 @@ import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { statusTone } from '@/statusTones';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { statusFromQuery } from '@/inventoryStatusPreset';
 import { computed, ref } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -103,11 +104,19 @@ const categories = [
     'Equipment',
     'PPE',
 ];
-const statuses = ['All', 'In Stock or Low Stock', 'Critical', 'Out of Stock'];
+const statuses = [
+    'All',
+    'In Stock or Low Stock',
+    'Low Stock',
+    'Critical',
+    'Critical or Out of Stock',
+    'Out of Stock',
+];
 
 const search = ref('');
 const categoryFilter = ref('All');
-const statusFilter = ref('All');
+// A dashboard card can link here with ?status=... (see inventoryStatusPreset).
+const statusFilter = ref(statusFromQuery(window.location.search));
 const branchFilter = ref<number | null | 'All'>('All');
 const viewMode = ref<'branch' | 'item'>('branch');
 
@@ -128,7 +137,11 @@ const filteredItems = computed(() => {
             statusFilter.value === 'All' ||
             (statusFilter.value === 'In Stock or Low Stock' &&
                 (item.status === 'in_stock' || item.status === 'low_stock')) ||
+            (statusFilter.value === 'Low Stock' && item.status === 'low_stock') ||
             (statusFilter.value === 'Critical' && item.status === 'critical') ||
+            (statusFilter.value === 'Critical or Out of Stock' &&
+                (item.status === 'critical' ||
+                    item.status === 'out_of_stock')) ||
             (statusFilter.value === 'Out of Stock' &&
                 item.status === 'out_of_stock');
 

@@ -12,6 +12,8 @@ import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { statusTone } from '@/statusTones';
 import { Head, useForm } from '@inertiajs/vue3';
+import PaginationBar from '@/Components/Inventory/PaginationBar.vue';
+import { HISTORY_PAGE_SIZE, pageCountFor, paginate } from '@/paginate';
 import { computed, ref } from 'vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -77,6 +79,12 @@ const newBalance = computed(() => {
     if (!selectedItem.value || !form.quantity) return null;
     return selectedItem.value.quantity + Number(form.quantity);
 });
+
+const historyPage = ref(1);
+const historyPageCount = computed(() =>
+    pageCountFor(props.history.length, HISTORY_PAGE_SIZE),
+);
+const pagedHistory = computed(() => paginate(props.history, historyPage.value));
 
 const confirmingReceive = ref(false);
 
@@ -280,9 +288,10 @@ function submit() {
             </form>
 
             <aside
-                class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+                id="receipt-history"
+                class="flex scroll-mt-24 flex-col self-start rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:max-h-[calc(100vh-10rem)]"
             >
-                <div class="mb-3 flex items-center justify-between">
+                <div class="mb-3 flex shrink-0 items-center justify-between">
                     <h2 class="text-sm font-semibold text-slate-900">
                         Receipt History
                     </h2>
@@ -291,9 +300,9 @@ function submit() {
                         >{{ history.length }} entries</span
                     >
                 </div>
-                <div class="space-y-4">
+                <div class="min-h-0 flex-1 space-y-4 overflow-y-auto">
                     <div
-                        v-for="row in history"
+                        v-for="row in pagedHistory"
                         :key="row.id"
                         class="border-b border-slate-50 pb-3 last:border-0"
                     >
@@ -330,6 +339,11 @@ function submit() {
                         No receipts logged yet.
                     </p>
                 </div>
+                <PaginationBar
+                    v-if="historyPageCount > 1"
+                    v-model:page="historyPage"
+                    :page-count="historyPageCount"
+                />
             </aside>
         </div>
     </div>

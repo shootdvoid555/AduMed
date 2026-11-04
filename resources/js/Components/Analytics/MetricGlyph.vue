@@ -6,7 +6,11 @@ export type MetricGlyphName =
     | 'wave-signal'
     | 'triangle-alert'
     | 'trend-up'
-    | 'users';
+    | 'users'
+    | 'box'
+    | 'truck'
+    | 'inbox-arrow-down'
+    | 'exclamation-triangle';
 
 defineProps<{ name: MetricGlyphName }>();
 </script>
@@ -101,6 +105,84 @@ defineProps<{ name: MetricGlyphName }>();
         <path
             d="M111.5 59.5V50.5C111.5 41.05 111.5 36.35 108.6 33.4C105.65 30.5 100.95 30.5 91.5 30.5H82.55"
             stroke-width="7.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke="currentColor"
+        />
+    </svg>
+
+    <svg
+        v-else-if="name === 'box'"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <path
+            d="M21 7.5l-9-4.5-9 4.5m18 0l-9 4.5m9-4.5v9l-9 4.5m0-9L3 7.5m9 4.5v9M3 7.5v9l9 4.5"
+            stroke-width="1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke="currentColor"
+        />
+    </svg>
+
+    <svg
+        v-else-if="name === 'truck'"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <path
+            d="M3 5.25h11.25v10.5H3zM14.25 9h3.75l3 3.75v3H14.25"
+            stroke-width="1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke="currentColor"
+        />
+        <path
+            d="M7.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17.25 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"
+            stroke-width="1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke="currentColor"
+        />
+    </svg>
+
+    <svg
+        v-else-if="name === 'inbox-arrow-down'"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <path
+            d="M3 13.5l2.25-8.25h13.5L21 13.5v5.25H3zM3 13.5h5.25a1.5 1.5 0 001.5 1.5h4.5a1.5 1.5 0 001.5-1.5H21"
+            stroke-width="1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke="currentColor"
+        />
+        <path
+            d="M12 5.25v6m0 0l-2.25-2.25M12 11.25l2.25-2.25"
+            stroke-width="1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke="currentColor"
+        />
+    </svg>
+
+    <svg
+        v-else-if="name === 'exclamation-triangle'"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <path
+            d="M12 9v4.5m0 3.75h.008M10.29 3.86L1.82 18a1.5 1.5 0 001.29 2.25h17.78A1.5 1.5 0 0022.18 18L13.71 3.86a1.5 1.5 0 00-3.42 0z"
+            stroke-width="1"
             stroke-linecap="round"
             stroke-linejoin="round"
             stroke="currentColor"

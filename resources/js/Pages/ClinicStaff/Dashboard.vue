@@ -6,14 +6,12 @@ import AttackRateAlertDetail from '@/Components/Analytics/AttackRateAlertDetail.
 import CasesDetail from '@/Components/Analytics/CasesDetail.vue';
 import ConsultationsTodayDetail from '@/Components/Analytics/ConsultationsTodayDetail.vue';
 import DrillThroughModal from '@/Components/Analytics/DrillThroughModal.vue';
-import MetricGlyph, {
-    type MetricGlyphName,
-} from '@/Components/Analytics/MetricGlyph.vue';
+import MetricCard from '@/Components/Analytics/MetricCard.vue';
+import { type MetricGlyphName } from '@/Components/Analytics/MetricGlyph.vue';
 import OutbreakStatusStrip from '@/Components/Analytics/OutbreakStatusStrip.vue';
 import SymptomClustersCard, {
     type Cluster,
 } from '@/Components/Analytics/SymptomClustersCard.vue';
-import WidgetInfo from '@/Components/Analytics/WidgetInfo.vue';
 import CasesByAffiliationCard, {
     type AffiliationCase,
 } from '@/Components/CasesByAffiliationCard.vue';
@@ -386,98 +384,37 @@ const activeStaffCard = computed(() => ({
                 <!-- Clickable cards. The whole card is the click target (the button
                      stretches over it); the info icon sits above it so it keeps its
                      own tooltip. Hover and keyboard focus lift the card slightly. -->
-                <article
+                <MetricCard
                     v-for="card in metricCards"
                     :key="card.key"
-                    :class="[
-                        'relative flex min-h-[121px] flex-col rounded-[10px] border px-3 py-[17px] text-[#6e7191] shadow-sm',
-                        'transition duration-200 ease-out',
-                        'hover:z-10 hover:scale-[1.03] hover:shadow-md',
-                        'focus-within:z-10 focus-within:scale-[1.03] focus-within:shadow-md',
-                        'active:scale-100',
-                        'motion-reduce:transform-none motion-reduce:transition-none',
-                        card.cardBg,
-                        card.cardBorder,
-                    ]"
-                >
-                    <div
-                        class="pointer-events-none absolute inset-0 overflow-hidden rounded-[10px]"
-                        aria-hidden="true"
-                    >
-                        <MetricGlyph
-                            :name="card.glyph"
-                            :class="['absolute', card.iconBox, card.iconColor]"
-                        />
-                    </div>
-                    <div class="relative flex items-start gap-1">
-                        <p
-                            class="text-sm leading-[1.15] tracking-[-0.025em] text-[#6e7191]"
-                        >
-                            {{ card.label }}
-                        </p>
-                        <span class="relative z-10 mt-0.5 shrink-0">
-                            <WidgetInfo
-                                :label="card.infoLabel"
-                                :source="card.source"
-                                >{{ card.info }}</WidgetInfo
-                            >
-                        </span>
-                    </div>
-                    <button
-                        type="button"
-                        class="mt-1.5 w-full flex-1 cursor-pointer text-left after:absolute after:inset-0 after:rounded-[10px] focus:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-500"
-                        :aria-label="`${card.label}: ${card.value}${card.suffix ?? ''}. ${card.actionLabel}`"
-                        @click="card.action()"
-                    >
-                        <p
-                            class="text-[40px] font-semibold leading-[1.15] tracking-[-0.025em] text-[#6e7191]"
-                        >
-                            {{ card.value }}{{ card.suffix ?? '' }}
-                        </p>
-                        <p class="mt-1 text-[11px] leading-snug text-[#6e7191]">
-                            {{ card.note }}
-                        </p>
-                    </button>
-                </article>
+                    :label="card.label"
+                    :value="card.value"
+                    :suffix="card.suffix"
+                    :note="card.note"
+                    :source="card.source"
+                    :info="card.info"
+                    :info-label="card.infoLabel"
+                    :card-bg="card.cardBg"
+                    :card-border="card.cardBorder"
+                    :icon-color="card.iconColor"
+                    :icon-box="card.iconBox"
+                    :glyph="card.glyph"
+                    :action="card.action"
+                    :action-label="card.actionLabel"
+                />
 
                 <!-- Active Staff has no drill destination, so it gets the same look
                      but no hover lift: motion would suggest it can be clicked. -->
-                <article
-                    :class="[
-                        'relative flex min-h-[121px] flex-col rounded-[10px] border px-3 py-[17px] text-[#6e7191] shadow-sm',
-                        activeStaffCard.cardBg,
-                        activeStaffCard.cardBorder,
-                    ]"
-                >
-                    <div
-                        class="pointer-events-none absolute inset-0 overflow-hidden rounded-[10px]"
-                        aria-hidden="true"
-                    >
-                        <MetricGlyph
-                            :name="activeStaffCard.glyph"
-                            :class="[
-                                'absolute',
-                                activeStaffCard.iconBox,
-                                activeStaffCard.iconColor,
-                            ]"
-                        />
-                    </div>
-                    <p
-                        class="relative text-sm leading-[1.15] tracking-[-0.025em] text-[#6e7191]"
-                    >
-                        {{ activeStaffCard.label }}
-                    </p>
-                    <div class="relative mt-1.5">
-                        <p
-                            class="text-[40px] font-semibold leading-[1.15] tracking-[-0.025em] text-[#6e7191]"
-                        >
-                            {{ activeStaffCard.value }}
-                        </p>
-                        <p class="mt-1 text-[11px] leading-snug text-[#6e7191]">
-                            {{ activeStaffCard.note }}
-                        </p>
-                    </div>
-                </article>
+                <MetricCard
+                    :label="activeStaffCard.label"
+                    :value="activeStaffCard.value"
+                    :note="activeStaffCard.note"
+                    :card-bg="activeStaffCard.cardBg"
+                    :card-border="activeStaffCard.cardBorder"
+                    :icon-color="activeStaffCard.iconColor"
+                    :icon-box="activeStaffCard.iconBox"
+                    :glyph="activeStaffCard.glyph"
+                />
             </section>
 
             <section>
