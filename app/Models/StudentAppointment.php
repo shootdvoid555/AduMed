@@ -44,6 +44,9 @@ class StudentAppointment extends Model
         'status',
         'completed_by',
         'completed_at',
+        'approved_by',
+        'rejected_by',
+        'rescheduled_by',
         'reminder_sent_at',
         'rejection_note',
         'consultation_vitals',
@@ -154,6 +157,21 @@ class StudentAppointment extends Model
     public function completedBy(): BelongsTo
     {
         return $this->belongsTo(ClinicStaff::class, 'completed_by')->withTrashed();
+    }
+
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(ClinicStaff::class, 'approved_by')->withTrashed();
+    }
+
+    public function rejectedBy(): BelongsTo
+    {
+        return $this->belongsTo(ClinicStaff::class, 'rejected_by')->withTrashed();
+    }
+
+    public function rescheduledBy(): BelongsTo
+    {
+        return $this->belongsTo(ClinicStaff::class, 'rescheduled_by')->withTrashed();
     }
 
     /**

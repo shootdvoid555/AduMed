@@ -233,11 +233,11 @@ const slotAriaLabel = (dateKey: string, time: string, day: Date) => {
                 </tbody>
             </table>
 
-            <div class="mt-3 flex items-center gap-2">
+            <div class="mt-3 flex items-center justify-end gap-2">
                 <button
                     v-if="manageMode"
                     type="button"
-                    class="min-h-[44px] rounded-md bg-brand px-4 py-1.5 text-sm text-white disabled:opacity-70 disabled:cursor-not-allowed"
+                    class="min-h-[44px] rounded-md bg-[#047857] px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-[#065F46] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-70 disabled:cursor-not-allowed"
                     :disabled="props.isSaving"
                     @click="emit('save-manage-selections')"
                 >
@@ -245,13 +245,13 @@ const slotAriaLabel = (dateKey: string, time: string, day: Date) => {
                         <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/70 border-t-transparent"></span>
                         Saving...
                     </span>
-                    <span v-else>Save</span>
+                    <span v-else>Save changes</span>
                 </button>
 
                 <button
                     v-if="manageMode"
                     type="button"
-                    class="min-h-[44px] rounded-md border border-slate-300 px-4 py-1.5 text-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                    class="min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-4 py-1.5 text-sm font-semibold text-[#334155] transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-70 disabled:cursor-not-allowed"
                     :disabled="props.isSaving"
                     @click="emit('cancel-manage')"
                 >

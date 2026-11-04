@@ -878,14 +878,13 @@ Booking race: `store()` does **not** catch `QueryException`, unlike `acceptResch
   - Implemented in `ClinicMasterScheduleApiController::resolveBranchContext`.
 
 **B. UI components**
-- `ScheduleMetrics`: 4 cards (pending, upcoming, rejected today, approved).
+- Key figures: five `MetricCard`s (pending, upcoming, rejected, approved) plus `ClinicTrafficStatusCard`.
 - `ClinicTrafficStatusCard`: status dropdown and a view-other-branch control.
 - `WeeklyCalendarGrid`:
   - Mon–Fri × 4 slots.
   - "Manage Availability" mode with Save/Cancel.
   - Branch buttons; Prev / This Week / Next.
-- `PendingRequestsSidebar`: Approve, Reschedule (disabled when no slot is offerable), Reject.
-- `RejectedRequestsList`.
+- `RequestsPanel`: Pending / Rejected toggle in one card. Pending rows have Approve, Reschedule (disabled when no slot is offerable) and Reject; Rejected rows show the staff remark and who rejected it.
 - Three `ConfirmDialog`s:
   - reject (required reason textarea);
   - reschedule (slot `<select>` + remark);
@@ -939,8 +938,6 @@ Booking race: `store()` does **not** catch `QueryException`, unlike `acceptResch
 **F. Observations**
 - Dead code in `useClinicApi`: `updateSlotAvailability` (unreachable; its `window.confirm` copy is wrong), `toggleAvailability` (uses a UTC `toISOString` date key), `saveSlots`, `saveAvailabilityForDate`.
 - `rescheduledRequestsLive` is fetched but never rendered.
-- The pending sidebar doesn't show the type or reason.
-- `PendingRequestsSidebar` parses dates as wall-clock, while `RejectedRequestsList` uses `new Date(iso)`.
 - No "All branches" button: once a global user picks a branch, the URL is the only way back.
 - Grid cells are clickable `div`s with no keyboard access; the × button is hover-only.
 - In the null-branch view, availabilities from different branches collapse per date with arbitrary precedence.
