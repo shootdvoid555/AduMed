@@ -6,8 +6,7 @@ import ClinicTrafficStatusCard, {
 } from '@/Components/ClinicTrafficStatusCard.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import LayoutTeleport from '@/Components/LayoutTeleport.vue';
-import PendingRequestsSidebar from '@/Components/PendingRequestsSidebar.vue';
-import RejectedRequestsList from '@/Components/RejectedRequestsList.vue';
+import RequestsPanel, { type RequestItem } from '@/Components/RequestsPanel.vue';
 import WeeklyCalendarGrid from '@/Components/WeeklyCalendarGrid.vue';
 import { useClinicApi } from '@/composables/useClinicApi';
 import { useToast } from '@/composables/useToast';
@@ -22,17 +21,6 @@ type ScheduleSummary = {
     upcomingAppointments: number;
     rejectedRequests: number;
     approvedRequests: number;
-};
-
-type RequestItem = {
-    id: number;
-    full_name: string | null;
-    id_number: string | null;
-    scheduled_at: string | null;
-    appointment_type: string | null;
-    clinic_branch: string | null;
-    status: string;
-    rejection_note: string | null;
 };
 
 const props = defineProps<{
@@ -781,20 +769,20 @@ const handleSubmitCloseRemark = async () => {
                     />
                 </div>
 
-                <!-- 03 PENDING APPOINTMENTS SIDEBAR -->
-                <div class="space-y-4 lg:col-span-1">
-                    <PendingRequestsSidebar
+                <!-- 03 REQUESTS PANEL (Pending / Rejected). On lg the panel is
+                     absolutely filled into this cell, so it is exactly as tall
+                     as the calendar and scrolls inside instead of stretching
+                     the row. mt-4 matches the calendar card's own top margin. -->
+                <div class="relative mt-4 lg:col-span-1">
+                    <RequestsPanel
+                        class="lg:absolute lg:inset-0"
                         :pending-requests="pendingRequestsLive"
+                        :rejected-requests="rejectedRequestsLive"
                         :can-offer-slot="hasOfferableSlot"
                         :can-manage="canManageRequestBranch"
                         @approve="handleSingleApprove"
                         @reject="handleReject"
                         @reschedule="handleReschedule"
-                    />
-
-                    <!-- Rejected requests overview -->
-                    <RejectedRequestsList
-                        :rejected-requests="rejectedRequestsLive"
                     />
                 </div>
             </div>
