@@ -137,11 +137,9 @@ class StaffManagementController extends Controller
     public function update(Request $request, ClinicStaff $clinicStaff): RedirectResponse
     {
         // Each control PATCHes only its own field (the Index active toggle,
-        // or a branch change), so every field here must be "sometimes" —
-        // otherwise, e.g., changing just the branch would fail validation for
-        // the missing role/is_active fields, or worse, a "required" field
-        // silently missing from $data would leave that column untouched anyway,
-        // masking the bug.
+        // or a branch change), so every field must be "sometimes"; otherwise
+        // changing just the branch would fail on the missing role/is_active.
+        // Absent fields are left untouched, since update() only writes $data.
         $data = $request->validate([
             'role' => ['sometimes', 'required', Rule::in(Role::ALL)],
             'is_active' => ['sometimes', 'required', 'boolean'],

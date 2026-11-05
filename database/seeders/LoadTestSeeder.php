@@ -54,7 +54,7 @@ class LoadTestSeeder extends Seeder
 
     private const NURSE_BRANCH = 'ST Clinic';
 
-    /** Monotonically increasing minute offset for timestampGenerator(), shared across every call within one run() so no two seeded rows ever collide with each other. */
+    /** Minute offset for nextTimestamp(), shared across one run() so seeded rows never collide. */
     private int $timestampCursor = 0;
 
     public function run(): void

@@ -8,8 +8,8 @@ use Illuminate\Validation\Rules\Password;
 /**
  * The one password policy for staff and patients, registered as
  * Password::defaults() in AppServiceProvider. Every flow that sets a
- * password validates with ['required', 'string', Password::defaults(),
- * 'confirmed'] so the flows cannot drift apart.
+ * password validates with Password::defaults() and 'confirmed' so the
+ * flows cannot drift apart.
  */
 class PasswordPolicy
 {

@@ -1,15 +1,8 @@
 // Opening-day appointment-slot contention: models many patients arriving at
 // roughly the same moment to compete for a small, newly opened batch of
-// dental-appointment slots — NOT the sustained repeated-booking throughput
-// scenario that patient-booking.js measures. Left as a separate scenario
-// file rather than a rewrite of patient-booking.js: that script's "5
-// bookings per iteration, looping for DURATION" shape is still the right
-// tool for steady-state throughput, and the 1/5/10/15-VU baselines already
-// recorded against it stay comparable only if it doesn't change underneath
-// them. See patient-booking-collision.js for the separate deliberate
-// same-slot-race correctness test — this scenario answers a different
-// question (realistic contention across a *pool* of slots) and is not a
-// substitute for it.
+// dental-appointment slots. Kept separate from patient-booking.js (steady-state
+// throughput, whose recorded VU baselines must stay comparable) and from
+// patient-booking-collision.js (the deliberate same-slot race test).
 //
 // Workflow per VU (matches the real patient flow, once, then the VU stops):
 //   login -> patient home -> GET the availability calendar -> think ->
