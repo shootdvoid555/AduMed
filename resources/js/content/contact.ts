@@ -14,10 +14,9 @@ export type ClinicBranch = {
 
 /**
  * Single source for the Home page's contact section AND SiteFooter.vue.
- * clinicLocal is flagged [Confirm]: the extension table lists ST Main Clinic
- * as 200 while a separate "clinic local" of 320 was also given, and which
- * belongs to which has not been confirmed. The Director's extension (160) is
- * internal staff information and is intentionally left out of this file.
+ * clinicLocal is the ST Main Clinic extension (200), matching the ST Clinic
+ * address shown beside it. The Director's extension (160) is internal staff
+ * information and is intentionally left out of this file.
  */
 export const contact = {
     clinicName: 'Adamson University Center for Health Services',
@@ -26,7 +25,7 @@ export const contact = {
     // Possible typo of "healthservices"; confirm spelling before publishing.
     email: 'healtservices@adamson.edu.ph',
     trunkline: '(02) 8524-2011',
-    clinicLocal: '[Confirm]',
+    clinicLocal: '200',
     hours: '[Confirm opening hours]',
     clinics: [
         { name: 'ST Main Clinic', extension: '200' },
