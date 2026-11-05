@@ -39,11 +39,9 @@ class ClinicMasterScheduleApiController extends Controller
      * global-access staff), and the branch/clinic_branch input is ignored so
      * the filter can't be driven by a hand-crafted request either.
      *
-     * Students/employees booking appointments hit this same resolver via the
-     * shared clinic.availabilities.index route, but they have no clinicStaff
-     * record and are not subject to a "locked to own branch" concept at all —
-     * the permission gate above is staff-only, so it must never be applied to
-     * them. They simply get whatever satellite they asked to view.
+     * Patients also reach this resolver via clinic.availabilities.index; they
+     * have no clinicStaff record, so the staff-only gate never applies and
+     * they get whichever branch they asked to view.
      */
     private function resolveBranchContext(Request $request): ?string
     {

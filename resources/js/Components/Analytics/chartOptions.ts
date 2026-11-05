@@ -1,14 +1,10 @@
 /**
  * Standard look of the dashboard line charts.
  *
- * This file is the single source of truth for how a dashboard line chart
- * looks and behaves visually: fonts, sizes, colours, line width, markers, data
- * labels, grid, axes, tooltip, reference lines, legend classes, responsive
- * rules. The chart component (EpidemicLineChart.vue) only supplies data and
- * handles clicks. To change the look of the chart, change it HERE and nowhere
- * else. A future line chart must call buildOptions() and reuse these
- * constants instead of inventing a new style. The page is light mode only, so
- * there are no dark colours.
+ * Single source of truth for the visual style of dashboard line charts.
+ * EpidemicLineChart.vue only supplies data and handles clicks; any new line
+ * chart should call buildOptions() rather than define its own style. The
+ * page is light mode only, so there are no dark colours.
  *
  * Third-party: charts are drawn by ApexCharts (community license, free
  * features only). Keep its attribution and do not use pro features.
@@ -130,8 +126,7 @@ export type ChartSeries = {
     color: string;
     /**
      * One value per date. A day with zero cases is `null`, not `0`, so it
-     * draws no marker and no line segment into or out of it: zero days no
-     * longer flatten the line along the bottom of the chart.
+     * draws no marker or line segment and doesn't flatten the line.
      */
     counts: (number | null)[];
 };
