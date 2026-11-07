@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/Components/Analytics/InfoTip.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
@@ -174,15 +175,25 @@ function submitManual() {
 <template>
     <div class="space-y-4 rounded-lg bg-white p-6 shadow-sm">
         <div>
-            <h2 class="text-lg font-bold text-slate-900">
-                Population masterlist
-            </h2>
+            <div class="flex items-center gap-1.5">
+                <h2 class="text-lg font-bold text-slate-900">
+                    Population masterlist
+                </h2>
+                <InfoTip label="About the population masterlist">
+                    <p>
+                        The imported headcount replaces registered accounts as
+                        the attack-rate denominator.
+                    </p>
+                    <p class="mt-1">
+                        Units with no masterlist value keep using the live
+                        registered-account count, exactly as before.
+                    </p>
+                </InfoTip>
+            </div>
             <p class="mt-1 text-sm text-slate-600">
-                Overrides the attack-rate denominator with a real headcount
-                instead of registered accounts. Upload a CSV, review the preview
-                below, then confirm. Nothing is saved until you confirm. Units
-                with no masterlist value keep using the live registered-account
-                count, exactly as before.
+                Upload a CSV headcount to use as the attack-rate denominator.
+                Review the preview, then confirm. Nothing is saved until you
+                confirm.
             </p>
         </div>
 
