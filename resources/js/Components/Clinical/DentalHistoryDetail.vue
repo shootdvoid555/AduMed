@@ -39,6 +39,10 @@ function teethFor(category: ToothCategory): string {
                 </dt>
                 <dd class="mt-0.5 text-slate-900">{{ teethFor(category) }}</dd>
             </div>
+            <div v-if="record.dental_remarks" class="col-span-2">
+                <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Remarks</dt>
+                <dd class="mt-0.5 whitespace-pre-line text-slate-900">{{ record.dental_remarks }}</dd>
+            </div>
         </dl>
 
         <p v-if="!record.dental_chart" class="text-sm text-slate-500">No chart data was saved for this visit.</p>

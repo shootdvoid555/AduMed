@@ -97,6 +97,7 @@ export function useOdontogram() {
     const selectedCategory = ref<ToothCategory>('Cleaning');
     const assignmentMessage = ref<string>('');
     const lastSavedAt = ref<string | null>(null);
+    const remarks = ref<string>('');
 
     const isSubmitting = ref<boolean>(false);
     const submitError = ref<string>('');
@@ -171,6 +172,7 @@ export function useOdontogram() {
             currentPatient.value = data;
 
             resetChart();
+            remarks.value = '';
 
             isLoadingSearch.value = false;
             return true;
@@ -198,6 +200,7 @@ export function useOdontogram() {
         submitError.value = '';
         submitSuccess.value = false;
         resetChart();
+        remarks.value = '';
     };
 
     const pastaToothNumber = computed<number | null>(() => {
@@ -274,6 +277,7 @@ export function useOdontogram() {
                 body: JSON.stringify({
                     student_number: currentPatient.value!.id,
                     chart: visitChart,
+                    remarks: remarks.value.trim() || null,
                     appointment_id: incomingAppointmentId.value ?? undefined,
                 }),
             });
@@ -315,6 +319,7 @@ export function useOdontogram() {
         selectedCategory,
         assignmentMessage,
         lastSavedAt,
+        remarks,
         pastaToothNumber,
         isChartLocked,
 
