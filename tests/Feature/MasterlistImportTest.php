@@ -127,17 +127,17 @@ it('ignores extra CSV columns beyond name, population and term', function () {
 });
 
 it('sums employee masterlist rows into canonical departments, including an alias roll-up', function () {
-    $hrmdo = Department::where('name', 'Human Resource Management & Development Office (HRMDO)')->firstOrFail();
+    $hrmdo = Department::where('name', 'HRMDO')->firstOrFail();
     MasterlistAlias::create([
-        'alias_name' => 'HRMDO-Salaries and Benefits',
+        'alias_name' => 'HRMDO Payroll Section',
         'unit_type' => MasterlistAlias::TYPE_OFFICE,
         'department_id' => $hrmdo->id,
     ]);
 
     $service = app(MasterlistImportService::class);
     $preview = $service->preview(masterlistCsv([
-        ['Human Resource Management & Development Office (HRMDO)', 3],
-        ['HRMDO-Salaries and Benefits', 5],
+        ['HRMDO', 3],
+        ['HRMDO Payroll Section', 5],
     ], 'office_name'), 'office');
 
     expect($preview['matched'])->toHaveCount(1)

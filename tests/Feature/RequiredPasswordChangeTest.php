@@ -193,7 +193,7 @@ it('stores athlete and student-assistant details from first login', function () 
             'is_athlete' => true,
             'sport' => 'Volleyball',
             'is_student_assistant' => true,
-            'student_assistant_department' => 'Library',
+            'student_assistant_department' => 'LRC-LEARNING RESOURCE COMMONS',
         ]))
         ->assertRedirect(route('student.home'));
 
@@ -202,7 +202,7 @@ it('stores athlete and student-assistant details from first login', function () 
     expect($student->is_athlete)->toBeTrue()
         ->and($student->sport)->toBe('Volleyball')
         ->and($student->is_student_assistant)->toBeTrue()
-        ->and($student->student_assistant_department)->toBe('Library');
+        ->and($student->student_assistant_department)->toBe('LRC-LEARNING RESOURCE COMMONS');
 });
 
 it('requires the sport and department only while their flag is ticked, and drops stale details', function () {
@@ -274,7 +274,7 @@ it('shows an employee their registered department for review, and students no de
 
     $this->actingAs(flaggedStudent(), 'student')
         ->get('/student/profile/complete')
-        ->assertInertia(fn ($page) => $page->missing('profile.department_id')->where('departments', []));
+        ->assertInertia(fn ($page) => $page->missing('profile.department_id')->where('departments', fn ($departments) => collect($departments)->contains('name', 'VPAA OFFICE')));
 });
 
 it('lets an employee correct or supply their department at first login', function () {

@@ -68,7 +68,7 @@ defineProps<{
 
         <div v-if="isStudent" class="mt-4">
             <p class="mb-2 text-sm font-medium text-slate-700">Student athlete / student assistant (optional)</p>
-            <StudentRoleFields :form="form" />
+            <StudentRoleFields :form="form" :offices="departments" />
         </div>
 
         <div v-else class="mt-4">

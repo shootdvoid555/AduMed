@@ -7,6 +7,7 @@ use App\Models\Student;
 use App\Support\CollegeField;
 use App\Support\EmailHash;
 use App\Support\EmployeeDepartmentField;
+use App\Support\ProgramField;
 use App\Support\StudentRoleFields;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,6 +39,16 @@ class StorePatientRegistrationRequest extends FormRequest
     public function messages(): array
     {
         return self::NUMBER_MESSAGES;
+    }
+
+    /**
+     * A program must belong to the submitted college.
+     */
+    protected function passedValidation(): void
+    {
+        if ($this->input('patient_type') === 'student') {
+            ProgramField::assertMatchesCollege($this->validated());
+        }
     }
 
     /**
@@ -74,7 +85,7 @@ class StorePatientRegistrationRequest extends FormRequest
             ...CollegeField::rules(),
             'department' => ['nullable', 'string', 'max:255'],
             ...EmployeeDepartmentField::rules(),
-            'program' => ['nullable', 'string', 'max:255'],
+            ...ProgramField::rules(),
 
             ...StudentRoleFields::rules(),
         ];

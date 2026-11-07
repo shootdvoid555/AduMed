@@ -52,6 +52,7 @@ class Student extends Authenticatable
         'college_id',
         'department',
         'program',
+        'program_id',
         'birthdate',
         'must_change_password',
         'password_change_required',
@@ -131,6 +132,14 @@ class Student extends Authenticatable
     public function college(): BelongsTo
     {
         return $this->belongsTo(College::class);
+    }
+
+    /**
+     * The official program (null for a legacy value that matched none).
+     */
+    public function programRef(): BelongsTo
+    {
+        return $this->belongsTo(Program::class, 'program_id');
     }
 
     /**

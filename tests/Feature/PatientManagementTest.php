@@ -248,7 +248,7 @@ it('updates a student profile and status', function () {
             'is_active' => false,
             'college_id' => collegeId('College of Engineering'),
             'department' => 'Civil',
-            'program' => 'BS Civil Engineering',
+            'program_id' => \App\Models\Program::where('name', 'BS Civil Engineering')->value('id'),
             'is_athlete' => true,
             'sport' => 'Basketball',
             'email' => 'JUAN@Example.com',
