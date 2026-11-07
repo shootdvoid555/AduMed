@@ -303,7 +303,8 @@ class ReportController extends Controller
         }
 
         $compareRange = match ($mode) {
-            'previous_period' => $range->previousPeriod(),
+            // 'previous_period' was retired (no period selector to anchor
+            // it); an old link carrying it simply shows no comparison.
             'previous_month' => $range->previousMonth(),
             'last_year' => $range->sameDatesLastYear(),
             'same_semester_last_year' => $range->sameSemesterLastSchoolYear(),
@@ -365,8 +366,7 @@ class ReportController extends Controller
         }
 
         $options = [
-            ['value' => 'previous_period', 'label' => 'Previous period'],
-            ['value' => 'previous_month', 'label' => 'Previous month'],
+            ['value' => 'previous_month', 'label' => 'Previous month (whole month)'],
             ['value' => 'last_year', 'label' => 'Same dates last year'],
             ['value' => 'same_semester_last_year', 'label' => 'Same semester, previous school year'],
             ['value' => 'custom', 'label' => 'Custom range'],

@@ -62,7 +62,9 @@ it('returns Current, Compared, Change and Change % columns for disease-trend on 
         ->get(route('reports.disease-trend', [
             'start_date' => $current->toDateString(),
             'end_date' => $current->toDateString(),
-            'compare' => 'previous_period',
+            'compare' => 'custom',
+            'compare_start' => $previous->toDateString(),
+            'compare_end' => $previous->toDateString(),
         ]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -91,14 +93,14 @@ it('exports the pdf and xlsx with the same compare columns, total row and compar
     $pdf = $this->actingAs($director)->get(route('reports.export', [
         'report' => 'disease-trend', 'format' => 'pdf',
         'start_date' => $current->toDateString(), 'end_date' => $current->toDateString(),
-        'compare' => 'previous_period',
+        'compare' => 'custom', 'compare_start' => $previous->toDateString(), 'compare_end' => $previous->toDateString(),
     ]));
     $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
 
     $xlsx = $this->actingAs($director)->get(route('reports.export', [
         'report' => 'disease-trend', 'format' => 'xlsx',
         'start_date' => $current->toDateString(), 'end_date' => $current->toDateString(),
-        'compare' => 'previous_period',
+        'compare' => 'custom', 'compare_start' => $previous->toDateString(), 'compare_end' => $previous->toDateString(),
     ]));
     $xlsx->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
@@ -125,12 +127,12 @@ it('writes only the compare mode into the export audit row, no row data', functi
     $this->actingAs(staffUser(Role::DIRECTOR))->get(route('reports.export', [
         'report' => 'disease-trend', 'format' => 'xlsx',
         'start_date' => $current->toDateString(), 'end_date' => $current->toDateString(),
-        'compare' => 'previous_period',
+        'compare' => 'previous_month',
     ]))->assertOk();
 
     $log = AuditLog::where('action', AuditLog::REPORT_EXPORTED)->first();
 
-    expect($log->changes['compare'])->toBe('previous_period')
+    expect($log->changes['compare'])->toBe('previous_month')
         ->and(json_encode($log->changes))->not->toContain('4201')->not->toContain('Fever');
 });
 
@@ -150,7 +152,9 @@ it('scopes the compared range to the same branch as the current range', function
         ->get(route('reports.outbreak-monitoring', [
             'start_date' => $current->toDateString(),
             'end_date' => $current->toDateString(),
-            'compare' => 'previous_period',
+            'compare' => 'custom',
+            'compare_start' => $previous->toDateString(),
+            'compare_end' => $previous->toDateString(),
             'clinic_id' => $other->id,
         ]))
         ->assertOk()
@@ -173,7 +177,9 @@ it('compares only walk-ins in both periods when the source filter is walk_in', f
         ->get(route('reports.foot-traffic', [
             'start_date' => $current->toDateString(),
             'end_date' => $current->toDateString(),
-            'compare' => 'previous_period',
+            'compare' => 'custom',
+            'compare_start' => $previous->toDateString(),
+            'compare_end' => $previous->toDateString(),
             'source' => 'walk_in',
         ]))
         ->assertOk()
@@ -197,6 +203,48 @@ it('ignores compare on snapshot reports', function () {
     $this->actingAs(staffUser(Role::DIRECTOR))
         ->get(route('reports.ape-compliance', ['compare' => 'previous_period']))
         ->assertOk();
+});
+
+it('compares a partial current month with the whole previous month', function () {
+    compareAppointment(4601, null, CarbonImmutable::parse('2026-11-03 09:00'), ['Fever']);
+    compareAppointment(4602, null, CarbonImmutable::parse('2026-10-25 09:00'), ['Fever']); // outside Oct 1-7
+    compareAppointment(4603, null, CarbonImmutable::parse('2026-10-02 09:00'), ['Fever']);
+
+    $this->actingAs(staffUser(Role::DIRECTOR))
+        ->get(route('reports.disease-trend', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-07',
+            'compare' => 'previous_month',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rows.0.compared', 2)
+            ->where('preview.compareLine', 'Compared with Oct 1, 2026 to Oct 31, 2026'));
+});
+
+it('explains an empty compared period with a note', function () {
+    compareAppointment(4701, null, CarbonImmutable::parse('2026-11-03 09:00'), ['Fever']);
+
+    $this->actingAs(staffUser(Role::DIRECTOR))
+        ->get(route('reports.disease-trend', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-07',
+            'compare' => 'previous_month',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where(
+            'preview.filterLines',
+            fn ($lines) => collect($lines)->contains(fn ($l) => str_contains($l, 'No records were found in the compared period'))
+        ));
+});
+
+it('no longer offers the retired previous period option', function () {
+    $this->actingAs(staffUser(Role::DIRECTOR))
+        ->get(route('reports.foot-traffic', ['start_date' => '2026-11-01', 'end_date' => '2026-11-07']))
+        ->assertInertia(fn (Assert $page) => $page->where(
+            'availableCompare',
+            fn ($options) => ! collect($options)->contains(fn ($o) => $o['value'] === 'previous_period')
+        ));
 });
 
 it('shows the length-mismatch note when the compared period has a different length', function () {

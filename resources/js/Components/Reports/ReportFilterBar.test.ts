@@ -29,7 +29,7 @@ describe('ReportFilterBar compare control', () => {
                 ...baseProps,
                 supportsCompare: true,
                 availableCompare: [
-                    { value: 'previous_period', label: 'Previous period' },
+                    { value: 'previous_month', label: 'Previous month' },
                     { value: 'custom', label: 'Custom range' },
                 ],
             },
@@ -42,7 +42,7 @@ describe('ReportFilterBar compare control', () => {
         const options = select.findAll('option');
         expect(options[0].attributes('value')).toBe('none');
         expect(options[0].text()).toBe('No comparison');
-        expect(options.map((o) => o.attributes('value'))).toEqual(['none', 'previous_period', 'custom']);
+        expect(options.map((o) => o.attributes('value'))).toEqual(['none', 'previous_month', 'custom']);
     });
 
     it('omits same_semester_last_year from the options when the server did not list it', () => {
@@ -50,7 +50,7 @@ describe('ReportFilterBar compare control', () => {
             props: {
                 ...baseProps,
                 supportsCompare: true,
-                availableCompare: [{ value: 'previous_period', label: 'Previous period' }],
+                availableCompare: [{ value: 'previous_month', label: 'Previous month' }],
             },
             global: { stubs },
         });
@@ -65,7 +65,7 @@ describe('ReportFilterBar compare control', () => {
                 ...baseProps,
                 supportsCompare: true,
                 availableCompare: [
-                    { value: 'previous_period', label: 'Previous period' },
+                    { value: 'previous_month', label: 'Previous month' },
                     { value: 'custom', label: 'Custom range' },
                 ],
             },
@@ -102,16 +102,16 @@ describe('ReportFilterBar compare control', () => {
                 ...baseProps,
                 hideDateFilters: true,
                 supportsCompare: true,
-                availableCompare: [{ value: 'previous_period', label: 'Previous period' }],
+                availableCompare: [{ value: 'previous_month', label: 'Previous month' }],
             },
             global: { stubs },
         });
 
-        await wrapper.find('select[id$="-compare"]').setValue('previous_period');
+        await wrapper.find('select[id$="-compare"]').setValue('previous_month');
         await wrapper.find('button').trigger('click');
 
         const emitted = wrapper.emitted('run');
         expect(emitted).toBeTruthy();
-        expect(emitted![0][0]).toMatchObject({ compare: 'previous_period' });
+        expect(emitted![0][0]).toMatchObject({ compare: 'previous_month' });
     });
 });

@@ -158,3 +158,16 @@ it('re-importing for the same term replaces the value instead of stacking it', f
     $architecture = College::where('name', 'College of Architecture')->first();
     expect($architecture->population)->toBe(843);
 });
+
+it('serves downloadable masterlist templates whose header matches the importer', function () {
+    $director = staffUser(\App\Support\Rbac\Role::DIRECTOR);
+
+    $offices = $this->actingAs($director)->get(route('system.settings.masterlist.template.offices'));
+    $offices->assertOk();
+    expect($offices->headers->get('content-type'))->toContain('text/csv');
+    expect($offices->streamedContent())->toStartWith('office_name,population,term');
+
+    $colleges = $this->actingAs($director)->get(route('system.settings.masterlist.template.colleges'));
+    $colleges->assertOk();
+    expect($colleges->streamedContent())->toStartWith('college_name,population,term');
+});

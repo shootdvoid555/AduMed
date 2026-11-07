@@ -205,6 +205,12 @@ function submitManual() {
                 <p class="mt-1 text-xs text-slate-500">
                     CSV columns: office_name, population, term
                 </p>
+                <a
+                    :href="route('system.settings.masterlist.template.offices')"
+                    class="mt-1 inline-block text-xs font-medium text-brand-700 underline hover:text-brand-800"
+                >
+                    Download template
+                </a>
                 <input
                     type="file"
                     accept=".csv,text/csv"
@@ -233,6 +239,12 @@ function submitManual() {
                     CSV columns: college_name, population, term. Extra columns
                     (e.g. program, year level) are ignored.
                 </p>
+                <a
+                    :href="route('system.settings.masterlist.template.colleges')"
+                    class="mt-1 inline-block text-xs font-medium text-brand-700 underline hover:text-brand-800"
+                >
+                    Download template
+                </a>
                 <input
                     type="file"
                     accept=".csv,text/csv"

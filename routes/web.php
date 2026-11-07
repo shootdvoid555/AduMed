@@ -340,6 +340,8 @@ Route::middleware(['auth', 'permission:system_settings'])->prefix('system-settin
     // Population masterlist: imports an override denominator for attack rate
     // (departments for employees, colleges for students). Preview parses and
     // matches without writing; commit applies the token preview() returned.
+    Route::get('/masterlist/template/offices', [CsvTemplateController::class, 'masterlistOffices'])->name('masterlist.template.offices');
+    Route::get('/masterlist/template/colleges', [CsvTemplateController::class, 'masterlistColleges'])->name('masterlist.template.colleges');
     Route::post('/masterlist/preview', [MasterlistController::class, 'preview'])->name('masterlist.preview');
     Route::post('/masterlist/commit', [MasterlistController::class, 'commit'])->name('masterlist.commit');
     Route::post('/masterlist/unit', [MasterlistController::class, 'updateUnit'])->name('masterlist.unit.update');
