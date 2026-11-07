@@ -75,13 +75,15 @@ async function goToManualSection(section: string) {
     jumpTo(manualKey(section));
 }
 
-function expandAll(open: boolean) {
+// Closes every open entry in the active tab. There is deliberately no
+// "expand all": entries are opened one at a time.
+function collapseAll() {
     const keys =
         active.value === 'faq'
             ? props.faq.flatMap((category) => category.items.map((item) => faqKey(item.id)))
             : props.manual.map((section) => manualKey(section.id));
     const next = new Set(openIds.value);
-    keys.forEach((key) => (open ? next.add(key) : next.delete(key)));
+    keys.forEach((key) => next.delete(key));
     openIds.value = next;
 }
 </script>
@@ -115,22 +117,13 @@ function expandAll(open: boolean) {
                 </button>
             </div>
 
-            <div class="flex gap-2 text-sm">
-                <button
-                    type="button"
-                    class="rounded-md px-2 py-1 font-semibold text-brand-700 hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                    @click="expandAll(true)"
-                >
-                    Expand all
-                </button>
-                <button
-                    type="button"
-                    class="rounded-md px-2 py-1 font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                    @click="expandAll(false)"
-                >
-                    Collapse all
-                </button>
-            </div>
+            <button
+                type="button"
+                class="self-start rounded-md px-2 py-1 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:self-auto"
+                @click="collapseAll"
+            >
+                Collapse all
+            </button>
         </div>
 
         <!-- FAQ -->
