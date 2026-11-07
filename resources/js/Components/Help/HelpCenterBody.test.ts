@@ -85,17 +85,24 @@ describe('HelpCenterBody', () => {
         expect(wrapper.get('#manual-clinical-triage-button').attributes('aria-expanded')).toBe('true');
     });
 
-    it('expands and collapses everything in the current tab', async () => {
+    it('offers Collapse all but no Expand all', () => {
+        const labels = mountBody().findAll('button').map((b) => b.text());
+
+        expect(labels).toContain('Collapse all');
+        expect(labels).not.toContain('Expand all');
+    });
+
+    it('collapses every open entry in the active tab only', async () => {
         const wrapper = mountBody();
+        await wrapper.get('#faq-forgot-password-button').trigger('click');
         await wrapper.get('#help-tab-manual').trigger('click');
-        const expandAll = wrapper.findAll('button').find((b) => b.text() === 'Expand all')!;
+        await wrapper.get('#manual-clinical-triage-button').trigger('click');
+        await wrapper.get('#manual-dispense-medicine-button').trigger('click');
+
         const collapseAll = wrapper.findAll('button').find((b) => b.text() === 'Collapse all')!;
-
-        await expandAll.trigger('click');
-        expect(wrapper.findAll('#help-panel-manual [aria-expanded="true"]')).toHaveLength(2);
-        expect(wrapper.get('#faq-forgot-password-button').attributes('aria-expanded')).toBe('false');
-
         await collapseAll.trigger('click');
+
         expect(wrapper.findAll('#help-panel-manual [aria-expanded="true"]')).toHaveLength(0);
+        expect(wrapper.get('#faq-forgot-password-button').attributes('aria-expanded')).toBe('true');
     });
 });
