@@ -47,7 +47,7 @@ function apeUnitsPlainStudent(int $number, ?int $collegeId): Student
     ]);
 }
 
-it('keeps employees out of the students and student-assistant views, and lists departments as its unit options', function () {
+it('keeps employees out of the student-assistant view, and lists departments as its unit options', function () {
     $department = Department::create(['name' => 'ApeUnits HR Department', 'is_active' => true]);
     apeUnitsEmployee(5001, $department->id);
     apeUnitsPlainStudent(5002, null);
@@ -73,13 +73,20 @@ it('filters student assistants by their assigned department, not college', funct
     expect($assistantRows->firstWhere('name', 'Sa5003 Last5003')['college'])->toBe('ApeUnits Library');
 });
 
-it('includes student assistants in the Students view', function () {
+it('does not offer regular students: a retired students value falls back to student assistants', function () {
     apeUnitsStudentAssistant(5005, 'ApeUnits Registrar');
+    apeUnitsPlainStudent(5009, null);
 
     $definition = app(ApeCompliance::class);
-    $studentRows = $definition->rows(['person_type' => 'students'], null, null);
 
-    expect($studentRows->pluck('name'))->toContain('Sa5005 Last5005');
+    expect(ApeCompliance::PERSON_TYPES)->toBe(['student_assistants', 'employees']);
+
+    foreach ([[], ['person_type' => 'students']] as $filters) {
+        $rows = $definition->rows($filters, null, null);
+
+        expect($rows->pluck('name'))->toContain('Sa5005 Last5005')
+            ->and($rows->pluck('name'))->not->toContain('Reg5009 Last5009');
+    }
 });
 
 it('computes a summary total registered count that matches a manual count, with no divide by zero', function () {

@@ -178,7 +178,7 @@ class ReportController extends Controller
         [$filters] = $this->prepare($request);
 
         $definition = app(ApeCompliance::class);
-        $personType = $filters['person_type'] ?? 'students';
+        $personType = $definition->personType($filters);
 
         return Inertia::render('ClinicStaff/Reports/ApeComplianceReport', [
             'academic_years' => ApeRecord::distinct()->pluck('academic_year')->push(AcademicYear::current())->unique()->sort(),

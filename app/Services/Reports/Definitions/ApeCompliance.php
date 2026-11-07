@@ -3,7 +3,6 @@
 namespace App\Services\Reports\Definitions;
 
 use App\Models\ApeRecord;
-use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Student;
@@ -17,7 +16,8 @@ final class ApeCompliance implements ReportDefinition
 {
     use NoCompare;
 
-    public const PERSON_TYPES = ['students', 'student_assistants', 'employees'];
+    /** Regular students are not part of APE compliance; only student assistants and employees are. */
+    public const PERSON_TYPES = ['student_assistants', 'employees'];
 
     public function key(): string
     {
@@ -38,7 +38,7 @@ final class ApeCompliance implements ReportDefinition
     {
         return [
             ['key' => 'name', 'label' => 'Name'],
-            ['key' => 'college', 'label' => 'College / Department'],
+            ['key' => 'college', 'label' => 'Assigned Department / Office'],
             ['key' => 'status', 'label' => 'Status'],
             ['key' => 'passed', 'label' => 'Passed (Cleared)'],
         ];
@@ -79,9 +79,8 @@ final class ApeCompliance implements ReportDefinition
     public function summaryColumns(string $personType): array
     {
         $label = match ($personType) {
-            'student_assistants' => 'Assigned Department',
             'employees' => 'Department / Office',
-            default => 'College',
+            default => 'Assigned Department',
         };
 
         return [
@@ -158,52 +157,39 @@ final class ApeCompliance implements ReportDefinition
     public function unitOptions(string $personType): array
     {
         return match ($personType) {
-            // Same office masterlist as Employee Registration, plus any legacy
-            // value a student assistant still holds so they stay filterable.
-            'student_assistants' => Department::active()->pluck('name')
-                ->merge(
-                    Student::where('is_student_assistant', true)->where('is_active', true)
-                        ->whereNotNull('student_assistant_department')->where('student_assistant_department', '!=', '')
-                        ->distinct()->pluck('student_assistant_department'),
-                )
-                ->unique()->sort()->values()->all(),
             // Active offices, plus a retired one an active employee is still
             // assigned to, so every employee's office can be selected.
             'employees' => Department::query()
                 ->where('is_active', true)
                 ->orWhereIn('id', Employee::where('is_active', true)->whereNotNull('department_id')->select('department_id'))
                 ->orderBy('name')->pluck('name')->all(),
-            default => College::active()->orderBy('name')->pluck('name')->all(),
+            // Same office masterlist as Employee Registration, plus any legacy
+            // value a student assistant still holds so they stay filterable.
+            default => Department::active()->pluck('name')
+                ->merge(
+                    Student::where('is_student_assistant', true)->where('is_active', true)
+                        ->whereNotNull('student_assistant_department')->where('student_assistant_department', '!=', '')
+                        ->distinct()->pluck('student_assistant_department'),
+                )
+                ->unique()->sort()->values()->all(),
         };
     }
 
-    private function personType(array $filters): string
+    /** Falls back to student assistants for a missing or retired value (e.g. an old 'students' link). */
+    public function personType(array $filters): string
     {
-        $type = $filters['person_type'] ?? 'students';
+        $type = $filters['person_type'] ?? 'student_assistants';
 
-        return in_array($type, self::PERSON_TYPES, true) ? $type : 'students';
+        return in_array($type, self::PERSON_TYPES, true) ? $type : 'student_assistants';
     }
 
     /**
      * The active population for a person type, as a flat list of
-     * {number, kind: 'S'|'E', name, unit}. "Students" includes student
-     * assistants (a student assistant is still a student); "Student
-     * Assistants" is the narrower, assistant-only view grouped by their
-     * assigned department instead of college.
+     * {number, kind: 'S'|'E', name, unit}. Student assistants are grouped
+     * by their assigned department; employees by department/office.
      */
     private function population(string $personType): Collection
     {
-        if ($personType === 'student_assistants') {
-            return Student::where('is_student_assistant', true)->where('students.is_active', true)
-                ->get(['student_number', 'first_name', 'last_name', 'student_assistant_department'])
-                ->map(fn (Student $s) => (object) [
-                    'number' => $s->student_number,
-                    'kind' => 'S',
-                    'name' => trim($s->first_name.' '.$s->last_name),
-                    'unit' => $s->student_assistant_department ?: 'Unassigned',
-                ]);
-        }
-
         if ($personType === 'employees') {
             return Employee::where('employees.is_active', true)
                 ->leftJoin('departments', 'departments.id', '=', 'employees.department_id')
@@ -216,14 +202,13 @@ final class ApeCompliance implements ReportDefinition
                 ]);
         }
 
-        return Student::where('students.is_active', true)
-            ->leftJoin('colleges', 'colleges.id', '=', 'students.college_id')
-            ->get(['students.student_number', 'students.first_name', 'students.last_name', 'colleges.name as college_name'])
-            ->map(fn ($s) => (object) [
+        return Student::where('is_student_assistant', true)->where('students.is_active', true)
+            ->get(['student_number', 'first_name', 'last_name', 'student_assistant_department'])
+            ->map(fn (Student $s) => (object) [
                 'number' => $s->student_number,
                 'kind' => 'S',
                 'name' => trim($s->first_name.' '.$s->last_name),
-                'unit' => $s->college_name ?? 'Unassigned',
+                'unit' => $s->student_assistant_department ?: 'Unassigned',
             ]);
     }
 

@@ -68,7 +68,7 @@ class ReportExportController extends Controller
     private function sections(ReportDefinition $def, array $filters, ?ReportRange $range, ?ReportRange $compareRange, ?int $clinicId, DocumentBuilder $builder): array
     {
         if ($def instanceof ApeCompliance) {
-            $personType = $filters['person_type'] ?? 'students';
+            $personType = $def->personType($filters);
             $summaryColumns = $def->summaryColumns($personType);
 
             return [[
