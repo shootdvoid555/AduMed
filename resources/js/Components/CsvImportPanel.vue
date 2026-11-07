@@ -15,6 +15,8 @@ const props = defineProps<{
     /** Optional link to download a starter CSV template */
     templateUrl?: string;
     result?: ImportResult | null;
+    /** Extra fields posted with the file (e.g. the target branch). */
+    extraData?: Record<string, unknown>;
 }>();
 
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -22,7 +24,7 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const form = useForm<{ file: File | null }>({ file: null });
 
 const submit = () => {
-    form.post(route(props.submitRoute), {
+    form.transform((data) => ({ ...data, ...(props.extraData ?? {}) })).post(route(props.submitRoute), {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -60,9 +62,11 @@ const onFileChange = (event: Event) => {
                 Import
             </PrimaryButton>
         </form>
-        <p v-if="form.errors.file" class="text-sm text-red-600">
-            {{ form.errors.file }}
-        </p>
+        <ul v-if="Object.keys(form.errors).length" class="space-y-1 text-sm text-red-600">
+            <li v-for="(message, field) in form.errors" :key="field">
+                {{ message }}
+            </li>
+        </ul>
 
         <div
             v-if="result"

@@ -258,6 +258,7 @@ function percentage(item: Item) {
 const showAddModal = ref(false);
 const showEditModal = ref(false);
 const showImportModal = ref(false);
+const importClinicId = ref<number | null>(null);
 const editingItem = ref<Item | null>(null);
 
 type ImportResult = {
@@ -424,11 +425,27 @@ async function openView(item: Item) {
             </h2>
             <p class="mb-4 text-sm text-slate-500">
                 Required columns: item_code, category, name, beginning_balance,
-                critical_threshold. Optional: unit, description. Duplicate item
-                codes are skipped and reported.
+                critical_threshold. Optional: unit, description. Products that
+                already exist in the catalog are reused, and rows for a product
+                the branch already has, or with an item code that branch already
+                uses, are skipped and reported.
             </p>
+            <div v-if="isGlobal" class="mb-4">
+                <InputLabel for="import-branch" value="Import into branch *" />
+                <select
+                    id="import-branch"
+                    v-model="importClinicId"
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                >
+                    <option :value="null" disabled>Select a branch</option>
+                    <option v-for="c in clinicOptions" :key="c.id" :value="c.id">
+                        {{ c.name }}
+                    </option>
+                </select>
+            </div>
             <CsvImportPanel
                 submit-route="inventory.items.import"
+                :extra-data="isGlobal ? { clinic_id: importClinicId } : undefined"
                 :template-url="route('inventory.items.import.template')"
                 :result="importResult"
             />

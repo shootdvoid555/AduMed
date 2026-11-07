@@ -371,12 +371,12 @@ class InventoryController extends Controller
     public function itemsImport(ImportCsvFileRequest $request): RedirectResponse
     {
         $seen = [];
-        $target = $this->resolveTargetClinic($request);
 
         if ($this->currentClinicId() === null) {
             $request->validate(['clinic_id' => ['required', 'integer', 'exists:clinics,id']]);
         }
 
+        $target = $this->resolveTargetClinic($request);
         $branch = $target['clinic_branch'];
 
         $result = $this->csvImport->import(
@@ -390,20 +390,70 @@ class InventoryController extends Controller
                 'critical_threshold' => ['required', 'integer', 'min:0'],
                 'description' => ['nullable', 'string'],
             ],
-            function (array $row) use (&$seen, $branch) {
-                $code = $row['item_code'];
+            function (array $row) use (&$seen, $target, $branch) {
+                // Same rules as adding one item by hand: the product lives in
+                // the catalog (reused when it already exists), the branch gets
+                // one stock row per product, and the item code is shared by
+                // every branch that stocks the product.
+                $catalog = InventoryCatalog::where(
+                    'match_key',
+                    InventoryCatalog::matchKey($row['name'], $row['category'], $row['unit'] ?? null),
+                )->first();
 
-                if (isset($seen[$code]) || InventoryItem::where('item_code', $code)->exists()) {
-                    return "Item code {$code} already exists — skipped.";
+                if ($catalog !== null) {
+                    $alreadyStocked = InventoryItem::withoutGlobalScope(ClinicScope::class)
+                        ->where('catalog_id', $catalog->id)
+                        ->where('clinic_id', $target['clinic_id'])
+                        ->exists();
+
+                    if ($alreadyStocked) {
+                        return "{$catalog->name} is already in this branch's inventory — skipped.";
+                    }
+                }
+
+                $code = $catalog?->item_code ?? $row['item_code'];
+
+                // withTrashed: the per-branch unique index still counts a
+                // soft-deleted row's code.
+                $codeTaken = isset($seen[$code]) || InventoryItem::withoutGlobalScope(ClinicScope::class)
+                    ->withTrashed()
+                    ->where('clinic_id', $target['clinic_id'])
+                    ->where('item_code', $code)
+                    ->exists();
+
+                if ($codeTaken) {
+                    return "Item code {$code} is already used by another item in this branch — change that item's code (or this row's), then import again.";
                 }
 
                 $seen[$code] = true;
 
-                InventoryItem::create([
-                    ...$row,
-                    'clinic_branch' => $branch,
-                    'quantity' => 0,
-                ]);
+                DB::transaction(function () use ($row, $catalog, $code, $branch) {
+                    $catalog ??= InventoryCatalog::create([
+                        'name' => $row['name'],
+                        'item_code' => $code,
+                        'category' => $row['category'],
+                        'unit' => $row['unit'] ?? null,
+                        'description' => $row['description'] ?? null,
+                        'match_key' => InventoryCatalog::matchKey($row['name'], $row['category'], $row['unit'] ?? null),
+                    ]);
+
+                    if ($catalog->item_code === null) {
+                        $catalog->update(['item_code' => $code]);
+                    }
+
+                    InventoryItem::create([
+                        'catalog_id' => $catalog->id,
+                        'item_code' => $code,
+                        'name' => $catalog->name,
+                        'category' => $catalog->category,
+                        'unit' => $catalog->unit ?? 'tablet',
+                        'description' => $catalog->description,
+                        'beginning_balance' => $row['beginning_balance'],
+                        'critical_threshold' => $row['critical_threshold'],
+                        'clinic_branch' => $branch,
+                        'quantity' => 0,
+                    ]);
+                });
 
                 return null;
             },
