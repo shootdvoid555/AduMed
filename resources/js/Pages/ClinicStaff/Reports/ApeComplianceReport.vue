@@ -27,7 +27,7 @@ interface SummaryRow {
     [key: string]: string | number;
 }
 
-type PersonType = 'students' | 'student_assistants' | 'employees';
+type PersonType = 'student_assistants' | 'employees';
 
 interface ReportPreview {
     schoolYearLine?: string;
@@ -58,7 +58,7 @@ const props = defineProps<{
 }>();
 
 const selectedYear = ref<string>(props.filters.academic_year || '');
-const selectedPersonType = ref<PersonType>(props.filters.person_type || 'students');
+const selectedPersonType = ref<PersonType>(props.filters.person_type || 'student_assistants');
 const selectedUnit = ref<string>(props.filters.unit || '');
 const selectedStatus = ref<string>(props.filters.compliance_status || 'all');
 
@@ -69,7 +69,7 @@ watch(selectedPersonType, () => {
 });
 
 const unitLabel = computed(
-    () => ({ students: 'College', student_assistants: 'Assigned Department', employees: 'Department / Office' })[selectedPersonType.value],
+    () => ({ student_assistants: 'Assigned Department', employees: 'Department / Office' })[selectedPersonType.value],
 );
 
 const exportParams = computed(() => ({
@@ -121,19 +121,16 @@ function runReport(): void {
                         <label id="ape-report-person-type-label" class="block text-xs font-medium text-slate-500">Person Type</label>
                         <div class="mt-1 flex rounded-md border border-slate-300 p-0.5" role="group" aria-labelledby="ape-report-person-type-label">
                             <button
-                                v-for="option in (['students', 'student_assistants', 'employees'] as PersonType[])"
+                                v-for="option in (['student_assistants', 'employees'] as PersonType[])"
                                 :key="option"
                                 type="button"
                                 class="rounded px-3 py-1.5 text-xs font-semibold uppercase tracking-wide"
                                 :class="selectedPersonType === option ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'"
                                 @click="selectedPersonType = option"
                             >
-                                {{ option === 'students' ? 'Students' : option === 'student_assistants' ? 'Student Assistants' : 'Employees' }}
+                                {{ option === 'student_assistants' ? 'Student Assistants' : 'Employees' }}
                             </button>
                         </div>
-                        <p v-if="selectedPersonType === 'students'" class="mt-1 text-xs text-slate-500">
-                            Students include student assistants.
-                        </p>
                     </div>
                     <div>
                         <label for="ape-report-academic-year" class="block text-xs font-medium text-slate-500">Academic Year</label>
