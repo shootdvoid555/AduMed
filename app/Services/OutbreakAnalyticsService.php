@@ -29,7 +29,7 @@ class OutbreakAnalyticsService
      * setting hasn't been set. Directors can edit the live value from System
      * Settings — see attackRateThreshold().
      */
-    public const ATTACK_RATE_THRESHOLD = 5.0;
+    public const ATTACK_RATE_THRESHOLD = 0.5;
 
     public function attackRateThreshold(): float
     {

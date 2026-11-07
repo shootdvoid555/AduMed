@@ -273,9 +273,11 @@ async function confirmUndo() {
                         <template #details>
                             <ul class="mt-0.5 list-disc space-y-0.5 pl-4">
                                 <li>
-                                    Rule: at least 3 cases on a day and at least
-                                    the mean plus 3 standard deviations of the
-                                    previous 7 days.
+                                    Rule: cases over 7 days reach the required
+                                    count, which is the attack rate threshold
+                                    applied to the unit's population, and never
+                                    fewer than 3 cases. The Threshold column
+                                    shows that count.
                                 </li>
                                 <li>
                                     Confirming makes it an Outbreak; dismissing

@@ -12,6 +12,6 @@ class SettingsSeeder extends Seeder
      */
     public function run(): void
     {
-        Setting::set('outbreak_attack_rate_threshold', '5.0');
+        Setting::set('outbreak_attack_rate_threshold', '0.5');
     }
 }

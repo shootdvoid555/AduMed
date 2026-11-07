@@ -12,6 +12,8 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Setting;
 use App\Services\Audit\Audit;
+use App\Services\OutbreakAnalyticsService;
+use App\Services\OutbreakDetectionService;
 use App\Services\Rbac\PermissionResolver;
 use App\Support\Rbac\Permission;
 use Illuminate\Http\RedirectResponse;
@@ -29,8 +31,8 @@ class SystemSettingsController extends Controller
         $canManageClinics = $resolver->has($request->user()?->clinicStaff, Permission::CLINIC_MANAGEMENT);
 
         return Inertia::render('ClinicStaff/SystemSettings/Edit', [
-            'outbreakAttackRateThreshold' => (float) Setting::get('outbreak_attack_rate_threshold', 5.0),
-            'academicTerms' => AcademicTerm::with('periods')
+            'outbreakAttackRateThreshold' => (float) Setting::get('outbreak_attack_rate_threshold', OutbreakAnalyticsService::ATTACK_RATE_THRESHOLD),
+            'outbreakMinCases' => OutbreakDetectionService::MIN_ABSOLUTE_CASES,            'academicTerms' => AcademicTerm::with('periods')
                 ->orderByDesc('start_date')
                 ->get(),
             'mainClinicId' => $canManageClinics ? (Setting::get('main_clinic_id') !== null ? (int) Setting::get('main_clinic_id') : null) : null,
@@ -56,7 +58,7 @@ class SystemSettingsController extends Controller
             'main_clinic_id' => ['nullable', 'integer', 'exists:clinics,id'],
         ]);
 
-        $old = (float) Setting::get('outbreak_attack_rate_threshold', 5.0);
+        $old = (float) Setting::get('outbreak_attack_rate_threshold', OutbreakAnalyticsService::ATTACK_RATE_THRESHOLD);
         Setting::set('outbreak_attack_rate_threshold', $data['outbreak_attack_rate_threshold']);
 
         Audit::record(AuditLog::SETTINGS_CHANGED, null, [

@@ -78,12 +78,6 @@ watch(series, (current) => {
     }
 });
 
-// Reference lines describe the end of the window: its seven-day mean and the
-// Outbreak threshold. They are computed by the query layer, not here.
-const lastDay = computed(() => props.days[props.days.length - 1]);
-const meanLine = computed(() => lastDay.value?.mean ?? null);
-const thresholdLine = computed(() => lastDay.value?.threshold ?? null);
-
 const onIsolate = (key: number | null) => {
     const target = series.value.find((s) => s.symptomKey === key);
     emit(
@@ -133,11 +127,9 @@ const allSymptoms = computed(() =>
                         Lines are cases per day for each symptom. A case is a
                         completed consultation with a tracked symptom, counted
                         once per illness episode (same patient and symptom
-                        within 7 days), and never a follow-up visit. The dashed
-                        lines are the seven-day mean and the Outbreak threshold:
-                        mean plus 3 standard deviations of the previous seven
-                        days, with at least 3 cases on the day. They use all
-                        cases, so they are hidden while one symptom is shown.
+                        within 7 days), and never a follow-up visit. Whether a
+                        symptom in a college or office becomes a warning is
+                        decided in Symptom clusters, not on this chart.
                     </WidgetInfo>
                 </div>
                 <p class="mt-1 text-xs text-slate-500">
@@ -204,8 +196,6 @@ const allSymptoms = computed(() =>
             <EpidemicLineChart
                 :dates="dates"
                 :series="series"
-                :mean-line="meanLine"
-                :threshold-line="thresholdLine"
                 :isolated-symptom-key="isolatedKey"
                 :loading="loading"
                 :empty-text="emptyText"
@@ -222,16 +212,12 @@ const allSymptoms = computed(() =>
                         <tr>
                             <th scope="col">Date</th>
                             <th scope="col">Cases</th>
-                            <th scope="col">Seven-day mean</th>
-                            <th scope="col">Outbreak threshold</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="day in days" :key="day.date">
                             <th scope="row">{{ formatDay(day.date) }}</th>
                             <td>{{ day.total }}</td>
-                            <td>{{ day.mean }}</td>
-                            <td>{{ day.threshold }}</td>
                         </tr>
                     </tbody>
                 </table>

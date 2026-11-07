@@ -217,8 +217,6 @@ export function emptyMessage(
 export type CurveDay = {
     date: string;
     total: number;
-    mean: number;
-    threshold: number;
     counts: Record<string, number>;
     other: number;
 };

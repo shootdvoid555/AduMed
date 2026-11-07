@@ -5,37 +5,44 @@ namespace App\Services\Analytics;
 use App\Services\OutbreakDetectionService;
 
 /**
- * Outbreak rule for one symptom series: mean + 3 standard deviations of the
- * previous seven daily counts, with at least three cases on the day.
+ * Outbreak rule for one symptom in one college or office.
  *
- * This applies the same formula and constants as
- * OutbreakDetectionService::detectAnomalies() to any day, so the dashboard can
- * evaluate a past window. The detection service itself is untouched; a test
- * keeps the two in agreement.
+ * The number of cases needed scales with the unit's population:
+ *
+ *     required = max(MIN_ABSOLUTE_CASES, ceil(population * threshold% / 100))
+ *
+ * The hard-coded minimum is only a floor for tiny units; in a large college the
+ * configured attack-rate percentage governs. A day trips when the symptom's
+ * cases over that day and the six days before it (a rolling seven-day total)
+ * reach the required count.
  */
 final class OutbreakThreshold
 {
+    /** Days in the rolling window: the day itself plus the six before it. */
+    public const WINDOW_DAYS = 7;
+
     /**
-     * @param  array<int, int|float>  $baseline  the previous BASELINE_DAYS daily counts
+     * Cases a unit needs before a symptom cluster trips.
+     *
+     * The product is rounded to 6 decimals before the ceiling so floating-point
+     * noise (e.g. 21.000000000000004) can never push an exact whole number of
+     * cases up to the next one.
      */
-    public static function forBaseline(array $baseline): float
+    public static function requiredCases(int $population, float $thresholdPercent): int
     {
-        $count = count($baseline);
-        $mean = $count === 0 ? 0.0 : array_sum($baseline) / $count;
-        $variance = $count === 0
-            ? 0.0
-            : array_sum(array_map(fn ($c) => ($c - $mean) ** 2, $baseline)) / $count;
+        $floor = OutbreakDetectionService::MIN_ABSOLUTE_CASES;
 
-        return max($mean + 3 * sqrt($variance), OutbreakDetectionService::MIN_ABSOLUTE_CASES);
+        if ($population <= 0 || $thresholdPercent <= 0) {
+            return $floor;
+        }
+
+        $scaled = (int) ceil(round($population * $thresholdPercent / 100, 6));
+
+        return max($floor, $scaled);
     }
 
-    public static function mean(array $baseline): float
+    public static function isOutbreak(int $windowTotal, int $required): bool
     {
-        return count($baseline) === 0 ? 0.0 : array_sum($baseline) / count($baseline);
-    }
-
-    public static function isOutbreak(int $dayCount, float $threshold): bool
-    {
-        return $dayCount >= OutbreakDetectionService::MIN_ABSOLUTE_CASES && $dayCount >= $threshold;
+        return $windowTotal >= max($required, OutbreakDetectionService::MIN_ABSOLUTE_CASES);
     }
 }

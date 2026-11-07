@@ -21,16 +21,12 @@ const days: CurveDay[] = [
     {
         date: '2026-10-18',
         total: 3,
-        mean: 1,
-        threshold: 3,
         counts: { 1: 2, 2: 1 },
         other: 1,
     },
     {
         date: '2026-10-19',
         total: 4,
-        mean: 1,
-        threshold: 3,
         counts: { 1: 3, 2: 0 },
         other: 2,
     },

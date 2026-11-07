@@ -316,11 +316,53 @@ it('marks a symptom spike as a Warning (not yet an Outbreak) and keeps the rule 
         ->and($cluster['episode_start'])->toBe(now()->toDateString())
         ->and($cluster['review'])->toBeNull();
 
-    // Same day, same series, same numbers as the existing (separate) detection logic.
-    $anomaly = app(OutbreakDetectionService::class)->detectAnomalies()->firstWhere('symptom_name', 'Cough');
-    expect($anomaly['status'])->toBe('Outbreak')
-        ->and($anomaly['current_cases'])->toBe(6)
-        ->and($cluster['threshold'])->toBe(round($anomaly['threshold'], 1));
+    // The unit is small, so the required count is the hard-coded floor.
+    expect($cluster['threshold'])->toBe(OutbreakDetectionService::MIN_ABSOLUTE_CASES);
+});
+
+it('scales the cases a college needs with its population and the configured threshold', function () {
+    \App\Models\Setting::set('outbreak_attack_rate_threshold', 0.3);
+    \App\Models\College::where('name', 'College of Engineering')->update(['population' => 1738, 'population_source' => 'masterlist']);
+    dbTrackedSymptom('Cough');
+
+    // 3 cases is above the old fixed 3, but under 0.3% of 1,738 (6 cases).
+    foreach (range(1, 3) as $i) {
+        dbStudent(202490000 + $i, 'College of Engineering');
+        dbVisit(202490000 + $i, 0, ['Cough']);
+    }
+    $service = app(AnalyticsQueryService::class);
+
+    $cluster = $service->clusters(analyticsFilters(['days' => 7]))->firstWhere('symptom', 'Cough');
+    expect($cluster['status'])->toBe('Below threshold')->and($cluster['threshold'])->toBe(6);
+
+    foreach (range(4, 6) as $i) {
+        dbStudent(202490000 + $i, 'College of Engineering');
+        dbVisit(202490000 + $i, 0, ['Cough']);
+    }
+
+    expect($service->clusters(analyticsFilters(['days' => 7]))->firstWhere('symptom', 'Cough')['status'])->toBe('Warning');
+});
+
+it('counts cases across the rolling seven days, not just one day', function () {
+    \App\Models\Setting::set('outbreak_attack_rate_threshold', 0.3);
+    \App\Models\College::where('name', 'College of Engineering')->update(['population' => 1738, 'population_source' => 'masterlist']);
+    dbTrackedSymptom('Fever');
+
+    // 3, 4, 5 cases on three days: no single day reaches 6, the week does.
+    $number = 202491000;
+    foreach ([2 => 3, 1 => 4, 0 => 5] as $daysAgo => $count) {
+        foreach (range(1, $count) as $i) {
+            dbStudent(++$number, 'College of Engineering');
+            dbVisit($number, $daysAgo, ['Fever']);
+        }
+    }
+
+    $cluster = app(AnalyticsQueryService::class)->clusters(analyticsFilters(['days' => 7]))->firstWhere('symptom', 'Fever');
+
+    expect($cluster['status'])->toBe('Warning')
+        ->and($cluster['cases'])->toBe(12)
+        // 3 + 4 = 7 already reached 6 yesterday, so the episode starts then.
+        ->and($cluster['episode_start'])->toBe(now()->subDays(1)->toDateString());
 });
 
 it('keeps a small cluster below the outbreak threshold', function () {
@@ -510,11 +552,47 @@ it('reflects confirmed and pending counts on the dashboard tiles', function () {
             ->where('tiles.pendingWarnings', 1));
 });
 
-it('threshold math mirrors the detection service formula', function () {
-    expect(OutbreakThreshold::forBaseline([0, 0, 0, 0, 0, 0, 0]))->toBe(3.0)
-        ->and(OutbreakThreshold::forBaseline([4, 4, 4, 4, 4, 4, 4]))->toBe(4.0)
-        ->and(OutbreakThreshold::isOutbreak(2, 1.0))->toBeFalse()
-        ->and(OutbreakThreshold::isOutbreak(3, 3.0))->toBeTrue();
+it('required cases is the higher of the floor and the population percentage, rounded up', function (int $population, float $percent, int $required) {
+    expect(OutbreakThreshold::requiredCases($population, $percent))->toBe($required);
+})->with([
+    'small office' => [20, 0.3, 3],
+    'CCIT' => [1738, 0.3, 6],
+    'large college' => [3000, 0.7, 21],
+    'exact whole number is not pushed up' => [1000, 0.3, 3],
+    'exact whole number above the floor' => [10000, 0.29, 29],
+    'no population falls back to the floor' => [0, 0.3, 3],
+    'zero threshold falls back to the floor' => [1738, 0.0, 3],
+]);
+
+it('decides outbreak on the rolling total against the required count', function () {
+    expect(OutbreakThreshold::isOutbreak(2, 3))->toBeFalse()
+        ->and(OutbreakThreshold::isOutbreak(3, 6))->toBeFalse()
+        ->and(OutbreakThreshold::isOutbreak(10, 6))->toBeTrue()
+        ->and(OutbreakThreshold::isOutbreak(6, 6))->toBeTrue()
+        // The floor still applies if a caller passes a lower required count.
+        ->and(OutbreakThreshold::isOutbreak(2, 1))->toBeFalse();
+});
+
+it('flags the attack rate card only when the unrounded rate reaches the threshold', function () {
+    \App\Models\College::where('name', 'College of Engineering')->update(['population' => 1738, 'population_source' => 'masterlist']);
+    dbTrackedSymptom('Headache');
+    foreach (range(1, 5) as $i) {
+        dbStudent(202492000 + $i, 'College of Engineering');
+        dbVisit(202492000 + $i, 0, ['Headache']);
+    }
+    $service = app(AnalyticsQueryService::class);
+    $filters = analyticsFilters(['days' => 7]);
+
+    // 5 / 1738 = 0.2877%: displays as 0.3% but has not reached 0.3.
+    \App\Models\Setting::set('outbreak_attack_rate_threshold', 0.3);
+    expect($service->attackRateAlert($filters)['exceeds'])->toBeFalse();
+
+    \App\Models\Setting::set('outbreak_attack_rate_threshold', 0.28);
+    expect($service->attackRateAlert($filters)['exceeds'])->toBeTrue();
+
+    // 0 switches the highlight off rather than exceeding everywhere.
+    \App\Models\Setting::set('outbreak_attack_rate_threshold', 0);
+    expect($service->attackRateAlert($filters)['exceeds'])->toBeFalse();
 });
 
 it('computes attack rate from an imported masterlist population and flags the highest unit', function () {
