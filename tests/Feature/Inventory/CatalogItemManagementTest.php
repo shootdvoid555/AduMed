@@ -227,3 +227,55 @@ it('tells the items page which branches already stock each catalog product', fun
             ->where('catalog', fn ($catalog) => collect($catalog)
                 ->firstWhere('id', $product->id)['stocked_clinic_ids'] === [$st->id]));
 });
+
+it('uses the catalog product item code when a branch adds it, ignoring the posted code', function () {
+    $product = catalogProduct('Shared Code Product');
+    $product->update(['item_code' => 'SHARED-001']);
+    $sv = Clinic::where('name', 'SV Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    $this->actingAs($director)->post(route('inventory.items.store'), [
+        'catalog_id' => $product->id,
+        'clinic_id' => $sv->id,
+        'item_code' => 'SOMETHING-ELSE',
+        'beginning_balance' => 0,
+        'critical_threshold' => 1,
+        'category' => 'Medicine',
+        'name' => 'x',
+    ])->assertRedirect();
+
+    expect(InventoryItem::where('catalog_id', $product->id)->where('clinic_id', $sv->id)->value('item_code'))
+        ->toBe('SHARED-001');
+});
+
+it('cascades an item code change on a catalog product to every branch and blocks clashes', function () {
+    $product = catalogProduct('Cascade Code Product');
+    $product->update(['item_code' => 'OLD-CODE']);
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $sv = Clinic::where('name', 'SV Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    $make = fn ($clinic, $code, $catalogId) => InventoryItem::create([
+        'item_code' => $code, 'catalog_id' => $catalogId, 'name' => $catalogId ? $product->name : 'Other',
+        'category' => 'Medicine', 'unit' => 'box', 'clinic_branch' => $clinic->name, 'clinic_id' => $clinic->id,
+        'beginning_balance' => 0, 'quantity' => 0, 'critical_threshold' => 1,
+    ]);
+
+    $stItem = $make($st, 'OLD-CODE', $product->id);
+    $svItem = $make($sv, 'OLD-CODE', $product->id);
+    $make($sv, 'TAKEN', null);
+
+    $payload = fn (string $code) => [
+        'clinic_id' => $st->id, 'item_code' => $code, 'category' => 'Medicine', 'name' => $product->name,
+        'unit' => 'box', 'beginning_balance' => 0, 'critical_threshold' => 1,
+    ];
+
+    $this->actingAs($director)->put(route('inventory.items.update', $stItem), $payload('TAKEN'))
+        ->assertSessionHasErrors('item_code');
+
+    $this->actingAs($director)->put(route('inventory.items.update', $stItem), $payload('NEW-CODE'))
+        ->assertSessionHasNoErrors();
+
+    expect($svItem->fresh()->item_code)->toBe('NEW-CODE');
+    expect($product->fresh()->item_code)->toBe('NEW-CODE');
+});

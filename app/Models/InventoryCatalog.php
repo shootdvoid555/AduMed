@@ -11,6 +11,7 @@ class InventoryCatalog extends Model
 
     protected $fillable = [
         'name',
+        'item_code',
         'category',
         'unit',
         'description',

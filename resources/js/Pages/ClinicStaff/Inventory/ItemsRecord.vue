@@ -63,6 +63,7 @@ type Batch = {
 type CatalogProduct = {
     id: number;
     name: string;
+    item_code: string | null;
     category: string;
     unit: string | null;
     description: string | null;
@@ -88,6 +89,14 @@ const addTargetClinicId = computed(() =>
 );
 
 // Products the target branch already stocks can't be added twice; hide them.
+// The item code is shared by every branch once a product has one.
+const addCodeLocked = computed(
+    () =>
+        addForm.catalog_id !== null &&
+        !!props.catalog.find((entry) => entry.id === addForm.catalog_id)
+            ?.item_code,
+);
+
 const availableCatalog = computed(() =>
     props.catalog.filter(
         (entry) =>
@@ -100,6 +109,7 @@ function pickCatalogProduct(catalogId: number | null) {
     addForm.catalog_id = catalogId;
 
     if (catalogId === null) {
+        addForm.item_code = '';
         addForm.name = '';
         addForm.category = 'Medicine';
         addForm.unit = '';
@@ -109,6 +119,7 @@ function pickCatalogProduct(catalogId: number | null) {
 
     const match = props.catalog.find((entry) => entry.id === catalogId);
     if (!match) return;
+    addForm.item_code = match.item_code ?? '';
     addForm.name = match.name;
     addForm.category = match.category;
     addForm.unit = match.unit ?? '';
@@ -877,6 +888,7 @@ async function openView(item: Item) {
                     <TextInput
                         id="add-item-code"
                         v-model="addForm.item_code"
+                        :disabled="addCodeLocked"
                         class="mt-1 block w-full"
                     />
                     <InputError
@@ -1017,6 +1029,7 @@ async function openView(item: Item) {
                     <TextInput
                         id="edit-item-code"
                         v-model="editForm.item_code"
+                        :disabled="!canEditProductFields"
                         class="mt-1 block w-full"
                     />
                     <InputError
