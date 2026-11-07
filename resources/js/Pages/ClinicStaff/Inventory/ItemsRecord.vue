@@ -66,17 +66,34 @@ type CatalogProduct = {
     category: string;
     unit: string | null;
     description: string | null;
+    stocked_clinic_ids: number[];
 };
 
 const props = defineProps<{
     items: Item[];
     catalog: CatalogProduct[];
+    currentClinicId: number | null;
     branches: BranchOption[];
     clinicOptions: { id: number; name: string }[];
 }>();
 
 const isGlobal = computed(
     () => (page.props.auth.staff?.clinic_branch ?? null) === null,
+);
+
+// Branch the new row will belong to: the staff member's own branch, or the
+// branch picked in the form for director/super admin.
+const addTargetClinicId = computed(() =>
+    isGlobal.value ? addForm.clinic_id : props.currentClinicId,
+);
+
+// Products the target branch already stocks can't be added twice; hide them.
+const availableCatalog = computed(() =>
+    props.catalog.filter(
+        (entry) =>
+            addTargetClinicId.value === null ||
+            !entry.stocked_clinic_ids.includes(addTargetClinicId.value),
+    ),
 );
 
 function pickCatalogProduct(catalogId: number | null) {
@@ -836,7 +853,7 @@ async function openView(item: Item) {
                     >
                         <option :value="null">New product</option>
                         <option
-                            v-for="entry in catalog"
+                            v-for="entry in availableCatalog"
                             :key="entry.id"
                             :value="entry.id"
                         >
@@ -844,10 +861,16 @@ async function openView(item: Item) {
                         </option>
                     </select>
                     <p class="mt-1 text-xs text-slate-500">
-                        Picking an existing product only asks for this
-                        branch's stock details below. Choosing "New product"
-                        adds it to the catalog for every branch to reuse.
+                        Only products this branch doesn't have yet are listed.
+                        Picking one adds it to this branch at zero stock;
+                        stock arrives by transfer from ST. Choosing "New
+                        product" adds it to the catalog for every branch to
+                        reuse.
                     </p>
+                    <InputError
+                        class="mt-1"
+                        :message="addForm.errors.catalog_id"
+                    />
                 </div>
                 <div>
                     <InputLabel for="add-item-code" value="Item Code *" />

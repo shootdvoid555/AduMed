@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -139,13 +140,29 @@ class InventoryController extends Controller
 
     public function itemsIndex(): Response
     {
+        // Which branches already stock each product, so the Add modal can
+        // hide products the chosen branch already has (one row per branch per
+        // product). Soft-deleted rows are excluded by the model, matching the
+        // partial unique index.
+        $stockedClinics = InventoryItem::withoutGlobalScope(ClinicScope::class)
+            ->whereNotNull('catalog_id')
+            ->whereNotNull('clinic_id')
+            ->get(['catalog_id', 'clinic_id'])
+            ->groupBy('catalog_id')
+            ->map(fn ($rows) => $rows->pluck('clinic_id')->unique()->values()->all());
+
         $catalog = InventoryCatalog::where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'category', 'unit', 'description']);
+            ->get(['id', 'name', 'category', 'unit', 'description'])
+            ->map(fn (InventoryCatalog $entry) => [
+                ...$entry->only(['id', 'name', 'category', 'unit', 'description']),
+                'stocked_clinic_ids' => $stockedClinics->get($entry->id, []),
+            ]);
 
         return Inertia::render('ClinicStaff/Inventory/ItemsRecord', [
             'items' => $this->serializedItems(),
             'catalog' => $catalog,
+            'currentClinicId' => $this->currentClinicId(),
             'branches' => ReportScope::lockedOptions(),
             'clinicOptions' => Clinic::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'importResult' => session('importResult'),
@@ -159,6 +176,19 @@ class InventoryController extends Controller
 
         $item = DB::transaction(function () use ($request, $validated, $target) {
             $catalog = $this->resolveCatalogForCreate($request, $validated);
+
+            // One stock row per branch per product. Fail with a readable
+            // message instead of a unique-index error.
+            $alreadyStocked = InventoryItem::withoutGlobalScope(ClinicScope::class)
+                ->where('catalog_id', $catalog->id)
+                ->where('clinic_id', $target['clinic_id'])
+                ->exists();
+
+            if ($alreadyStocked) {
+                throw ValidationException::withMessages([
+                    'catalog_id' => 'This product is already in that branch\'s inventory. Receive a transfer or add a batch instead.',
+                ]);
+            }
 
             return InventoryItem::create([
                 ...collect($validated)->except(['clinic_id', 'name', 'category', 'unit', 'description'])->all(),

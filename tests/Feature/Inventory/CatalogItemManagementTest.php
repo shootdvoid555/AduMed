@@ -187,3 +187,43 @@ it('still accepts a legacy free-text unit', function () {
 
     expect(InventoryItem::where('item_code', 'UNIT-LEGACY')->value('unit'))->toBe('pcs');
 });
+
+it('rejects adding a catalog product a branch already stocks, with a readable error', function () {
+    $product = catalogProduct('Duplicate Guard Product');
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    $payload = fn (string $code) => [
+        'catalog_id' => $product->id,
+        'clinic_id' => $st->id,
+        'item_code' => $code,
+        'beginning_balance' => 0,
+        'critical_threshold' => 1,
+        'category' => 'Medicine',
+        'name' => 'x',
+    ];
+
+    $this->actingAs($director)->post(route('inventory.items.store'), $payload('DUP-1'))->assertRedirect();
+
+    $this->actingAs($director)->post(route('inventory.items.store'), $payload('DUP-2'))
+        ->assertSessionHasErrors('catalog_id');
+
+    expect(InventoryItem::where('catalog_id', $product->id)->where('clinic_id', $st->id)->count())->toBe(1);
+});
+
+it('tells the items page which branches already stock each catalog product', function () {
+    $product = catalogProduct('Availability Product');
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    InventoryItem::create([
+        'item_code' => 'AVAIL-ST', 'catalog_id' => $product->id, 'name' => $product->name,
+        'category' => 'Medicine', 'unit' => 'box', 'clinic_branch' => 'ST Clinic', 'clinic_id' => $st->id,
+        'beginning_balance' => 0, 'quantity' => 0, 'critical_threshold' => 1,
+    ]);
+
+    $this->actingAs($director)->get(route('inventory.items.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('catalog', fn ($catalog) => collect($catalog)
+                ->firstWhere('id', $product->id)['stocked_clinic_ids'] === [$st->id]));
+});
