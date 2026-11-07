@@ -153,9 +153,9 @@ class InventoryController extends Controller
 
         $catalog = InventoryCatalog::where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'category', 'unit', 'description'])
+            ->get(['id', 'name', 'item_code', 'category', 'unit', 'description'])
             ->map(fn (InventoryCatalog $entry) => [
-                ...$entry->only(['id', 'name', 'category', 'unit', 'description']),
+                ...$entry->only(['id', 'name', 'item_code', 'category', 'unit', 'description']),
                 'stocked_clinic_ids' => $stockedClinics->get($entry->id, []),
             ]);
 
@@ -172,10 +172,22 @@ class InventoryController extends Controller
     public function itemsStore(Request $request): RedirectResponse
     {
         $target = $this->resolveTargetClinic($request);
+        // The item code belongs to the product: picking a catalog product
+        // that already has one uses it (the posted value is ignored).
+        $picked = $request->input('catalog_id') ? InventoryCatalog::find($request->input('catalog_id')) : null;
+        if ($picked?->item_code) {
+            $request->merge(['item_code' => $picked->item_code]);
+        }
+
         $validated = $this->validateItem($request, $target);
 
         $item = DB::transaction(function () use ($request, $validated, $target) {
             $catalog = $this->resolveCatalogForCreate($request, $validated);
+
+            // A catalog product without a code adopts the one typed here.
+            if ($catalog->item_code === null) {
+                $catalog->update(['item_code' => $validated['item_code']]);
+            }
 
             // One stock row per branch per product. Fail with a readable
             // message instead of a unique-index error.
@@ -228,6 +240,7 @@ class InventoryController extends Controller
 
         return InventoryCatalog::create([
             'name' => $validated['name'],
+            'item_code' => $validated['item_code'],
             'category' => $validated['category'],
             'unit' => $validated['unit'] ?? null,
             'description' => $validated['description'] ?? null,
@@ -244,8 +257,15 @@ class InventoryController extends Controller
         $isGlobalStaff = $this->currentClinicId() === null;
 
         DB::transaction(function () use ($validated, $target, $item, $isGlobalStaff) {
+            // item_code is product-level on a catalogued item (shared by
+            // every branch); only an item with no catalog edits its own.
+            $productFields = ['clinic_id', 'name', 'category', 'unit', 'description'];
+            if ($item->catalog_id !== null) {
+                $productFields[] = 'item_code';
+            }
+
             $item->update([
-                ...collect($validated)->except(['clinic_id', 'name', 'category', 'unit', 'description'])->all(),
+                ...collect($validated)->except($productFields)->all(),
                 'clinic_branch' => $target['clinic_branch'],
             ]);
 
@@ -255,7 +275,7 @@ class InventoryController extends Controller
                 // UI); an item with no catalog yet keeps the Stage 1
                 // behavior of editing its own name/category/unit directly.
                 if ($item->catalog_id === null) {
-                    $item->update(array_intersect_key($validated, array_flip(['name', 'category', 'unit', 'description'])));
+                    $item->update(array_intersect_key($validated, array_flip(['item_code', 'name', 'category', 'unit', 'description'])));
                 }
 
                 return;
@@ -283,7 +303,7 @@ class InventoryController extends Controller
     private function applyProductEdit(InventoryCatalog $catalog, array $validated): void
     {
         $changed = [];
-        foreach (['name', 'category', 'unit', 'description'] as $field) {
+        foreach (['item_code', 'name', 'category', 'unit', 'description'] as $field) {
             $new = $validated[$field] ?? null;
             if ($new !== $catalog->{$field}) {
                 $changed[$field] = [$catalog->{$field}, $new];
@@ -294,8 +314,25 @@ class InventoryController extends Controller
             return;
         }
 
+        // The new code must be free in every branch that stocks this product.
+        if (isset($changed['item_code'])) {
+            $clash = InventoryItem::withoutGlobalScope(ClinicScope::class)
+                ->where('item_code', $validated['item_code'])
+                ->where(fn ($q) => $q->where('catalog_id', '!=', $catalog->id)->orWhereNull('catalog_id'))
+                ->whereIn('clinic_id', InventoryItem::withoutGlobalScope(ClinicScope::class)
+                    ->where('catalog_id', $catalog->id)->select('clinic_id'))
+                ->exists();
+
+            if ($clash) {
+                throw ValidationException::withMessages([
+                    'item_code' => "This item code is already used by another item in one of the branches that stock this product. Change that item's code first, then try again.",
+                ]);
+            }
+        }
+
         $catalog->update([
             'name' => $validated['name'],
+            'item_code' => $validated['item_code'],
             'category' => $validated['category'],
             'unit' => $validated['unit'] ?? null,
             'description' => $validated['description'] ?? null,
@@ -305,6 +342,7 @@ class InventoryController extends Controller
         $rowsUpdated = InventoryItem::withoutGlobalScope(ClinicScope::class)
             ->where('catalog_id', $catalog->id)
             ->update([
+                'item_code' => $catalog->item_code,
                 'name' => $catalog->name,
                 'category' => $catalog->category,
                 'unit' => $catalog->unit ?? 'tablet',
@@ -778,8 +816,29 @@ class InventoryController extends Controller
         $destinationClinic = Clinic::findOrFail($transfer->destination_clinic_id);
         $sourceItem = InventoryItem::withoutGlobalScope(ClinicScope::class)->find($transfer->source_item_id);
 
+        // Same code as the product has everywhere else. If this branch
+        // already uses that code for a different item, stop and ask for a
+        // manual fix rather than inventing a different code.
+        if ($catalog->item_code === null && $sourceItem?->item_code !== null) {
+            $catalog->update(['item_code' => $sourceItem->item_code]);
+        }
+
+        if ($catalog->item_code !== null) {
+            $codeTaken = InventoryItem::withoutGlobalScope(ClinicScope::class)
+                ->where('clinic_id', $destinationClinic->id)
+                ->where('item_code', $catalog->item_code)
+                ->exists();
+
+            if ($codeTaken) {
+                throw ValidationException::withMessages([
+                    'transfer' => "Item code {$catalog->item_code} is already used by another item in {$destinationClinic->name}. Change that item's code in the Items page, then receive this transfer again.",
+                ]);
+            }
+        }
+
         $destination = InventoryItem::create([
             'catalog_id' => $catalog->id,
+            'item_code' => $catalog->item_code,
             'name' => $catalog->name,
             'category' => $catalog->category,
             'unit' => $catalog->unit ?? 'tablet',
@@ -848,7 +907,9 @@ class InventoryController extends Controller
             $rules['clinic_id'] = ['required', 'integer', 'exists:clinics,id'];
         }
 
-        return $request->validate($rules);
+        return $request->validate($rules, [
+            'item_code.unique' => "This item code is already used by another item in this branch. Change that item's code first, then try again.",
+        ]);
     }
 
     private function serializedItems()

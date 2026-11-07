@@ -103,7 +103,14 @@ final class DocumentBuilder
             'rows' => $table['rows'],
             'totals' => $table['totals'],
             'compareLine' => 'Compared with '.$compareRange->label(),
-            'notes' => $this->compareNotes($range, $compareRange),
+            'notes' => array_merge(
+                $this->compareNotes($range, $compareRange),
+                // Explains an all-zero Compared column: the numbers come from
+                // the same live records, so zero means nothing was recorded.
+                $compared->isEmpty() || (float) $compared->sum($def->compareValue()) === 0.0
+                    ? ['No records were found in the compared period.']
+                    : [],
+            ),
         ];
     }
 

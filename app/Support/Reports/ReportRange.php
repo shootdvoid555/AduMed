@@ -41,20 +41,16 @@ final class ReportRange
         return $this->start->format('M j, Y').' to '.$this->end->format('M j, Y');
     }
 
-    /** Same length, immediately before this range. */
-    public function previousPeriod(): self
-    {
-        $end = $this->start->subDay()->endOfDay();
-
-        return new self($end->subDays($this->days() - 1)->startOfDay(), $end);
-    }
-
+    /**
+     * The whole calendar month before the month this range starts in, no
+     * matter which day of the month the range ends on: Nov 1-7 compares with
+     * Oct 1-31, not Oct 1-7.
+     */
     public function previousMonth(): self
     {
-        return new self(
-            $this->start->subMonthNoOverflow()->startOfDay(),
-            $this->end->subMonthNoOverflow()->endOfDay(),
-        );
+        $month = $this->start->subMonthNoOverflow();
+
+        return new self($month->startOfMonth()->startOfDay(), $month->endOfMonth()->endOfDay());
     }
 
     /** Same dates one year earlier. 29 Feb clamps to 28 Feb when last year was not a leap year. */

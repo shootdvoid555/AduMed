@@ -165,3 +165,26 @@ it('shows the exact same expiry-window subtitle on screen, pdf and excel', funct
     }
     expect($found)->toBeTrue();
 });
+
+it('skips batches of deleted items and batches without an expiry date instead of erroring', function () {
+    $live = expiryClinicItem('ST Clinic');
+    $trashed = expiryClinicItem('ST Clinic');
+
+    expiryBatch($live, CarbonImmutable::now()->addDays(5));
+    expiryBatch($trashed, CarbonImmutable::now()->addDays(5));
+    InventoryBatch::create([
+        'inventory_item_id' => $live->id,
+        'batch_number' => 'NO-EXPIRY',
+        'expiry_date' => null,
+        'quantity_received' => 5,
+        'quantity_remaining' => 5,
+        'received_on' => CarbonImmutable::now(),
+    ]);
+
+    $trashed->delete();
+
+    $this->actingAs(staffUser(Role::DIRECTOR))
+        ->get(route('reports.expiring-medicines', ['expiry_window' => 'next_month']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('rows', 1));
+});

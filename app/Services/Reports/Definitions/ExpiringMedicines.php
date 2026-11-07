@@ -57,7 +57,12 @@ final class ExpiringMedicines implements ReportDefinition
     {
         $query = InventoryBatch::query()
             ->with(['item' => fn ($q) => $q->withoutGlobalScope(ClinicScope::class)->with('clinic')])
-            ->where('quantity_remaining', '>', 0);
+            ->where('quantity_remaining', '>', 0)
+            // A batch of a deleted (trashed) item has no item to name, and a
+            // batch with no expiry date is not "expiring"; either one used
+            // to crash the report with a 500.
+            ->whereNotNull('expiry_date')
+            ->whereHas('item', fn ($q) => $q->withoutGlobalScope(ClinicScope::class));
 
         // No lower bound: already-expired batches are always included,
         // labeled 'expired' below. Only the forward (upper) bound comes from

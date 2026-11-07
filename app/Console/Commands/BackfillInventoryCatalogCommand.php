@@ -24,7 +24,7 @@ class BackfillInventoryCatalogCommand extends Command
         $candidates = InventoryItem::withoutGlobalScope(ClinicScope::class)
             ->whereNull('catalog_id')
             ->orderBy('id')
-            ->get(['id', 'name', 'category', 'unit', 'description', 'clinic_id', 'clinic_branch', 'quantity']);
+            ->get(['id', 'name', 'item_code', 'category', 'unit', 'description', 'clinic_id', 'clinic_branch', 'quantity']);
 
         if ($candidates->isEmpty()) {
             $this->info('Nothing to do: every item already has a catalog_id.');
@@ -105,6 +105,7 @@ class BackfillInventoryCatalogCommand extends Command
                     if ($catalog === null) {
                         $catalog = InventoryCatalog::create([
                             'name' => $first->name,
+                            'item_code' => $first->item_code,
                             'category' => $first->category,
                             'unit' => $first->unit,
                             'description' => $first->description,

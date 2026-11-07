@@ -22,21 +22,19 @@ it('gives the same range for an old UTC-midnight link', function () {
     expect($range->end->toDateTimeString())->toBe('2026-12-12 23:59:59');
 });
 
-it('builds a previous period of the same length ending the day before', function () {
-    $range = ReportRange::fromInput('2026-09-04', '2026-09-10'); // 7 days
-    $previous = $range->previousPeriod();
+it('compares with the whole previous calendar month, not the same days', function () {
+    $range = ReportRange::fromInput('2026-11-01', '2026-11-07');
+    $previous = $range->previousMonth();
 
-    expect($range->days())->toBe(7);
-    expect($previous->days())->toBe(7);
-    expect($previous->end->toDateString())->toBe('2026-09-03');
-    expect($previous->start->toDateString())->toBe('2026-08-28');
+    expect($previous->start->toDateString())->toBe('2026-10-01');
+    expect($previous->end->toDateString())->toBe('2026-10-31');
 });
 
-it('does not overflow when shifting a month back from the 31st', function () {
+it('uses the month before the range start, including a short February', function () {
     $range = ReportRange::fromInput('2026-03-31', '2026-03-31');
     $previous = $range->previousMonth();
 
-    expect($previous->start->toDateString())->toBe('2026-02-28');
+    expect($previous->start->toDateString())->toBe('2026-02-01');
     expect($previous->end->toDateString())->toBe('2026-02-28');
 });
 

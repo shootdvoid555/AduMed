@@ -39,6 +39,26 @@ class CsvTemplateController extends Controller
         ]);
     }
 
+    /** Columns match MasterlistImportService (office_name, population, term). */
+    public function masterlistOffices(): StreamedResponse
+    {
+        return $this->csv('masterlist_offices_template.csv', [
+            'office_name', 'population', 'term',
+        ], [
+            'Registrar’s Office', '45', '1st Semester 2026-2027',
+        ]);
+    }
+
+    /** Columns match MasterlistImportService (college_name, population, term). */
+    public function masterlistColleges(): StreamedResponse
+    {
+        return $this->csv('masterlist_colleges_template.csv', [
+            'college_name', 'population', 'term',
+        ], [
+            'College of Engineering', '1200', '1st Semester 2026-2027',
+        ]);
+    }
+
     /**
      * @param  string[]  $header
      * @param  string[]  $exampleRow
