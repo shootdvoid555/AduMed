@@ -8,6 +8,8 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -100,5 +102,25 @@ return Application::configure(basePath: dirname(__DIR__))
             return $request->expectsJson()
                 ? response()->json(['message' => $message], 500)
                 : response($message, 500);
+        });
+
+        // Branded error page for browser requests. Debug mode keeps the
+        // framework's detailed page; only the status code reaches the client.
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            $status = $response->getStatusCode();
+
+            if (config('app.debug')
+                || $request->expectsJson()
+                || ! in_array($status, [403, 404, 419, 500, 503], true)) {
+                return $response;
+            }
+
+            try {
+                return Inertia::render('Error', ['status' => $status])
+                    ->toResponse($request)
+                    ->setStatusCode($status);
+            } catch (Throwable) {
+                return $response;
+            }
         });
     })->create();
