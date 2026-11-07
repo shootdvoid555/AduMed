@@ -51,7 +51,8 @@ export type IconName =
     | 'rotate-left'
     | 'rotate-right'
     | 'download'
-    | 'external-link';
+    | 'external-link'
+    | 'question-mark-circle';
 
 defineProps<{
     name: IconName;
@@ -260,5 +261,9 @@ defineProps<{
             v-else-if="name === 'external-link'"
             d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"
         />
+        <template v-else-if="name === 'question-mark-circle'">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 16.8v.2" />
+        </template>
     </svg>
 </template>

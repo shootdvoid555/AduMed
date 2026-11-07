@@ -22,6 +22,7 @@ use App\Http\Controllers\ClinicStaff\SymptomManagementController;
 use App\Http\Controllers\ClinicStaff\SystemSettingsController;
 use App\Http\Controllers\ClinicStaffClinicMasterScheduleController;
 use App\Http\Controllers\ClinicStaffDashboardController;
+use App\Http\Controllers\HelpCenterController;
 use App\Http\Controllers\Patient\ApeComplianceController as PatientApeComplianceController;
 use App\Http\Controllers\Patient\PatientAccountController;
 use App\Http\Controllers\Patient\PatientHomeController;
@@ -276,6 +277,12 @@ Route::middleware(['auth', 'permission:dentist_schedule'])->prefix('dentist')->n
         ->name('schedule.appointments');
 });
 
+// Every signed-in staff member, whatever they hold; the content itself is
+// filtered by effective permissions in HelpCenter.
+Route::get('/help', [HelpCenterController::class, 'staff'])
+    ->middleware('auth:web')
+    ->name('help.index');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -437,6 +444,8 @@ Route::prefix('student')->group(function () {
     Route::middleware(['auth:student', 'profile.complete', 'privacy.consent'])->group(function () {
         Route::get('/home', [PatientHomeController::class, 'show'])
             ->name('student.home');
+        Route::get('/help', [HelpCenterController::class, 'patient'])
+            ->name('student.help');
         Route::get('/clinic-traffic', [PatientHomeController::class, 'trafficStatus'])
             ->name('student.clinic-traffic');
 
@@ -503,6 +512,8 @@ Route::prefix('employee')->group(function () {
     Route::middleware(['auth:employee', 'profile.complete', 'privacy.consent'])->group(function () {
         Route::get('/home', [PatientHomeController::class, 'show'])
             ->name('employee.home');
+        Route::get('/help', [HelpCenterController::class, 'patient'])
+            ->name('employee.help');
         Route::get('/clinic-traffic', [PatientHomeController::class, 'trafficStatus'])
             ->name('employee.clinic-traffic');
 

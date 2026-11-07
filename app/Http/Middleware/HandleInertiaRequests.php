@@ -70,6 +70,10 @@ class HandleInertiaRequests extends Middleware
                 // can't see. See PermissionResolver::landingRouteName().
                 'landingRoute' => $user ? $this->permissionResolver->landingRouteName($staff) : null,
             ],
+            // The header's Help Center link. Guards are named explicitly for
+            // the same reason as below, and a patient page wins over a staff
+            // session so each portal links to its own Help Center.
+            'helpRoute' => $this->helpRoute($request),
             // Drives the unread dot on the staff sidebar. Shared rather than
             // returned per-page because the sidebar renders on every staff
             // screen, and a count fetched only by the dashboard would go stale
@@ -88,5 +92,21 @@ class HandleInertiaRequests extends Middleware
                 ? StudentAppointment::query()->where('status', 'pending')->count()
                 : 0,
         ];
+    }
+
+    private function helpRoute(Request $request): ?string
+    {
+        foreach (['student', 'employee'] as $guard) {
+            if ($request->routeIs("{$guard}.*") && $request->user($guard)) {
+                return "{$guard}.help";
+            }
+        }
+
+        return match (true) {
+            (bool) $request->user('web') => 'help.index',
+            (bool) $request->user('student') => 'student.help',
+            (bool) $request->user('employee') => 'employee.help',
+            default => null,
+        };
     }
 }
