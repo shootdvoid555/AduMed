@@ -34,6 +34,7 @@ interface AcademicTerm {
 
 const props = defineProps<{
     outbreakAttackRateThreshold: number;
+    outbreakMinCases: number;
     academicTerms: AcademicTerm[];
     mainClinicId: number | null;
     canManageClinics: boolean;
@@ -80,6 +81,34 @@ const form = useForm({
     main_clinic_id: props.mainClinicId,
 });
 
+// Mirrors OutbreakThreshold::requiredCases() on the server: the minimum, or the
+// percentage of the population rounded up, whichever is higher.
+const requiredCases = (population: number, percent: number): number => {
+    if (population <= 0 || !(percent > 0)) return props.outbreakMinCases;
+
+    return Math.max(
+        props.outbreakMinCases,
+        Math.ceil(Number(((population * percent) / 100).toFixed(6))),
+    );
+};
+
+const thresholdExample = computed(() => {
+    const college = props.masterlistColleges.find(
+        (c) => c.population !== null && c.population > 0,
+    );
+    const percent = Number(form.outbreak_attack_rate_threshold);
+
+    if (!college || college.population === null || Number.isNaN(percent)) {
+        return null;
+    }
+
+    return {
+        name: college.name,
+        population: college.population,
+        required: requiredCases(college.population, percent),
+    };
+});
+
 const confirmingThreshold = ref(false);
 const thresholdChanged = computed(
     () =>
@@ -104,7 +133,7 @@ const confirmTitle = computed(() =>
 );
 const confirmMessage = computed(() =>
     thresholdChanged.value
-        ? 'This changes which colleges and offices are flagged as an active outbreak dashboard-wide, immediately.'
+        ? 'This changes how many cases a college or office needs before a symptom cluster is flagged for review, dashboard-wide, immediately.'
         : 'This changes which branch may receive fresh stock from suppliers, immediately.',
 );
 
@@ -164,16 +193,31 @@ const setActiveTerm = (term: AcademicTerm): void => {
                         id="threshold"
                         v-model.number="form.outbreak_attack_rate_threshold"
                         type="number"
-                        step="0.1"
+                        step="0.01"
                         min="0"
                         max="100"
                         required
                         class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-600 focus:ring-brand-600"
                     />
                     <p class="mt-1 text-xs text-slate-500">
-                        A college/department is flagged as an active outbreak
-                        once its 7-day attack rate reaches this percentage.
-                        Currently {{ props.outbreakAttackRateThreshold }}%.
+                        A symptom cluster in a college or office is flagged
+                        when its cases over 7 days reach this percentage of the
+                        unit's population, but never fewer than
+                        {{ outbreakMinCases }} cases. Small units use the
+                        {{ outbreakMinCases }}-case minimum; large units use
+                        the percentage. Currently
+                        {{ props.outbreakAttackRateThreshold }}%.
+                    </p>
+                    <p
+                        v-if="thresholdExample"
+                        class="mt-1 text-xs text-slate-500"
+                    >
+                        At {{ form.outbreak_attack_rate_threshold }}%,
+                        {{ thresholdExample.name }} ({{
+                            thresholdExample.population
+                        }}
+                        people) needs {{ thresholdExample.required }} cases in
+                        7 days.
                     </p>
                     <InputError
                         :message="form.errors.outbreak_attack_rate_threshold"

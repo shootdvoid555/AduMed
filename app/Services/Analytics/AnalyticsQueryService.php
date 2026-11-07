@@ -253,11 +253,20 @@ class AnalyticsQueryService
             ->sortByDesc('attack_rate')
             ->first();
 
+        $threshold = $this->legacy->attackRateThreshold();
+
         return [
             'rate' => $top['attack_rate'] ?? 0.0,
             'unit_name' => $top['unit_name'] ?? null,
             'patient_type' => $top['patient_type'] ?? null,
-            'threshold' => $this->legacy->attackRateThreshold(),
+            'threshold' => $threshold,
+            // Judged on the unrounded rate so a displayed 0.3% that is really
+            // 0.2877% does not count as reaching a 0.3% threshold. A threshold
+            // of 0 means "off", not "everything exceeds it".
+            'exceeds' => $top !== null
+                && $threshold > 0
+                && $top['population'] > 0
+                && ($top['cases'] / $top['population'] * 100) >= $threshold,
         ];
     }
 
@@ -270,10 +279,12 @@ class AnalyticsQueryService
     // ─── Clusters (symptom x college or office) ────────────────────────────
 
     /**
-     * One row per symptom and unit with cases in the window. The detection
-     * rule is unchanged (at least MIN_ABSOLUTE_CASES cases on a day and at
-     * least mean + 3 SD of the previous seven days), but a tripped rule is
-     * now a Warning, not an Outbreak: it only becomes Outbreak once staff
+     * One row per symptom and unit with cases in the window. A day trips when
+     * the symptom's cases over that day and the six before it (a rolling
+     * seven-day total) reach OutbreakThreshold::requiredCases(): the hard-coded
+     * minimum, or the configured attack-rate percentage of the unit's
+     * population, whichever is higher. A tripped rule is a Warning, not an
+     * Outbreak: it only becomes Outbreak once staff
      * confirm it (and Dismissed if staff dismiss it) via outbreak_reviews,
      * keyed to the cluster's current episode (the contiguous run of tripped
      * days ending at or before the window's last day). A cluster that goes
@@ -287,9 +298,10 @@ class AnalyticsQueryService
     {
         [$start, $end] = $between ?? $f->window();
         $days = $between !== null ? $start->diffInDays($end) + 1 : $f->days;
-        $baselineDays = OutbreakDetectionService::BASELINE_DAYS;
+        $windowDays = OutbreakThreshold::WINDOW_DAYS;
+        $thresholdPercent = $this->legacy->attackRateThreshold();
 
-        $rows = $this->symptomCases($f, $start->subDays($baselineDays), $end)
+        $rows = $this->symptomCases($f, $start->subDays($windowDays - 1), $end)
             ->select('fs.symptom_key', 's.name as symptom', 'f.affiliation_key', 'a.unit_name', 'a.unit_type', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
             ->selectRaw('COUNT(*) as n')
             ->groupBy('fs.symptom_key', 's.name', 'f.affiliation_key', 'a.unit_name', 'a.unit_type', 'a.patient_type', 'a.population', 'a.college_id', 'a.department_id', 'fs.date_key')
@@ -300,40 +312,38 @@ class AnalyticsQueryService
 
         return $rows
             ->groupBy(fn ($row) => $row->symptom_key.'|'.$row->affiliation_key)
-            ->map(function (Collection $group) use ($start, $baselineDays, $dayOffset, $reviews, $days) {
+            ->map(function (Collection $group) use ($start, $windowDays, $thresholdPercent, $dayOffset, $reviews, $days) {
                 $counts = $group->pluck('n', 'date_key')->map(fn ($n) => (int) $n);
                 $first = $group->first();
 
+                // Cases the unit needs: the hard-coded floor, or the configured
+                // percentage of its population, whichever is higher.
+                $required = OutbreakThreshold::requiredCases((int) $first->population, $thresholdPercent);
+
                 $cases = 0;
-                $peakDay = null;
-                $peakCount = 0;
-                $peakThreshold = null;
                 $firstCaseDay = null;
-                /** @var array<int, array{day: \Carbon\CarbonImmutable, threshold: float}> */
+                /** @var array<int, array{day: \Carbon\CarbonImmutable, threshold: int}> */
                 $trippedDays = [];
 
                 for ($i = 0; $i < $days; $i++) {
-                    $key = $dayOffset($i);
-                    $count = (int) ($counts[$key] ?? 0);
+                    $count = (int) ($counts[$dayOffset($i)] ?? 0);
                     $cases += $count;
 
-                    if ($count === 0) {
-                        continue;
-                    }
-
-                    $baseline = [];
-                    for ($b = 1; $b <= $baselineDays; $b++) {
-                        $baseline[] = (int) ($counts[$dayOffset($i - $b)] ?? 0);
-                    }
-                    $threshold = OutbreakThreshold::forBaseline($baseline);
                     $day = $start->addDays($i);
-
-                    $firstCaseDay ??= $day;
-                    if ($count > $peakCount) {
-                        [$peakCount, $peakDay, $peakThreshold] = [$count, $day, $threshold];
+                    if ($count > 0) {
+                        $firstCaseDay ??= $day;
                     }
-                    if (OutbreakThreshold::isOutbreak($count, $threshold)) {
-                        $trippedDays[$i] = ['day' => $day, 'threshold' => $threshold];
+
+                    // Rolling total: this day and the days before it. Evaluated
+                    // on quiet days too, so a cluster that is still inside its
+                    // window stays one episode instead of splitting.
+                    $windowTotal = 0;
+                    for ($b = 0; $b < $windowDays; $b++) {
+                        $windowTotal += (int) ($counts[$dayOffset($i - $b)] ?? 0);
+                    }
+
+                    if (OutbreakThreshold::isOutbreak($windowTotal, $required)) {
+                        $trippedDays[$i] = ['day' => $day, 'threshold' => $required];
                     }
                 }
 
@@ -346,7 +356,6 @@ class AnalyticsQueryService
                 // while the day indexes stay consecutive.
                 $episodeStart = null;
                 $episodeEnd = null;
-                $episodeThreshold = null;
                 if ($trippedDays !== []) {
                     $indexes = array_keys($trippedDays);
                     $lastIndex = end($indexes);
@@ -356,7 +365,6 @@ class AnalyticsQueryService
                     }
                     $episodeStart = $trippedDays[$runStart]['day'];
                     $episodeEnd = $trippedDays[$lastIndex]['day'];
-                    $episodeThreshold = $trippedDays[$runStart]['threshold'];
                 }
 
                 $tripped = $episodeStart !== null;
@@ -393,7 +401,7 @@ class AnalyticsQueryService
                     'unit_name' => $first->unit_name,
                     'patient_type' => $first->patient_type,
                     'cases' => $cases,
-                    'threshold' => round($tripped ? $episodeThreshold : $peakThreshold, 1),
+                    'threshold' => $required,
                     'attack_rate' => $this->attackRate($cases, (int) $first->population),
                     'first_detected' => ($tripped ? $episodeStart : $firstCaseDay)->toDateString(),
                     'episode_start' => $episodeStart?->toDateString(),
@@ -433,17 +441,15 @@ class AnalyticsQueryService
      * consultations (it adds up to the Cases tile); counts break the same days
      * down per case symptom, keyed by symptom_key. The most frequent symptoms
      * (CURVE_SYMPTOM_LIMIT) get their own series and the rest are grouped under
-     * "other", with the full list returned in hidden. mean and threshold apply
-     * the outbreak rule to the daily total, using the seven days before each day.
+     * "other", with the full list returned in hidden.
      *
      * @return array{days: array<int, array<string, mixed>>, symptoms: array<int, array<string, mixed>>, hidden: array<int, array<string, mixed>>, total: int}
      */
     public function epidemicCurve(AnalyticsFilters $f): array
     {
         [$start, $end] = $f->window();
-        $baselineDays = OutbreakDetectionService::BASELINE_DAYS;
 
-        $totals = $this->consultations($f, ['between' => [$start->subDays($baselineDays), $end]])
+        $totals = $this->consultations($f, ['between' => [$start, $end]])
             ->select('f.date_key')->selectRaw('COUNT(*) as n')->groupBy('f.date_key')
             ->pluck('n', 'date_key')->map(fn ($n) => (int) $n);
 
@@ -466,11 +472,6 @@ class AnalyticsQueryService
             $date = $start->addDays($i);
             $key = self::dateKey($date);
 
-            $baseline = [];
-            for ($b = 1; $b <= $baselineDays; $b++) {
-                $baseline[] = (int) ($totals[self::dateKey($date->subDays($b))] ?? 0);
-            }
-
             $counts = [];
             $other = 0;
             foreach ($byDay->get($key, collect()) as $row) {
@@ -484,8 +485,6 @@ class AnalyticsQueryService
             $days[] = [
                 'date' => $date->toDateString(),
                 'total' => (int) ($totals[$key] ?? 0),
-                'mean' => round(OutbreakThreshold::mean($baseline), 2),
-                'threshold' => round(OutbreakThreshold::forBaseline($baseline), 2),
                 'counts' => (object) $counts,
                 'other' => $other,
             ];

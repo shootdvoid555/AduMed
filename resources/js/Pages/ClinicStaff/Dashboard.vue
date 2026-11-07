@@ -50,6 +50,7 @@ type Tiles = {
         unit_name: string | null;
         patient_type: string | null;
         threshold: number;
+        exceeds: boolean;
     };
 };
 
@@ -305,7 +306,7 @@ const metricCards = computed<MetricCard[]>(() => {
                     : `${props.tiles.pendingWarnings} warning${props.tiles.pendingWarnings === 1 ? '' : 's'} pending`,
             source: periodSource.value,
             infoLabel: 'About active outbreaks',
-            info: 'Clusters (one symptom in one college or office) that reached Outbreak status in the date range: at least 3 cases on a day and at least the mean plus 3 standard deviations of the previous seven days.',
+            info: 'Clusters (one symptom in one college or office) that reached Outbreak status in the date range: staff confirmed a cluster whose cases over seven days reached the required count. The required count is the attack rate threshold applied to the unit\'s population, and never fewer than 3 cases.',
             cardBg: 'bg-[#fcf2f2]',
             cardBorder: 'border-[#f0a9a7]',
             iconColor: 'text-[#d4807e]',
@@ -321,13 +322,13 @@ const metricCards = computed<MetricCard[]>(() => {
             suffix: '%',
             note: !alert.unit_name
                 ? 'No college or office has cases in this range'
-                : `${alert.unit_name} highest, alert at ${alert.threshold}%`,
+                : `${alert.unit_name} highest, ${alert.exceeds ? 'at or above' : 'alert at'} ${alert.threshold}%`,
             source: periodSourceWithPopulation.value,
             infoLabel: 'About attack rate',
-            info: 'Attack rate is new cases divided by the population at risk, times 100. The population is the registered active accounts of that college or office. The tile shows the highest rate in the range.',
-            cardBg: 'bg-[#fefbed]',
-            cardBorder: 'border-[#f5d565]',
-            iconColor: 'text-[#f5d565]',
+            info: 'Attack rate is new cases divided by the population at risk, times 100. The population is the masterlist headcount of that college or office, or its registered active accounts when none is imported. The tile shows the highest rate in the range and turns red when it reaches the attack rate threshold.',
+            cardBg: alert.exceeds ? 'bg-[#fcf2f2]' : 'bg-[#fefbed]',
+            cardBorder: alert.exceeds ? 'border-[#f0a9a7]' : 'border-[#f5d565]',
+            iconColor: alert.exceeds ? 'text-[#d4807e]' : 'text-[#f5d565]',
             iconBox: 'h-[87px] w-[87px] -right-[2px] -top-[20px]',
             glyph: 'trend-up',
             action: () => (activeCardModal.value = 'attack'),
