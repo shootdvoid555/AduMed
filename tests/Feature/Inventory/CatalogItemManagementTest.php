@@ -152,3 +152,38 @@ it('lets anyone edit product fields on an item that has no catalog_id yet', func
     expect($item->refresh()->name)->toBe('Renamed Legacy Item');
     expect($item->category)->toBe('Equipment');
 });
+
+it('persists the selected measurement unit on the catalog product and item', function () {
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    $this->actingAs($director)->post(route('inventory.items.store'), [
+        'clinic_id' => $st->id,
+        'item_code' => 'UNIT-SACHET',
+        'category' => 'Medicine',
+        'name' => 'Oral Rehydration Salts',
+        'unit' => 'sachet',
+        'beginning_balance' => 0,
+        'critical_threshold' => 2,
+    ])->assertRedirect();
+
+    expect(InventoryCatalog::where('name', 'Oral Rehydration Salts')->value('unit'))->toBe('sachet');
+    expect(InventoryItem::where('item_code', 'UNIT-SACHET')->value('unit'))->toBe('sachet');
+});
+
+it('still accepts a legacy free-text unit', function () {
+    $st = Clinic::where('name', 'ST Clinic')->first();
+    $director = staffUser(Role::DIRECTOR);
+
+    $this->actingAs($director)->post(route('inventory.items.store'), [
+        'clinic_id' => $st->id,
+        'item_code' => 'UNIT-LEGACY',
+        'category' => 'Medicine',
+        'name' => 'Legacy Unit Product',
+        'unit' => 'pcs',
+        'beginning_balance' => 0,
+        'critical_threshold' => 2,
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(InventoryItem::where('item_code', 'UNIT-LEGACY')->value('unit'))->toBe('pcs');
+});

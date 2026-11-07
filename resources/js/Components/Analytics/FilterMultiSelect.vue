@@ -32,6 +32,8 @@ export type MultiOption = {
     value: string | number;
     label: string;
     group?: string;
+    /** Optional short hint shown under the label (and searchable). */
+    description?: string;
     /** Set to render the richer row (code, name, branch tag, right-aligned stock tag) used by item pickers. */
     meta?: MultiOptionMeta;
 };
@@ -76,7 +78,11 @@ const showSearch = computed(() =>
 const visible = computed(() => {
     const needle = query.value.trim().toLowerCase();
     if (!needle) return props.options;
-    return props.options.filter((o) => o.label.toLowerCase().includes(needle));
+    return props.options.filter(
+        (o) =>
+            o.label.toLowerCase().includes(needle) ||
+            (o.description ?? '').toLowerCase().includes(needle),
+    );
 });
 
 // Options in display order with group headings between them.
@@ -402,7 +408,24 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
                                 class="pointer-events-none rounded border-slate-300 text-brand-700"
                                 :checked="isSelected(row.option.value)"
                             />
-                            <span class="truncate">{{ row.option.label }}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate">{{
+                                    row.option.label
+                                }}</span>
+                                <span
+                                    v-if="row.option.description"
+                                    class="block truncate text-[11px] text-slate-500"
+                                    >{{ row.option.description }}</span
+                                >
+                            </span>
+                            <AppIcon
+                                v-if="
+                                    mode === 'single' &&
+                                    isSelected(row.option.value)
+                                "
+                                name="check"
+                                class="h-3.5 w-3.5 shrink-0 text-brand-700"
+                            />
                         </template>
                     </li>
                 </template>
