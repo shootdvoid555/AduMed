@@ -33,7 +33,7 @@ function csvUpload(array $rows): UploadedFile
 
 function csvRow(int $number, ?string $college): array
 {
-    return [$number, 'Juan', 'Cruz', '', '', '2001-05-14', "juan{$number}@example.com", $college ?? '', 'Civil Engineering', 'BS Civil Engineering'];
+    return [$number, 'Juan', 'Cruz', '', '', '2001-05-14', "juan{$number}@example.com", $college ?? '', 'Civil Engineering', ''];
 }
 
 it('offers every canonical college, all active', function () {
@@ -206,6 +206,9 @@ it('shows the college name on the patient roster', function () {
 });
 
 it('migrates free-text colleges: matches case-insensitively and preserves the rest', function () {
+    // Programs reference colleges, so they go first.
+    (require database_path('migrations/2026_11_07_100000_create_programs_table_and_link_students.php'))->down();
+
     $migration = require database_path('migrations/2026_09_21_000001_create_colleges_table_and_link_students.php');
     $migration->down();
 

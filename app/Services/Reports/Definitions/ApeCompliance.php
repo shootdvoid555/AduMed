@@ -158,10 +158,21 @@ final class ApeCompliance implements ReportDefinition
     public function unitOptions(string $personType): array
     {
         return match ($personType) {
-            'student_assistants' => Student::where('is_student_assistant', true)->where('is_active', true)
-                ->whereNotNull('student_assistant_department')->where('student_assistant_department', '!=', '')
-                ->distinct()->orderBy('student_assistant_department')->pluck('student_assistant_department')->all(),
-            'employees' => Department::active()->orderBy('name')->pluck('name')->all(),
+            // Same office masterlist as Employee Registration, plus any legacy
+            // value a student assistant still holds so they stay filterable.
+            'student_assistants' => Department::active()->pluck('name')
+                ->merge(
+                    Student::where('is_student_assistant', true)->where('is_active', true)
+                        ->whereNotNull('student_assistant_department')->where('student_assistant_department', '!=', '')
+                        ->distinct()->pluck('student_assistant_department'),
+                )
+                ->unique()->sort()->values()->all(),
+            // Active offices, plus a retired one an active employee is still
+            // assigned to, so every employee's office can be selected.
+            'employees' => Department::query()
+                ->where('is_active', true)
+                ->orWhereIn('id', Employee::where('is_active', true)->whereNotNull('department_id')->select('department_id'))
+                ->orderBy('name')->pluck('name')->all(),
             default => College::active()->orderBy('name')->pluck('name')->all(),
         };
     }

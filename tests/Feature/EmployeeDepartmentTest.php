@@ -13,101 +13,6 @@ use Illuminate\Support\Facades\Notification;
 
 beforeEach(fn () => Notification::fake());
 
-const CANONICAL_DEPARTMENTS = [
-    'Adamson Center for Executive Studies (ACES)',
-    'Adamson University Faculty & Employees Association (AUFEA)',
-    'AdU Technology and Research Development Center (AUTRDC)',
-    'Admissions Office',
-    'Alumni Office (AUAAI)',
-    'Archives and Museum',
-    'Architecture Dean’s Office',
-    'Architecture Faculty Room',
-    'Athletics Office',
-    'Basic Education Department (BED)',
-    'Biology Department',
-    'Biology Laboratory',
-    'Budget Office',
-    'Business Affairs Office (BAO)',
-    'Campus Ministry Office (CMO)',
-    'Campus Security & Safety',
-    'Cash Management Office',
-    'Cashier’s Office',
-    'Center for Health Services',
-    'Center for Research and Development (CRD)',
-    'Center for Technology Innovation & Research (CTIR)',
-    'Chemical Engineering (ChE) Department',
-    'Chemical Engineering (ChE) Laboratory',
-    'Chemistry Department',
-    'Chemistry Laboratory',
-    'Civil Engineering (CE) Department',
-    'Civil Engineering (CE) Laboratory',
-    'Communications Department',
-    'Computer Engineering (CompE) Department',
-    'Computer Science Department',
-    'Cultural Affairs Office (CAO)',
-    'Education Department',
-    'Electrical Engineering (EE) Department',
-    'Electronics Communication Engineering (ECE) Department',
-    'Engineering Dean’s Office',
-    'Engineering Laboratory',
-    'Finance & Economics Department',
-    'Facilities and Construction Management Office (FCMO)',
-    'General Accounting Office',
-    'Graduate School (CELA)',
-    'Guidance Office',
-    'Human Resource Management & Development Office (HRMDO)',
-    'Information Technology Center (ITC)',
-    'Information Technology Department (IT&IS)',
-    'Innovation and Technology Support Office (ITSO)',
-    'Institutional Planning and Policy Development Office (IPPDO)',
-    'Internal Audit',
-    'IRED Office',
-    'Languages Department',
-    'Law Dean’s Office',
-    'Law Library',
-    'Legal Affairs Office',
-    'Library Main Office',
-    'LM Main Library',
-    'Logistics / Purchasing',
-    'Marketing Office',
-    'Mathematics Department',
-    'Mechanical Engineering (ME) Department',
-    'Mechanical Engineering (ME) IPC Room',
-    'Mechanical Engineering Laboratory',
-    'Mining Engineering and Geology (MEG) Department',
-    'Motor Pool / AdU Drivers',
-    'NSTP Office',
-    'Office for Campus Sustainability (OCS)',
-    'Office for Institutional Advancement (OIA)',
-    'Office for Student Affairs (OSA)',
-    'Office for Student Assistance & Scholarships (OSAS)',
-    'Office for University Relations (OUR)',
-    'Office of the President',
-    'Office of the Vice President for Academic Affairs (VPAA)',
-    'Office of the Vice President for Administrative Affairs (VPA)',
-    'Office of the Vice President for Financial Affairs (VPFA)',
-    'Office of the Vice President for Student Affairs (VPSA)',
-    'Office for Vincentian Identity and Mission (OVIM)',
-    'Physics Department',
-    'Physics Laboratory',
-    'Purchasing Office',
-    'Registrar’s Office',
-    'ROTC Office',
-    'Science Dean’s Office',
-    'Security & Safety Office',
-    'Senior High Principal’s Office',
-    'Senior High School Office',
-    'Senior High Records & Admission',
-    'Social Science Department',
-    'Space Technologies & Applications Research Laboratories (STAR Lab)',
-    'ST Main Clinic',
-    'St. Vincent de Paul Parish Office',
-    'Students’ Account Section',
-    'SV Building Clinic',
-    'Treasurer’s Office',
-    'Warehouse and Inventory Control Office (WICO)',
-];
-
 function deptRegistration(array $overrides = []): array
 {
     return [
@@ -147,31 +52,31 @@ function deptCsvRow(int $number, ?string $department): array
     return [$number, 'Maria', 'Cruz', '', '', '1985-05-14', "maria{$number}@example.com", $department ?? ''];
 }
 
-it('offers exactly the 92 canonical departments, each once and all active', function () {
-    $names = Department::query()->orderBy('id')->pluck('name')->all();
+it('offers exactly the 128 official offices, each once and all active', function () {
+    // The older, differently worded names stay in the table but are retired
+    // or merged into the official ones (see ProgramMasterlistTest).
+    $names = Department::active()->orderBy('name')->pluck('name');
 
-    expect($names)->toBe(CANONICAL_DEPARTMENTS)
-        ->and(Department::count())->toBe(92)
-        ->and(Department::active()->count())->toBe(92)
-        ->and(collect($names)->unique()->count())->toBe(92);
+    expect($names)->toHaveCount(128)
+        ->and($names->unique())->toHaveCount(128);
 });
 
 it('gives the registration form the active departments and nothing else', function () {
-    Department::where('name', 'Law Library')->update(['is_active' => false]);
+    Department::where('name', 'COLLEGE OF LAW')->update(['is_active' => false]);
 
     $this->actingAs(staffUser())->get(route('clinical.patients.register'))
         ->assertInertia(fn ($page) => $page
-            ->has('departments', 91)
-            ->where('departments', fn ($departments) => ! collect($departments)->contains('name', 'Law Library')));
+            ->has('departments', 127)
+            ->where('departments', fn ($departments) => ! collect($departments)->contains('name', 'COLLEGE OF LAW')));
 });
 
 it('registers an employee with a chosen department', function () {
     $this->actingAs(staffUser())
-        ->post(route('clinical.patients.store'), deptRegistration(['department_id' => departmentId('Budget Office')]))
+        ->post(route('clinical.patients.store'), deptRegistration(['department_id' => departmentId('BUDGET OFFICE')]))
         ->assertSessionHasNoErrors();
 
-    expect(Employee::findOrFail(2023111260)->department->name)->toBe('Budget Office')
-        ->and(PatientMedicalInfo::where('employee_number', 2023111260)->value('department'))->toBe('Budget Office');
+    expect(Employee::findOrFail(2023111260)->department->name)->toBe('BUDGET OFFICE')
+        ->and(PatientMedicalInfo::where('employee_number', 2023111260)->value('department'))->toBe('BUDGET OFFICE');
 });
 
 it('keeps the employee department optional', function () {
@@ -194,7 +99,7 @@ it('rejects a department that is not a known id', function (mixed $value) {
 ]);
 
 it('rejects a department that has been deactivated', function () {
-    $department = Department::where('name', 'Law Library')->firstOrFail();
+    $department = Department::where('name', 'COLLEGE OF LAW')->firstOrFail();
     $department->update(['is_active' => false]);
 
     $this->actingAs(staffUser())
@@ -209,7 +114,7 @@ it('leaves a student academic department as free text and ignores a department i
             'student_number' => '202311160',
             'employee_number' => '',
             'department' => 'Civil Engineering',
-            'department_id' => departmentId('Budget Office'),
+            'department_id' => departmentId('BUDGET OFFICE'),
         ]))
         ->assertSessionHasNoErrors();
 
@@ -217,13 +122,13 @@ it('leaves a student academic department as free text and ignores a department i
 });
 
 it('lets staff change an employee department, and clear it', function () {
-    $employee = makeDeptEmployee(2023000001, departmentId('Law Library'));
+    $employee = makeDeptEmployee(2023000001, departmentId('COLLEGE OF LAW'));
     $payload = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.com', 'is_active' => true];
     $route = route('patient.management.update', ['type' => 'employee', 'id' => 2023000001]);
 
-    $this->actingAs(staffUser())->patch($route, [...$payload, 'department_id' => departmentId('Physics Department')])
+    $this->actingAs(staffUser())->patch($route, [...$payload, 'department_id' => departmentId('PHYSICS LABORATORY')])
         ->assertSessionHasNoErrors();
-    expect($employee->fresh()->department->name)->toBe('Physics Department');
+    expect($employee->fresh()->department->name)->toBe('PHYSICS LABORATORY');
 
     $this->actingAs(staffUser())->patch($route, [...$payload, 'department_id' => null])->assertSessionHasNoErrors();
     expect($employee->fresh()->department_id)->toBeNull();
@@ -241,8 +146,8 @@ it('rejects an unknown department when staff edit an employee', function () {
 });
 
 it('lets an employee keep a retired department but not move to another retired one', function () {
-    $law = Department::where('name', 'Law Library')->firstOrFail();
-    $physics = Department::where('name', 'Physics Department')->firstOrFail();
+    $law = Department::where('name', 'COLLEGE OF LAW')->firstOrFail();
+    $physics = Department::where('name', 'PHYSICS LABORATORY')->firstOrFail();
     $employee = makeDeptEmployee(2023000001, $law->id);
     Department::whereIn('id', [$law->id, $physics->id])->update(['is_active' => false]);
 
@@ -256,17 +161,17 @@ it('lets an employee keep a retired department but not move to another retired o
 });
 
 it('still offers a retired department in the Manage modal while an employee holds it', function () {
-    $law = Department::where('name', 'Law Library')->firstOrFail();
+    $law = Department::where('name', 'COLLEGE OF LAW')->firstOrFail();
     makeDeptEmployee(2023000001, $law->id);
     $law->update(['is_active' => false]);
 
     $this->actingAs(staffUser())->get(route('patient.management.index'))
-        ->assertInertia(fn ($page) => $page->where('departments', fn ($departments) => collect($departments)->contains('name', 'Law Library')));
+        ->assertInertia(fn ($page) => $page->where('departments', fn ($departments) => collect($departments)->contains('name', 'COLLEGE OF LAW')));
 });
 
 it('shows the canonical department on the roster and filters by it', function () {
-    makeDeptEmployee(2023000001, departmentId('Budget Office'));
-    makeDeptEmployee(2023000002, departmentId('Physics Department'));
+    makeDeptEmployee(2023000001, departmentId('BUDGET OFFICE'));
+    makeDeptEmployee(2023000002, departmentId('PHYSICS LABORATORY'));
     makeDeptEmployee(2023000003);
 
     $page = fn (array $query = []) => $this->actingAs(staffUser())
@@ -274,38 +179,38 @@ it('shows the canonical department on the roster and filters by it', function ()
 
     $rows = collect($page()['patients']['data'])->keyBy('id');
 
-    expect($rows[2023000001]['department'])->toBe('Budget Office')
-        ->and($rows[2023000001]['profile']['department_id'])->toBe(departmentId('Budget Office'))
+    expect($rows[2023000001]['department'])->toBe('BUDGET OFFICE')
+        ->and($rows[2023000001]['profile']['department_id'])->toBe(departmentId('BUDGET OFFICE'))
         ->and($rows[2023000003]['department'])->toBeNull()
-        ->and(collect($page(['department' => 'Budget Office'])['patients']['data'])->pluck('id')->all())->toBe([2023000001])
-        ->and($page()['filterOptions']['departments'])->toBe(['Budget Office', 'Physics Department']);
+        ->and(collect($page(['department' => 'BUDGET OFFICE'])['patients']['data'])->pluck('id')->all())->toBe([2023000001])
+        ->and($page()['filterOptions']['departments'])->toBe(['BUDGET OFFICE', 'PHYSICS LABORATORY']);
 });
 
 it('offers the first-login form the active departments plus the one the employee holds', function () {
-    $law = Department::where('name', 'Law Library')->firstOrFail();
+    $law = Department::where('name', 'COLLEGE OF LAW')->firstOrFail();
     $employee = makeDeptEmployee(2023000001, $law->id);
     $law->update(['is_active' => false]);
 
     $departments = collect(PatientProfileSetup::props($employee)['departments']);
 
-    expect($departments)->toHaveCount(92)
-        ->and($departments->contains('name', 'Law Library'))->toBeTrue()
+    expect($departments)->toHaveCount(128)
+        ->and($departments->contains('name', 'COLLEGE OF LAW'))->toBeTrue()
         ->and(PatientProfileSetup::props($employee)['profile']['department_id'])->toBe($law->id);
 });
 
 it('gives triage the canonical department name for an employee', function () {
-    makeDeptEmployee(2023000001, departmentId('Budget Office'));
+    makeDeptEmployee(2023000001, departmentId('BUDGET OFFICE'));
 
     $this->actingAs(staffUser())->getJson(route('clinical.patient.suggest', ['q' => 'Last2023000001']))
         ->assertOk()
-        ->assertJsonPath('0.department', 'Budget Office');
+        ->assertJsonPath('0.department', 'BUDGET OFFICE');
 });
 
 it('imports employees by department name, ignoring case, and refuses names that are not departments', function () {
     $file = deptCsvUpload([
-        deptCsvRow(2023111270, 'Budget Office'),
+        deptCsvRow(2023111270, 'BUDGET OFFICE'),
         deptCsvRow(2023111271, 'BUDGET OFFICE'),
-        deptCsvRow(2023111272, 'Cultural Affairs Office'),
+        deptCsvRow(2023111272, 'Cultural Affairs'),
         deptCsvRow(2023111273, null),
         deptCsvRow(2023111275, "registrar's office"),
     ]);
@@ -317,20 +222,20 @@ it('imports employees by department name, ignoring case, and refuses names that 
             && $result['errors'][0]['row'] === 4
             && $result['errors'][0]['errors'] === ['The department must be one of the existing departments.']);
 
-    expect(Employee::find(2023111270)->department->name)->toBe('Budget Office')
-        ->and(Employee::find(2023111271)->department->name)->toBe('Budget Office')
+    expect(Employee::find(2023111270)->department->name)->toBe('BUDGET OFFICE')
+        ->and(Employee::find(2023111271)->department->name)->toBe('BUDGET OFFICE')
         ->and(Employee::find(2023111272))->toBeNull()
         ->and(Employee::find(2023111273)->department_id)->toBeNull()
         // The sheet reader flattens curly apostrophes; the canonical name keeps its own.
-        ->and(Employee::find(2023111275)->department->name)->toBe('Registrar’s Office')
-        ->and(Department::count())->toBe(92);
+        ->and(Employee::find(2023111275)->department->name)->toBe("REGISTRAR'S OFFICE")
+        ->and(Department::where('name', 'Cultural Affairs')->exists())->toBeFalse();
 });
 
 it('does not import into a deactivated department', function () {
-    Department::where('name', 'Law Library')->update(['is_active' => false]);
+    Department::where('name', 'COLLEGE OF LAW')->update(['is_active' => false]);
 
     $this->actingAs(staffUser())
-        ->post(route('clinical.patients.import.employees'), ['file' => deptCsvUpload([deptCsvRow(2023111274, 'Law Library')])])
+        ->post(route('clinical.patients.import.employees'), ['file' => deptCsvUpload([deptCsvRow(2023111274, 'COLLEGE OF LAW')])])
         ->assertSessionHas('importResult', fn (array $result) => $result['created'] === 0 && $result['skipped'] === 1);
 });
 
@@ -343,8 +248,8 @@ it('ships an employee CSV template whose example row imports as written', functi
 });
 
 it('counts employee cases by canonical department name', function () {
-    makeDeptEmployee(2023000001, departmentId('Budget Office'));
-    makeDeptEmployee(2023000002, departmentId('Budget Office'));
+    makeDeptEmployee(2023000001, departmentId('BUDGET OFFICE'));
+    makeDeptEmployee(2023000002, departmentId('BUDGET OFFICE'));
     makeDeptEmployee(2023000003);
 
     foreach ([2023000001, 2023000002, 2023000003] as $number) {
@@ -353,12 +258,12 @@ it('counts employee cases by canonical department name', function () {
 
     $rows = app(OutbreakAnalyticsService::class)->getCasesByAffiliation()->all();
 
-    expect($rows)->toBe([['college' => null, 'department' => 'Budget Office', 'case_count' => 2]]);
+    expect($rows)->toBe([['college' => null, 'department' => 'BUDGET OFFICE', 'case_count' => 2]]);
 });
 
 it('lists employees by department in the APE compliance report', function () {
-    makeDeptEmployee(2023000001, departmentId('Budget Office'));
-    makeDeptEmployee(2023000002, departmentId('Physics Department'));
+    makeDeptEmployee(2023000001, departmentId('BUDGET OFFICE'));
+    makeDeptEmployee(2023000002, departmentId('PHYSICS LABORATORY'));
 
     // Updated in reporting PR 1B: the report now defaults to the Students
     // view, with employees reached via person_type=employees and the unit
@@ -366,9 +271,9 @@ it('lists employees by department in the APE compliance report', function () {
     $props = fn (array $query = []) => $this->actingAs(staffUser())
         ->get(route('reports.ape-compliance', ['person_type' => 'employees', ...$query]))->viewData('page')['props'];
 
-    expect(collect($props()['rows'])->pluck('college')->sort()->values()->all())->toBe(['Budget Office', 'Physics Department'])
-        ->and(collect($props(['unit' => 'Budget Office'])['rows'])->pluck('college')->all())->toBe(['Budget Office'])
-        ->and(collect($props()['unitOptions'])->contains('Budget Office'))->toBeTrue();
+    expect(collect($props()['rows'])->pluck('college')->sort()->values()->all())->toBe(['BUDGET OFFICE', 'PHYSICS LABORATORY'])
+        ->and(collect($props(['unit' => 'BUDGET OFFICE'])['rows'])->pluck('college')->all())->toBe(['BUDGET OFFICE'])
+        ->and(collect($props()['unitOptions'])->contains('BUDGET OFFICE'))->toBeTrue();
 });
 
 it('migrates free-text departments: matches case-insensitively and preserves the rest', function () {

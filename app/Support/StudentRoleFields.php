@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Department;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
@@ -20,13 +21,25 @@ class StudentRoleFields
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
-    public static function rules(): array
+    public static function rules(?string $currentOffice = null): array
     {
         return [
             'is_athlete' => ['boolean'],
             'sport' => ['nullable', 'required_if:is_athlete,true', 'string', 'max:255'],
             'is_student_assistant' => ['boolean'],
-            'student_assistant_department' => ['nullable', 'required_if:is_student_assistant,true', 'string', 'max:255'],
+            'student_assistant_department' => [
+                'nullable',
+                'required_if:is_student_assistant,true',
+                'string',
+                'max:255',
+                // The assigned office comes from the office masterlist. A value
+                // already stored (legacy text matching no office) stays valid, so
+                // an unrelated edit does not fail on it.
+                fn ($attribute, $value, $fail) => blank($value)
+                    || $value === $currentOffice
+                    || Department::active()->where('name', $value)->exists()
+                    || $fail('The assigned office must be one of the listed offices.'),
+            ],
         ];
     }
 

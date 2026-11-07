@@ -11,11 +11,13 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\PatientMedicalInfo;
+use App\Models\Program;
 use App\Models\Student;
 use App\Services\Audit\Audit;
 use App\Services\CsvImportService;
 use App\Support\ActivationInvite;
 use App\Support\EmailHash;
+use App\Support\ProgramField;
 use App\Support\StudentRoleFields;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +41,7 @@ class PatientRegistrationController extends Controller
             'importResult' => session('importResult'),
             'colleges' => College::active()->orderBy('name')->get(['id', 'name']),
             'departments' => Department::active()->orderBy('name')->get(['id', 'name']),
+            'programs' => Program::active()->orderBy('name')->get(['id', 'college_id', 'name']),
         ]);
     }
 
@@ -48,6 +51,9 @@ class PatientRegistrationController extends Controller
         // The sheet carries the college's name; it must be one of the active
         // canonical colleges, so an import cannot introduce a new one.
         $collegeIds = College::active()->pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [mb_strtolower($name) => $id]);
+        // Programs by name, each carrying its college so a row cannot pair a
+        // program with a college it does not belong to.
+        $programs = Program::active()->get(['id', 'college_id', 'name'])->keyBy(fn ($program) => $this->programKey($program->name));
 
         $result = $this->csvImport->import(
             $request->file('file'),
@@ -61,9 +67,10 @@ class PatientRegistrationController extends Controller
                 'email' => ['required', 'email', 'max:255'],
                 'college' => ['nullable', 'string', 'max:255', fn ($attribute, $value, $fail) => $collegeIds->has(mb_strtolower($value)) || $fail('The college must be one of the existing colleges.')],
                 'department' => ['nullable', 'string', 'max:255'],
-                'program' => ['nullable', 'string', 'max:255'],
+                // Must be an official program of the row's college.
+                'program' => ['nullable', 'string', 'max:255', fn ($attribute, $value, $fail) => blank($value) || $programs->has($this->programKey($value)) || $fail('The program must be one of the official programs.')],
             ],
-            function (array $row) use (&$seen, $collegeIds) {
+            function (array $row) use (&$seen, $collegeIds, $programs) {
                 $number = $row['student_number'];
                 $email = $row['email'];
 
@@ -77,12 +84,26 @@ class PatientRegistrationController extends Controller
                     return "Email {$email} is already registered — skipped.";
                 }
 
+                $collegeId = isset($row['college']) ? $collegeIds->get(mb_strtolower($row['college'])) : null;
+                $program = filled($row['program'] ?? null) ? $programs->get($this->programKey($row['program'])) : null;
+
+                if ($program !== null) {
+                    if ($collegeId === null) {
+                        return "A program needs a college — row for student {$number} skipped.";
+                    }
+
+                    if ((int) $program->college_id !== (int) $collegeId) {
+                        return "Program '{$row['program']}' does not belong to the college '{$row['college']}' — student {$number} skipped.";
+                    }
+                }
+
                 $seen[$number] = true;
                 $seen[$email] = true;
 
                 $student = $this->registerStudent([
                     ...$row,
-                    'college_id' => isset($row['college']) ? $collegeIds->get(mb_strtolower($row['college'])) : null,
+                    'college_id' => $collegeId,
+                    'program_id' => $program?->id,
                 ]);
 
                 // Queued, not sent during the import: one provider call per row
@@ -164,6 +185,11 @@ class PatientRegistrationController extends Controller
      * Office" reaches the row as "Registrar's Office"; the canonical side is
      * flattened the same way, while the stored name keeps its curly apostrophe.
      */
+    private function programKey(string $name): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $name)));
+    }
+
     private function departmentKey(string $name): string
     {
         return mb_strtolower(strtr($name, ['’' => "'", '‘' => "'"]));
@@ -263,7 +289,7 @@ class PatientRegistrationController extends Controller
                 'must_change_password' => true,
                 'college_id' => $validated['college_id'] ?? null,
                 'department' => $validated['department'] ?? null,
-                'program' => $validated['program'] ?? null,
+                ...ProgramField::attributes($validated),
                 'is_enrolled' => true,
                 ...StudentRoleFields::attributes($validated),
             ]);
@@ -272,7 +298,7 @@ class PatientRegistrationController extends Controller
                 'student_number' => $student->student_number,
                 'college' => $student->college?->name,
                 'department' => $validated['department'] ?? null,
-                'program' => $validated['program'] ?? null,
+                'program' => $student->program,
             ]);
 
             return $student;

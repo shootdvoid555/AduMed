@@ -133,7 +133,7 @@ it('stores a student across all three affiliation levels', function () {
         'last_name' => 'Basilio',
         'college_id' => collegeId('College of Engineering'),
         'department' => 'Civil Engineering',
-        'program' => 'BS Civil Engineering',
+        'program_id' => \App\Models\Program::where('name', 'BS Civil Engineering')->value('id'),
     ])->assertCreated()
         ->assertJsonPath('college', 'College of Engineering')
         ->assertJsonPath('department', 'Civil Engineering')
@@ -152,7 +152,7 @@ it('gives an employee a department but never a program', function () {
         'first_name' => 'Tandang',
         'last_name' => 'Sora',
         'department_id' => departmentId('Registrar’s Office'),
-        'program' => 'BS Civil Engineering',
+        'program_id' => \App\Models\Program::where('name', 'BS Civil Engineering')->value('id'),
     ])->assertCreated()
         ->assertJsonPath('department', 'Registrar’s Office')
         // Falls back to 'General' rather than echoing the program that was sent.
@@ -170,7 +170,7 @@ it('records a student who is both an athlete and a student assistant', function 
         'is_athlete' => true,
         'sport' => 'Volleyball',
         'is_student_assistant' => true,
-        'student_assistant_department' => 'Administration',
+        'student_assistant_department' => 'VPA OFFICE',
     ])->assertCreated();
 
     $student = Student::query()->findOrFail(202311132);
@@ -178,7 +178,7 @@ it('records a student who is both an athlete and a student assistant', function 
     expect($student->is_athlete)->toBeTrue()
         ->and($student->sport)->toBe('Volleyball')
         ->and($student->is_student_assistant)->toBeTrue()
-        ->and($student->student_assistant_department)->toBe('Administration')
+        ->and($student->student_assistant_department)->toBe('VPA OFFICE')
         ->and($student->suffix)->toBe('III')
         // The suffix reads as part of the name rather than being stuck on the surname.
         ->and($student->name)->toBe('Teodora Alonso III');
@@ -214,7 +214,7 @@ it('drops a detail whose flag was left unticked', function () {
         'is_athlete' => false,
         'sport' => 'Basketball',
         'is_student_assistant' => false,
-        'student_assistant_department' => 'Registrar',
+        'student_assistant_department' => 'VPA OFFICE',
     ])->assertCreated();
 
     $student = Student::query()->findOrFail(202311134);

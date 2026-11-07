@@ -12,6 +12,8 @@ import CollegeSelect, { type College } from '@/Components/CollegeSelect.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
 import DepartmentSelect, { type Department } from '@/Components/DepartmentSelect.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
+import ProgramSelect from '@/Components/ProgramSelect.vue';
+import type { Program } from '@/constants/programOptions';
 import TextInput from '@/Components/TextInput.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -20,6 +22,7 @@ const props = defineProps<{
     prefillStudentNumber?: string | null;
     colleges: College[];
     departments: Department[];
+    programs: Program[];
     registeredPatient?: {
         student_number: number;
         name: string;
@@ -41,7 +44,7 @@ const form = useForm({
     email: '',
     college_id: '' as number | '',
     department_id: '' as number | '',
-    program: '',
+    program_id: '' as number | '',
     is_athlete: false,
     sport: '',
     is_student_assistant: false,
@@ -274,20 +277,16 @@ const submit = () => {
             <div v-if="form.patient_type === 'student'" class="grid gap-4 sm:grid-cols-2">
                 <CollegeSelect id="college_id" v-model="form.college_id" :colleges="colleges" :error="form.errors.college_id" />
 
-                <div>
-                    <InputLabel for="program" value="Program (optional)" />
-                    <TextInput
-                        id="program"
-                        type="text"
-                        placeholder="e.g., BS Computer Science"
-                        class="mt-1 block w-full"
-                        v-model="form.program"
-                    />
-                    <InputError class="mt-2" :message="form.errors.program" />
-                </div>
+                <ProgramSelect
+                    id="program_id"
+                    v-model="form.program_id"
+                    :programs="programs"
+                    :college-id="form.college_id"
+                    :error="form.errors.program_id"
+                />
             </div>
 
-            <StudentRoleFields v-if="form.patient_type === 'student'" :form="form" />
+            <StudentRoleFields v-if="form.patient_type === 'student'" :form="form" :offices="departments" />
 
             <div v-else class="grid gap-4 sm:grid-cols-2">
                 <DepartmentSelect id="department_id" v-model="form.department_id" :departments="departments" :error="form.errors.department_id" />
@@ -312,7 +311,7 @@ const submit = () => {
             <h3 class="mb-3 font-medium text-slate-900">Students</h3>
             <p class="mb-3 text-sm text-slate-500">
                 Required columns: student_number, first_name, last_name, email.
-                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college (an existing college name), department, program.
+                Optional: middle_initial, suffix, birthdate (YYYY-MM-DD), college (an existing college name), department, program (an official program of that college).
             </p>
             <CsvImportPanel
                 submit-route="clinical.patients.import.students"

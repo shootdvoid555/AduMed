@@ -49,7 +49,7 @@ class PatientProfileSetup
     public static function profileRules(Student|Employee $patient): array
     {
         return [
-            ...($patient instanceof Student ? StudentRoleFields::rules() : EmployeeDepartmentField::rules($patient->department_id)),
+            ...($patient instanceof Student ? StudentRoleFields::rules($patient->student_assistant_department) : EmployeeDepartmentField::rules($patient->department_id)),
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'middle_initial' => ['nullable', 'string', 'max:1'],
@@ -150,13 +150,15 @@ class PatientProfileSetup
             'isStudent' => $patient instanceof Student,
             // Active departments to assign, plus the one the employee already
             // holds if it has since been retired, so it still shows selected.
+            // A student gets the same list for their assigned office, if a
+            // student assistant.
             'departments' => $patient instanceof Employee
                 ? Department::query()
                     ->where('is_active', true)
                     ->orWhere('id', $patient->department_id)
                     ->orderBy('name')
                     ->get(['id', 'name'])
-                : [],
+                : Department::active()->orderBy('name')->get(['id', 'name']),
             'profile' => [
                 ...($patient instanceof Student ? [
                     'is_athlete' => (bool) $patient->is_athlete,

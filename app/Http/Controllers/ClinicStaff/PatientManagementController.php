@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\College;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\Program;
 use App\Models\Student;
 use App\Notifications\PatientAccountSecurityNotification;
 use App\Services\Audit\Audit;
@@ -16,6 +17,7 @@ use App\Support\CollegeField;
 use App\Support\EmailHash;
 use App\Support\MailDeliveryFailure;
 use App\Support\PatientProfileSetup;
+use App\Support\ProgramField;
 use App\Support\Rbac\Permission;
 use App\Support\StudentRoleFields;
 use Illuminate\Database\Query\Builder;
@@ -145,6 +147,7 @@ class PatientManagementController extends Controller
                         'college_id' => $patient->college_id,
                         'department' => $patient->department,
                         'program' => $patient->program,
+                        'program_id' => $patient->program_id,
                     ] : []),
                 ],
             ];
@@ -167,6 +170,14 @@ class PatientManagementController extends Controller
                 ->orWhereIn('id', DB::table('employees')->whereNotNull('department_id')->select('department_id'))
                 ->orderBy('name')
                 ->get(['id', 'name']),
+            'offices' => Department::active()->orderBy('name')->get(['id', 'name']),
+            // Active programs to assign, plus any retired one a student still
+            // holds so the Manage modal can show it selected.
+            'programs' => Program::query()
+                ->where('is_active', true)
+                ->orWhereIn('id', DB::table('students')->whereNotNull('program_id')->select('program_id'))
+                ->orderBy('name')
+                ->get(['id', 'college_id', 'name']),
             'filterOptions' => [
                 // Active colleges to assign, plus any retired one a student still
                 // holds so it stays filterable.
@@ -202,11 +213,15 @@ class PatientManagementController extends Controller
             $rules += [
                 ...CollegeField::rules($patient->college_id),
                 'department' => ['nullable', 'string', 'max:255'],
-                'program' => ['nullable', 'string', 'max:255'],
+                ...ProgramField::rules($patient->program_id),
             ];
         }
 
         $data = $request->validate($rules);
+
+        if ($patient instanceof Student) {
+            ProgramField::assertMatchesCollege($data);
+        }
 
         // email is encrypted with a fresh IV on every write, so whether it
         // really changed is judged by email_hash, which is deterministic.
@@ -225,7 +240,7 @@ class PatientManagementController extends Controller
                     ...StudentRoleFields::attributes($data),
                     'college_id' => $data['college_id'] ?? null,
                     'department' => $data['department'] ?? null,
-                    'program' => $data['program'] ?? null,
+                    ...ProgramField::attributes($data, $patient),
                 ]
                 : ['department_id' => $data['department_id'] ?? null]),
             'first_name' => $data['first_name'],

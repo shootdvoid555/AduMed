@@ -8,6 +8,8 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import ProgramSelect from '@/Components/ProgramSelect.vue';
+import type { Program } from '@/constants/programOptions';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import StudentRoleFields from '@/Components/StudentRoleFields.vue';
 import TextInput from '@/Components/TextInput.vue';
@@ -29,6 +31,7 @@ export interface ManagedPatient {
         college_id?: number | null;
         department?: string | null;
         program?: string | null;
+        program_id?: number | null;
     };
 }
 
@@ -37,6 +40,9 @@ const props = defineProps<{
     patient: ManagedPatient | null;
     colleges: College[];
     departments: Department[];
+    // Active offices only: what a student assistant can newly be assigned to.
+    offices: Department[];
+    programs: Program[];
     // patient_account_admin: password, activation link, email and status.
     // The server enforces it; this only hides controls that would 403.
     canAdministerAccounts: boolean;
@@ -58,11 +64,24 @@ const form = useForm({
     department: '',
     department_id: '' as number | '',
     program: '',
+    program_id: '' as number | '',
     is_athlete: false,
     sport: '',
     is_student_assistant: false,
     student_assistant_department: '',
 });
+
+// Stored program text that matched no official program. It is only kept while
+// the college is unchanged (the server clears it otherwise).
+const legacyProgram = computed(() => {
+    const profile = props.patient?.profile;
+    if (!profile || profile.program_id || !profile.program) return null;
+    return form.college_id === (profile.college_id ?? '') ? profile.program : null;
+});
+
+// Whether the stored legacy program is still the choice; picking anything
+// else (including "No program") drops it.
+const legacySelected = ref(true);
 
 const passwordForm = useForm({
     password: '',
@@ -98,12 +117,14 @@ watch(
             department: profile.department ?? '',
             department_id: profile.department_id ?? '',
             program: profile.program ?? '',
+            program_id: profile.program_id ?? '',
             is_athlete: profile.is_athlete ?? false,
             sport: profile.sport ?? '',
             is_student_assistant: profile.is_student_assistant ?? false,
             student_assistant_department:
                 profile.student_assistant_department ?? '',
         }).reset();
+        legacySelected.value = true;
         form.clearErrors();
         passwordForm.reset();
         passwordForm.clearErrors();
@@ -120,7 +141,11 @@ const routeParams = () => ({
 const submit = (): void => {
     if (!props.patient) return;
 
-    form.patch(route('patient.management.update', routeParams()), {
+    form.transform((data) => ({
+        ...data,
+        // The legacy text is only sent while it is still the selection.
+        program: data.program_id === '' && legacySelected.value ? data.program : '',
+    })).patch(route('patient.management.update', routeParams()), {
         preserveScroll: true,
         only: ['patients'],
         onSuccess: () => {
@@ -309,25 +334,24 @@ const resetPassword = (): void => {
                                 :message="form.errors.department"
                             />
                         </div>
-                        <div>
-                            <InputLabel for="manage_program" value="Program" />
-                            <TextInput
-                                id="manage_program"
-                                v-model="form.program"
-                                class="mt-1 block w-full"
-                            />
-                            <InputError
-                                class="mt-1"
-                                :message="form.errors.program"
-                            />
-                        </div>
+                        <ProgramSelect
+                            id="manage_program"
+                            v-model="form.program_id"
+                            label="Program"
+                            :programs="programs"
+                            :college-id="form.college_id"
+                            :legacy-program="legacyProgram"
+                            :legacy-selected="legacySelected"
+                            @legacy="legacySelected = $event"
+                            :error="form.errors.program_id ?? form.errors.program"
+                        />
                     </div>
 
                     <div>
                         <p class="mb-2 text-sm font-medium text-slate-700">
                             Student athlete / student assistant
                         </p>
-                        <StudentRoleFields :form="form" />
+                        <StudentRoleFields :form="form" :offices="offices" />
                     </div>
                 </template>
 

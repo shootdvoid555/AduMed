@@ -9,6 +9,7 @@ import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import type { College } from '@/Components/CollegeSelect.vue';
 import type { Department } from '@/Components/DepartmentSelect.vue';
+import type { Program } from '@/constants/programOptions';
 import ManagePatientModal, { type ManagedPatient } from './ManagePatientModal.vue';
 
 defineOptions({ layout: ClinicStaffLayout });
@@ -35,6 +36,8 @@ const props = defineProps<{
         sort: string;
     };
     departments: Department[];
+    offices: Department[];
+    programs: Program[];
     canAdministerAccounts: boolean;
     filterOptions: {
         colleges: College[];
@@ -237,5 +240,5 @@ const selectClass =
         </div>
     </div>
 
-    <ManagePatientModal :show="managing !== null" :patient="managing" :colleges="filterOptions.colleges" :departments="departments" :can-administer-accounts="canAdministerAccounts" @close="managingKey = null" />
+    <ManagePatientModal :show="managing !== null" :patient="managing" :colleges="filterOptions.colleges" :departments="departments" :offices="offices" :programs="programs" :can-administer-accounts="canAdministerAccounts" @close="managingKey = null" />
 </template>
