@@ -36,6 +36,7 @@ const {
     selectedCategory,
     assignmentMessage,
     lastSavedAt,
+    remarks,
     pastaToothNumber,
     isSubmitting,
     submitError,
@@ -285,6 +286,24 @@ function categoryClass(category: ToothCategory): string {
                         :is-chart-locked="isChartLocked"
                         @assign="assignSurface"
                     />
+
+                    <!-- Remarks (same field as Clinical Triage) -->
+                    <div class="mt-6">
+                        <label
+                            for="odontogram-remarks"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            Remarks <span class="text-slate-500">(Optional)</span>
+                        </label>
+                        <textarea
+                            id="odontogram-remarks"
+                            v-model="remarks"
+                            rows="4"
+                            :disabled="isChartLocked"
+                            placeholder="Enter any additional notes or observations..."
+                            class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 placeholder-slate-400 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 disabled:cursor-not-allowed disabled:bg-slate-50"
+                        />
+                    </div>
 
                     <!-- Save: final step of the odontogram workflow -->
                     <div

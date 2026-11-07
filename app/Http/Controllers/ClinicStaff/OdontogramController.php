@@ -36,6 +36,7 @@ class OdontogramController extends Controller
                 }
             }],
             'chart' => 'required|array',
+            'remarks' => 'nullable|string',
             'appointment_id' => 'nullable|integer|exists:student_appointments,id',
         ]);
 
@@ -65,6 +66,7 @@ class OdontogramController extends Controller
                     : ['student_number' => $validated['student_number']]),
                 'clinic_branch' => $branch,
                 'chart' => $validated['chart'],
+                'remarks' => $validated['remarks'] ?? null,
                 'submitted_by' => auth()->user()?->name ?? 'Staff',
             ]);
 

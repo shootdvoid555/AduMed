@@ -46,6 +46,8 @@ export interface MedicalHistoryRecord {
     parent_id?: number;
     category?: 'dental' | 'general';
     dental_chart?: Record<number, SurfaceState>;
+    /** Free-text remarks saved with the dental visit (dental records only). */
+    dental_remarks?: string | null;
     /** Clinic satellite the dental visit was recorded at (dental records only). */
     clinic_branch?: string | null;
     condition_name: string;

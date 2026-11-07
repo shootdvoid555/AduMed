@@ -256,6 +256,7 @@ class ClinicalTriageController extends Controller
                     'symptoms' => null,
                     'dispensed_medicines' => [],
                     'dental_chart' => $record->chart,
+                    'dental_remarks' => $record->remarks,
                     'children' => [],
                 ]);
 

@@ -346,13 +346,13 @@ watch(
                 </button>
             </div>
 
-            <!-- Nurse Remarks -->
+            <!-- Remarks -->
             <div>
                 <label
                     for="nurse-remarks"
                     class="block text-sm font-medium text-slate-700"
                 >
-                    Nurse Remarks <span class="text-slate-500">(Optional)</span>
+                    Remarks <span class="text-slate-500">(Optional)</span>
                 </label>
                 <textarea
                     id="nurse-remarks"

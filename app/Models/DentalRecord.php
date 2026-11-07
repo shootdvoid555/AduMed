@@ -12,6 +12,7 @@ class DentalRecord extends Model
         'employee_number',
         'clinic_branch',
         'chart',
+        'remarks',
         'submitted_by',
     ];
 
@@ -19,6 +20,7 @@ class DentalRecord extends Model
     {
         return [
             'chart' => 'encrypted:array',
+            'remarks' => 'encrypted',
         ];
     }
 
