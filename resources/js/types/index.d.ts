@@ -24,6 +24,8 @@ export type PageProps<
         /** Route name to send this user to as "home" — null for guests. */
         landingRoute: string | null;
     };
+    /** Route name of the Help Center for the signed-in portal — null for guests. */
+    helpRoute: string | null;
     /** Appointments awaiting a staff decision; 0 for patients. */
     staffPendingAppointments: number;
 };

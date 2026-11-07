@@ -5,7 +5,7 @@ import DropdownLink from '@/Components/DropdownLink.vue';
 import AppIcon, { type IconName } from '@/Components/AppIcon.vue';
 import SidebarNavList from '@/Components/SidebarNavList.vue';
 import { useUnreadIndicator } from '@/composables/useUnreadIndicator';
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 
 export type NavigationChild = {
     label: string;
@@ -47,6 +47,18 @@ const props = withDefaults(
 );
 
 const collapsed = ref(false);
+
+// Shared by HandleInertiaRequests for whichever portal is signed in, so the
+// staff and patient shells both get the right Help Center without a prop.
+const page = usePage();
+const helpHref = computed(() => {
+    const name = page.props.helpRoute;
+    return name ? route(name) : null;
+});
+const helpActive = computed(() => {
+    void page.url;
+    return route().current('help.index') || route().current('student.help') || route().current('employee.help');
+});
 
 const accountMenuOpen = ref(false);
 const accountMenuRef = ref<HTMLElement | null>(null);
@@ -185,6 +197,26 @@ onBeforeUnmount(() => {
 
                     <div class="flex shrink-0 items-center gap-3">
                         <div id="layout-topbar-extra" class="flex items-center gap-3"></div>
+
+                        <div v-if="helpHref" class="group relative flex shrink-0">
+                            <Link
+                                :href="helpHref"
+                                class="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                :class="{ 'bg-brand-50 text-brand-700': helpActive }"
+                                aria-label="Help Center"
+                                aria-describedby="help-center-tooltip"
+                                :aria-current="helpActive ? 'page' : undefined"
+                            >
+                                <AppIcon name="question-mark-circle" class="h-6 w-6" />
+                            </Link>
+                            <span
+                                id="help-center-tooltip"
+                                role="tooltip"
+                                class="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-hover:delay-500 group-has-[:focus-visible]:opacity-100"
+                            >
+                                Help Center
+                            </span>
+                        </div>
 
                         <button
                             ref="drawerToggleRef"
