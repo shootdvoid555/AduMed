@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterMultiSelect from '@/Components/Analytics/FilterMultiSelect.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import CsvImportPanel from '@/Components/CsvImportPanel.vue';
@@ -16,6 +17,7 @@ import TextInput from '@/Components/TextInput.vue';
 import ClinicStaffLayout from '@/Layouts/ClinicStaffLayout.vue';
 import { statusTone } from '@/statusTones';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { unitOptions } from '@/constants/inventoryUnits';
 import { statusFromQuery } from '@/inventoryStatusPreset';
 import { computed, ref } from 'vue';
 
@@ -891,11 +893,16 @@ async function openView(item: Item) {
             </div>
             <div>
                 <InputLabel for="add-unit" value="Unit" />
-                <TextInput
-                    id="add-unit"
-                    v-model="addForm.unit"
+                <FilterMultiSelect
+                    class="mt-1"
+                    label="Unit"
+                    field-id="add-unit"
+                    mode="single"
+                    search="always"
+                    :options="unitOptions(addForm.unit)"
+                    :model-value="addForm.unit ? [addForm.unit] : []"
                     :disabled="addForm.catalog_id !== null"
-                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
+                    @update:model-value="addForm.unit = String($event[0] ?? '')"
                 />
             </div>
             <div>
@@ -1026,11 +1033,18 @@ async function openView(item: Item) {
             </div>
             <div>
                 <InputLabel for="edit-unit" value="Unit" />
-                <TextInput
-                    id="edit-unit"
-                    v-model="editForm.unit"
+                <FilterMultiSelect
+                    class="mt-1"
+                    label="Unit"
+                    field-id="edit-unit"
+                    mode="single"
+                    search="always"
+                    :options="unitOptions(editForm.unit)"
+                    :model-value="editForm.unit ? [editForm.unit] : []"
                     :disabled="!canEditProductFields"
-                    class="mt-1 block w-full disabled:bg-slate-50 disabled:text-slate-500"
+                    @update:model-value="
+                        editForm.unit = String($event[0] ?? '')
+                    "
                 />
             </div>
             <div>
