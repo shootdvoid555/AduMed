@@ -57,6 +57,10 @@ class PatientAuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // After invalidate(): the flag lives in the new session. See
+        // PreventAuthenticatedPageCaching.
+        Inertia::clearHistory();
+
         return redirect()->route('patient.login');
     }
 }

@@ -58,6 +58,10 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
+        // After invalidate(): the flag lives in the new session. See
+        // PreventAuthenticatedPageCaching.
+        Inertia::clearHistory();
+
         return redirect('/');
     }
 }
