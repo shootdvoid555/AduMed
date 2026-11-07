@@ -265,15 +265,28 @@ async function confirmUndo() {
                     <WidgetInfo
                         label="About symptom clusters"
                         :source="sourceText"
+                        width="lg"
                     >
                         Each row is one symptom in one college or office. A
-                        Warning means the rule tripped (at least 3 cases on a
-                        day and at least the mean plus 3 standard deviations of
-                        the previous seven days) and needs a staff decision.
-                        Confirming makes it an Outbreak; dismissing clears it
-                        until a new episode trips again. Cases are the total in
-                        the range. Attack rate is cases divided by the unit
-                        population, times 100.
+                        Warning means the case rule tripped and needs a staff
+                        decision.
+                        <template #details>
+                            <ul class="mt-0.5 list-disc space-y-0.5 pl-4">
+                                <li>
+                                    Rule: at least 3 cases on a day and at least
+                                    the mean plus 3 standard deviations of the
+                                    previous 7 days.
+                                </li>
+                                <li>
+                                    Confirming makes it an Outbreak; dismissing
+                                    clears it until a new episode trips again.
+                                </li>
+                                <li>Cases: the total in the date range.</li>
+                                <li>
+                                    Attack rate: cases ÷ unit population × 100.
+                                </li>
+                            </ul>
+                        </template>
                     </WidgetInfo>
                 </div>
                 <p class="mt-1 text-xs text-slate-500">

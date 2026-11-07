@@ -9,16 +9,21 @@ withDefaults(
         label: string;
         source: string;
         align?: 'start' | 'end';
+        width?: 'md' | 'lg';
     }>(),
-    { align: 'start' },
+    { align: 'start', width: 'md' },
 );
 </script>
 
 <template>
-    <InfoTip :label="label" :align="align">
+    <InfoTip :label="label" :align="align" :width="width">
         <p class="font-semibold text-slate-700">Source</p>
         <p class="mt-0.5">{{ source }}</p>
         <p class="mt-2 font-semibold text-slate-700">Definition</p>
         <p class="mt-0.5"><slot /></p>
+        <template v-if="$slots.details">
+            <p class="mt-2 font-semibold text-slate-700">Details</p>
+            <slot name="details" />
+        </template>
     </InfoTip>
 </template>

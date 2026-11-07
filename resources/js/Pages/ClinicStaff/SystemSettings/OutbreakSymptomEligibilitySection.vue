@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/Components/Analytics/InfoTip.vue';
 import { computed, ref, watch } from 'vue';
 import { useToast } from '@/composables/useToast';
 
@@ -127,15 +128,29 @@ const setEligibility = async (symptom: EligibilitySymptom, isTracked: boolean) =
 <template>
     <div class="space-y-4 border-t border-slate-200 pt-6">
         <div>
-            <h3 class="text-sm font-bold uppercase tracking-wide text-slate-900">Outbreak Symptom Eligibility</h3>
+            <div class="flex items-center gap-1.5">
+                <h3 class="text-sm font-bold uppercase tracking-wide text-slate-900">Outbreak Symptom Eligibility</h3>
+                <InfoTip label="About outbreak symptom eligibility" width="lg">
+                    <ul class="list-disc space-y-1 pl-4">
+                        <li>
+                            Separate from the clinical catalog above, which only controls what a nurse can
+                            select during triage.
+                        </li>
+                        <li>
+                            Marking a symptom eligible does not by itself prove an outbreak. It only lets its
+                            case counts be measured against the existing cluster thresholds.
+                        </li>
+                        <li>Changes apply to historical results the next time analytics is rebuilt.</li>
+                        <li>
+                            Does not affect the separate attack-rate alert, which is based on total visit
+                            volume, not symptoms.
+                        </li>
+                    </ul>
+                </InfoTip>
+            </div>
             <p class="mt-1 text-xs text-slate-500">
-                Controls whether a symptom's occurrences count as cases in the outbreak cluster table and
-                epidemic curve — separate from the clinical catalog above, which only controls what a nurse
-                can select during triage. Marking a symptom eligible here does not by itself prove an
-                outbreak; it only lets its case counts be measured against the existing cluster thresholds.
-                Eligibility changes affect historical results the next time analytics is rebuilt (newly
-                discovered symptoms start Unreviewed and excluded until reviewed). This setting does not
-                affect the separate attack-rate alert, which is based on total visit volume, not symptoms.
+                Choose which symptoms count as cases in the outbreak cluster table and epidemic curve. New
+                symptoms start Unreviewed and excluded until reviewed.
             </p>
         </div>
 
