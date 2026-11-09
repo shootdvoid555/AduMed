@@ -489,8 +489,8 @@ Route::prefix('student')->group(function () {
             ->name('student.appointments.decline-reschedule');
         Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
             ->name('student.appointments.notifications');
-        Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
-            ->name('student.appointments.dismiss-notification');
+        Route::patch('/appointments/{notification}/read-notification', [StudentAppointmentController::class, 'markNotificationRead'])
+            ->name('student.appointments.read-notification');
 
         Route::get('/ape-compliance', [PatientApeComplianceController::class, 'index'])
             ->name('student.ape.compliance.index');
@@ -557,8 +557,8 @@ Route::prefix('employee')->group(function () {
             ->name('employee.appointments.decline-reschedule');
         Route::get('/appointments/notifications', [StudentAppointmentController::class, 'notifications'])
             ->name('employee.appointments.notifications');
-        Route::delete('/appointments/{notification}/dismiss-notification', [StudentAppointmentController::class, 'dismissNotification'])
-            ->name('employee.appointments.dismiss-notification');
+        Route::patch('/appointments/{notification}/read-notification', [StudentAppointmentController::class, 'markNotificationRead'])
+            ->name('employee.appointments.read-notification');
 
         Route::get('/ape-compliance', [PatientApeComplianceController::class, 'index'])
             ->name('employee.ape.compliance.index');

@@ -76,10 +76,10 @@ class PatientHomeController extends Controller
             'nextAppointment' => $upcoming->first(),
             'careNotes' => $this->careNotes($patient),
             'clinicTraffic' => $this->clinicTraffic(),
-            'recentActivity' => $this->databaseNotifications($patient, 3)
-                ->merge($this->legacyNotifications($patient, 3))
+            'recentActivity' => $this->databaseNotifications($patient, 30)
+                ->merge($this->legacyNotifications($patient, 30))
                 ->sortByDesc('updated_at')
-                ->take(3)
+                ->take(30)
                 ->values(),
             'status' => session('status'),
         ]);

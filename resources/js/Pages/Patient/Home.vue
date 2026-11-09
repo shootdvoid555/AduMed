@@ -7,6 +7,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
 import AppIcon from '@/Components/AppIcon.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import ExpandableCard from '@/Components/ExpandableCard.vue';
 import {
     usePatientLinks,
     usePatientNavigation,
@@ -309,13 +310,12 @@ function describeItem(item: CareNoteItem): string {
                 />
 
                 <!-- Next appointment -->
-                <section
-                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                <ExpandableCard
+                    title="Your next appointment"
+                    expand-label="Details"
+                    :expandable="nextAppointment !== null"
                 >
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Your next appointment
-                    </h2>
-
+                  <template #default="{ expanded }">
                     <div
                         v-if="nextAppointment"
                         class="mt-4 rounded-lg bg-brand-50 p-4 ring-1 ring-brand-100 sm:p-5"
@@ -368,6 +368,37 @@ function describeItem(item: CareNoteItem): string {
                             The clinic has not confirmed this yet. You will be
                             notified once it is reviewed.
                         </p>
+
+                        <dl
+                            v-if="expanded"
+                            class="mt-4 space-y-1 border-t border-brand-100 pt-3 text-sm text-slate-700"
+                        >
+                            <div class="flex flex-wrap gap-x-2">
+                                <dt class="font-semibold">Date:</dt>
+                                <dd>
+                                    {{ formatLongDate(nextAppointment.scheduled_at) }}
+                                    at {{ formatTime(nextAppointment.scheduled_at) }}
+                                </dd>
+                            </div>
+                            <div class="flex flex-wrap gap-x-2">
+                                <dt class="font-semibold">Service:</dt>
+                                <dd>
+                                    {{ appointmentTypeLabel(nextAppointment.appointment_type || 'General') }}
+                                </dd>
+                            </div>
+                            <div class="flex flex-wrap gap-x-2">
+                                <dt class="font-semibold">Clinic:</dt>
+                                <dd>{{ nextAppointment.clinic_branch || 'Clinic' }}</dd>
+                            </div>
+                            <div class="flex flex-wrap gap-x-2">
+                                <dt class="font-semibold">Status:</dt>
+                                <dd class="capitalize">{{ nextAppointment.status }}</dd>
+                            </div>
+                            <div v-if="nextAppointment.reason" class="flex flex-wrap gap-x-2">
+                                <dt class="font-semibold">Reason:</dt>
+                                <dd class="min-w-0 break-words">{{ nextAppointment.reason }}</dd>
+                            </div>
+                        </dl>
                     </div>
 
                     <div
@@ -435,17 +466,17 @@ function describeItem(item: CareNoteItem): string {
                             </li>
                         </ul>
                     </div>
-                </section>
+                  </template>
+                </ExpandableCard>
 
                 <ClinicTrafficList :branches="clinicTrafficLive" />
 
                 <!-- Notes from the clinic: medication and aftercare -->
-                <section
-                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                <ExpandableCard
+                    title="Notes from your clinic"
+                    :expandable="careNotes.length > 2"
                 >
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Notes from your clinic
-                    </h2>
+                  <template #default="{ expanded }">
                     <p class="mt-1 text-sm text-slate-600">
                         Medicine given to you and instructions recorded by the
                         doctor or nurse during your visits.
@@ -460,7 +491,7 @@ function describeItem(item: CareNoteItem): string {
 
                     <ul v-else class="mt-4 space-y-3">
                         <li
-                            v-for="note in careNotes"
+                            v-for="note in expanded ? careNotes : careNotes.slice(0, 2)"
                             :key="note.id"
                             class="rounded-lg border border-slate-200 px-4 py-3"
                         >
@@ -511,25 +542,23 @@ function describeItem(item: CareNoteItem): string {
                         Follow these exactly as written. If anything is unclear,
                         contact the clinic rather than guessing.
                     </p>
-                </section>
+                  </template>
+                </ExpandableCard>
 
                 <!-- Recent notifications -->
-                <section
-                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                <ExpandableCard
+                    title="Recent updates"
+                    :expandable="recentActivity.length > 3"
                 >
-                    <div class="flex items-center justify-between gap-3">
-                        <h2 class="text-base font-semibold text-slate-900">
-                            Recent updates
-                        </h2>
-                        <Link
-                            :href="
-                                route(routeName('appointments.notifications'))
-                            "
-                            class="text-sm font-semibold text-brand-700 hover:text-brand-800"
-                        >
-                            View all
-                        </Link>
-                    </div>
+                  <template #header-extra>
+                    <Link
+                        :href="route(routeName('appointments.notifications'))"
+                        class="text-sm font-semibold text-slate-600 hover:text-slate-800"
+                    >
+                        Notifications
+                    </Link>
+                  </template>
+                  <template #default="{ expanded }">
 
                     <div
                         v-if="recentActivity.length === 0"
@@ -540,7 +569,7 @@ function describeItem(item: CareNoteItem): string {
 
                     <ul v-else class="mt-4 space-y-2">
                         <li
-                            v-for="item in recentActivity"
+                            v-for="item in expanded ? recentActivity : recentActivity.slice(0, 3)"
                             :key="item.id"
                             class="rounded-lg border border-slate-200 px-4 py-3"
                         >
@@ -562,7 +591,8 @@ function describeItem(item: CareNoteItem): string {
                             </p>
                         </li>
                     </ul>
-                </section>
+                  </template>
+                </ExpandableCard>
             </div>
         </div>
     </ClinicPortalLayout>
