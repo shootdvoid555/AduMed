@@ -45,12 +45,12 @@ test('authenticated student can view scheduling page with appointments', functio
         'status' => 'pending',
     ]);
 
-    // Appointments are listed in Appointment History, not on the booking page.
     $this->actingAs($student, 'student')->get('/student/appointments')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('StudentAppointments/SchedulingScaffold')
-            ->missing('appointments'));
+            ->has('appointments.data', 1)
+            ->where('appointments.data.0.reason', 'Tooth pain check'));
 
     $this->actingAs($student, 'student')->get('/student/appointments/history')
         ->assertOk()

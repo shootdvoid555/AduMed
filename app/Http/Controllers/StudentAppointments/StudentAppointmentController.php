@@ -95,6 +95,25 @@ class StudentAppointmentController extends Controller
     {
         $patient = $this->resolvePatient($request);
 
+        // Every appointment the patient owns, whatever its status, most recently
+        // touched first. `id` breaks ties so pages never repeat or skip a row.
+        $paginator = $patient->appointments()
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'appointments_page')
+            ->withQueryString();
+
+        $appointments = [
+            'data' => $paginator->getCollection()
+                ->map(fn (StudentAppointment $appointment): array => $this->appointmentPayload($appointment))
+                ->values(),
+            'links' => $paginator->linkCollection()->all(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+        ];
+
         // Booked slot times for calendar conflict checks — scoped to current and next 2 months for optimal page payload.
         $bookedWindowStart = Carbon::now()->startOfMonth()->startOfDay();
         $bookedWindowEnd = Carbon::now()->addMonths(2)->endOfMonth()->endOfDay();
@@ -113,6 +132,7 @@ class StudentAppointmentController extends Controller
 
         return Inertia::render('StudentAppointments/SchedulingScaffold', [
             ...$this->patientProps($patient),
+            'appointments' => $appointments,
             'allBookedTimes' => $allBookedTimes,
             'bookingHorizonDays' => config('clinic.booking_horizon_days'),
             'clinicBranches' => $clinicBranches

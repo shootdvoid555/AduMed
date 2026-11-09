@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import ExpandableCard from '@/Components/ExpandableCard.vue';
 import InputError from '@/Components/InputError.vue';
+import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 import { useClinicApi } from '@/composables/useClinicApi';
@@ -9,8 +13,21 @@ import {
     usePatientNavigation,
 } from '@/composables/usePatientNavigation';
 import { useToast } from '@/composables/useToast';
-import { Head, useForm } from '@inertiajs/vue3';
+import { statusTone } from '@/statusTones';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+
+type Appointment = {
+    id: number;
+    full_name: string | null;
+    id_number: string | null;
+    scheduled_at: string;
+    reason: string | null;
+    appointment_type: string | null;
+    clinic_branch: string | null;
+    status: string;
+    rejection_note?: string | null;
+};
 
 type ClinicBranch = {
     name: string;
@@ -21,6 +38,14 @@ const props = defineProps<{
     patientType: 'student' | 'employee';
     studentName: string | null;
     studentNumber: string | number;
+    appointments: {
+        data: Appointment[];
+        links: PaginatorLink[];
+        from: number | null;
+        to: number | null;
+        total: number;
+        last_page: number;
+    };
     allBookedTimes: Record<string, string[]>;
     bookingHorizonDays: number;
     clinicBranches: ClinicBranch[];
@@ -304,6 +329,10 @@ const canSubmit = computed(() => {
     return selectedBranch.value !== '' && selectedDate.value !== '';
 });
 
+// Every appointment on this page, whatever its status; the card previews the first three.
+const appointmentRows = computed(() => props.appointments.data);
+const expandedView = ref(false);
+
 const bookedCountByDate = computed(() => {
     const counts = new Map<string, number>();
     bookedTimesForBranch.value.forEach((dateTime: string) => {
@@ -387,6 +416,22 @@ function parseAppointmentDate(dateTime: string): Date {
     );
 }
 
+const formatLongDate = (dateTime: string) => {
+    return parseAppointmentDate(dateTime).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
+};
+
+const formatTime = (dateTime: string) => {
+    return parseAppointmentDate(dateTime).toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+    });
+};
+
 const formatSlotLabel = (slot: string): string => {
     return parseAppointmentDate(`2000-01-01 ${slot}:00`).toLocaleTimeString(
         'en-US',
@@ -461,6 +506,7 @@ const changeMonth = (delta: number) => {
     );
 };
 
+const confirmingCancelId = ref<number | null>(null);
 const { success: toastSuccess, error: toastError } = useToast();
 
 const submit = () => {
@@ -476,6 +522,24 @@ const submit = () => {
             toastError(
                 first ?? 'Failed to book appointment. Please try again.',
             );
+        },
+    });
+};
+const requestCancelAppointment = (appointmentId: number) => {
+    confirmingCancelId.value = appointmentId;
+};
+
+const confirmCancelAppointment = () => {
+    if (!confirmingCancelId.value) return;
+    const id = confirmingCancelId.value;
+    confirmingCancelId.value = null;
+    form.patch(route(routeName('appointments.cancel'), id), {
+        onSuccess: () => {
+            toastSuccess('Appointment cancelled.');
+            router.reload();
+        },
+        onError: () => {
+            toastError('Failed to cancel appointment.');
         },
     });
 };
@@ -500,6 +564,107 @@ const submit = () => {
         <PortalPageTitle icon="calendar" title="Book Appointment" />
         <div class="min-w-0 flex-1">
             <div class="space-y-5 p-4 sm:p-6 lg:p-8">
+                <ExpandableCard
+                    title="My Appointments"
+                    heading-level="h3"
+                    :expandable="appointments.total > 3"
+                    @toggle="expandedView = $event"
+                >
+                    <template #header-extra>
+                        <span
+                            class="text-xs uppercase tracking-wide text-slate-500"
+                            >Recent</span
+                        >
+                    </template>
+
+                    <div
+                        v-if="appointmentRows.length === 0"
+                        class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500"
+                    >
+                        No scheduled appointments yet.
+                    </div>
+
+                    <ul v-else class="mt-4 space-y-3">
+                        <li
+                            v-for="appointment in expandedView ? appointmentRows : appointmentRows.slice(0, 3)"
+                            :key="appointment.id"
+                            class="rounded-lg border border-slate-200 px-4 py-3"
+                        >
+                            <div
+                                class="flex flex-wrap items-start justify-between gap-3"
+                            >
+                                <div>
+                                    <p
+                                        class="text-sm font-semibold text-slate-800"
+                                    >
+                                        {{
+                                            formatLongDate(
+                                                appointment.scheduled_at,
+                                            )
+                                        }}
+                                        at
+                                        {{
+                                            formatTime(appointment.scheduled_at)
+                                        }}
+                                    </p>
+                                    <p class="text-xs text-slate-600">
+                                        {{
+                                            appointmentTypeLabel(
+                                                appointment.appointment_type ||
+                                                    'General',
+                                            )
+                                        }}
+                                        |
+                                        {{
+                                            appointment.clinic_branch ||
+                                            'Clinic'
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="appointment.full_name"
+                                        class="text-xs text-slate-500"
+                                    >
+                                        {{ appointment.full_name }} ({{
+                                            appointment.id_number ||
+                                            studentNumber
+                                        }})
+                                    </p>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <StatusBadge
+                                        class="capitalize"
+                                        :tone="statusTone(appointment.status)"
+                                        >{{ appointment.status }}</StatusBadge
+                                    >
+
+                                    <button
+                                        v-if="appointment.status === 'pending'"
+                                        type="button"
+                                        class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                        @click="
+                                            requestCancelAppointment(
+                                                appointment.id,
+                                            )
+                                        "
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                    <template #expanded-footer>
+                        <Pagination
+                            :from="appointments.from"
+                            :to="appointments.to"
+                            :total="appointments.total"
+                            :last-page="appointments.last_page"
+                            :links="appointments.links"
+                        />
+                    </template>
+                </ExpandableCard>
+
                 <div
                     v-if="status"
                     class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
@@ -872,5 +1037,16 @@ const submit = () => {
             </div>
         </div>
 
+        <ConfirmDialog
+            :show="confirmingCancelId !== null"
+            title="Cancel this appointment?"
+            message="The slot is released and the student is notified. This cannot be undone."
+            confirm-label="Cancel appointment"
+            cancel-label="Keep it"
+            icon="x-circle"
+            tone="warning"
+            @confirm="confirmCancelAppointment"
+            @cancel="confirmingCancelId = null"
+        />
     </ClinicPortalLayout>
 </template>
