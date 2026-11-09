@@ -31,6 +31,18 @@ describe('ExpandableCard', () => {
         expect(wrapper.text()).toContain('preview');
     });
 
+    it('swaps the expand and collapse icons with the card state', async () => {
+        const wrapper = mountCard();
+        const d = () => wrapper.get('button svg path').attributes('d');
+        const collapsedIcon = d();
+
+        await wrapper.get('button').trigger('click');
+        expect(d()).not.toBe(collapsedIcon);
+
+        await wrapper.get('button').trigger('click');
+        expect(d()).toBe(collapsedIcon);
+    });
+
     it('hides the toggle when there is nothing more to show', () => {
         expect(mountCard({ expandable: false }).find('button').exists()).toBe(false);
     });

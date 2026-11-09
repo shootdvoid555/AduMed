@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import ExpandableCard from '@/Components/ExpandableCard.vue';
-import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import InputError from '@/Components/InputError.vue';
+import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
@@ -14,7 +14,7 @@ import {
 } from '@/composables/usePatientNavigation';
 import { useToast } from '@/composables/useToast';
 import { statusTone } from '@/statusTones';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 type Appointment = {
@@ -46,10 +46,6 @@ const props = defineProps<{
         total: number;
         last_page: number;
     };
-    // Set when the patient arrived from a notification: the calendar is then a
-    // read-only view of that one booking.
-    focusedBooking: Appointment | null;
-    focusedBookingMissing: boolean;
     allBookedTimes: Record<string, string[]>;
     bookingHorizonDays: number;
     clinicBranches: ClinicBranch[];
@@ -70,25 +66,11 @@ const { homeHref, profileHref } = usePatientLinks(() => props.patientType);
 const appointmentTypes = ['Cleaning', 'Pasta', 'General'] as const;
 const timeSlots = ['09:00', '11:00', '13:00', '15:00'] as const;
 
-const viewingBooking = computed(() => props.focusedBooking !== null);
-
-const focusedDateKey = computed<string>(() => {
-    const at = props.focusedBooking?.scheduled_at;
-    return at ? formatDateInput(parseAppointmentDate(at)) : '';
-});
-
-const initialType = appointmentTypes.find(
-    (t) => t === props.focusedBooking?.appointment_type,
-);
-const selectedType = ref<(typeof appointmentTypes)[number]>(
-    initialType ?? 'Cleaning',
-);
-const selectedBranch = ref<string>(props.focusedBooking?.clinic_branch ?? '');
+const selectedType = ref<(typeof appointmentTypes)[number]>('Cleaning');
+const selectedBranch = ref<string>('');
 const selectedTime = ref<(typeof timeSlots)[number]>('11:00');
 const selectedDate = ref<string>('');
-const initialMonthDate = props.focusedBooking?.scheduled_at
-    ? parseAppointmentDate(props.focusedBooking.scheduled_at)
-    : new Date();
+const initialMonthDate = new Date();
 const currentMonth = ref(
     new Date(initialMonthDate.getFullYear(), initialMonthDate.getMonth(), 1),
 );
@@ -166,8 +148,6 @@ const bookedTimesForDate = (dateKey: string): Set<string> => {
 };
 
 const isDaySelectable = (date: Date) => {
-    // Notification view is read-only: no date can be picked.
-    if (viewingBooking.value) return false;
     if (!selectedBranch.value) return false;
     if (availabilityLoadPending.value || !availabilitiesReady.value)
         return false;
@@ -346,7 +326,6 @@ onUnmounted(() => {
 });
 
 const canSubmit = computed(() => {
-    if (viewingBooking.value) return false;
     return selectedBranch.value !== '' && selectedDate.value !== '';
 });
 
@@ -489,7 +468,6 @@ const isToday = (date: Date) => {
 };
 
 const isSelectedDate = (date: Date) => {
-    if (viewingBooking.value) return focusedDateKey.value === formatDateInput(date);
     return selectedDate.value === formatDateInput(date);
 };
 
@@ -532,7 +510,6 @@ const confirmingCancelId = ref<number | null>(null);
 const { success: toastSuccess, error: toastError } = useToast();
 
 const submit = () => {
-    if (viewingBooking.value) return;
     form.post(route(routeName('appointments.store')), {
         preserveScroll: true,
         onSuccess: () => {
@@ -548,7 +525,6 @@ const submit = () => {
         },
     });
 };
-
 const requestCancelAppointment = (appointmentId: number) => {
     confirmingCancelId.value = appointmentId;
 };
@@ -587,7 +563,7 @@ const confirmCancelAppointment = () => {
     >
         <PortalPageTitle icon="calendar" title="Book Appointment" />
         <div class="min-w-0 flex-1">
-            <div class="p-4 sm:p-6 lg:p-8">
+            <div class="space-y-5 p-4 sm:p-6 lg:p-8">
                 <ExpandableCard
                     title="My Appointments"
                     heading-level="h3"
@@ -691,67 +667,13 @@ const confirmCancelAppointment = () => {
 
                 <div
                     v-if="status"
-                    class="mt-5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
+                    class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
                 >
                     {{ status }}
                 </div>
 
-                <div
-                    v-if="focusedBookingMissing"
-                    class="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800"
-                >
-                    That booking is no longer available. You can book a new appointment below.
-                </div>
-
                 <section
-                    v-if="focusedBooking"
-                    class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
-                >
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h3 class="text-base font-semibold text-slate-900">
-                                Booking details
-                            </h3>
-                            <p class="mt-2 text-sm font-semibold text-slate-800">
-                                {{ formatLongDate(focusedBooking.scheduled_at) }}
-                                at
-                                {{ formatTime(focusedBooking.scheduled_at) }}
-                            </p>
-                            <p class="text-xs text-slate-600">
-                                {{ appointmentTypeLabel(focusedBooking.appointment_type || 'General') }}
-                                |
-                                {{ focusedBooking.clinic_branch || 'Clinic' }}
-                            </p>
-                            <p v-if="focusedBooking.reason" class="mt-1 text-xs text-slate-500">
-                                {{ focusedBooking.reason }}
-                            </p>
-                        </div>
-                        <StatusBadge
-                            class="capitalize"
-                            :tone="statusTone(focusedBooking.status)"
-                            >{{ focusedBooking.status }}</StatusBadge
-                        >
-                    </div>
-                    <p
-                        v-if="focusedBooking.rejection_note"
-                        class="mt-3 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-200"
-                    >
-                        <span class="font-semibold">Clinic remark:</span>
-                        {{ focusedBooking.rejection_note }}
-                    </p>
-                    <p class="mt-3 text-xs text-slate-500">
-                        You are viewing this booking from a notification, so the calendar below is read-only.
-                    </p>
-                    <Link
-                        :href="route(routeName('appointments.index'))"
-                        class="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                        Book a new appointment
-                    </Link>
-                </section>
-
-                <section
-                    class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+                    class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
                 >
                     <!-- Type of Appointment: selected first, drives which satellites are pickable -->
                     <div>
@@ -763,7 +685,6 @@ const confirmCancelAppointment = () => {
                                 v-for="type in appointmentTypes"
                                 :key="type"
                                 type="button"
-                                :disabled="viewingBooking"
                                 class="rounded-lg border px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed"
                                 :class="
                                     selectedType === type
@@ -791,7 +712,7 @@ const confirmCancelAppointment = () => {
                                 v-for="branch in props.clinicBranches"
                                 :key="branch.name"
                                 type="button"
-                                :disabled="viewingBooking || !isBranchAvailableForType(branch)"
+                                :disabled="!isBranchAvailableForType(branch)"
                                 class="rounded-lg border px-2 py-2 text-sm font-semibold transition"
                                 :class="[
                                     !isBranchAvailableForType(branch)
@@ -954,16 +875,11 @@ const confirmCancelAppointment = () => {
                                                       : isDaySelectable(day)
                                                         ? 'bg-blue-50/50 text-slate-700'
                                                         : 'bg-white text-slate-700',
-                                            viewingBooking
-                                                ? isSelectedDate(day)
-                                                    ? 'cursor-default'
-                                                    : 'cursor-not-allowed bg-slate-100 opacity-50'
-                                                : !isDaySelectable(day)
-                                                  ? 'cursor-not-allowed opacity-60'
-                                                  : 'hover:bg-slate-50',
+                                            !isDaySelectable(day)
+                                                ? 'cursor-not-allowed opacity-60'
+                                                : 'hover:bg-slate-50',
                                         ]"
                                         :disabled="!isDaySelectable(day)"
-                                        :aria-current="viewingBooking && isSelectedDate(day) ? 'date' : undefined"
                                         @click="selectDate(day)"
                                     >
                                         <span
@@ -971,9 +887,7 @@ const confirmCancelAppointment = () => {
                                             :class="[
                                                 isSelectedDate(day)
                                                     ? 'bg-white/20 text-white ring-2 ring-white/40'
-                                                    : viewingBooking
-                                                      ? 'bg-slate-200 text-slate-400 ring-1 ring-slate-200'
-                                                      : isFullDayBooked(day)
+                                                    : isFullDayBooked(day)
                                                       ? 'bg-red-200 text-red-800 ring-1 ring-red-300'
                                                       : !isDaySelectable(day)
                                                         ? 'bg-slate-200 text-slate-500 ring-1 ring-slate-200'

@@ -45,13 +45,19 @@ test('authenticated student can view scheduling page with appointments', functio
         'status' => 'pending',
     ]);
 
-    $response = $this->actingAs($student, 'student')->get('/student/appointments');
+    $this->actingAs($student, 'student')->get('/student/appointments')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('StudentAppointments/SchedulingScaffold')
+            ->has('appointments.data', 1)
+            ->where('appointments.data.0.reason', 'Tooth pain check'));
 
-    $response->assertOk();
-    $response->assertInertia(fn (Assert $page) => $page
-        ->component('StudentAppointments/SchedulingScaffold')
-        ->has('appointments.data', 1)
-        ->where('appointments.data.0.reason', 'Tooth pain check'));
+    $this->actingAs($student, 'student')->get('/student/appointments/history')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('StudentAppointments/History')
+            ->has('appointments', 1)
+            ->where('appointments.0.reason', 'Tooth pain check'));
 });
 
 test('authenticated student can schedule an appointment', function () {

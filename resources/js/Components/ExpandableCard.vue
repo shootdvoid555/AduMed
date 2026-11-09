@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { nextTick, onBeforeUnmount, ref } from 'vue';
 
 /**
  * A card that shows a short preview and expands in place to show everything.
  * Same card shell the patient pages already use, so it adds no new look.
+ * The panel animates its height while the extra content is revealed, and
+ * skips the animation when the user prefers reduced motion.
  */
 const props = withDefaults(
     defineProps<{
@@ -20,11 +22,48 @@ const props = withDefaults(
 const emit = defineEmits<{ toggle: [expanded: boolean] }>();
 
 const expanded = ref(false);
-const toggle = () => {
+const panel = ref<HTMLElement | null>(null);
+const DURATION_MS = 250;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
+
+const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const settle = () => {
+    clearTimeout(settleTimer);
+    const el = panel.value;
+    if (!el) return;
+    el.style.height = '';
+    el.style.overflow = '';
+    el.style.transition = '';
+};
+
+const toggle = async () => {
+    const el = panel.value;
+    const from = el ? el.offsetHeight : 0;
+    settle();
     expanded.value = !expanded.value;
     emit('toggle', expanded.value);
+
+    if (!el || prefersReducedMotion()) return;
+
+    await nextTick();
+    const to = el.offsetHeight;
+    if (from === to) return;
+
+    // Start from the old height, then let the browser animate to the new one.
+    el.style.overflow = 'hidden';
+    el.style.height = `${from}px`;
+    void el.offsetHeight;
+    el.style.transition = `height ${DURATION_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`;
+    el.style.height = `${to}px`;
+    settleTimer = setTimeout(settle, DURATION_MS + 50);
 };
 const panelId = `expandable-${Math.random().toString(36).slice(2, 9)}`;
+
+onBeforeUnmount(() => clearTimeout(settleTimer));
 
 defineExpose({ expanded });
 </script>
@@ -47,23 +86,25 @@ defineExpose({ expanded });
                 >
                     {{ expanded ? 'Show less' : expandLabel }}
                     <svg
-                        class="h-4 w-4 transition-transform"
-                        :class="expanded ? 'rotate-180' : ''"
-                        viewBox="0 0 20 20"
+                        class="h-5 w-5"
+                        viewBox="0 0 24 24"
                         fill="currentColor"
                         aria-hidden="true"
                     >
                         <path
-                            fill-rule="evenodd"
-                            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
-                            clip-rule="evenodd"
+                            v-if="expanded"
+                            d="M2 15h7v7h2v-9H2zM15 2h-2v9h9V9h-7z"
+                        />
+                        <path
+                            v-else
+                            d="M19 14V5h-9v2h7v7zM5 10v9h9v-2H7v-7z"
                         />
                     </svg>
                 </button>
             </div>
         </div>
 
-        <div :id="panelId" class="min-w-0 break-words">
+        <div :id="panelId" ref="panel" class="min-w-0 break-words">
             <slot :expanded="expanded" />
             <slot v-if="expanded" name="expanded-footer" />
         </div>

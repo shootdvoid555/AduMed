@@ -70,7 +70,7 @@ it('does not double-count a post-deploy rejection note as a legacy entry', funct
         ->assertInertia(fn (Assert $page) => $page->has('notifications', 1));
 });
 
-it('marks a notification read and opens its booking without destroying the clinic remark', function () {
+it('marks a notification read and opens its record in Appointment History without destroying the clinic remark', function () {
     $student = pageStudent(202600402);
 
     $appointment = appointmentFor($student, 'rejected', 'The clinic is closed that week.');
@@ -80,7 +80,7 @@ it('marks a notification read and opens its booking without destroying the clini
 
     $this->actingAs($student, 'student')
         ->patch("/student/appointments/{$notification->id}/read-notification")
-        ->assertRedirect(route('student.appointments.index', ['booking' => $appointment->id]));
+        ->assertRedirect(route('student.appointments.history', ['appointment' => $appointment->id]));
 
     expect($student->unreadNotifications()->count())->toBe(0)
         // The audit trail of *why* an appointment was rejected must survive a
@@ -147,64 +147,79 @@ it('exposes the appointment id on each notification', function () {
         ->assertInertia(fn (Assert $page) => $page->where('notifications.0.appointment_id', $appointment->id));
 });
 
-it('shows only the focused booking when arriving from a notification', function () {
+it('focuses the notified appointment in Appointment History', function () {
     $student = pageStudent(202600408);
     $appointment = appointmentFor($student, 'rejected', 'Closed.');
 
     $this->actingAs($student, 'student')
-        ->get('/student/appointments?booking='.$appointment->id)
+        ->get('/student/appointments/history?appointment='.$appointment->id)
         ->assertInertia(fn (Assert $page) => $page
-            ->where('focusedBooking.id', $appointment->id)
-            ->where('focusedBookingMissing', false));
+            ->where('focusedId', $appointment->id)
+            ->where('focusMissing', false)
+            ->where('appointments.0.id', $appointment->id));
+
+    expect($appointment->fresh()->status)->toBe('rejected');
 });
 
-it('treats another patient or a deleted booking as missing', function () {
+it('treats another patient or a deleted appointment as missing in history', function () {
     $owner = pageStudent(202600409);
     $other = pageStudent(202600410);
     $theirs = appointmentFor($owner, 'approved', null);
 
-    $this->actingAs($other, 'student')
-        ->get('/student/appointments?booking='.$theirs->id)
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('focusedBooking', null)
-            ->where('focusedBookingMissing', true));
+    foreach ([$theirs->id, 999999] as $id) {
+        $this->actingAs($other, 'student')
+            ->get('/student/appointments/history?appointment='.$id)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('focusedId', null)
+                ->where('focusMissing', true)
+                ->has('appointments', 0));
+    }
 
     $this->actingAs($other, 'student')
-        ->get('/student/appointments?booking=999999')
-        ->assertInertia(fn (Assert $page) => $page->where('focusedBookingMissing', true));
-
-    $this->actingAs($other, 'student')
-        ->get('/student/appointments')
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('focusedBooking', null)
-            ->where('focusedBookingMissing', false));
+        ->get('/student/appointments/history')
+        ->assertInertia(fn (Assert $page) => $page->where('focusMissing', false));
 });
 
-it('lists every appointment by most recent update, across pages, without gaps or repeats', function () {
+it('opens the history page that holds the notified appointment, across pages without gaps or repeats', function () {
     $student = pageStudent(202600411);
     $ids = [];
 
-    // Four mixed-status rows (the Nov 3/Nov 3/Nov 4/Nov 16 scenario) plus enough to paginate.
-    foreach (['completed', 'rejected', 'completed', 'rejected', 'cancelled', 'missed', 'pending', 'approved', 'rescheduled', 'completed', 'rejected', 'pending'] as $i => $status) {
-        $appointment = appointmentFor($student, $status, null, now()->subDays(30 - $i)->format('Y-m-d H:i:s'));
-        $ids[] = $appointment->id;
+    foreach (['completed', 'rejected', 'completed', 'rejected', 'cancelled', 'missed', 'pending', 'approved', 'rescheduled', 'completed', 'rejected', 'pending'] as $status) {
+        $ids[] = appointmentFor($student, $status, null)->id;
     }
 
-    $expected = array_reverse($ids); // newest update first
+    $expected = array_reverse($ids); // soonest appointment first
 
-    $first = $this->actingAs($student, 'student')->get('/student/appointments');
+    $first = $this->actingAs($student, 'student')->get('/student/appointments/history');
     $first->assertInertia(fn (Assert $page) => $page
-        ->where('appointments.total', 12)
-        ->where('appointments.last_page', 2)
-        ->has('appointments.data', 10)
-        ->where('appointments.data.0.id', $expected[0]));
+        ->where('pagination.total', 12)
+        ->where('pagination.last_page', 2)
+        ->has('appointments', 10)
+        ->where('appointments.0.id', $expected[0]));
 
-    $second = $this->actingAs($student, 'student')->get('/student/appointments?appointments_page=2');
-    $second->assertInertia(fn (Assert $page) => $page->has('appointments.data', 2));
+    // The oldest appointment sits on page 2; the notification link must land there.
+    $second = $this->actingAs($student, 'student')->get('/student/appointments/history?appointment='.$ids[0]);
+    $second->assertInertia(fn (Assert $page) => $page
+        ->has('appointments', 2)
+        ->where('focusedId', $ids[0]));
 
-    $seen = collect($first->inertiaProps('appointments.data'))->pluck('id')
-        ->merge(collect($second->inertiaProps('appointments.data'))->pluck('id'))
+    $seen = collect($first->inertiaProps('appointments'))->pluck('id')
+        ->merge(collect($second->inertiaProps('appointments'))->pluck('id'))
         ->all();
 
     expect($seen)->toBe($expected);
+});
+
+it('filters history by status on the server and ignores the filter when focusing a record', function () {
+    $student = pageStudent(202600412);
+    $approved = appointmentFor($student, 'approved', null);
+    appointmentFor($student, 'pending', null);
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments/history?status=pending')
+        ->assertInertia(fn (Assert $page) => $page->has('appointments', 1)->where('selectedStatus', 'pending'));
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments/history?status=pending&appointment='.$approved->id)
+        ->assertInertia(fn (Assert $page) => $page->where('selectedStatus', 'all')->where('focusedId', $approved->id));
 });

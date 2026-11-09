@@ -32,16 +32,59 @@ class StudentAppointmentController extends Controller
     public function apiHistory(Request $request): Response
     {
         $patient = $this->resolvePatient($request);
-        $appointments = $patient->appointments()
-            ->orderByRaw('COALESCE(scheduled_at, appointment_date) DESC')
-            ->limit(100)
-            ->get()
-            ->map(fn (StudentAppointment $appointment): array => $this->appointmentPayload($appointment))
-            ->values();
+        $sortKey = 'COALESCE(scheduled_at, appointment_date)';
+        $perPage = 10;
+
+        // Notification deep link. Ownership comes from the relation, so another
+        // patient's id (or a deleted record) resolves to nothing.
+        $focusId = null;
+        $focusMissing = false;
+        $page = null;
+        $requested = $request->query('appointment');
+        if ($requested !== null) {
+            $focus = is_numeric($requested) ? $patient->appointments()->find((int) $requested) : null;
+            if ($focus === null) {
+                $focusMissing = true;
+            } else {
+                $focusId = $focus->id;
+                $key = $patient->appointments()->whereKey($focus->id)->selectRaw("$sortKey as sort_key")->value('sort_key');
+                $ahead = $patient->appointments()
+                    ->where(fn ($query) => $query
+                        ->whereRaw("$sortKey > ?", [$key])
+                        ->orWhere(fn ($tie) => $tie->whereRaw("$sortKey = ?", [$key])->where('id', '>', $focus->id)))
+                    ->count();
+                $page = intdiv($ahead, $perPage) + 1;
+            }
+        }
+
+        // A focused record is always found under "All", whatever filter was active.
+        $status = $focusId !== null ? 'all' : (string) $request->query('status', 'all');
+        if (! in_array($status, ['all', 'pending', 'approved', 'rejected', 'rescheduled', 'cancelled', 'completed', 'missed'], true)) {
+            $status = 'all';
+        }
+
+        $paginator = $patient->appointments()
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->orderByRaw("$sortKey DESC")
+            ->orderByDesc('id')
+            ->paginate($perPage, ['*'], 'page', $page)
+            ->appends($status === 'all' ? [] : ['status' => $status]);
 
         return Inertia::render('StudentAppointments/History', [
             ...$this->patientProps($patient),
-            'appointments' => $appointments,
+            'appointments' => $paginator->getCollection()
+                ->map(fn (StudentAppointment $appointment): array => $this->appointmentPayload($appointment))
+                ->values(),
+            'pagination' => [
+                'links' => $paginator->linkCollection()->all(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
+            'selectedStatus' => $status,
+            'focusedId' => $focusId,
+            'focusMissing' => $focusMissing,
         ]);
     }
 
@@ -71,15 +114,6 @@ class StudentAppointmentController extends Controller
             'last_page' => $paginator->lastPage(),
         ];
 
-        // Notification deep link: ownership comes from the relation, so another
-        // patient's id (or a deleted booking) simply resolves to nothing.
-        $focusedBooking = null;
-        $bookingId = $request->query('booking');
-        if ($bookingId !== null) {
-            $booking = is_numeric($bookingId) ? $patient->appointments()->find((int) $bookingId) : null;
-            $focusedBooking = $booking === null ? null : $this->appointmentPayload($booking);
-        }
-
         // Booked slot times for calendar conflict checks — scoped to current and next 2 months for optimal page payload.
         $bookedWindowStart = Carbon::now()->startOfMonth()->startOfDay();
         $bookedWindowEnd = Carbon::now()->addMonths(2)->endOfMonth()->endOfDay();
@@ -99,8 +133,6 @@ class StudentAppointmentController extends Controller
         return Inertia::render('StudentAppointments/SchedulingScaffold', [
             ...$this->patientProps($patient),
             'appointments' => $appointments,
-            'focusedBooking' => $focusedBooking,
-            'focusedBookingMissing' => $bookingId !== null && $focusedBooking === null,
             'allBookedTimes' => $allBookedTimes,
             'bookingHorizonDays' => config('clinic.booking_horizon_days'),
             'clinicBranches' => $clinicBranches
@@ -200,14 +232,14 @@ class StudentAppointmentController extends Controller
             $appointmentId = isset($record->data['appointment_id']) ? (int) $record->data['appointment_id'] : null;
         }
 
-        // "Mark as read" on its own stays in the inbox; clicking the notification goes to the booking.
+        // "Mark as read" on its own stays in the inbox; clicking the notification opens the record in Appointment History.
         if (! $appointmentId || $request->boolean('stay')) {
             return redirect()
                 ->route($type.'.appointments.notifications')
                 ->with('status', 'Notification marked as read.');
         }
 
-        return redirect()->route($type.'.appointments.index', ['booking' => $appointmentId]);
+        return redirect()->route($type.'.appointments.history', ['appointment' => $appointmentId]);
     }
 
     /**
