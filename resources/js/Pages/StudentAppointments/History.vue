@@ -269,9 +269,9 @@ const confirmCancelAppointment = async () => {
                             "
                         >
                             <div
-                                class="flex flex-wrap items-start justify-between gap-3"
+                                class="flex items-start justify-between gap-3"
                             >
-                                <div>
+                                <div class="min-w-0 flex-1 break-words">
                                     <p
                                         class="text-sm font-semibold text-slate-800"
                                     >
@@ -300,7 +300,7 @@ const confirmCancelAppointment = async () => {
                                     </p>
                                 </div>
 
-                                <div class="flex items-center gap-2">
+                                <div class="flex shrink-0 items-center gap-2">
                                     <StatusBadge
                                         class="capitalize"
                                         :tone="statusTone(appointment.status)"

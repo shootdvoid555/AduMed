@@ -854,7 +854,7 @@ Booking race: `store()` does **not** catch `QueryException`, unlike `acceptResch
 #### 3.3.3 Notifications: `StudentAppointments/Notifications.vue`
 **A. Identification**
 - `GET /{type}/appointments/notifications` (`@notifications`).
-- `PATCH /{type}/appointments/{notification}/read-notification` (`@markNotificationRead`); redirects to `appointments.history?appointment={id}` (page, expansion and highlight are resolved there), or back to the inbox with `?stay=1`.
+- `PATCH /{type}/appointments/{notification}/read-notification` (`@markNotificationRead`); redirects to `appointments.index?booking={id}`, or back to the inbox with `?stay=1`.
 
 **C. Implementation**
 - Data:

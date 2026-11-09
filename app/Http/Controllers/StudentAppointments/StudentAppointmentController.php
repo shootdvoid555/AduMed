@@ -114,6 +114,15 @@ class StudentAppointmentController extends Controller
             'last_page' => $paginator->lastPage(),
         ];
 
+        // Notification deep link: ownership comes from the relation, so another
+        // patient's id (or a deleted booking) simply resolves to nothing.
+        $focusedBooking = null;
+        $bookingId = $request->query('booking');
+        if ($bookingId !== null) {
+            $booking = is_numeric($bookingId) ? $patient->appointments()->find((int) $bookingId) : null;
+            $focusedBooking = $booking === null ? null : $this->appointmentPayload($booking);
+        }
+
         // Booked slot times for calendar conflict checks — scoped to current and next 2 months for optimal page payload.
         $bookedWindowStart = Carbon::now()->startOfMonth()->startOfDay();
         $bookedWindowEnd = Carbon::now()->addMonths(2)->endOfMonth()->endOfDay();
@@ -133,6 +142,8 @@ class StudentAppointmentController extends Controller
         return Inertia::render('StudentAppointments/SchedulingScaffold', [
             ...$this->patientProps($patient),
             'appointments' => $appointments,
+            'focusedBooking' => $focusedBooking,
+            'focusedBookingMissing' => $bookingId !== null && $focusedBooking === null,
             'allBookedTimes' => $allBookedTimes,
             'bookingHorizonDays' => config('clinic.booking_horizon_days'),
             'clinicBranches' => $clinicBranches
@@ -232,14 +243,14 @@ class StudentAppointmentController extends Controller
             $appointmentId = isset($record->data['appointment_id']) ? (int) $record->data['appointment_id'] : null;
         }
 
-        // "Mark as read" on its own stays in the inbox; clicking the notification opens the record in Appointment History.
+        // "Mark as read" on its own stays in the inbox; clicking the notification opens that booking on the calendar.
         if (! $appointmentId || $request->boolean('stay')) {
             return redirect()
                 ->route($type.'.appointments.notifications')
                 ->with('status', 'Notification marked as read.');
         }
 
-        return redirect()->route($type.'.appointments.history', ['appointment' => $appointmentId]);
+        return redirect()->route($type.'.appointments.index', ['booking' => $appointmentId]);
     }
 
     /**
