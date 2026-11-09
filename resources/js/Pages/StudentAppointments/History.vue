@@ -341,11 +341,11 @@ const confirmCancelAppointment = async () => {
                                         >
                                             <path
                                                 v-if="isExpanded(appointment.id)"
-                                                d="M16.293 14.707 12 10.414l-4.293 4.293-1.414-1.414L12 7.586l5.707 5.707z"
+                                                d="M2 15h7v7h2v-9H2zM15 2h-2v9h9V9h-7z"
                                             />
                                             <path
                                                 v-else
-                                                d="M16.293 9.293 12 13.586 7.707 9.293l-1.414 1.414L12 16.414l5.707-5.707z"
+                                                d="M19 14V5h-9v2h7v7zM5 10v9h9v-2H7v-7z"
                                             />
                                         </svg>
                                     </button>
