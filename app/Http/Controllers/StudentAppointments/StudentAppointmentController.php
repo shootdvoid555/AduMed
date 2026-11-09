@@ -254,6 +254,26 @@ class StudentAppointmentController extends Controller
     }
 
     /**
+     * Delete one notification from the patient's inbox.
+     *
+     * Only the notification row goes: the appointment, its status and its
+     * clinic remark stay, so the record is still in Appointment History.
+     * Lookup runs through the patient's own relation, so another patient's id
+     * is a 404. Legacy entries are not notifications at all (they are the
+     * appointment's own rejection_note) and cannot be deleted here.
+     */
+    public function deleteNotification(Request $request, string $notification): RedirectResponse
+    {
+        $patient = $this->resolvePatient($request);
+
+        abort_if(str_starts_with($notification, 'legacy-'), 404);
+
+        $patient->notifications()->whereKey($notification)->firstOrFail()->delete();
+
+        return redirect()->route($this->patientType($patient).'.appointments.notifications');
+    }
+
+    /**
      * Cancel an existing appointment.
      */
     public function cancel(Request $request, StudentAppointment $studentAppointment): RedirectResponse

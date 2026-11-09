@@ -251,3 +251,57 @@ it('filters history by status on the server and ignores the filter when focusing
         ->get('/student/appointments/history?status=pending&appointment='.$approved->id)
         ->assertInertia(fn (Assert $page) => $page->where('selectedStatus', 'all')->where('focusedId', $approved->id));
 });
+
+it('deletes only the chosen notification and leaves the appointment untouched', function () {
+    $student = pageStudent(202600420);
+
+    $keep = appointmentFor($student, 'approved', null);
+    $gone = appointmentFor($student, 'rejected', 'Closed that week.');
+    $student->notify(new AppointmentStatusChangedNotification($keep, 'approved'));
+    $student->notify(new AppointmentStatusChangedNotification($gone, 'rejected', 'Closed that week.'));
+
+    $target = $student->notifications()->get()->first(fn ($n) => $n->data['appointment_id'] === $gone->id);
+
+    $this->actingAs($student, 'student')
+        ->delete("/student/appointments/{$target->id}/notification")
+        ->assertRedirect(route('student.appointments.notifications'));
+
+    expect($student->notifications()->count())->toBe(1)
+        ->and($student->notifications()->first()->data['appointment_id'])->toBe($keep->id)
+        ->and($gone->fresh()->status)->toBe('rejected')
+        ->and($gone->fresh()->rejection_note)->toBe('Closed that week.');
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments/history')
+        ->assertInertia(fn (Assert $page) => $page->has('appointments', 2));
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments/notifications')
+        ->assertInertia(fn (Assert $page) => $page->has('notifications', 1));
+});
+
+it('will not let a patient delete someone else\'s notification', function () {
+    $owner = pageStudent(202600421);
+    $intruder = pageStudent(202600422);
+
+    $appointment = appointmentFor($owner, 'approved', null);
+    $owner->notify(new AppointmentStatusChangedNotification($appointment, 'approved'));
+    $notification = $owner->notifications()->firstOrFail();
+
+    $this->actingAs($intruder, 'student')
+        ->delete("/student/appointments/{$notification->id}/notification")
+        ->assertNotFound();
+
+    expect($owner->notifications()->count())->toBe(1);
+});
+
+it('refuses to delete a legacy remark so the clinic record survives', function () {
+    $student = pageStudent(202600423);
+    $appointment = appointmentFor($student, 'rejected', 'Old remark.', '2026-01-01 00:00:00');
+
+    $this->actingAs($student, 'student')
+        ->delete("/student/appointments/legacy-{$appointment->id}/notification")
+        ->assertNotFound();
+
+    expect($appointment->fresh()->rejection_note)->toBe('Old remark.');
+});
