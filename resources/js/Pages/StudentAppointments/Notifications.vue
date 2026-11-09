@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import AppIcon from '@/Components/AppIcon.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
-import { Head, useForm } from '@inertiajs/vue3';
+import { useToast } from '@/composables/useToast';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
 type NotificationItem = {
@@ -82,6 +86,36 @@ const openNotification = (notif: NotificationItem) => {
     if (readForm.processing) return;
     if (notif.legacy && !notif.appointment_id) return;
     readForm.patch(route(routeName('appointments.read-notification'), notif.id));
+};
+
+const { success: toastSuccess, error: toastError } = useToast();
+
+// Deleting removes only the notification; the appointment stays in Appointment History.
+const deleting = ref<NotificationItem | null>(null);
+const deleteProcessing = ref(false);
+
+const requestDelete = (notif: NotificationItem) => {
+    deleting.value = notif;
+};
+
+const confirmDelete = () => {
+    const target = deleting.value;
+    if (!target || deleteProcessing.value) return;
+    deleteProcessing.value = true;
+    router.delete(route(routeName('appointments.delete-notification'), target.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleting.value = null;
+            toastSuccess('Notification deleted successfully.');
+        },
+        onError: () => {
+            deleting.value = null;
+            toastError('Unable to delete notification. Please try again.');
+        },
+        onFinish: () => {
+            deleteProcessing.value = false;
+        },
+    });
 };
 
 // "Mark as read" only clears the unread state; the patient stays in the inbox.
@@ -165,6 +199,17 @@ const markAsRead = (notif: NotificationItem) => {
                                     >
                                         Mark as read
                                     </button>
+                                    <button
+                                        v-if="!notif.legacy"
+                                        type="button"
+                                        class="-my-1 -mr-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200 hover:text-red-700"
+                                        title="Delete notification"
+                                        aria-label="Delete notification"
+                                        @click.stop="requestDelete(notif)"
+                                        @keydown.enter.stop
+                                    >
+                                        <AppIcon name="x-mark" class="h-4 w-4" />
+                                    </button>
                                 </div>
                             </div>
 
@@ -181,5 +226,34 @@ const markAsRead = (notif: NotificationItem) => {
             </div>
         </div>
 
+        <ConfirmDialog
+            :show="deleting !== null"
+            title="Delete Notification?"
+            message="Are you sure you want to delete this notification?"
+            confirm-label="Delete"
+            cancel-label="Cancel"
+            icon="trash"
+            tone="danger"
+            :processing="deleteProcessing"
+            processing-label="Deleting..."
+            @confirm="confirmDelete"
+            @cancel="deleting = null"
+        >
+            <template v-if="deleting">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {{ deleting.title }}
+                </p>
+                <p v-if="deleting.scheduled_at" class="font-semibold text-slate-900">
+                    {{ formatAppointmentDate(deleting.scheduled_at) }}
+                </p>
+                <p v-if="deleting.appointment_type || deleting.clinic_branch" class="text-xs text-slate-600">
+                    {{ appointmentTypeLabel(deleting.appointment_type || 'General') }} &middot; {{ deleting.clinic_branch || 'Clinic' }}
+                </p>
+                <p class="mt-2 text-slate-700">{{ deleting.message }}</p>
+                <p class="mt-3 text-xs text-slate-500">
+                    Deleting this notification will remove it from your notifications. You can still view the associated appointment in Appointment History.
+                </p>
+            </template>
+        </ConfirmDialog>
     </ClinicPortalLayout>
 </template>

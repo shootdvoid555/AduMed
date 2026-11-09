@@ -74,6 +74,7 @@ const statusLabels: Record<string, string> = {
     rescheduled: 'Rescheduled',
     cancelled: 'Cancelled',
     completed: 'Completed',
+    missed: 'Missed',
 };
 
 const selectedStatus = ref<string>(props.selectedStatus);
@@ -261,12 +262,18 @@ const confirmCancelAppointment = async () => {
                             v-for="appointment in appointments"
                             :id="`appointment-${appointment.id}`"
                             :key="appointment.id"
-                            class="rounded-lg border px-4 py-3 transition-colors duration-700 motion-reduce:transition-none"
+                            class="cursor-pointer rounded-lg border px-4 py-3 transition-colors duration-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 motion-reduce:transition-none"
                             :class="
                                 highlightedId === appointment.id
                                     ? 'border-brand-700 bg-brand-50 ring-2 ring-brand-700/30'
                                     : 'border-slate-200'
                             "
+                            tabindex="0"
+                            :aria-expanded="isExpanded(appointment.id)"
+                            :aria-controls="`appointment-details-${appointment.id}`"
+                            @click="toggleRow(appointment.id)"
+                            @keydown.enter.self="toggleRow(appointment.id)"
+                            @keydown.space.self.prevent="toggleRow(appointment.id)"
                         >
                             <div
                                 class="flex items-start justify-between gap-3"
@@ -311,7 +318,7 @@ const confirmCancelAppointment = async () => {
                                         v-if="appointment.status === 'pending'"
                                         type="button"
                                         class="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                        @click.prevent="
+                                        @click.prevent.stop="
                                             requestCancelAppointment(
                                                 appointment.id,
                                             )
@@ -322,16 +329,11 @@ const confirmCancelAppointment = async () => {
                                     </button>
 
                                     <button
+                                        v-if="isExpanded(appointment.id)"
                                         type="button"
                                         class="inline-flex h-8 w-8 items-center justify-center rounded-md text-brand-700 hover:bg-slate-100"
-                                        :aria-expanded="isExpanded(appointment.id)"
-                                        :aria-controls="`appointment-details-${appointment.id}`"
-                                        :aria-label="
-                                            isExpanded(appointment.id)
-                                                ? 'Hide appointment details'
-                                                : 'Show appointment details'
-                                        "
-                                        @click="toggleRow(appointment.id)"
+                                        aria-label="Hide appointment details"
+                                        @click.stop="toggleRow(appointment.id)"
                                     >
                                         <svg
                                             class="h-5 w-5"
@@ -340,12 +342,7 @@ const confirmCancelAppointment = async () => {
                                             aria-hidden="true"
                                         >
                                             <path
-                                                v-if="isExpanded(appointment.id)"
                                                 d="M2 15h7v7h2v-9H2zM15 2h-2v9h9V9h-7z"
-                                            />
-                                            <path
-                                                v-else
-                                                d="M19 14V5h-9v2h7v7zM5 10v9h9v-2H7v-7z"
                                             />
                                         </svg>
                                     </button>

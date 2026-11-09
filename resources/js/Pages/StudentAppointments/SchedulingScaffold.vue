@@ -588,6 +588,7 @@ const confirmCancelAppointment = () => {
         <div class="min-w-0 flex-1">
             <div class="space-y-5 p-4 sm:p-6 lg:p-8">
                 <ExpandableCard
+                    v-if="!focusedBooking"
                     title="My Appointments"
                     heading-level="h3"
                     :expandable="appointments.total > 3"
