@@ -70,7 +70,7 @@ it('does not double-count a post-deploy rejection note as a legacy entry', funct
         ->assertInertia(fn (Assert $page) => $page->has('notifications', 1));
 });
 
-it('marks a notification read and opens its record in Appointment History without destroying the clinic remark', function () {
+it('marks a notification read and opens its booking on the calendar without destroying the clinic remark', function () {
     $student = pageStudent(202600402);
 
     $appointment = appointmentFor($student, 'rejected', 'The clinic is closed that week.');
@@ -80,7 +80,7 @@ it('marks a notification read and opens its record in Appointment History withou
 
     $this->actingAs($student, 'student')
         ->patch("/student/appointments/{$notification->id}/read-notification")
-        ->assertRedirect(route('student.appointments.history', ['appointment' => $appointment->id]));
+        ->assertRedirect(route('student.appointments.index', ['booking' => $appointment->id]));
 
     expect($student->unreadNotifications()->count())->toBe(0)
         // The audit trail of *why* an appointment was rejected must survive a
@@ -145,6 +145,34 @@ it('exposes the appointment id on each notification', function () {
     $this->actingAs($student, 'student')
         ->get('/student/appointments/notifications')
         ->assertInertia(fn (Assert $page) => $page->where('notifications.0.appointment_id', $appointment->id));
+});
+
+it('shows the notified booking as a read-only highlighted day on the booking page', function () {
+    $student = pageStudent(202600413);
+    $appointment = appointmentFor($student, 'rejected', 'Closed.');
+
+    $this->actingAs($student, 'student')
+        ->get('/student/appointments?booking='.$appointment->id)
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('focusedBooking.id', $appointment->id)
+            ->where('focusedBookingMissing', false)
+            ->has('appointments.data', 1));
+
+    expect($appointment->fresh()->status)->toBe('rejected');
+});
+
+it('treats another patient or a deleted booking as missing on the booking page', function () {
+    $owner = pageStudent(202600414);
+    $other = pageStudent(202600415);
+    $theirs = appointmentFor($owner, 'approved', null);
+
+    foreach ([$theirs->id, 999999] as $id) {
+        $this->actingAs($other, 'student')
+            ->get('/student/appointments?booking='.$id)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('focusedBooking', null)
+                ->where('focusedBookingMissing', true));
+    }
 });
 
 it('focuses the notified appointment in Appointment History', function () {
