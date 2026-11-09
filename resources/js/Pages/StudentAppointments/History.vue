@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import Pagination, { type PaginatorLink } from '@/Components/Pagination.vue';
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import SelectInput from '@/Components/SelectInput.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
@@ -12,7 +13,7 @@ import {
 import { useToast } from '@/composables/useToast';
 import { statusTone } from '@/statusTones';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { nextTick, onMounted, ref } from 'vue';
 
 type Appointment = {
     id: number;
@@ -31,6 +32,17 @@ const props = defineProps<{
     studentName: string | null;
     studentNumber: string | number;
     appointments: Appointment[];
+    pagination: {
+        links: PaginatorLink[];
+        from: number | null;
+        to: number | null;
+        total: number;
+        last_page: number;
+    };
+    selectedStatus: string;
+    // Set when the patient arrived from a notification.
+    focusedId: number | null;
+    focusMissing: boolean;
     notificationCount: number;
     apeEligible?: boolean;
 }>();
@@ -64,11 +76,39 @@ const statusLabels: Record<string, string> = {
     completed: 'Completed',
 };
 
-const selectedStatus = ref<string>('all');
+const selectedStatus = ref<string>(props.selectedStatus);
 
-const filteredAppointments = computed(() => {
-    if (selectedStatus.value === 'all') return props.appointments;
-    return props.appointments.filter((a) => a.status === selectedStatus.value);
+// Filtering is done on the server so it covers every page, not just this one.
+const applyStatus = (status: string) => {
+    selectedStatus.value = status;
+    router.get(
+        route(routeName('appointments.history')),
+        status === 'all' ? {} : { status },
+        { preserveScroll: true, preserveState: true },
+    );
+};
+
+// Rows the patient has opened. The record opened from a notification starts open.
+const expandedIds = ref<Set<number>>(
+    new Set(props.focusedId !== null ? [props.focusedId] : []),
+);
+const isExpanded = (id: number) => expandedIds.value.has(id);
+const toggleRow = (id: number) => {
+    const next = new Set(expandedIds.value);
+    if (!next.delete(id)) next.add(id);
+    expandedIds.value = next;
+};
+
+const highlightedId = ref<number | null>(null);
+
+onMounted(async () => {
+    if (props.focusedId === null) return;
+    highlightedId.value = props.focusedId;
+    await nextTick();
+    document
+        .getElementById(`appointment-${props.focusedId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => (highlightedId.value = null), 3500);
 });
 
 const parseAppointmentDate = (dateTime: string): Date => {
@@ -172,6 +212,7 @@ const confirmCancelAppointment = async () => {
                             id="history-status-filter"
                             v-model="selectedStatus"
                             class="min-w-0 flex-1"
+                            @update:model-value="applyStatus(String($event))"
                         >
                             <option
                                 v-for="status in statuses"
@@ -188,7 +229,7 @@ const confirmCancelAppointment = async () => {
                             v-for="status in statuses"
                             :key="status"
                             type="button"
-                            @click="selectedStatus = status"
+                            @click="applyStatus(status)"
                             :class="[
                                 'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
                                 selectedStatus === status
@@ -201,7 +242,15 @@ const confirmCancelAppointment = async () => {
                     </div>
 
                     <div
-                        v-if="filteredAppointments.length === 0"
+                        v-if="focusMissing"
+                        class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800"
+                        role="status"
+                    >
+                        That appointment is no longer available.
+                    </div>
+
+                    <div
+                        v-if="appointments.length === 0"
                         class="mt-4 rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500"
                     >
                         No appointments found.
@@ -209,9 +258,15 @@ const confirmCancelAppointment = async () => {
 
                     <ul v-else class="mt-4 space-y-3">
                         <li
-                            v-for="appointment in filteredAppointments"
+                            v-for="appointment in appointments"
+                            :id="`appointment-${appointment.id}`"
                             :key="appointment.id"
-                            class="rounded-lg border border-slate-200 px-4 py-3"
+                            class="rounded-lg border px-4 py-3 transition-colors duration-700 motion-reduce:transition-none"
+                            :class="
+                                highlightedId === appointment.id
+                                    ? 'border-brand-700 bg-brand-50 ring-2 ring-brand-700/30'
+                                    : 'border-slate-200'
+                            "
                         >
                             <div
                                 class="flex flex-wrap items-start justify-between gap-3"
@@ -265,8 +320,65 @@ const confirmCancelAppointment = async () => {
                                     >
                                         Cancel
                                     </button>
+
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-brand-700 hover:bg-slate-100"
+                                        :aria-expanded="isExpanded(appointment.id)"
+                                        :aria-controls="`appointment-details-${appointment.id}`"
+                                        :aria-label="
+                                            isExpanded(appointment.id)
+                                                ? 'Hide appointment details'
+                                                : 'Show appointment details'
+                                        "
+                                        @click="toggleRow(appointment.id)"
+                                    >
+                                        <svg
+                                            class="h-5 w-5"
+                                            viewBox="0 0 24 24"
+                                            fill="currentColor"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                v-if="isExpanded(appointment.id)"
+                                                d="M16.293 14.707 12 10.414l-4.293 4.293-1.414-1.414L12 7.586l5.707 5.707z"
+                                            />
+                                            <path
+                                                v-else
+                                                d="M16.293 9.293 12 13.586 7.707 9.293l-1.414 1.414L12 16.414l5.707-5.707z"
+                                            />
+                                        </svg>
+                                    </button>
                                 </div>
                             </div>
+
+                            <div
+                                :id="`appointment-details-${appointment.id}`"
+                                class="grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none"
+                                :class="
+                                    isExpanded(appointment.id)
+                                        ? 'grid-rows-[1fr]'
+                                        : 'grid-rows-[0fr]'
+                                "
+                            >
+                                <div class="min-h-0 overflow-hidden">
+                                    <dl
+                                        class="mt-3 grid gap-x-4 gap-y-1 text-xs text-slate-600 sm:grid-cols-2"
+                                    >
+                                        <div v-if="appointment.full_name">
+                                            <dt class="font-semibold">Patient</dt>
+                                            <dd>
+                                                {{ appointment.full_name }} ({{
+                                                    appointment.id_number ||
+                                                    studentNumber
+                                                }})
+                                            </dd>
+                                        </div>
+                                        <div v-if="appointment.reason">
+                                            <dt class="font-semibold">Reason</dt>
+                                            <dd>{{ appointment.reason }}</dd>
+                                        </div>
+                                    </dl>
 
                             <div
                                 v-if="
@@ -286,8 +398,18 @@ const confirmCancelAppointment = async () => {
                                 >
                                 {{ appointment.rejection_note }}
                             </div>
+                                </div>
+                            </div>
                         </li>
                     </ul>
+
+                    <Pagination
+                        :from="pagination.from"
+                        :to="pagination.to"
+                        :total="pagination.total"
+                        :last-page="pagination.last_page"
+                        :links="pagination.links"
+                    />
                 </section>
             </div>
         </div>

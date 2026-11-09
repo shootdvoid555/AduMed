@@ -5,7 +5,7 @@ return [
     'id' => 'notifications',
     'title' => 'Notifications and Reschedule Offers',
     'blocks' => [
-        ['type' => 'p', 'text' => 'Click Notifications in the menu to see updates about your appointments, such as approvals, rejections and reminders. Click a notice to mark it as read and open the booking it is about, or click Mark as read to clear it without leaving the page.'],
+        ['type' => 'p', 'text' => 'Click Notifications in the menu to see updates about your appointments, such as approvals, rejections and reminders. Click a notice to mark it as read and open that appointment in Appointment History, or click Mark as read to clear it without leaving the page.'],
         ['type' => 'h', 'text' => 'Reschedule offers'],
         ['type' => 'p', 'text' => 'If the clinic cannot keep your slot, it may offer a new time instead:'],
         ['type' => 'steps', 'items' => [
