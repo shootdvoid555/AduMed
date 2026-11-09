@@ -52,12 +52,33 @@ class StudentAppointmentController extends Controller
     {
         $patient = $this->resolvePatient($request);
 
-        $appointments = $patient->appointments()
-            ->whereNotNull('scheduled_at')
-            ->orderBy('scheduled_at')
-            ->get()
-            ->map(fn (StudentAppointment $appointment): array => $this->appointmentPayload($appointment))
-            ->values();
+        // Every appointment the patient owns, whatever its status, most recently
+        // touched first. `id` breaks ties so pages never repeat or skip a row.
+        $paginator = $patient->appointments()
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'appointments_page')
+            ->withQueryString();
+
+        $appointments = [
+            'data' => $paginator->getCollection()
+                ->map(fn (StudentAppointment $appointment): array => $this->appointmentPayload($appointment))
+                ->values(),
+            'links' => $paginator->linkCollection()->all(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+        ];
+
+        // Notification deep link: ownership comes from the relation, so another
+        // patient's id (or a deleted booking) simply resolves to nothing.
+        $focusedBooking = null;
+        $bookingId = $request->query('booking');
+        if ($bookingId !== null) {
+            $booking = is_numeric($bookingId) ? $patient->appointments()->find((int) $bookingId) : null;
+            $focusedBooking = $booking === null ? null : $this->appointmentPayload($booking);
+        }
 
         // Booked slot times for calendar conflict checks — scoped to current and next 2 months for optimal page payload.
         $bookedWindowStart = Carbon::now()->startOfMonth()->startOfDay();
@@ -78,6 +99,8 @@ class StudentAppointmentController extends Controller
         return Inertia::render('StudentAppointments/SchedulingScaffold', [
             ...$this->patientProps($patient),
             'appointments' => $appointments,
+            'focusedBooking' => $focusedBooking,
+            'focusedBookingMissing' => $bookingId !== null && $focusedBooking === null,
             'allBookedTimes' => $allBookedTimes,
             'bookingHorizonDays' => config('clinic.booking_horizon_days'),
             'clinicBranches' => $clinicBranches
@@ -156,27 +179,35 @@ class StudentAppointmentController extends Controller
     }
 
     /**
-     * Dismiss a notification by marking it read.
+     * Mark a notification read and send the patient to the booking it is about
+     * (or, with `stay`, back to the inbox).
      *
-     * Note what this no longer does: null out rejection_note. That column is
-     * the clinic's only record of *why* an appointment was rejected, and
-     * dismissing a message in the patient's inbox must not destroy it.
+     * Marking read never touches rejection_note: that column is the clinic's
+     * only record of why an appointment was rejected.
      */
-    public function dismissNotification(Request $request, string $notification): RedirectResponse
+    public function markNotificationRead(Request $request, string $notification): RedirectResponse
     {
         $patient = $this->resolvePatient($request);
 
-        $routeName = $this->patientType($patient).'.appointments.notifications';
+        $type = $this->patientType($patient);
 
-        // Legacy rows have nothing to mark read — the column stays, and the
-        // entry ages out of the dual-read window on its own.
-        if (! str_starts_with($notification, 'legacy-')) {
-            $patient->notifications()->whereKey($notification)->firstOrFail()->markAsRead();
+        if (str_starts_with($notification, 'legacy-')) {
+            // Nothing to mark: the remark lives on the appointment itself.
+            $appointmentId = (int) substr($notification, strlen('legacy-'));
+        } else {
+            $record = $patient->notifications()->whereKey($notification)->firstOrFail();
+            $record->markAsRead();
+            $appointmentId = isset($record->data['appointment_id']) ? (int) $record->data['appointment_id'] : null;
         }
 
-        return redirect()
-            ->route($routeName)
-            ->with('status', 'Notification dismissed.');
+        // "Mark as read" on its own stays in the inbox; clicking the notification goes to the booking.
+        if (! $appointmentId || $request->boolean('stay')) {
+            return redirect()
+                ->route($type.'.appointments.notifications')
+                ->with('status', 'Notification marked as read.');
+        }
+
+        return redirect()->route($type.'.appointments.index', ['booking' => $appointmentId]);
     }
 
     /**

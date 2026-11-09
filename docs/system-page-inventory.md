@@ -323,7 +323,7 @@ Each row exists twice: name prefix `student.` and `employee.`, identical handler
 | PATCH | `/appointments/{studentAppointment}/accept-reschedule` | appointments.accept-reschedule | | `@acceptReschedule` | → |
 | PATCH | `/appointments/{studentAppointment}/decline-reschedule` | appointments.decline-reschedule | | `@declineReschedule` | → |
 | GET | `/appointments/notifications` | appointments.notifications | | `@notifications` | `StudentAppointments/Notifications` |
-| DELETE | `/appointments/{notification}/dismiss-notification` | appointments.dismiss-notification | | `@dismissNotification` | → |
+| PATCH | `/appointments/{notification}/read-notification` | appointments.read-notification | | `@markNotificationRead` | → |
 | GET | `/ape-compliance` | ape.compliance.index | | `Patient\ApeComplianceController@index` | `Patient/ApeCompliance` |
 | POST | `/ape-compliance/required-tests/{apeRequiredTest}/document` | ape.compliance.document.store | | `@uploadDocument` | → |
 | GET | `/ape-compliance/documents/{apeDocument}/download` | ape.compliance.document.download | | `@downloadDocument` | file |
@@ -854,13 +854,13 @@ Booking race: `store()` does **not** catch `QueryException`, unlike `acceptResch
 #### 3.3.3 Notifications: `StudentAppointments/Notifications.vue`
 **A. Identification**
 - `GET /{type}/appointments/notifications` (`@notifications`).
-- `DELETE /{type}/appointments/{notification}/dismiss-notification` (`@dismissNotification`).
+- `PATCH /{type}/appointments/{notification}/read-notification` (`@markNotificationRead`); redirects to `appointments.index?booking={id}`, or back to the inbox with `?stay=1`.
 
 **C. Implementation**
 - Data:
   - `ResolvesPatient::databaseNotifications` (latest 100), merged with `legacyNotifications`, sorted by `updated_at` desc and limited to 100.
   - Legacy rows are appointments with a `rejection_note` and `updated_at < '2026-09-13'`; their ids are `legacy-<id>`.
-- Dismiss: `useForm({}).delete` calls `markAsRead()` on `$patient->notifications()->whereKey()->firstOrFail()`, so ownership is enforced by the relation scope. For legacy ids it does nothing.
+- Mark as read / click: `useForm({}).patch` calls `markAsRead()` on `$patient->notifications()->whereKey()->firstOrFail()`, so ownership is enforced by the relation scope. For legacy ids it does nothing.
 - No polling; relative times are computed client-side.
 
 **F. Observations**

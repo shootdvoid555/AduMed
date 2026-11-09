@@ -99,6 +99,7 @@ trait ResolvesPatient
                 'scheduled_at' => isset($notification->data['scheduled_at'])
                     ? Carbon::parse($notification->data['scheduled_at'])->format('Y-m-d H:i:s')
                     : null,
+                'appointment_id' => isset($notification->data['appointment_id']) ? (int) $notification->data['appointment_id'] : null,
                 'appointment_type' => $notification->data['appointment_type'] ?? null,
                 'clinic_branch' => $notification->data['clinic_branch'] ?? null,
                 'status' => $notification->data['status'] ?? 'info',
@@ -124,6 +125,7 @@ trait ResolvesPatient
                 'title' => 'Appointment '.$appointment->status,
                 'message' => (string) $appointment->rejection_note,
                 'scheduled_at' => ($appointment->scheduled_at ?? $appointment->appointment_date)?->format('Y-m-d H:i:s'),
+                'appointment_id' => $appointment->id,
                 'appointment_type' => $appointment->appointment_type,
                 'clinic_branch' => $appointment->clinic_branch,
                 'status' => $appointment->status,

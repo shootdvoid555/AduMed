@@ -2,10 +2,8 @@
 import PortalPageTitle from '@/Components/PortalPageTitle.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { statusTone } from '@/statusTones';
-import { ref } from 'vue';
 import ClinicPortalLayout from '@/Layouts/ClinicPortalLayout.vue';
 import { usePatientLinks, usePatientNavigation } from '@/composables/usePatientNavigation';
-import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { appointmentTypeLabel } from '@/appointmentTypeLabels';
 
@@ -17,6 +15,7 @@ type NotificationItem = {
     title: string;
     message: string;
     scheduled_at: string | null;
+    appointment_id: number | null;
     appointment_type: string | null;
     clinic_branch: string | null;
     status: string;
@@ -76,18 +75,20 @@ const formatSentTime = (value: string | null) => {
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-const dismissForm = useForm({});
-const confirmingDismissId = ref<string | null>(null);
+const readForm = useForm({});
 
-const requestDismiss = (id: string) => {
-    confirmingDismissId.value = id;
+// Clicking the notification marks it read and opens the booking it is about.
+const openNotification = (notif: NotificationItem) => {
+    if (readForm.processing) return;
+    if (notif.legacy && !notif.appointment_id) return;
+    readForm.patch(route(routeName('appointments.read-notification'), notif.id));
 };
 
-const confirmDismiss = () => {
-    if (confirmingDismissId.value === null) return;
-    const id = confirmingDismissId.value;
-    confirmingDismissId.value = null;
-    dismissForm.delete(route(routeName('appointments.dismiss-notification'), id));
+// "Mark as read" only clears the unread state; the patient stays in the inbox.
+const markAsRead = (notif: NotificationItem) => {
+    readForm.patch(route(routeName('appointments.read-notification'), notif.id) + '?stay=1', {
+        preserveScroll: true,
+    });
 };
 </script>
 
@@ -129,12 +130,23 @@ const confirmDismiss = () => {
                         <li
                             v-for="notif in notifications"
                             :key="notif.id"
-                            class="rounded-lg border bg-white p-4 shadow-sm"
+                            class="cursor-pointer rounded-lg border bg-white p-4 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
                             :class="notif.read ? 'border-slate-200 opacity-70' : 'border-slate-300'"
+                            role="link"
+                            tabindex="0"
+                            @click="openNotification(notif)"
+                            @keydown.enter.self="openNotification(notif)"
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">{{ notif.title }}</p>
+                                    <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                                        <span
+                                            v-if="!notif.read"
+                                            class="h-2 w-2 shrink-0 rounded-full bg-brand-700"
+                                            aria-label="Unread"
+                                        ></span>
+                                        {{ notif.title }}
+                                    </p>
                                     <p v-if="notif.scheduled_at" class="text-sm font-bold text-slate-900">
                                         {{ formatAppointmentDate(notif.scheduled_at) }}
                                     </p>
@@ -148,10 +160,10 @@ const confirmDismiss = () => {
                                         v-if="!notif.read && !notif.legacy"
                                         type="button"
                                         class="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
-                                        :disabled="dismissForm.processing"
-                                        @click="requestDismiss(notif.id)"
+                                        :disabled="readForm.processing"
+                                        @click.stop="markAsRead(notif)"
                                     >
-                                        Dismiss
+                                        Mark as read
                                     </button>
                                 </div>
                             </div>
@@ -169,15 +181,5 @@ const confirmDismiss = () => {
             </div>
         </div>
 
-        <ConfirmDialog
-            :show="confirmingDismissId !== null"
-            title="Dismiss Notification"
-            message="Mark this notification as read? It stays in your history, just no longer counted as new."
-            confirm-label="Yes, dismiss it"
-            cancel-label="Keep it"
-            :danger="false"
-            @confirm="confirmDismiss"
-            @cancel="confirmingDismissId = null"
-        />
     </ClinicPortalLayout>
 </template>
