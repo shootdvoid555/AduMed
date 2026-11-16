@@ -35,7 +35,7 @@ RUN npm run build
 ########################################
 # Stage 3: PHP application
 ########################################
-FROM php:8.4-cli AS app
+FROM php:8.5-cli AS app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
