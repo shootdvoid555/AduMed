@@ -16,7 +16,7 @@ return [
             'Click Print to print the report or save it as PDF. The printed page carries the ACMS header and spaces for the preparer and the Clinic Director\'s signature.',
         ]],
         ['type' => 'table', 'head' => ['Report', 'What it shows'], 'rows' => [
-            ['Disease Trend', 'How illnesses rise and fall over the chosen period.'],
+            ['Disease and Symptom Case Count', 'How illnesses rise and fall over the chosen period.'],
             ['Outbreak Monitoring', 'Outbreak warnings and their status.'],
             ['Patient Demographics', 'Who is visiting the clinic.'],
             ['Foot Traffic', 'How many patients visit and when.'],
