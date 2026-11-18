@@ -103,7 +103,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
 </script>
 
 <template>
-    <Head title="Disease Trend Analysis" />
+    <Head title="Disease and Symptom Case Count" />
 
     <LayoutTeleport to="#layout-topbar-title">
         <h1 class="truncate text-xl font-black sm:text-[28px] tracking-tight text-[#18181B]">Reports</h1>
@@ -139,7 +139,7 @@ function runReport(payload: { start_date: string; end_date: string; clinic_id: n
                 </template>
             </ReportFilterBar>
 
-            <ReportCanvas title="Disease Trend Analysis" v-bind="preview">
+            <ReportCanvas title="Disease and Symptom Case Count" v-bind="preview">
                 <p v-if="!isComparing" class="text-sm font-semibold text-slate-700">{{ totalSummary }}</p>
                 <DataTable :columns="columns" :rows="rows" :totals="totals" />
             </ReportCanvas>

@@ -21,7 +21,7 @@ final class DiseaseTrend implements ReportDefinition
 
     public function title(): string
     {
-        return 'Disease Trend Analysis';
+        return 'Disease and Symptom Case Count';
     }
 
     public function usesDateRange(): bool
