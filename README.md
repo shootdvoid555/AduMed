@@ -103,31 +103,7 @@ Replace:
 - `[password]` - Your database password (URL-encode any `@ : / ? # &` characters)
 - `[region]` - Your database region (e.g., ap-south-1)
 
-### 3. AI API Configuration
-
-This project uses **OpenRouter** for AI capabilities.
-
-#### Getting Your OpenRouter API Key
-
-1. Go to [openrouter.ai](https://openrouter.ai)
-2. Sign up or log in
-3. Navigate to **Keys** section
-4. Create a new API key
-5. Copy the key
-
-#### Update `.env` File
-
-Add to your `.env`:
-
-```env
-AI_PROVIDER=openrouter
-OPENROUTER_API_KEY=sk-or-v1-your-api-key-here
-AI_MODEL=qwen/qwen3-32b:free
-```
-
-**Note**: `qwen/qwen3-32b:free` is a free model. You can change it to other available models if needed.
-
-### 4. Application Settings
+### 3. Application Settings
 
 Update these in `.env` as needed:
 
@@ -215,13 +191,6 @@ Use the same Supabase project if you want both collaborators to see the same dat
 - Keep the database connection string consistent across both `.env` files.
 - Treat the Supabase project as the single source of truth for data.
 
-### Shared AI Provider
-
-If both collaborators use the same OpenRouter API key, they will share the same AI quota, usage, and billing.
-
-- Share the same `OPENROUTER_API_KEY` only if you want one common AI account for the project.
-- If you want separate usage and billing, each collaborator should use their own OpenRouter account and API key.
-- Keep `AI_PROVIDER` and `AI_MODEL` aligned if you want identical AI behavior between environments.
 
 ### Security Reminder
 
@@ -403,7 +372,6 @@ AduMed/
 - **Styling**: Tailwind CSS
 - **Build Tool**: Vite
 - **Testing**: Pest
-- **AI Integration**: Laravel AI with OpenRouter
 - **Type Safety**: TypeScript
 
 ## Troubleshooting
@@ -432,12 +400,6 @@ npm run build
 # Refresh browser (Ctrl+Shift+R for hard refresh)
 ```
 
-### AI API Not Working
-
-- Verify `OPENROUTER_API_KEY` is set correctly in `.env`
-- Check that your OpenRouter account has available credits
-- Ensure `AI_PROVIDER=openrouter` is set
-
 ### Port Already in Use
 
 If port 8000 is in use:
@@ -462,4 +424,3 @@ For issues or questions, contact the development team or refer to:
 - [Laravel Documentation](https://laravel.com/docs)
 - [Inertia.js Guide](https://inertiajs.com)
 - [Supabase Docs](https://supabase.com/docs)
-- [OpenRouter API Docs](https://openrouter.ai/docs)
